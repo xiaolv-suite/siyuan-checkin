@@ -1221,6 +1221,8 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
 .lc-checkin__focus-button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 7px; color: var(--lc-checkin-muted); background: transparent; font-size: 14px; cursor: pointer;
     &:hover { border-color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); }
 }
+/* DL2 阶段3：初始化骨架屏（lvx 加载指示域白名单纪律） */
+.lc-checkin__init-skeleton { display: flex; flex-direction: column; gap: 12px; width: min(360px, 82%); margin: 0 auto 12px; }
 .lc-checkin__empty-mark { margin-bottom: 12px; color: var(--lc-checkin-accent-text); }
 /* DL2 阶段3：空态吉祥物（受 mascot 偏好门控，关闭回退线性图标） */
 .lc-checkin__empty-mascot { margin-bottom: 4px; color: var(--lc-checkin-accent); }

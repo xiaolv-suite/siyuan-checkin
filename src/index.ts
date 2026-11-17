@@ -4,7 +4,7 @@ import {createLvUiPrefsSection, installLvUiPrefsAutoApply} from "./render/lv-ui-
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
 import {watchSiYuanTheme} from "./render/lv-theme";
-import {setupLvUiRoot} from "./render/ui/lv-ui";
+import {setupLvUiRoot, lvxSkeleton} from "./render/ui/lv-ui";
 import {mountDl2Showcase} from "./render/dl2-showcase";
 import {createPollerRegistry, LvPollerRegistry} from "./render/lv-ticker-kit";
 
@@ -6090,7 +6090,9 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             const loading = this.initializationState === "loading";
             const stateAttrs = loading ? 'role="status"' : 'role="alert"';
             const busyAttr = loading ? ' aria-busy="true"' : "";
-            root.innerHTML = `<div class="lc-checkin" data-appearance="${this.resolvedAppearance()}" data-palette="${this.palette}"><div class="lc-checkin__empty" ${stateAttrs}${busyAttr}><div class="lc-checkin__empty-mark">▱</div><div class="lc-checkin__empty-title">${loading ? t("init.loading") : t("init.failed")}</div>${loading ? "" : `<div class="lc-checkin__empty-description">${t("init.failedHint")}</div><div class="lc-checkin__empty-actions"><button class="lc-checkin__text-button" type="button" data-action="retry-init">${t("init.retry")}</button><button class="lc-checkin__text-button" type="button" data-action="copy-init-diagnostics">${t("init.copyDiagnostics")}</button></div>`}</div></div>`;
+            root.innerHTML = `<div class="lc-checkin" data-appearance="${this.resolvedAppearance()}" data-palette="${this.palette}"><div class="lc-checkin__empty" ${stateAttrs}${busyAttr}>${loading
+                ? /* DL2 阶段3：初始化骨架屏（加载指示域，lvx 白名单纪律） */ `<div class="lc-checkin__init-skeleton">${lvxSkeleton({ variant: "title", width: "42%", ariaLabel: t("init.loading") })}${lvxSkeleton({ variant: "text", lines: 3, ariaLabel: t("init.loading") })}</div>`
+                : `<div class="lc-checkin__empty-mark">▱</div><div class="lc-checkin__empty-title">${t("init.failed")}</div>`}${loading ? "" : `<div class="lc-checkin__empty-description">${t("init.failedHint")}</div><div class="lc-checkin__empty-actions"><button class="lc-checkin__text-button" type="button" data-action="retry-init">${t("init.retry")}</button><button class="lc-checkin__text-button" type="button" data-action="copy-init-diagnostics">${t("init.copyDiagnostics")}</button></div>`}</div></div>`;
             if (!loading) {
                 const retryButton = root.querySelector<HTMLButtonElement>("[data-action=\"retry-init\"], [data-action=\"retry-initialization\"]");
                 retryButton?.addEventListener("click", () => void this.retryInitialization(root));
