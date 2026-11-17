@@ -92,8 +92,9 @@ const makeFixture = (presets = []) => {
     assert.match(bindSource, /\[data-occasion-complete\]/, "the binder wires the completion toggle");
     assert.match(bindSource, /host\.setOccasionCompleted\(id, occurrenceDate, target, root\)/, "the binder routes through the shared channel and surface root");
     const iconsSource = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "icons.ts"), "utf8");
-    assert.match(iconsSource, /pause: /, "the pause icon exists");
-    assert.match(iconsSource, /play: /, "the play icon exists");
+    const kitIconsSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "ui", "icons.ts"), "utf8");
+    assert.match(kitIconsSource, /pause: /, "the pause icon exists");
+    assert.match(kitIconsSource, /play: /, "the play icon exists");
 
     /* —— 夹具 4：i18n 双语键在位。 —— */
     const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");

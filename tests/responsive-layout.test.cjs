@@ -88,8 +88,8 @@ const quickDialogSource = fs.readFileSync(path.join(__dirname, "..", "src", "ren
 assert.match(quickDialogSource, /dialogSizeMode === "fullscreen"/, "fullscreen dialog mode must be supported");
 
 /* Standalone dual themes: fixed palette, no runtime dependency on host --b3-* values. */
-assert.match(tokens, /--lc-checkin-accent:\s*#7B85F4;/, "light palette keeps the periwinkle accent");
-assert.match(tokens, /\[data-appearance="dark"\]\s*\{[^}]*--lc-checkin-accent:\s*#8B93F8;/,
+assert.match(tokens, /--lc-checkin-accent:\s*#6A6EE0;/, "light palette keeps the DL2 soft violet accent");
+assert.match(tokens, /\[data-appearance="dark"\]\s*\{[^}]*--lc-checkin-accent:\s*#9B9EF0;/,
     "dark palette has its own accent");
 const aliasOnly = tokens.replace(/--b3-[a-z-]+:\s*var\(--lc-checkin-[a-z-]+\);?/g, "");
 assert.ok(!aliasOnly.includes("var(--b3-"), "tokens must not derive colors from host --b3-* variables");

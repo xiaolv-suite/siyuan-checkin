@@ -50,7 +50,11 @@ assert.match(todayBindingsSource, /root\.dataset\.quickKeyboardBound === "true"/
     "quick dialog keyboard binding must remain idempotent across rerenders");
 assert.doesNotMatch(source, /\["archived", t\("nav\.archived"\), "archive"\]/, "归档 is reached from 回顾, not the bottom bar (T-032 user feedback)");
 const iconsSource = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "icons.ts"), "utf8");
-assert.match(iconsSource, /const UI_ICON_PATHS[\s\S]*home:[\s\S]*insight:/, "navigation icons must use shared vector icons");
+// DL2 阶段3 图标 5→1：事实源上收 packages/lv-kit/ui/icons.ts，仓内为 API 兼容转发层；
+// 门禁改为校验「转发到 kit 工厂」+ kit 基础集仍含导航所需图标。
+assert.match(iconsSource, /import\s*\{[^}]*LV_ICON_PATHS[^}]*\}\s*from\s*"\.\.\/render\/ui\/icons"/, "navigation icons must forward to the shared lv-kit icon factory");
+const kitIconsSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "ui", "icons.ts"), "utf8");
+assert.match(kitIconsSource, /const LV_ICON_PATHS[\s\S]*home:[\s\S]*insight:/, "navigation icons must use shared vector icons");
 for (const destination of ["review", "occasions", "record", "more"]) assert.match(source, new RegExp(`\\[\\"${destination}\\",`));
 assert.match(source, /navPage === "record" \? "lc-checkin__mobile-nav-add /, "mobile navigation keeps the central record action styling");
 assert.doesNotMatch(source, /currentPage !== "editor" && !root\.querySelector\("\.lc-checkin__mobile-nav"\)/, "editor must retain bottom navigation");
