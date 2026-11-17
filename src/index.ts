@@ -347,9 +347,8 @@ export default class CheckinPlugin extends Plugin {
     private quickDialog?: Dialog;
     private quickDialogElement?: HTMLElement;
     private quickDialogViewportCleanup?: () => void;
-    /* DL2 阶段1：样板间主题通道与偏好自举的清理句柄（dock/tab 各一份） */
-    private dockUiCleanup?: () => void;
-    private tabUiCleanup?: () => void;
+    /* DL2 阶段1 样板间：各 surface 根的 lv-ui 主题通道与偏好自举清理句柄 */
+    private lvThemeCleanups = new Map<HTMLElement, () => void>();
     private noticeHubCleaner?: () => void;
     private backupCleaner?: () => void;
     private launchpadCleaner?: () => void;
@@ -2572,6 +2571,11 @@ export default class CheckinPlugin extends Plugin {
     }
     public pageOfRoot(root: HTMLElement): CheckinPageId { return this.rootContexts.get(root)?.page ?? this.rootPages.pageOf(root); }
     public releaseRootContext(root: HTMLElement): void {
+        const lvUiCleanup = this.lvThemeCleanups.get(root);
+        if (lvUiCleanup) {
+            lvUiCleanup();
+            this.lvThemeCleanups.delete(root);
+        }
         this.rootPages.release(root);
         this.pendingFocusByRoot.delete(root);
         if (!this.rootPages.lastActiveRoot()) {
@@ -2979,11 +2983,6 @@ private reviewCompatibilitySnapshot?: {
                 /* 侧边栏面板需要自己的宿主类名：窄面板靠它拿到底部导航与紧凑布局
                    （容器查询不能匹配容器自身，rail 在窄容器又是隐藏的）。 */
                 plugin.dockElement.classList.add("lc-checkin-dock-host");
-                /* DL2 阶段1 样板间：lv-ui 根（b3 隔离罩 + lvx token）+ 单例主题通道 + 偏好自举 */
-                setupLvUiRoot(plugin.dockElement);
-                const unwatchDock = watchSiYuanTheme(plugin.dockElement);
-                const unPrefsDock = installLvUiPrefsAutoApply(plugin.dockElement);
-                plugin.dockUiCleanup = () => { unwatchDock(); unPrefsDock(); };
                 plugin.setPageForRoot("today", plugin.dockElement);
                 plugin.render(plugin.dockElement);
             },
@@ -2991,8 +2990,6 @@ private reviewCompatibilitySnapshot?: {
                 plugin.renderBackgroundUpdate();
             },
             destroy: function () {
-                plugin.dockUiCleanup?.();
-                plugin.dockUiCleanup = undefined;
                 const root = plugin.dockElement;
                 if (root) disposeResponsiveCharts(root);
                 if (plugin.dockElement) {
@@ -3011,11 +3008,6 @@ private reviewCompatibilitySnapshot?: {
                 element.classList.add("lc-checkin-tab-host");
                 plugin.tabElement = element;
                 plugin.tabInstance = this.tab;
-                /* DL2 阶段1 样板间：tab 根同样接入 lv-ui 三件套 */
-                setupLvUiRoot(element);
-                const unwatchTab = watchSiYuanTheme(element);
-                const unPrefsTab = installLvUiPrefsAutoApply(element);
-                plugin.tabUiCleanup = () => { unwatchTab(); unPrefsTab(); };
                 plugin.setPageForRoot("today", element);
                 plugin.render(element);
             },
@@ -3025,8 +3017,6 @@ private reviewCompatibilitySnapshot?: {
                 }
             },
             destroy: function (this: {element: Element; tab: {close: () => void}}) {
-                plugin.tabUiCleanup?.();
-                plugin.tabUiCleanup = undefined;
                 disposeResponsiveCharts(this.element as HTMLElement);
                 if (plugin.tabElement === this.element) {
                     plugin.releaseRootContext(plugin.tabElement);
@@ -6065,6 +6055,15 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         if (!this.rootContexts.has(root)) return;
         if (!root.isConnected) return;
         this.setActiveRoot(root);
+        /* DL2 阶段1 样板间：全部 surface（dock/tab/移动宿主）在此统一接入 lv-ui
+           三件套——根挂 data-lv-ui（token + b3 隔离罩）、单例主题通道、偏好自举。
+           幂等：已挂主题通道的根只补 data-lv-ui，避免重复订阅。 */
+        setupLvUiRoot(root);
+        if (!this.lvThemeCleanups.has(root)) {
+            const unwatchLvTheme = watchSiYuanTheme(root);
+            const unPrefsLvTheme = installLvUiPrefsAutoApply(root);
+            this.lvThemeCleanups.set(root, () => { unwatchLvTheme(); unPrefsLvTheme(); });
+        }
         const page = this.rootPages.ensure(root).page;
         const context = this.ensureRootContext(root);
         root.dataset.moreActive = String(Boolean(context.moreActive));
