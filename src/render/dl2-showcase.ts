@@ -21,6 +21,7 @@ import {
     lvxField,
     lvxInput,
     lvxSkeleton,
+    lvxErrorState,
 } from "./ui/lv-ui";
 import { lvMascot } from "./ui/mascots";
 
@@ -128,6 +129,19 @@ export function mountDl2Showcase(host: HTMLElement): HTMLElement {
         ],
     });
     root.appendChild(skeletonCard);
+
+    /* —— 五、错误态演示（错误警示域：静态无装饰动画，role=alert） —— */
+    const errorCard = lvxCard({
+        children: [
+            lvxErrorState({
+                icon: "⚠️",
+                title: "演示：数据加载失败",
+                desc: "lvx ErrorState 组件——标题/描述/操作行三段式，语义色随深浅主题。",
+                actions: [lvxButton({ label: "重试", variant: "primary", sm: true }), lvxButton({ label: "复制诊断", sm: true })],
+            }),
+        ],
+    });
+    root.appendChild(errorCard);
 
     const caption = document.createElement("p");
     caption.style.cssText = "font-size:11px;color:var(--lvx-text-muted,#26262E);margin:8px 4px 0;text-align:center;";
