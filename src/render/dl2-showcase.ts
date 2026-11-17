@@ -22,6 +22,11 @@ import {
     lvxInput,
     lvxSkeleton,
     lvxErrorState,
+    lvxAlert,
+    lvxDivider,
+    lvxTabs,
+    lvxPagination,
+    lvxBreadcrumb,
 } from "./ui/lv-ui";
 import { lvMascot } from "./ui/mascots";
 
@@ -142,6 +147,23 @@ export function mountDl2Showcase(host: HTMLElement): HTMLElement {
         ],
     });
     root.appendChild(errorCard);
+
+    /* —— 六、v2 结构组件演示（Alert/Divider/Tabs/Pagination/Breadcrumb） —— */
+    const v2Card = lvxCard({
+        children: [
+            lvxAlert({ title: "已同步到思源云端", desc: "全部打卡记录与复盘已写入", tone: "success" }),
+            lvxDivider({ text: "导航演示" }),
+            lvxTabs({ ariaLabel: "v2 页签演示", options: [{ id: "d", label: "日" }, { id: "w", label: "周" }, { id: "m", label: "月" }], value: "w" }),
+            (() => {
+                const row = document.createElement("div");
+                row.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;";
+                row.appendChild(lvxBreadcrumb({ items: [{ label: "回顾", onClick: () => {} }, { label: "洞察", current: true }] }));
+                row.appendChild(lvxPagination({ ariaLabel: "v2 分页演示", pages: [{ label: "‹", page: 1, disabled: true }, { label: "1", page: 1, current: true }, { label: "2", page: 2 }, { label: "›", page: 2 }] }));
+                return row;
+            })(),
+        ],
+    });
+    root.appendChild(v2Card);
 
     const caption = document.createElement("p");
     caption.style.cssText = "font-size:11px;color:var(--lvx-text-muted,#26262E);margin:8px 4px 0;text-align:center;";
