@@ -8,13 +8,24 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 18.46.1**
+**Current version: 18.46.4**
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
-[Latest Release](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) · [Release Notes](docs/releases/release-notes-18.46.1.md) · [Changelog](docs/v18.46.1-change-log.md) · [Documentation](docs/)
+[Latest Release](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) · [Release Notes](CHANGELOG.md) · [Documentation](docs/)
 
 </div>
+
+---
+
+## 🚀 What's New in v18.46.4 (Cumulative Updates)
+
+- **Life Heatmap Workspace & Multi-Scale Data**: Seamless year, month, and week switching with adaptive container scaling; 4 curated themes (Classic Green, Aurora Purple, Warm Autumn, Monochrome); keyboard a11y focus on each day cell (Enter/Space) with drill-down facts card and one-click log jumping;
+- **Daily Note Sync Hardening & Conflict Prevention**: Full multi-level probing for native daily notes (supporting custom date formats including localized year-month-day) with double exclusion of `(Conflicted...)` files and in-memory concurrency mutex to eradicate sync duplicates;
+- **Native Settings Gear Navigation**: Overrode SiYuan native plugin gear click (`openSetting`) to reliably navigate straight into the check-in settings subpage with 5-stage mount guards;
+- **Launchpad Anchor Stabilization**: Eliminated topbar icon oscillation caused by SiYuan 3.8.x layout reflows; Launchpad remains available even with a single plugin;
+- **Notification Deduplication & Persistent Snooze**: Upgraded high-visibility capsule alerts with in-place duplicate folding (×N); multi-day snooze persists strictly across restarts;
+- **Form Standardization & Low Power**: Form inputs standardized to 38px/42px per `$ui-checker`, and background sentinel timers extended to 30s for minimal idle battery drain.
 
 ---
 
