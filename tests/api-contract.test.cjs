@@ -33,6 +33,9 @@ assert.ok(api.CHECKIN_CAPABILITIES.includes("metrics.read"), "v5 metrics capabil
 assert.equal(api.getCheckinCapabilityInfo()["metrics.read"].effect, "read");
 assert.equal(api.CHECKIN_CAPABILITIES_SINCE["metrics.read"], 5);
 assert.equal(api.CHECKIN_CAPABILITIES_SINCE["events.record"], 4);
+assert.ok(api.CHECKIN_CAPABILITIES.includes("items.create"), "v5 items.create capability must be declared");
+assert.equal(api.getCheckinCapabilityInfo()["items.create"].effect, "write");
+assert.equal(api.CHECKIN_CAPABILITIES_SINCE["items.create"], 5);
 assert.ok(Object.isFrozen(api.CHECKIN_CAPABILITIES_SINCE), "capabilities-since map must be frozen");
 assert.equal(api.getCheckinApiDescriptor().capabilitiesSince["items.query"], 5);
 assert.equal(new Set(api.CHECKIN_CAPABILITIES).size, api.CHECKIN_CAPABILITIES.length);

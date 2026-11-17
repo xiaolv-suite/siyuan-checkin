@@ -53,6 +53,7 @@ export interface CheckinApi {
     completeOccasion: (id: string, occurrenceDate: string, completed: boolean) => Promise<boolean>;
     parseQuickOccasion: (text: string, baseDateKey?: string) => QuickOccasionDraft | undefined;
     addOccasionQuick: (text: string, baseDateKey?: string) => Promise<{ok: boolean; occasion?: Occasion; reason?: string}>;
+    createItemFromBlock: (options: CreateItemFromBlockOptions) => Promise<CreateItemFromBlockResult>;
     syncBirthdaysFromContacts: () => Promise<{ok: boolean; count: number; reason?: string}>;
     getSummaryContext: (range: SummaryRange) => ReturnType<typeof buildSummaryContext>;
     getCustomSummaryContext: (range: CustomSummaryRange) => ReturnType<typeof buildCustomSummaryContext>;
@@ -117,8 +118,25 @@ export interface CheckinApiHost {
     renderBackgroundUpdate(): void;
     suggestionWorkflow?: SuggestionWorkflowState;
     createOccasionQuick?: (rawText: string) => Promise<{ok: boolean; occasion?: Occasion; reason?: string}>;
+    createItemFromBlock?: (options: CreateItemFromBlockOptions) => Promise<CreateItemFromBlockResult>;
     syncBirthdaysFromContacts?: () => Promise<{ok: boolean; count: number; reason?: string}>;
     openDefaultEntry?: () => void;
+}
+
+export interface CreateItemFromBlockOptions {
+    blockId: string;
+    name?: string;
+    icon?: string;
+    group?: string;
+    target?: number;
+    unit?: string;
+}
+
+export interface CreateItemFromBlockResult {
+    ok: boolean;
+    item?: CheckinItem;
+    alreadyExisted?: boolean;
+    reason?: string;
 }
 
 /* Public occasion reads must not expose the nested override map. A shallow
@@ -289,6 +307,17 @@ export function createCheckinApi(host: CheckinApiHost): CheckinApi {
                 return Promise.resolve({ok: false, reason: "打卡插件宿主未就绪"});
             }
             return host.createOccasionQuick(text);
+        },
+        createItemFromBlock: async (options) => {
+            if (host.disposed) return {ok: false, reason: "host_disposed"};
+            if (host.disposing) return {ok: false, reason: "host_disposing"};
+            if (host.initializationState === "loading") {
+                await host.readyPromise;
+            }
+            if (!host.acceptingOperations) return {ok: false, reason: "not_accepting_operations"};
+            if (host.initializationState !== "ready") return {ok: false, reason: `init_state_${host.initializationState}`};
+            if (!host.createItemFromBlock) return {ok: false, reason: "missing_createItemFromBlock_method"};
+            return host.enqueueMutation(() => host.createItemFromBlock!(options));
         },
         syncBirthdaysFromContacts: () => {
             if (!host.acceptingOperations || host.disposed || host.disposing || host.initializationState !== "ready" || !host.syncBirthdaysFromContacts) {

@@ -137,7 +137,15 @@
 .lc-checkin__journal-answer { width: 100%; border: 1px solid var(--lc-checkin-border); border-radius: var(--lc-checkin-radius-sm); background: var(--lc-checkin-surface); color: var(--lc-checkin-text); font: inherit; font-weight: 400; padding: 6px 8px; min-height: 32px; box-sizing: border-box; }
 textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: vertical; }
 .lc-checkin__journal-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.lc-checkin__journal-body { max-height: 72vh; overflow: auto; }
+.lc-checkin__journal-body {
+    max-height: min(72vh, 72dvh);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+
+    @media (max-width: 640px) {
+        max-height: calc(100dvh - 120px);
+    }
+}
 .lc-checkin__journal-custom { width: 100%; min-height: 120px; border: 1px solid var(--lc-checkin-border); border-radius: var(--lc-checkin-radius-sm); background: var(--lc-checkin-surface); color: var(--lc-checkin-text); font: inherit; font-size: 12px; padding: 6px 8px; box-sizing: border-box; resize: vertical; }
 
 /* Semantic state tokens: keep the calm pastel language readable in both
@@ -666,7 +674,7 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
 .lc-checkin__topnav-tabs-wrap::after { right:0; background:linear-gradient(to left, var(--lc-checkin-surface), transparent); }
 .lc-checkin__topnav-tabs-wrap[data-overflow-start="true"]::before, .lc-checkin__topnav-tabs-wrap[data-overflow-end="true"]::after, .lc-checkin--today .lc-checkin__item-topline .lc-checkin__small-button:hover, .lc-checkin--today .lc-checkin__completed-section .lc-checkin__item, .lc-checkin--today .lc-checkin__item:hover .lc-checkin__item-topline .lc-checkin__small-button, .lc-checkin--today .lc-checkin__item:focus-within .lc-checkin__item-topline .lc-checkin__small-button { opacity:1; }
 .lc-checkin--today .lc-checkin__item-action :is(.lc-checkin__focus-button, .lc-checkin__more-button), .lc-checkin__item.is-complete { opacity: .78; }
-.lc-checkin__rail { overflow-x:auto; scrollbar-width:none;
+.lc-checkin__rail { overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch;
     position: sticky;
     top: 0;
     flex-direction: column; }
@@ -814,7 +822,7 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
  .lc-checkin :where(button,input,select,textarea):focus-visible { outline-width: 2px; }
  .lc-checkin__item:focus-within, .lc-checkin__history-event:focus-within, .lc-checkin__occasion-manager-row:focus-within, .lc-checkin__settings-card:focus-within { box-shadow: 0 0 0 2px var(--lc-checkin-accent-soft); }
  .lc-checkin__mobile-nav button:focus-visible { outline-offset: -2px; }
- .lc-checkin__item-action, .lc-checkin__occasion-row-body { overflow: hidden; }
+ .lc-checkin__item-action, .lc-checkin__occasion-row-body { overflow: hidden; flex-wrap: wrap; }
  .lc-checkin :is(.lc-checkin__item-action button, .lc-checkin__occasion-row-body strong) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
  .lc-checkin__item-action .lc-checkin__more-button, .lc-checkin__item-action .lc-checkin__focus-button, .lc-checkin__item-action .lc-checkin__drag-handle { flex: 0 0 28px; }
  .lc-checkin__summary-text, .lc-checkin__settings-card h2, .lc-checkin__snapshot-list li > span, .lc-checkin__audit-list li > span, .lc-checkin--review .lc-checkin__review-hero p { overflow-wrap: anywhere; }
@@ -1271,7 +1279,7 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
 }
 .lc-checkin__kind-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .lc-checkin__kind-option { min-width: 0; cursor: pointer;
-    input { position: absolute; opacity: 0;
+    input { position: absolute; opacity: 0; appearance: none; -webkit-appearance: none;
         &:checked + span { border-color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); }
         &:focus-visible + span { outline: 2px solid var(--lc-checkin-accent); outline-offset: 1px; }
     }
@@ -2646,7 +2654,17 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
 .lc-checkin--today .lc-checkin__filter-toggle.is-active { color: var(--lc-checkin-accent-text); border-color: color-mix(in srgb, var(--lc-checkin-accent) 45%, var(--lc-checkin-border)); background: var(--lc-checkin-accent-soft); }
 
 /* groups + item rows */
-.lc-checkin--today .lc-checkin__list, .lc-checkin__review-layout, .lc-checkin__review-sections { display: grid; gap: 14px; }
+.lc-checkin--today .lc-checkin__list, .lc-checkin__review-layout, .lc-checkin__review-sections {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    max-width: 100%;
+    gap: 14px;
+}
+.lc-checkin--today .lc-checkin__group {
+    min-width: 0;
+    max-width: 100%;
+}
 .lc-checkin--today .lc-checkin__group-header {
     display: flex;
     align-items: center;
@@ -4179,6 +4197,9 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
     margin: 0;
     opacity: 0;
     cursor: pointer;
+    /* WebView 强制深色等场景下原生 radio 圆斑会透过 opacity:0 绘制、压住 label（2026-11-17 走查） */
+    appearance: none;
+    -webkit-appearance: none;
 }
 
 /* rows keep one clean surface: no legacy body tint */

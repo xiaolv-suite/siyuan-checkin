@@ -59,6 +59,7 @@ export const CHECKIN_CAPABILITIES = [
     "export.json",
     "export.csv",
     "calendar.read",
+    "items.create",
 ] as const;
 
 export type CheckinCapability = typeof CHECKIN_CAPABILITIES[number];
@@ -86,6 +87,7 @@ export const CHECKIN_CAPABILITIES_SINCE: Readonly<Record<CheckinCapability, 4 | 
     "export.json": 4,
     "export.csv": 4,
     "calendar.read": 5,
+    "items.create": 5,
 }) as Readonly<Record<CheckinCapability, 4 | 5>>;
 
 export interface CheckinCapabilityInfo {
@@ -128,6 +130,7 @@ const CAPABILITY_INFO: Record<CheckinCapability, CheckinCapabilityInfo> = {
     "export.json": {available: true, localOnly: true, effect: "export"},
     "export.csv": {available: true, localOnly: true, effect: "export"},
     "calendar.read": {available: true, localOnly: true, effect: "read"},
+    "items.create": {available: true, localOnly: true, effect: "write"},
 };
 
 export function getCheckinCapabilityInfo(): Readonly<Record<CheckinCapability, CheckinCapabilityInfo>> {

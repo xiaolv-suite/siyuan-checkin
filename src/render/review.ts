@@ -1312,7 +1312,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             ? renderMonthGrid()
             : granularity === "week"
             ? renderWeekGrid()
-            : `<div class="lc-checkin__yearheatmap-scroll"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">↔ 左右滑动查看全年 53 周</span></div>${heatmapVisualSvg}</div>`;
+            : `<div class="lc-checkin__yearheatmap-scroll" data-prevent-swipe="true"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">↔ 左右滑动查看全年 53 周</span></div>${heatmapVisualSvg}</div>`;
 
         return `<div class="lc-checkin__life-heatmap-container">
             <div class="lc-checkin__life-hero">
@@ -1321,7 +1321,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             ${bentoStatsHtml}
             <div class="lc-checkin__heatmap-dashboard-card" data-heatmap-theme="${theme}">
                 <div class="lc-checkin__heatmap-toolbar">
-                    <div class="lc-checkin__heatmap-toolbar-left">
+                    <div class="lc-checkin__heatmap-toolbar-left" data-prevent-swipe="true">
                         ${granularityPills}
                         ${timeNavigatorHtml}
                     </div>
@@ -1380,14 +1380,14 @@ export function renderReviewView(ctx: ReviewViewContext): string {
     const headerTitle = isLifeHeatmap ? "人生热力图" : t("review.title");
     const headerActions = isLifeHeatmap
         ? `<div class="lc-checkin__header-actions">${reviewTools}</div>`
-        : `<div class="lc-checkin__header-actions"><div class="lc-checkin__range-tabs" role="group" aria-label="${t("review.rangeAria")}">${tabs}${custom}</div>${reviewTools}</div>`;
+        : `<div class="lc-checkin__header-actions"><div class="lc-checkin__range-tabs" role="group" data-prevent-swipe="true" aria-label="${t("review.rangeAria")}">${tabs}${custom}</div>${reviewTools}</div>`;
     const periodNote = isLifeHeatmap
         ? ""
         : `<p class="review-scope-note">${escapeHtml(t("review.selectedPeriod", {start: summary.startDate, end: summary.endDate}))}</p>`;
 
     return `<div class="lc-checkin lc-checkin--review" data-appearance="${ctx.appearance}">
         <header class="lc-checkin__editor-header"><div><div class="lc-checkin__eyebrow">${t("review.eyebrow")}</div><h1 class="lc-checkin__title">${headerTitle}</h1></div>${headerActions}</header>
-        <nav class="lc-checkin__review-subnav review-workspace-nav" aria-label="${t("review.subnavAria")}">${(["overview", "records", "analysis", "lifelog", "lifeHeatmap"] as const).map(name => `<button type="button" data-review-workspace="${name}" aria-pressed="${workspace === name}">${t(`review.workspace.${name}`)}</button>`).join("")}<button type="button" data-mobile-nav="occasions" class="lc-checkin__subnav-secondary" aria-label="${t("nav.occasions")}">${t("nav.occasions")}</button><button type="button" data-mobile-nav="archived" class="lc-checkin__subnav-secondary" aria-label="${t("nav.archived")}">${t("nav.archived")}</button></nav>
+        <nav class="lc-checkin__review-subnav review-workspace-nav" data-prevent-swipe="true" aria-label="${t("review.subnavAria")}">${(["overview", "records", "analysis", "lifelog", "lifeHeatmap"] as const).map(name => `<button type="button" data-review-workspace="${name}" aria-pressed="${workspace === name}">${t(`review.workspace.${name}`)}</button>`).join("")}<button type="button" data-mobile-nav="occasions" class="lc-checkin__subnav-secondary" aria-label="${t("nav.occasions")}">${t("nav.occasions")}</button><button type="button" data-mobile-nav="archived" class="lc-checkin__subnav-secondary" aria-label="${t("nav.archived")}">${t("nav.archived")}</button></nav>
         ${periodNote}
         <div data-review-workspace-panel="${workspace}">${content}</div>
     </div>`;

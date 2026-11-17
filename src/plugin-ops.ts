@@ -96,7 +96,10 @@ export function renderBackgroundUpdateFor(host: PluginOpsHost): void {
                         observer = new MutationObserver(() => {
                             if (!active.isConnected) flush();
                         });
-                        try { observer.observe(document.body, {childList: true, subtree: true}); } catch {}
+                        try {
+                            const obsTarget = active.parentElement || document.body;
+                            observer.observe(obsTarget, {childList: true, subtree: false});
+                        } catch {}
                     }
                 }
                 return;
@@ -126,7 +129,10 @@ export function renderBackgroundUpdateFor(host: PluginOpsHost): void {
                 observer = new MutationObserver(() => {
                     if (!active.isConnected) flush();
                 });
-                try { observer.observe(document.body, {childList: true, subtree: true}); } catch {}
+                try {
+                    const obsTarget = active.parentElement || document.body;
+                    observer.observe(obsTarget, {childList: true, subtree: false});
+                } catch {}
             }
         }
         host.pendingRenderAfterTyping = true;

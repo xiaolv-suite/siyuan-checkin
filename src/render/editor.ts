@@ -95,7 +95,7 @@ export function renderEditorView(ctx: EditorViewContext): string {
     const quotaPeriod = schedule.type === "quota" ? schedule.quota?.period || "week" : "week";
     const quotaAmount = schedule.type === "quota" ? schedule.quota?.amount || 3 : 3;
     const quotaCountMode = schedule.type === "quota" ? schedule.quota?.countMode || "dates" : "dates";
-    const selectedIcon = item?.icon || "✓";
+    const selectedIcon = item?.icon || "🎯";
     /* 组件商店（T-116）：默认「全部」视图一次看全内置 9 组；「我的」页签承载自定义图标库。 */
     const selectedIconGroup: string = "all";
     const allIconCount = ICON_GROUPS.reduce((sum, group) => sum + group.icons.length, 0);

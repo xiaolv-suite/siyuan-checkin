@@ -424,7 +424,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         const kind = getKind();
         const option = KIND_OPTIONS.find((candidate) => candidate.kind === kind) || KIND_OPTIONS[0];
         const name = root.querySelector<HTMLInputElement>("input[name='name']")?.value.trim() || t("editor.unnamed");
-        const icon = root.querySelector<HTMLInputElement>("input[name='icon']")?.value || "✓";
+        const icon = root.querySelector<HTMLInputElement>("input[name='icon']")?.value || "🎯";
         const unit = unitInput?.value.trim() || option.defaultUnit;
         const target = Number(targetInput?.value || option.step);
         const configuredRecordStep = Number(recordStepInput?.value);

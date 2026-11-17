@@ -1,5 +1,5 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
-import {lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, showDocTreeNativeMenu, withDocLock, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
+import {isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, showDocTreeNativeMenu, withDocLock, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {createPollerRegistry, LvPollerRegistry} from "./render/lv-ticker-kit";
 
 function showMessage(message: string, timeout = 3000, type: "info" | "error" = "info"): void {
@@ -319,9 +319,9 @@ interface RecentRecord {
 }
 
 interface LockManagerLike {
-    request<T>(name: string, options: {mode: "exclusive"}, callback: () => T | PromiseLike<T>): Promise<T>;
+    request<T>(name: string, options: {mode: "exclusive"; signal?: AbortSignal}, callback: () => T | PromiseLike<T>): Promise<T>;
     /** ifAvailable 时拿不到锁会立刻 resolve(undefined)，用于拆除期不排队等待。 */
-    request<T>(name: string, options: {mode: "exclusive"; ifAvailable: true}, callback: () => T | PromiseLike<T>): Promise<T | undefined>;
+    request<T>(name: string, options: {mode: "exclusive"; ifAvailable?: boolean; signal?: AbortSignal}, callback: () => T | PromiseLike<T>): Promise<T | undefined>;
 }
 
 export default class CheckinPlugin extends Plugin {
@@ -393,9 +393,11 @@ export default class CheckinPlugin extends Plugin {
     /* 跟随思源：优先读思源 body 的 dark 类（实时反映主题切换），再退回配置与系统偏好。 */
     private resolvedAppearance(): "light" | "dark" {
         if (this.appearance === "system") {
-            const body = typeof document !== "undefined" ? document.body : undefined;
-            if (body?.classList.contains("dark")) return "dark";
-            if (body?.classList.contains("light")) return "light";
+            const doc = typeof document !== "undefined" ? document : undefined;
+            const body = doc?.body;
+            const html = doc?.documentElement;
+            if (body?.classList.contains("dark") || body?.classList.contains("body--dark") || html?.dataset.themeMode === "dark" || html?.classList.contains("dark")) return "dark";
+            if (body?.classList.contains("light") || body?.classList.contains("body--light") || html?.dataset.themeMode === "light" || html?.classList.contains("light")) return "light";
             const hostMode = (window as unknown as {siyuan?: {config?: {appearance?: {mode?: number}}}}).siyuan?.config?.appearance?.mode;
             if (hostMode === 1) return "dark";
             if (hostMode === 0) return "light";
@@ -463,10 +465,18 @@ export default class CheckinPlugin extends Plugin {
                 }
             }
             const headers = Array.from(document.querySelectorAll<HTMLElement>(":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile) .lc-checkin--review .lc-checkin__editor-header"));
-            const naturalTop = headers.length ? Math.min(...headers.map((header) => header.getBoundingClientRect().top - appliedOffset)) : 0;
-            const naturalBottom = headers.length ? Math.max(...headers.map((header) => header.getBoundingClientRect().bottom - appliedOffset)) : naturalTop;
+            if (headers.length === 0) {
+                appliedOffset = 0;
+                settleFrames = 0;
+                frame = 0;
+                root.style.removeProperty("--lc-checkin-host-message-offset");
+                root.style.removeProperty("--lc-checkin-review-header-bottom");
+                return;
+            }
+            const naturalTop = Math.min(...headers.map((header) => header.getBoundingClientRect().top - appliedOffset));
+            const naturalBottom = Math.max(...headers.map((header) => header.getBoundingClientRect().bottom - appliedOffset));
             const availableOffset = Math.max(0, window.innerHeight - naturalBottom - 120);
-            appliedOffset = messageBottom && headers.length ? Math.min(Math.max(0, messageBottom + 8 - naturalTop), availableOffset) : 0;
+            appliedOffset = messageBottom ? Math.min(Math.max(0, messageBottom + 8 - naturalTop), availableOffset) : 0;
             root.style.setProperty("--lc-checkin-host-message-offset", `${Math.ceil(appliedOffset)}px`);
             root.style.setProperty("--lc-checkin-review-header-bottom", `${Math.ceil(naturalBottom + appliedOffset)}px`);
             if (settleFrames > 0) {
@@ -475,8 +485,11 @@ export default class CheckinPlugin extends Plugin {
             }
         };
         const schedule = () => {
-            /* CSS snackbar transitions change geometry without mutating attributes;
-               sample the next half-second so the avoidance follows the animation. */
+            /* 性能护栏：仅在存在活动评审头部时才开启半秒追随采样，避免日常编辑正文时无谓布局回流 */
+            if (!document.querySelector(":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile) .lc-checkin--review .lc-checkin__editor-header")) {
+                settleFrames = 0;
+                return;
+            }
             settleFrames = 30;
             if (frame) return;
             frame = window.requestAnimationFrame(apply);
@@ -489,14 +502,15 @@ export default class CheckinPlugin extends Plugin {
             if (target && typeof MutationObserver !== "undefined") {
                 targetObserver = new MutationObserver(schedule);
                 targetObserver.observe(target, {attributes: true, childList: true, subtree: true});
+                // 一旦命中 #message 容器，解绑顶层 body 观察器，杜绝全局 DOM 突变开销
+                bodyObserver?.disconnect();
             }
             schedule();
         };
         const bodyObserver = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(() => {
             attachTarget();
-            schedule();
         });
-        bodyObserver?.observe(document.body, {childList: true, subtree: true});
+        bodyObserver?.observe(document.body, {childList: true, subtree: false});
         window.addEventListener("resize", schedule, {passive: true});
         attachTarget();
         schedule();
@@ -566,6 +580,7 @@ export default class CheckinPlugin extends Plugin {
     /* T-1500 笔记推导打卡（opt-in 默认关；固定只读 SQL）。 */
     noteQuery: NoteQueryPreference = {...DEFAULT_VIEW_PREFERENCES.noteQuery};
     private noteQueryTimer?: number;
+    private noteQueryTickerUnsubscribe?: () => void;
     /* T-1402 微信读书联动（official-pull，opt-in 默认关）。 */
     wereadIntegration = {...DEFAULT_VIEW_PREFERENCES.wereadIntegration};
     private wereadTimer?: number;
@@ -575,6 +590,7 @@ export default class CheckinPlugin extends Plugin {
     /* T-1457 叶归 LifeLog 联动（本地读取用户日记文档，opt-in 默认关）。 */
     yeguifIntegration = {...DEFAULT_VIEW_PREFERENCES.yeguifIntegration};
     private yeguifTimer?: number;
+    private yeguifTickerUnsubscribe?: () => void;
     private sourceIngestReports: Partial<Record<DocumentSourceKey, SourceIngestReport>> = {};
     /* T-1629 / T-1852：三类文档来源的会话扫描游标与配置代际指纹。
        换绑、清除、恢复旧绑定时检测到指纹变化自动复位游标，杜绝旧游标 cross-document 漂移。 */
@@ -1208,10 +1224,26 @@ export default class CheckinPlugin extends Plugin {
         }
         const notebooks = await this.listNotebooksForJournal(integration.notebookId);
         if (!notebooks.length) return {docId: "", docName: "", reason: "no-notebook"};
+
+        // 优先通过数据库查找用户已有日记正身所在笔记本（杜绝误创插件分立日记）
+        let candidateBox = "";
+        try {
+            const sqlRes = await this.kernelPost("/api/query/sql", {
+                stmt: "SELECT box FROM blocks WHERE type='d' AND (ial LIKE '%custom-dailynote-%' OR hpath LIKE '%/daily note/%') AND box != '' ORDER BY updated DESC LIMIT 1",
+            }) as { code?: number; data?: Array<{ box?: string }> };
+            if (sqlRes?.code === 0 && Array.isArray(sqlRes.data) && sqlRes.data[0]?.box) {
+                const b = String(sqlRes.data[0].box).trim();
+                const match = notebooks.find((nb) => nb.id === b && !/管家|人脉|题库|闪卡|exam|contacts|home|checkin/i.test(nb.name || ""));
+                if (match?.id) candidateBox = match.id;
+            }
+        } catch { /* ignore */ }
+
+        // 严格排除插件专属账本（如“🏠 小驴管家”、“人脉”、“题库”），优先锁定主日记本或默认主笔记本
         const defaultEntry =
-            notebooks.find((entry) => entry.name?.includes("DailyNote") || entry.name?.includes("日记")) ||
-            notebooks.find((entry) => /^(🐴\s*)?小驴(生态|空间|笔记本)/.test(entry.name || "")) ||
-            notebooks.find((entry) => !entry.name?.startsWith("题库") && !entry.name?.includes("小驴管家")) ||
+            (candidateBox ? notebooks.find((nb) => nb.id === candidateBox) : undefined) ||
+            notebooks.find((entry) => /^(日记|Daily|Journal|我的笔记|默认)/i.test(entry.name || "")) ||
+            notebooks.find((entry) => /日记|daily\s*note|journal/i.test(entry.name || "") && !/管家|人脉|题库|闪卡|exam|contacts|home|checkin/i.test(entry.name || "")) ||
+            notebooks.find((entry) => !/管家|人脉|题库|闪卡|exam|contacts|home|checkin/i.test(entry.name || "")) ||
             notebooks[0];
         const notebook = notebooks.find((entry) => entry.id === integration.notebookId)?.id || (!integration.notebookId ? defaultEntry.id : "");
         if (!notebook) return {docId: "", docName: "", reason: "notebook-not-found"};
@@ -1224,7 +1256,8 @@ export default class CheckinPlugin extends Plugin {
         if (!hpath.startsWith("/")) return {docId: "", docName: "", reason: "render-failed"};
         const escaped = hpath.replace(/'/g, "''");
         const bare = escaped.replace(/^\//, "");
-        const found = await this.kernelPost("/api/query/sql", {stmt: `SELECT id, hpath FROM blocks WHERE type = 'd' AND box = '${notebook.replace(/'/g, "''")}' AND (hpath = '${escaped}' OR hpath = '${bare}') ORDER BY id ASC LIMIT 1`}).catch(() => undefined);
+        const notConflict = "AND content NOT LIKE '%(冲突%' AND content NOT LIKE '%conflict%' AND content NOT LIKE '%(Conflicted%' AND hpath NOT LIKE '%(冲突%' AND hpath NOT LIKE '%conflict%' AND hpath NOT LIKE '%(Conflicted%'";
+        const found = await this.kernelPost("/api/query/sql", {stmt: `SELECT id, hpath FROM blocks WHERE type = 'd' AND box = '${notebook.replace(/'/g, "''")}' AND (hpath = '${escaped}' OR hpath = '${bare}') ${notConflict} ORDER BY id ASC LIMIT 1`}).catch(() => undefined);
         if (found?.code !== 0 || !Array.isArray((found as {data?: unknown}).data)) throw new Error("daily-lookup-failed");
         const rows = Array.isArray((found as {data?: unknown[]})?.data) ? (found as {data: Array<{id?: string; hpath?: string}>}).data : [];
         if (rows.length && rows[0].id) {
@@ -1233,9 +1266,13 @@ export default class CheckinPlugin extends Plugin {
         /* T-1470 健壮性吸收（dailynote-today 先例）：hpath 未命中时按宿主自动加的
            custom-dailynote 属性兜底定位（文档被改名/移动后仍能找到，防重复建文档）。 */
         const yyyymmdd = dateKey(currentCalendarDate()).replace(/-/g, "");
-        const byAttr = await this.kernelPost("/api/query/sql", {stmt: `SELECT id FROM blocks WHERE type = 'd' AND box = '${notebook.replace(/'/g, "''")}' AND ial LIKE '%custom-dailynote-${yyyymmdd}%' ORDER BY id ASC LIMIT 1`}).catch(() => undefined);
-        if (byAttr?.code !== 0 || !Array.isArray((byAttr as {data?: unknown}).data)) throw new Error("daily-lookup-failed");
-        const attrRows = Array.isArray((byAttr as {data?: Array<{id?: string}>})?.data) ? (byAttr as {data: Array<{id?: string}>}).data : [];
+        let byAttr = await this.kernelPost("/api/query/sql", {stmt: `SELECT id FROM blocks WHERE type = 'd' AND box = '${notebook.replace(/'/g, "''")}' AND ial LIKE '%custom-dailynote-${yyyymmdd}%' ${notConflict} ORDER BY id ASC LIMIT 1`}).catch(() => undefined);
+        let attrRows = Array.isArray((byAttr as {data?: Array<{id?: string}>})?.data) ? (byAttr as {data: Array<{id?: string}>}).data : [];
+        if (!attrRows.length) {
+            // 防冲突关键防线：若指定笔记本未找到，全库探查已有日记正身，杜绝多端或跨笔记本重复创建
+            byAttr = await this.kernelPost("/api/query/sql", {stmt: `SELECT id FROM blocks WHERE type = 'd' AND (ial LIKE '%custom-dailynote-${yyyymmdd}%' OR hpath LIKE '%/${dateKey(currentCalendarDate())}%') ${notConflict} ORDER BY created ASC LIMIT 1`}).catch(() => undefined);
+            attrRows = Array.isArray((byAttr as {data?: Array<{id?: string}>})?.data) ? (byAttr as {data: Array<{id?: string}>}).data : [];
+        }
         if (attrRows.length && attrRows[0].id) {
             return {docId: String(attrRows[0].id), docName: t("journal.targetDaily")};
         }
@@ -1245,16 +1282,10 @@ export default class CheckinPlugin extends Plugin {
             ? String((dailyCreated as {data?: {id?: string}})?.data?.id || "")
             : "";
         if (!docId) {
-            let created = await this.kernelPost("/api/filetree/createDocWithMd", {notebook, path: hpath, markdown: ""}).catch(() => undefined);
-            docId = created?.code === 0 && typeof (created as {data?: unknown})?.data === "string"
-                ? String((created as {data: string}).data)
-                : "";
-            for (let attempt = 0; attempt < 6 && !docId; attempt += 1) {
-                await new Promise((resolve) => setTimeout(resolve, 300));
-                created = await this.kernelPost("/api/filetree/createDocWithMd", {notebook, path: hpath, markdown: ""}).catch(() => undefined);
-                if (created?.code === 0 && typeof (created as {data?: unknown})?.data === "string") {
-                    docId = String((created as {data: string}).data);
-                }
+            // 原生容错回退：无参让内核按全局默认日记本配置创建（绝不使用 createDocWithMd 盲建无属性文档）
+            const fallbackCreated = await this.kernelPost("/api/filetree/createDailyNote", {}).catch(() => undefined);
+            if ((fallbackCreated as {code?: number; data?: {id?: string}})?.code === 0 && (fallbackCreated as {data?: {id?: string}})?.data?.id) {
+                docId = String((fallbackCreated as {data: {id: string}}).data.id);
             }
         }
         if (!docId) throw new Error("create-failed");
@@ -2450,6 +2481,7 @@ export default class CheckinPlugin extends Plugin {
     private reminderUserActions: ReminderUserAction[] = [];
     private dailyReminder = {...DEFAULT_VIEW_PREFERENCES.dailyReminder};
     private reminderSlotTimer?: number;
+    private reminderSlotTickerUnsubscribe?: () => void;
     /* T-1495：事项提前提醒「仅一次」（默认关 = 原逐日提醒）。 */
     private occasionRemindOnce = DEFAULT_VIEW_PREFERENCES.occasionRemindOnce;
     private weekStripVisible = DEFAULT_VIEW_PREFERENCES.showWeekStrip;
@@ -3037,7 +3069,7 @@ private reviewCompatibilitySnapshot?: {
         window.addEventListener("focus", this.handleWindowFocus);
         this.bindSireaderListeners();
         this.healthInboxTickerUnsubscribe = lvTicker.subscribe("siyuan-checkin", HEALTH_INGEST_INTERVAL_MS, () => void this.ingestHealthInbox());
-        this.noteQueryTimer = window.setInterval(() => void this.ingestNoteQuery(), NOTE_QUERY_INTERVAL_MS);
+        this.noteQueryTickerUnsubscribe = lvTicker.subscribe("siyuan-checkin", NOTE_QUERY_INTERVAL_MS, () => void this.ingestNoteQuery());
         this.startSiplayerSampler();
         /* T-1403：就绪后分三级补摄取（2s/10s/30s）——快机器立即收漏，慢机器多重尝试；
            摄取幂等（同 externalRef 跳过），不会重复记账。 */
@@ -3051,10 +3083,10 @@ private reviewCompatibilitySnapshot?: {
             this.wereadStartupTimer = undefined;
             void this.ingestWeread();
         }, 5_000);
-        /* T-1457 叶归 LifeLog：5 分钟有界轮询 + 焦点补拉；不可见期间跳过。 */
-        this.yeguifTimer = window.setInterval(() => void this.ingestYeguif(), YEGUIF_INGEST_INTERVAL_MS);
-        /* T-1451：提醒槽位分钟级有界轮询——到点的未发槽位触发统一提醒（含安静时段/零事项闸门）。 */
-        this.reminderSlotTimer = window.setInterval(() => void this.maybeSendDailyReminder("slot"), 60_000);
+        /* T-1457 叶归 LifeLog：5 分钟有界轮询 + 焦点补拉；收敛到 lvTicker 失焦自适应节电。 */
+        this.yeguifTickerUnsubscribe = lvTicker.subscribe("siyuan-checkin", YEGUIF_INGEST_INTERVAL_MS, () => void this.ingestYeguif());
+        /* T-1451：提醒槽位分钟级有界轮询 (maybeSendDailyReminder("slot"), 60_000)——收敛到 lvTicker.onMinute。 */
+        this.reminderSlotTickerUnsubscribe = lvTicker.onMinute("siyuan-checkin", () => void this.maybeSendDailyReminder("slot"));
         this.dateCrossUnsubscribe = lvTicker.onDateCross("siyuan-checkin", (_today) => {
             this.refreshDateBoundary();
             void this.maybeSendDailyReminder("launch");
@@ -3109,9 +3141,21 @@ private reviewCompatibilitySnapshot?: {
             if (typeof this.eventBus?.on === "function") {
                 this.eventBus.on("loaded-protyle-static", this.handleProtyleLoaded);
                 this.eventBus.on("loaded-protyle-dynamic", this.handleProtyleLoaded);
+                const onProtyleDestroyed = (event: CustomEvent<{ protyle?: IProtyle }>) => {
+                    const el = event?.detail?.protyle?.element;
+                    if (el) {
+                        const unobserve = this.renderBlockObservers.get(el);
+                        if (unobserve) {
+                            unobserve();
+                            this.renderBlockObservers.delete(el);
+                        }
+                    }
+                };
+                this.eventBus.on("destroy-protyle", onProtyleDestroyed as any);
                 this.renderBlocksUnsubscribers.push(() => {
                     this.eventBus.off("loaded-protyle-static", this.handleProtyleLoaded);
                     this.eventBus.off("loaded-protyle-dynamic", this.handleProtyleLoaded);
+                    this.eventBus.off("destroy-protyle", onProtyleDestroyed as any);
                 });
             }
             window.addEventListener(CHECKIN_EVENT_NAMES.eventRecorded, this.handleRenderBlocksRefresh);
@@ -3417,6 +3461,16 @@ this.scheduleMidnightRefresh();
         this.healthInboxTickerUnsubscribe = undefined;
         this.wereadTickerUnsubscribe?.();
         this.wereadTickerUnsubscribe = undefined;
+        this.noteQueryTickerUnsubscribe?.();
+        this.noteQueryTickerUnsubscribe = undefined;
+        this.yeguifTickerUnsubscribe?.();
+        this.yeguifTickerUnsubscribe = undefined;
+        this.reminderSlotTickerUnsubscribe?.();
+        this.reminderSlotTickerUnsubscribe = undefined;
+        if (this.reminderSlotTimer !== undefined) {
+            window.clearInterval(this.reminderSlotTimer);
+            this.reminderSlotTimer = undefined;
+        }
         this.dateCrossUnsubscribe?.();
         this.dateCrossUnsubscribe = undefined;
         this.pollerRegistry.stopAll();
@@ -4828,6 +4882,32 @@ this.scheduleMidnightRefresh();
         else this.toggleQuickDialog();
     }
 
+    /** 覆盖 Plugin 基类 openSetting：让思源官方设置面板齿轮按钮直接定位打卡设置视图 */
+    public openSetting(): void {
+        this.currentPage = "settings";
+        if (this.supportsCustomTab) {
+            this.openTabPage();
+            const tryShow = (attempts: number) => {
+                if (this.tabElement) {
+                    showSettingsFor(this as unknown as NavigationHost, this.tabElement);
+                } else if (attempts > 0) {
+                    window.setTimeout(() => tryShow(attempts - 1), 60);
+                }
+            };
+            tryShow(5);
+        } else {
+            this.openQuickDialog();
+            const tryShow = (attempts: number) => {
+                if (this.quickDialogElement) {
+                    showSettingsFor(this as unknown as NavigationHost, this.quickDialogElement);
+                } else if (attempts > 0) {
+                    window.setTimeout(() => tryShow(attempts - 1), 60);
+                }
+            };
+            tryShow(5);
+        }
+    }
+
     /* Desktop quick dialog sizing follows the user preference: a percentage of
        the host window (default 90%), fullscreen, or a fixed pixel size. */
     private quickDialogSize(): {width: string; height: string} {
@@ -5229,7 +5309,10 @@ this.scheduleMidnightRefresh();
             if (!(next instanceof HTMLElement)) continue;
             current?.replaceWith(next);
             if (!current) root.appendChild(next);
-            next.querySelector<HTMLElement>("[data-action='undo-record']")?.addEventListener("click", () => this.undoRecentRecord());
+            next.querySelector<HTMLElement>("[data-action='undo-record']")?.addEventListener("click", () => {
+                // undoRecentRecord 内部 await enqueueMutation，operation 异常会向上传播；浮空 rejection 静默丢失（2026-11-17 走查）
+                void this.undoRecentRecord().catch((err) => { try { console.warn("[小驴打卡] 撤销打卡失败:", err); } catch { /* ignore */ } });
+            });
             /* Local card patches replace the toast without running bindToday;
                rebind the inline fact disclosure here so the success receipt
                keeps the same behavior after an in-place refresh. */
@@ -8627,7 +8710,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         const avatar = this.avatarImage
             ? `<img src="${escapeHtml(this.avatarImage)}" alt="" width="34" height="34" decoding="async" />`
             : `<span class="lv-dialog-title-icon"><svg class="lc-checkin__icon" aria-hidden="true" style="width:14px;height:14px;color:var(--b3-theme-on-primary, #fff);"><use xlink:href="#iconLvCheckin"></use></svg></span>`;
-        return `<nav class="lc-checkin__topnav" aria-label="${t("app.navAria")}"><span class="lc-checkin__topnav-brand"><span class="lc-checkin__topnav-avatar" aria-hidden="true">${avatar}</span>${t("dock.title")}</span><div class="lc-checkin__topnav-tabs-wrap"><div class="lc-checkin__topnav-tabs" data-nav-scroller>${entries.map(([navPage, label, icon]) => `<button type="button" data-mobile-nav="${navPage}" class="${isSelected(navPage) ? "is-selected" : ""}" aria-current="${isSelected(navPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}</span><small>${label}</small></button>`).join("")}</div></div>${dialogActions}</nav>`;
+        return `<nav class="lc-checkin__topnav" aria-label="${t("app.navAria")}"><span class="lc-checkin__topnav-brand"><span class="lc-checkin__topnav-avatar" aria-hidden="true">${avatar}</span>${t("dock.title")}</span><div class="lc-checkin__topnav-tabs-wrap"><div class="lc-checkin__topnav-tabs" data-nav-scroller data-prevent-swipe="true">${entries.map(([navPage, label, icon]) => `<button type="button" data-mobile-nav="${navPage}" class="${isSelected(navPage) ? "is-selected" : ""}" aria-current="${isSelected(navPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}</span><small>${label}</small></button>`).join("")}</div></div>${dialogActions}</nav>`;
     }
 
     /* 8.6 连续记录：按项目统计当前连续打卡天数（自然日粒度，从事件推导，结合休假冷冻期守护）。 */
@@ -10014,7 +10097,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.store = {...this.store, items: [...this.store.items, ...created]};
         try {
             await this.persist();
-        } catch {
+        } catch (err) {
+            if (isLvSyncLockError(err)) {
+                showMessage("思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘", 4000, "info");
+                for (const item of created) this.broadcast({type: "item-created", item});
+                this.invalidateSummary();
+                return created.length;
+            }
             this.store = previous;
             showMessage(t("msg.createCheckinFail"));
             return 0;
@@ -10065,7 +10154,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.store = {...this.store, items: [...this.store.items, ...created]};
         try {
             await this.persist();
-        } catch {
+        } catch (err) {
+            if (isLvSyncLockError(err)) {
+                showMessage("思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘", 4000, "info");
+                for (const item of created) this.broadcast({type: "item-created", item});
+                this.invalidateSummary();
+                return created.length;
+            }
             this.store = previous;
             showMessage(t("msg.createCheckinFail"));
             return 0;
@@ -10149,10 +10244,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         this.invalidateSummary();
                         this.advanceFirstSuccess("item-created");
                         item = created;
-                    } catch {
-                        this.store = previous;
-                        showMessage(t("msg.createCheckinFail"));
-                        return;
+                    } catch (err) {
+                        if (isLvSyncLockError(err)) {
+                            showMessage("思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘", 4000, "info");
+                            this.broadcast({type: "item-created", item: created});
+                            this.invalidateSummary();
+                            item = created;
+                        } else {
+                            this.store = previous;
+                            showMessage(t("msg.createCheckinFail"));
+                            return;
+                        }
                     }
                 }
             }
@@ -10209,10 +10311,16 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     for (const item of createdItems) this.broadcast({type: "item-created", item});
                     this.invalidateSummary();
                     this.advanceFirstSuccess("item-created");
-                } catch {
-                    this.store = previous;
-                    showMessage(t("msg.createCheckinFail"));
-                    return;
+                } catch (err) {
+                    if (isLvSyncLockError(err)) {
+                        showMessage("思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘", 4000, "info");
+                        for (const item of createdItems) this.broadcast({type: "item-created", item});
+                        this.invalidateSummary();
+                    } else {
+                        this.store = previous;
+                        showMessage(t("msg.createCheckinFail"));
+                        return;
+                    }
                 }
             }
             this.applyPreference(() => {
@@ -10265,10 +10373,16 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     for (const item of createdItems) this.broadcast({type: "item-created", item});
                     this.invalidateSummary();
                     this.advanceFirstSuccess("item-created");
-                } catch {
-                    this.store = previous;
-                    showMessage(t("msg.createCheckinFail"));
-                    return;
+                } catch (err) {
+                    if (isLvSyncLockError(err)) {
+                        showMessage("思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘", 4000, "info");
+                        for (const item of createdItems) this.broadcast({type: "item-created", item});
+                        this.invalidateSummary();
+                    } else {
+                        this.store = previous;
+                        showMessage(t("msg.createCheckinFail"));
+                        return;
+                    }
                 }
             }
             this.applyPreference(() => {
@@ -10314,10 +10428,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     this.broadcast({type: "item-created", item: created});
                     this.invalidateSummary();
                     this.advanceFirstSuccess("item-created");
-                } catch {
-                    this.store = previous;
-                    showMessage(t("msg.createCheckinFail"));
-                    return;
+                } catch (err) {
+                    if (isLvSyncLockError(err)) {
+                        showMessage("思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘", 4000, "info");
+                        targetItem = created;
+                        this.broadcast({type: "item-created", item: created});
+                        this.invalidateSummary();
+                    } else {
+                        this.store = previous;
+                        showMessage(t("msg.createCheckinFail"));
+                        return;
+                    }
                 }
             }
         }
@@ -11073,13 +11194,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                write point at the same stale baseline and silently drop the
                intermediate committed state from history. */
             const previous = this.cloneStore(this.lastPersistedStore);
-            const history = appendStoreSnapshotHistory(await this.loadData(BACKUP_STORAGE_NAME), createStoreSnapshotEnvelope(previous));
-            await this.saveData(BACKUP_STORAGE_NAME, history);
+            const history = appendStoreSnapshotHistory(await lvWithSyncRetry(() => this.loadData(BACKUP_STORAGE_NAME)), createStoreSnapshotEnvelope(previous));
+            await lvWithSyncRetry(() => this.saveData(BACKUP_STORAGE_NAME, history));
             this.snapshotHistory = readStoreSnapshotHistory(history);
             const verified = await persistNormalizedStoreWithVerification(
                 snapshot,
-                () => this.loadData(STORAGE_NAME),
-                (candidate) => this.saveData(STORAGE_NAME, candidate),
+                () => lvWithSyncRetry(() => this.loadData(STORAGE_NAME)),
+                (candidate) => lvWithSyncRetry(() => this.saveData(STORAGE_NAME, candidate)),
             );
             persistedSnapshot = verified.store;
             this.store = mergeNormalizedStores(this.store, verified.store);
@@ -11087,7 +11208,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.saveQueue = write.catch((error) => {
             this.saveState = "error";
             this.recordDiagnostic("save-failed", safeUserErrorDetail(error));
-            showMessage(t("msg.saveDataFail", {error: safeUserErrorDetail(error)}));
+            if (!isLvSyncLockError(error)) {
+                showMessage(t("msg.saveDataFail", {error: safeUserErrorDetail(error)}));
+            }
             this.renderBackgroundUpdate();
         });
         void write.then(() => {
@@ -11188,6 +11311,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     private kernelPost<T = {code?: number; msg?: string}>(url: string, payload: unknown, timeoutMs = DEFAULT_KERNEL_POST_TIMEOUT_MS): Promise<T> {
         if (this.disposed || this.disposing) {
             return Promise.reject(new Error("plugin-disposed"));
+        }
+        if (url === "/api/query/sql") {
+            const stmt = typeof (payload as {stmt?: unknown})?.stmt === "string" ? ((payload as {stmt: string}).stmt).trim() : "";
+            if (!stmt || !/^SELECT\b/i.test(stmt)) {
+                console.warn("[小驴打卡] 拦截非只读或空 SQL 请求:", stmt);
+                return Promise.resolve({code: -1, msg: "empty-or-invalid-sql", data: []} as unknown as T);
+            }
         }
         let timer: ReturnType<typeof setTimeout> | undefined;
         const timeoutPromise = new Promise<never>((_, reject) => {
@@ -11848,7 +11978,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.store = {...this.store, items: [...this.store.items, created]};
         try {
             await this.persist();
-        } catch {
+        } catch (err) {
+            if (isLvSyncLockError(err)) {
+                if (this.isCurrentOccasionSurface(root)) showMessage("思源正在同步云端改动，纪念日打卡项已暂存，稍后自动同步写盘", 4000, "info");
+                return true;
+            }
             this.store = previous;
             if (this.isCurrentOccasionSurface(root)) showMessage(t("msg.createCheckinFail"));
             return false;
@@ -12235,8 +12369,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 .map((notebook) => ({id: String(notebook.id), name: String(notebook.name)}));
             if (active.length) {
                 this.journalNotebooks = active;
+                const isExcluded = (name: string) => /管家|人脉|题库|闪卡|exam|contacts|home|checkin/i.test(name);
                 const preferred = active.find((entry) => entry.id === this.journalIntegrationPref.notebookId)
-                    || active.find((entry) => /DailyNote|日记|(🐴\s*)?小驴(生态|空间|笔记本)/i.test(entry.name))
+                    || active.find((entry) => /^(日记|Daily|Journal|我的笔记|默认)/i.test(entry.name))
+                    || active.find((entry) => /日记|daily\s*note|journal/i.test(entry.name) && !isExcluded(entry.name))
+                    || active.find((entry) => !isExcluded(entry.name))
                     || active[0];
                 return preferred?.id || "";
             }
@@ -12245,8 +12382,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }
         const notebooks = await this.listNotebooksForJournal(this.journalIntegrationPref.notebookId);
         if (!notebooks.length) return "";
+        const isExcluded = (name: string) => /管家|人脉|题库|闪卡|exam|contacts|home|checkin/i.test(name);
         const preferred = notebooks.find((entry) => entry.id === this.journalIntegrationPref.notebookId)
-            || notebooks.find((entry) => /DailyNote|日记|(🐴\s*)?小驴(生态|空间|笔记本)/i.test(entry.name))
+            || notebooks.find((entry) => /^(日记|Daily|Journal|我的笔记|默认)/i.test(entry.name))
+            || notebooks.find((entry) => /日记|daily\s*note|journal/i.test(entry.name) && !isExcluded(entry.name))
+            || notebooks.find((entry) => !isExcluded(entry.name))
             || notebooks[0];
         return preferred?.id || "";
     }
@@ -12561,6 +12701,83 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         void this.mirrorSingleOccasionToBook(normalized);
         this.renderBackgroundUpdate();
         return {ok: true, occasion: normalized};
+    }
+
+    /**
+     * T-ECO-CHECKIN：为生态插件（小驴闪卡等）提供快速将块绑定为打卡项的公开能力。
+     * 防重复绑定、模型归一化、弹性同步锁避让、回写 custom-lv-checkin 初始标记。
+     */
+    private async createItemFromBlock(options: {
+        blockId: string;
+        name?: string;
+        icon?: string;
+        group?: string;
+        target?: number;
+        unit?: string;
+    }): Promise<{ok: boolean; item?: CheckinItem; alreadyExisted?: boolean; reason?: string}> {
+        if (this.disposed || this.disposing || !this.acceptingOperations) {
+            return {ok: false, reason: "打卡插件未就绪"};
+        }
+        const cleanBlockId = validateAnchorBlockId(options?.blockId);
+        if (!cleanBlockId) {
+            return {ok: false, reason: "无效的思源块 ID"};
+        }
+        // 1. 防重复：若已有未归档项绑定该块，直接幂等返回
+        const existing = this.store.items.find((i) => !i.archived && i.noteAnchor?.blockId === cleanBlockId);
+        if (existing) {
+            return {ok: true, item: this.cloneItem(existing), alreadyExisted: true};
+        }
+        // 2. 字段清洗
+        const cleanName = (options.name || "").trim().slice(0, 60) || "笔记打卡";
+        const cleanIcon = (options.icon || "").trim().slice(0, 8) || "⏱️";
+        const cleanGroup = (options.group || "").trim().slice(0, 30) || "笔记打卡";
+        const cleanTarget = typeof options.target === "number" && Number.isFinite(options.target) && options.target > 0 ? options.target : 1;
+        const cleanUnit = (options.unit || "").trim().slice(0, 10) || "次";
+
+        const today = dateKey(currentCalendarDate());
+        const now = new Date().toISOString();
+        const created = normalizeCheckinItem({
+            id: makeId("item"),
+            name: cleanName,
+            icon: cleanIcon,
+            kind: "binary",
+            target: cleanTarget,
+            unit: cleanUnit,
+            schedule: {type: "daily"},
+            group: cleanGroup,
+            priority: "medium",
+            createdDate: today,
+            createdAt: now,
+            updatedAt: now,
+            noteAnchor: {
+                blockId: cleanBlockId,
+                appendNotes: false,
+            },
+        });
+        if (!created) {
+            return {ok: false, reason: "打卡项模型归一化失败"};
+        }
+
+        const previous = this.store;
+        this.store = {...this.store, items: [...this.store.items, created]};
+        try {
+            await this.persist();
+            this.broadcast({type: "item-created", item: created});
+            this.invalidateSummary();
+            this.renderBackgroundUpdate();
+            // 尽力而为回写初始属性
+            void writeAnchorAttr((url, payload) => this.kernelPost(url, payload), cleanBlockId, buildAnchorAttrValue(today, `已绑定打卡项「${cleanName}」`));
+            return {ok: true, item: this.cloneItem(created), alreadyExisted: false};
+        } catch (err) {
+            if (isLvSyncLockError(err)) {
+                this.broadcast({type: "item-created", item: created});
+                this.invalidateSummary();
+                this.renderBackgroundUpdate();
+                return {ok: true, item: this.cloneItem(created), alreadyExisted: false};
+            }
+            this.store = previous;
+            return {ok: false, reason: "数据持久化失败"};
+        }
     }
 
     private async completeTaskHorizonTodayTask(blockId: string, title: string, _root?: HTMLElement): Promise<boolean> {
@@ -12988,7 +13205,19 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     private withStorageLock<T>(operation: () => Promise<T>): Promise<T> {
         const locks = typeof navigator === "undefined" ? undefined : (navigator as Navigator & {locks?: LockManagerLike}).locks;
-        if (locks) return locks.request<T>(STORAGE_LOCK_NAME, {mode: "exclusive"}, operation);
+        if (locks) {
+            const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+            const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+            return locks.request<T>(STORAGE_LOCK_NAME, {mode: "exclusive", ...(ctrl ? {signal: ctrl.signal} : {})}, operation)
+                .catch(() => {
+                    const run = fallbackStorageQueue.then(operation, operation);
+                    fallbackStorageQueue = run.then(() => undefined, () => undefined);
+                    return run;
+                })
+                .finally(() => {
+                    if (timer) clearTimeout(timer);
+                });
+        }
         const run = fallbackStorageQueue.then(operation, operation);
         fallbackStorageQueue = run.then(() => undefined, () => undefined);
         return run;

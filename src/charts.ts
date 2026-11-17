@@ -433,7 +433,8 @@ export function renderYearHeatmap(heatmap: YearHeatmap, options: YearHeatmapRend
     const weeks: YearHeatmapDay[][] = [];
     let currentWeek: YearHeatmapDay[] = [];
     // 第一天之前的空位（周一起始）
-    const firstDay = new Date(Number(heatmap.days[0].date.slice(0, 4)), 0, 1);
+    const resolvedYear = heatmap.year || (heatmap.days[0]?.date ? Number(heatmap.days[0].date.slice(0, 4)) : new Date().getFullYear());
+    const firstDay = new Date(resolvedYear, 0, 1);
     const leading = (firstDay.getDay() + 6) % 7;
     for (let index = 0; index < leading; index += 1) currentWeek.push({date: "", count: -1, level: -1});
     for (const day of heatmap.days) {

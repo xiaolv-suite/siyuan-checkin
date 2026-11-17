@@ -136,7 +136,7 @@ export function buildNoteQuerySql(source: unknown, afterBlockId?: string): strin
 }
 
 function dateFromRoot(row: NoteQueryRow): string | undefined {
-    const ial = typeof row.root_ial === "string" ? row.root_ial : "";
+    const ial = typeof row.root_ial === "string" ? row.root_ial : (row.root_ial && typeof row.root_ial === "object" ? JSON.stringify(row.root_ial) : "");
     const attr = ial.match(DAILY_NOTE_ATTRIBUTE);
     if (attr) {
         const key = `${attr[1]}-${attr[2]}-${attr[3]}`;

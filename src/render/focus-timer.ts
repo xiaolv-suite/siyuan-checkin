@@ -217,6 +217,7 @@ export function tickFocusTimerFor(host: FocusTimerHost): void {
     if (host.disposed || host.disposing) { stopFocusTimerFor(host); return; }
     const state = host.focusTimerState;
     if (!state) return;
+    if (typeof document !== "undefined" && document.hidden && !state.running) return;
     const now = Date.now();
     const deltaSec = state.lastTickAt ? Math.max(1, Math.round((now - state.lastTickAt) / 1000)) : 1;
     state.lastTickAt = now;

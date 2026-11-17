@@ -302,8 +302,36 @@ export function observeCheckinBlocks(protyleElement: HTMLElement, deps: BlockRen
     let disposed = false;
     const isActive = () => !disposed && protyleElement.isConnected && deps.isActive?.() !== false;
     renderCheckinBlocksIn(protyleElement, deps, {isActive});
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((mutations) => {
         if (disposed) return;
+        // 性能护栏：打字输入（非代码块变动）直接快速跳过，杜绝正文输入时高频空转
+        let hasCodeBlockChange = false;
+        for (const m of mutations) {
+            if (m.type === "childList") {
+                for (let i = 0; i < m.addedNodes.length; i++) {
+                    const node = m.addedNodes[i];
+                    if (node instanceof HTMLElement && (node.matches(".code-block, [data-type='NodeCodeBlock']") || (node.querySelector && node.querySelector(".code-block, [data-type='NodeCodeBlock']")))) {
+                        hasCodeBlockChange = true;
+                        break;
+                    }
+                }
+                if (hasCodeBlockChange) break;
+                for (let i = 0; i < m.removedNodes.length; i++) {
+                    const node = m.removedNodes[i];
+                    if (node instanceof HTMLElement && (node.matches(".code-block, [data-type='NodeCodeBlock']") || (node.querySelector && node.querySelector(".code-block, [data-type='NodeCodeBlock']")))) {
+                        hasCodeBlockChange = true;
+                        break;
+                    }
+                }
+                if (hasCodeBlockChange) break;
+            }
+            if (m.target instanceof HTMLElement && m.target.closest(".code-block, [data-type='NodeCodeBlock']")) {
+                hasCodeBlockChange = true;
+                break;
+            }
+        }
+        if (!hasCodeBlockChange) return;
+
         if (timer !== undefined) window.clearTimeout(timer);
         timer = window.setTimeout(() => {
             timer = undefined;
