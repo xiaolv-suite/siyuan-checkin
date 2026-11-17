@@ -1,0 +1,126 @@
+/**
+ * 小驴打卡 · DL2 组件样板间 (DL2 Showcase)
+ * DL2 阶段 1（DL2-PLAN §五）：打卡仓作为全生态视觉迁移样板间。
+ *
+ * 本屏用 lv-ui v1 组件工厂完整展示 DL2 设计语言五要素：
+ * 一底两色一锚（雾紫米白画布 / 柔雾紫交互 / 暖橘能量 / 近黑墨色 hero）、
+ * 胶囊大圆角、大数字主角、吉祥物插画、偏好可控动效。
+ * 其他仓在阶段 2 按 docs/ui/MIGRATION.md 迁移，勿在仓内私改 lv-kit。
+ */
+
+import {
+    setupLvUiRoot,
+    lvxCard,
+    lvxHeroNum,
+    lvxChip,
+    lvxTag,
+    lvxSegmented,
+    lvxSwitch,
+    lvxProgress,
+    lvxButton,
+    lvxField,
+    lvxInput,
+} from "./ui/lv-ui";
+import { lvMascot } from "./ui/mascots";
+
+/** 构建样板间展示屏（返回已挂 data-lv-ui 根的容器） */
+export function mountDl2Showcase(host: HTMLElement): HTMLElement {
+    const root = setupLvUiRoot(document.createElement("div"));
+    root.className = "lc-dl2-showcase";
+    root.setAttribute("data-lv-theme", "light");
+
+    /* —— 一、墨色锚 hero 卡：大数字主角 + 能量 chip + 吉祥物（每屏至多一块） —— */
+    const hero = lvxCard({
+        hero: true,
+        children: [
+            (() => {
+                const head = document.createElement("div");
+                head.style.cssText = "display:flex;align-items:flex-start;justify-content:space-between;gap:12px;";
+                const num = lvxHeroNum({ value: "21", label: "连续打卡 · Streak", tone: "brand" });
+                num.querySelector?.(".lvx-herton")?.setAttribute("style", "color:var(--lvx-ink-text);");
+                head.appendChild(num);
+                const mascotWrap = document.createElement("span");
+                mascotWrap.innerHTML = lvMascot("celebrate");
+                mascotWrap.style.flexShrink = "0";
+                head.appendChild(mascotWrap);
+                return head;
+            })(),
+            (() => {
+                const chips = document.createElement("div");
+                chips.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;";
+                chips.appendChild(lvxChip({ text: "🔥 全勤 7 天", tone: "energy" }));
+                chips.appendChild(lvxChip({ text: "本周 5/7", tone: "neutral" }));
+                chips.appendChild(lvxTag("DL2 样板"));
+                return chips;
+            })(),
+        ],
+    });
+    root.appendChild(hero);
+
+    /* —— 二、控件组卡：分段控件 / 开关 / 进度（进度域不受动效偏好关闭） —— */
+    const controls = lvxCard({
+        children: [
+            lvxSegmented({
+                ariaLabel: "视图档位演示",
+                options: [{value: "day", label: "日"}, {value: "week", label: "周"}, {value: "month", label: "月"}],
+                value: "week",
+            }),
+            (() => {
+                const row = document.createElement("div");
+                row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;";
+                const label = document.createElement("span");
+                label.style.fontSize = "13px";
+                label.textContent = "庆祝效果（生态偏好联动）";
+                row.appendChild(label);
+                row.appendChild(lvxSwitch({
+                    ariaLabel: "庆祝效果演示",
+                    checked: true,
+                    onChange: () => { /* 演示件：真实偏好由设置分组管理 */ },
+                }));
+                return row;
+            })(),
+            (() => {
+                const wrap = document.createElement("div");
+                wrap.style.marginTop = "12px";
+                const caption = document.createElement("div");
+                caption.style.cssText = "font-size:12px;color:var(--lvx-text-muted,#26262E);margin-bottom:6px;";
+                caption.textContent = "本周完成度 72%";
+                wrap.appendChild(caption);
+                wrap.appendChild(lvxProgress({ value: 0.72, tone: "energy", ariaLabel: "本周完成度" }));
+                return wrap;
+            })(),
+        ],
+    });
+    root.appendChild(controls);
+
+    /* —— 三、表单组卡：Field + Input + 按钮对齐铁律（居中默认 / --row 左对齐） —— */
+    const form = lvxCard({
+        children: [
+            lvxField({
+                label: "快速记录",
+                hint: "lvx-input 演示",
+                control: lvxInput({ placeholder: "今天完成了什么？", ariaLabel: "快速记录演示" }),
+            }),
+            (() => {
+                const btns = document.createElement("div");
+                btns.style.cssText = "display:flex;flex-direction:column;gap:8px;margin-top:12px;";
+                btns.appendChild(lvxButton({ label: "保存打卡（默认居中）", variant: "primary" }));
+                btns.appendChild(lvxButton({ label: "查看历史记录（--row 左对齐行）", row: true }));
+                return btns;
+            })(),
+        ],
+    });
+    root.appendChild(form);
+
+    const caption = document.createElement("p");
+    caption.style.cssText = "font-size:11px;color:var(--lvx-text-muted,#26262E);margin:8px 4px 0;text-align:center;";
+    caption.textContent = "小驴 Design Language 2.0 · 组件样板间（阶段 1）— 全部元素可在深浅主题与 390×844 移动端下自适应";
+    root.appendChild(caption);
+
+    try {
+        host.appendChild(root);
+    } catch {
+        // ignore
+    }
+    return root;
+}

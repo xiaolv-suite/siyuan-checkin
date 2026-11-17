@@ -1,6 +1,9 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
 import {isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, showDocTreeNativeMenu, withDocLock, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
-import {createLvUiPrefsSection} from "./render/lv-ui-prefs";
+import {createLvUiPrefsSection, installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
+import {watchSiYuanTheme} from "./render/lv-theme";
+import {setupLvUiRoot} from "./render/ui/lv-ui";
+import {mountDl2Showcase} from "./render/dl2-showcase";
 import {createPollerRegistry, LvPollerRegistry} from "./render/lv-ticker-kit";
 
 function showMessage(message: string, timeout = 3000, type: "info" | "error" = "info"): void {
@@ -344,6 +347,9 @@ export default class CheckinPlugin extends Plugin {
     private quickDialog?: Dialog;
     private quickDialogElement?: HTMLElement;
     private quickDialogViewportCleanup?: () => void;
+    /* DL2 阶段1：样板间主题通道与偏好自举的清理句柄（dock/tab 各一份） */
+    private dockUiCleanup?: () => void;
+    private tabUiCleanup?: () => void;
     private noticeHubCleaner?: () => void;
     private backupCleaner?: () => void;
     private launchpadCleaner?: () => void;
@@ -2973,6 +2979,11 @@ private reviewCompatibilitySnapshot?: {
                 /* 侧边栏面板需要自己的宿主类名：窄面板靠它拿到底部导航与紧凑布局
                    （容器查询不能匹配容器自身，rail 在窄容器又是隐藏的）。 */
                 plugin.dockElement.classList.add("lc-checkin-dock-host");
+                /* DL2 阶段1 样板间：lv-ui 根（b3 隔离罩 + lvx token）+ 单例主题通道 + 偏好自举 */
+                setupLvUiRoot(plugin.dockElement);
+                const unwatchDock = watchSiYuanTheme(plugin.dockElement);
+                const unPrefsDock = installLvUiPrefsAutoApply(plugin.dockElement);
+                plugin.dockUiCleanup = () => { unwatchDock(); unPrefsDock(); };
                 plugin.setPageForRoot("today", plugin.dockElement);
                 plugin.render(plugin.dockElement);
             },
@@ -2980,6 +2991,8 @@ private reviewCompatibilitySnapshot?: {
                 plugin.renderBackgroundUpdate();
             },
             destroy: function () {
+                plugin.dockUiCleanup?.();
+                plugin.dockUiCleanup = undefined;
                 const root = plugin.dockElement;
                 if (root) disposeResponsiveCharts(root);
                 if (plugin.dockElement) {
@@ -2998,6 +3011,11 @@ private reviewCompatibilitySnapshot?: {
                 element.classList.add("lc-checkin-tab-host");
                 plugin.tabElement = element;
                 plugin.tabInstance = this.tab;
+                /* DL2 阶段1 样板间：tab 根同样接入 lv-ui 三件套 */
+                setupLvUiRoot(element);
+                const unwatchTab = watchSiYuanTheme(element);
+                const unPrefsTab = installLvUiPrefsAutoApply(element);
+                plugin.tabUiCleanup = () => { unwatchTab(); unPrefsTab(); };
                 plugin.setPageForRoot("today", element);
                 plugin.render(element);
             },
@@ -3007,6 +3025,8 @@ private reviewCompatibilitySnapshot?: {
                 }
             },
             destroy: function (this: {element: Element; tab: {close: () => void}}) {
+                plugin.tabUiCleanup?.();
+                plugin.tabUiCleanup = undefined;
                 disposeResponsiveCharts(this.element as HTMLElement);
                 if (plugin.tabElement === this.element) {
                     plugin.releaseRootContext(plugin.tabElement);
@@ -6786,6 +6806,9 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         root.querySelector<HTMLInputElement>("[data-setting-motion]")?.addEventListener("change", (event) => { this.applyPreference(() => { this.reducedMotion = (event.currentTarget as HTMLInputElement).checked; }); this.render(); });
         /* DL2 阶段0：生态「外观与动效」偏好分组（庆祝/吉祥物/光效统一开关）。 */
         root.querySelector<HTMLElement>("[data-lv-uipref-slot]")?.appendChild(createLvUiPrefsSection());
+        /* DL2 阶段1：组件样板间展示屏（打卡样板仓专属）。 */
+        const showcaseHost = root.querySelector<HTMLElement>("[data-lvx-showcase-slot]");
+        if (showcaseHost) mountDl2Showcase(showcaseHost);
         root.querySelector<HTMLInputElement>("[data-setting-haptic]")?.addEventListener("change", (event) => { this.applyPreference(() => { this.hapticFeedback = (event.currentTarget as HTMLInputElement).checked; }); });
         /* T-1421 提醒安静时段：开关与起止时间；非法时间输入由归一化回落默认值。 */
         root.querySelector<HTMLInputElement>("[data-setting-quiet]")?.addEventListener("change", (event) => {
