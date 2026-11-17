@@ -20,6 +20,7 @@ import {
     lvxButton,
     lvxField,
     lvxInput,
+    lvxSkeleton,
 } from "./ui/lv-ui";
 import { lvMascot } from "./ui/mascots";
 
@@ -111,6 +112,22 @@ export function mountDl2Showcase(host: HTMLElement): HTMLElement {
         ],
     });
     root.appendChild(form);
+
+    /* —— 四、骨架屏演示（加载指示域白名单：永不因外观偏好关闭，仅系统减弱动效静态化） —— */
+    const skeletonCard = lvxCard({
+        children: [
+            lvxSkeleton({ variant: "title", ariaLabel: "骨架屏演示" }),
+            lvxSkeleton({ variant: "text", lines: 3, ariaLabel: "骨架屏演示" }),
+            (() => {
+                const row = document.createElement("div");
+                row.style.cssText = "display:flex;gap:10px;align-items:center;";
+                row.appendChild(lvxSkeleton({ variant: "circle", width: 36, height: 36 }));
+                row.appendChild(lvxSkeleton({ variant: "rect", width: 160, height: 36 }));
+                return row;
+            })(),
+        ],
+    });
+    root.appendChild(skeletonCard);
 
     const caption = document.createElement("p");
     caption.style.cssText = "font-size:11px;color:var(--lvx-text-muted,#26262E);margin:8px 4px 0;text-align:center;";

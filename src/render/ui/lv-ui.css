@@ -269,6 +269,24 @@
 [data-lv-ui] .lvx-dialog__foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 20px 16px;}
 [data-lv-ui] .lvx-dialog__foot--row{justify-content:space-between;}
 
+/* ---- Skeleton（加载占位；v3 组件提前产出）----
+   加载指示域 = 白名单：永不因外观偏好关闭，仅系统减弱动效时静态化（占位如实呈现） */
+[data-lv-ui] .lvx-skeleton{
+  border-radius:var(--lvx-r-md);
+  background:linear-gradient(90deg,rgba(127,127,127,.10) 25%,rgba(127,127,127,.18) 37%,rgba(127,127,127,.10) 63%);
+  background-size:200% 100%;
+  animation:lvx-shimmer 1.4s linear infinite;
+}
+[data-lv-ui] .lvx-skeleton--text{height:14px;}
+[data-lv-ui] .lvx-skeleton--title{height:20px;width:55%;}
+[data-lv-ui] .lvx-skeleton--circle{border-radius:50%;}
+[data-lv-ui] .lvx-skeleton--rect{border-radius:var(--lvx-r-lg);}
+[data-lv-ui] .lvx-skeleton-group{display:flex;flex-direction:column;gap:10px;width:100%;}
+@keyframes lvx-shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion: reduce){
+  [data-lv-ui] .lvx-skeleton{animation:none;opacity:.55;}
+}
+
 /* ========================================================================= */
 /* 9. 装饰动效偏好门控（data-lv-motion / data-lv-glow 由 lv-ui-prefs 写入）    */
 /* ========================================================================= */

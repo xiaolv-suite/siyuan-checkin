@@ -293,6 +293,24 @@ export const LV_UI_CSS = `
 [data-lv-ui] .lvx-dialog__foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 20px 16px;}
 [data-lv-ui] .lvx-dialog__foot--row{justify-content:space-between;}
 
+/* ---- Skeleton（加载占位；v3 组件提前产出）----
+   加载指示域 = 白名单：永不因外观偏好关闭，仅系统减弱动效时静态化（占位如实呈现） */
+[data-lv-ui] .lvx-skeleton{
+  border-radius:var(--lvx-r-md);
+  background:linear-gradient(90deg,rgba(127,127,127,.10) 25%,rgba(127,127,127,.18) 37%,rgba(127,127,127,.10) 63%);
+  background-size:200% 100%;
+  animation:lvx-shimmer 1.4s linear infinite;
+}
+[data-lv-ui] .lvx-skeleton--text{height:14px;}
+[data-lv-ui] .lvx-skeleton--title{height:20px;width:55%;}
+[data-lv-ui] .lvx-skeleton--circle{border-radius:50%;}
+[data-lv-ui] .lvx-skeleton--rect{border-radius:var(--lvx-r-lg);}
+[data-lv-ui] .lvx-skeleton-group{display:flex;flex-direction:column;gap:10px;width:100%;}
+@keyframes lvx-shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion: reduce){
+  [data-lv-ui] .lvx-skeleton{animation:none;opacity:.55;}
+}
+
 /* ========================================================================= */
 /* 9. 装饰动效偏好门控（data-lv-motion / data-lv-glow 由 lv-ui-prefs 写入）    */
 /* ========================================================================= */
@@ -580,4 +598,28 @@ export function lvxDialogShell(opts: { title: string; body: Array<LvUiChild | Ar
         lvxH("div", { class: "lvx-dialog__body" }, ...opts.body),
         opts.footer?.length ? lvxH("div", { class: `lvx-dialog__foot${opts.footerRow ? " lvx-dialog__foot--row" : ""}` }, ...opts.footer) : null,
     );
+}
+
+export type LvxSkeletonVariant = "text" | "title" | "circle" | "rect";
+
+/** 骨架屏（加载占位；加载指示域白名单——只随系统 reduced-motion 静态化，永不因外观偏好关闭） */
+export function lvxSkeleton(opts: { variant?: LvxSkeletonVariant; width?: number | string; height?: number | string; lines?: number; ariaLabel?: string }): HTMLElement {
+    const variant = opts.variant || "text";
+    const style: Record<string, string> = {};
+    if (opts.width !== undefined) style.width = typeof opts.width === "number" ? `${opts.width}px` : opts.width;
+    if (opts.height !== undefined) style.height = typeof opts.height === "number" ? `${opts.height}px` : opts.height;
+    const one = () => lvxH("div", { class: `lvx-skeleton lvx-skeleton--${variant}`, style });
+    if (variant === "text" && (opts.lines ?? 0) > 1) {
+        const group = lvxH("div", { class: "lvx-skeleton-group", role: "status", ariaLabel: opts.ariaLabel || "加载中" });
+        const n = opts.lines!;
+        for (let i = 0; i < n; i++) {
+            const line = lvxH("div", { class: "lvx-skeleton lvx-skeleton--text" });
+            if (i === n - 1) line.style.width = "62%";
+            group.appendChild(line);
+        }
+        return group;
+    }
+    const el = one();
+    if (opts.ariaLabel) el.setAttribute("role", "status");
+    return el;
 }
