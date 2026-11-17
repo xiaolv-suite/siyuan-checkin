@@ -95,6 +95,9 @@ export const LV_UI_CSS = `
   --lvx-ink-text:#ECECF3;
   --lvx-ink-muted:rgba(236,236,243,.64);
   --lvx-focus-ring:0 0 0 3px rgba(155,158,240,.34);
+  --lvx-danger:#ff7a76;--lvx-danger-tint:rgba(255,122,118,.14);
+  --lvx-warn:#f0b45c;--lvx-warn-tint:rgba(240,180,92,.14);
+  --lvx-success:#34d399;--lvx-success-tint:rgba(52,211,153,.14);
 }
 
 /* ========================================================================= */
@@ -310,6 +313,21 @@ export const LV_UI_CSS = `
 @media (prefers-reduced-motion: reduce){
   [data-lv-ui] .lvx-skeleton{animation:none;opacity:.55;}
 }
+
+/* ---- ErrorState（错误态；v3 组件提前产出）----
+   错误警示域 = 白名单语义：本体静态无装饰动画，role=alert 由使用方或工厂补足 */
+[data-lv-ui] .lvx-error{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  padding:32px 20px;text-align:center;
+  border:1px solid var(--lvx-danger-tint);border-radius:var(--lvx-r-lg);
+  background:var(--lvx-danger-tint);
+}
+[data-lv-ui] .lvx-error__icon{font-size:30px;line-height:1;color:var(--lvx-danger);}
+[data-lv-ui] .lvx-error__title{font-size:14px;font-weight:600;color:var(--lvx-danger);}
+[data-lv-ui] .lvx-error__desc{font-size:12px;color:var(--lvx-text-muted);max-width:320px;}
+[data-lv-ui] .lvx-error__actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px;}
+[data-lv-ui] .lvx-error--warn{border-color:var(--lvx-warn-tint);background:var(--lvx-warn-tint);}
+[data-lv-ui] .lvx-error--warn .lvx-error__icon,[data-lv-ui] .lvx-error--warn .lvx-error__title{color:var(--lvx-warn);}
 
 /* ========================================================================= */
 /* 9. 装饰动效偏好门控（data-lv-motion / data-lv-glow 由 lv-ui-prefs 写入）    */
@@ -621,5 +639,18 @@ export function lvxSkeleton(opts: { variant?: LvxSkeletonVariant; width?: number
     }
     const el = one();
     if (opts.ariaLabel) el.setAttribute("role", "status");
+    return el;
+}
+
+export type LvxErrorTone = "danger" | "warn";
+
+/** 错误态（错误警示域：本体静态、无装饰动画；role=alert 语义由工厂补足） */
+export function lvxErrorState(opts: { icon?: string; title?: string; desc?: string; actions?: HTMLElement[]; tone?: LvxErrorTone; ariaLabel?: string }): HTMLDivElement {
+    const tone = opts.tone === "warn" ? " lvx-error--warn" : "";
+    const el = lvxH("div", { class: `lvx-error${tone}`, role: "alert", ariaLabel: opts.ariaLabel });
+    if (opts.icon) el.appendChild(lvxH("span", { class: "lvx-error__icon", text: opts.icon }));
+    if (opts.title) el.appendChild(lvxH("span", { class: "lvx-error__title", text: opts.title }));
+    if (opts.desc) el.appendChild(lvxH("span", { class: "lvx-error__desc", text: opts.desc }));
+    if (opts.actions?.length) el.appendChild(lvxH("span", { class: "lvx-error__actions" }, ...opts.actions));
     return el;
 }
