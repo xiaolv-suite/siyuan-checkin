@@ -94,6 +94,10 @@
         .lc-checkin__streak-badge { animation: lc-streak-fade 2s infinite !important; }
         .lc-tile-celebrate { animation: lc-tile-fade .35s forwards !important; }
     }
+    /* DL2 阶段3：装饰动效偏好门控（呼吸脉冲=光效域、完成庆祝=庆祝域；
+       aria-busy 加载 pulse 为加载指示白名单，永不关）。 */
+    .lc-checkin[data-lv-glow="off"] .lc-checkin__streak-badge { animation: none !important; }
+    .lc-checkin[data-lv-celebration="off"] .lc-tile-celebrate { animation: none !important; }
     .lc-checkin--settings :is([data-appearance-section="shortcuts"], [data-appearance-section="window-size"], .lc-checkin__settings-row:has(.lc-checkin__kbd-group, [data-setting-dialog-size])) { display: none !important; }
 }
 
