@@ -40,6 +40,17 @@ import {
     lvxTree,
     lvxCalendar,
     lvxTimePicker,
+    lvxKbd,
+    lvxRate,
+    lvxStepper,
+    lvxSteps,
+    lvxSparkline,
+    lvxCommandPalette,
+    lvxTour,
+    lvxDragSort,
+    lvxConfetti,
+    triggerLvConfetti,
+    lvxSwipeAction,
 } from "./ui/lv-ui";
 import { lvMascot } from "./ui/mascots";
 
@@ -409,6 +420,93 @@ export function mountDl2Showcase(host: HTMLElement): HTMLElement {
         ],
     });
     root.appendChild(v2Batch4Card);
+
+    /* —— 十、v3 生态专项高阶组件演示（Sparkline/CommandPalette/Tour/DragSort/Kbd/Rate/Stepper/Confetti/SwipeAction） —— */
+    const v3SpecialCard = lvxCard({
+        children: [
+            lvxDivider({ text: "DL2 虚线网格柔和曲线图 (Sparkline)" }),
+            lvxSparkline({
+                data: [18, 26, 22, 35, 31, 44, 48],
+                labels: ["周一", "周二", "周三", "周四", "周五", "周六", "今日"],
+                tone: "energy",
+                currentIndex: 6,
+                ariaLabel: "本周打卡心流趋势",
+            }),
+            lvxDivider({ text: "步进器 · 星级评分 · 机械键帽 (Stepper / Rate / Kbd)" }),
+            (() => {
+                const row = document.createElement("div");
+                row.style.cssText = "display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between;";
+                row.appendChild(lvxStepper({ value: 25, min: 5, max: 60, step: 5, unit: "m" }));
+                row.appendChild(lvxRate({ value: 4, max: 5 }));
+                row.appendChild(lvxKbd(["Ctrl", "Shift", "K"]));
+                return row;
+            })(),
+            (() => {
+                const stepsWrap = document.createElement("div");
+                stepsWrap.style.marginTop = "12px";
+                stepsWrap.appendChild(lvxSteps({
+                    steps: [{ title: "计划" }, { title: "执行" }, { title: "复盘" }],
+                    current: 1,
+                }));
+                return stepsWrap;
+            })(),
+            lvxDivider({ text: "手势左滑行与拖拽重排 (SwipeAction / DragSort)" }),
+            lvxSwipeAction({
+                prefix: "📖",
+                title: "晨间深读 30 分钟",
+                desc: "左滑或点右侧「操作 ◂」露出胶囊按钮",
+                actions: [
+                    { label: "🔥 打卡", tone: "energy" },
+                    { label: "归档", tone: "danger" },
+                ],
+            }),
+            (() => {
+                const dsWrap = document.createElement("div");
+                dsWrap.style.marginTop = "10px";
+                dsWrap.appendChild(lvxDragSort({
+                    items: [
+                        { id: "s1", label: "1. 晨间深读 30m", meta: "P0" },
+                        { id: "s2", label: "2. 晚间微复盘", meta: "P1" },
+                    ],
+                }));
+                return dsWrap;
+            })(),
+            lvxDivider({ text: "命令面板 · 引导卡 · 庆祝撒花 (CommandPalette / Tour / Confetti)" }),
+            lvxCommandPalette({
+                items: [
+                    { id: "cmd1", label: "立即完成今日打卡", group: "快捷命令", icon: "✅", shortcut: ["Ctrl", "Enter"] },
+                    { id: "cmd2", label: "使用自律免死金牌", group: "快捷命令", icon: "🛡️", shortcut: ["Alt", "F"] },
+                ],
+            }),
+            (() => {
+                const tourWrap = document.createElement("div");
+                tourWrap.style.marginTop = "10px";
+                tourWrap.appendChild(lvxTour({
+                    mascot: lvMascot("wave"),
+                    steps: [
+                        { title: "欢迎体验 DL2 组件全集", desc: "49 个组件全部零第三方依赖，深浅双主题与 390×844 移动端原生自适应。" },
+                        { title: "动效与庆祝完全可控", desc: "受外观偏好总闸实时门控，关闭后零装饰动画残留。" },
+                    ],
+                }));
+                return tourWrap;
+            })(),
+            (() => {
+                const confRow = document.createElement("div");
+                confRow.style.cssText = "display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px;";
+                const confStage = lvxConfetti({ count: 14 });
+                const confBtn = lvxButton({
+                    label: "🎉 点击触发庆祝撒花 (Confetti)",
+                    variant: "energy",
+                    sm: true,
+                    onClick: () => { triggerLvConfetti(confStage, 16); },
+                });
+                confRow.appendChild(confStage);
+                confRow.appendChild(confBtn);
+                return confRow;
+            })(),
+        ],
+    });
+    root.appendChild(v3SpecialCard);
 
     const caption = document.createElement("p");
     caption.style.cssText = "font-size:11px;color:var(--lvx-text-muted,#26262E);margin:8px 4px 0;text-align:center;";
