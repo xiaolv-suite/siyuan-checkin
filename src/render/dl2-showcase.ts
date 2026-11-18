@@ -37,6 +37,9 @@ import {
     lvxListItem,
     lvxTable,
     lvxCombobox,
+    lvxTree,
+    lvxCalendar,
+    lvxTimePicker,
 } from "./ui/lv-ui";
 import { lvMascot } from "./ui/mascots";
 
@@ -348,6 +351,64 @@ export function mountDl2Showcase(host: HTMLElement): HTMLElement {
         ],
     });
     root.appendChild(v2Batch3Card);
+
+    /* —— 九、v2 第四批收尾组件演示（Tree/Calendar/TimePicker） —— */
+    const v2Batch4Card = lvxCard({
+        children: [
+            lvxDivider({ text: "习惯树形层级 (Tree)" }),
+            lvxTree({
+                ariaLabel: "习惯分组树",
+                nodes: [
+                    {
+                        id: "core",
+                        label: "核心日常习惯",
+                        icon: "⭐",
+                        badge: "2",
+                        expanded: true,
+                        children: [
+                            { id: "c1", label: "晨间阅读 30m", icon: "📖", badge: "21d" },
+                            { id: "c2", label: "晚间复盘 15m", icon: "🌙", badge: "14d" },
+                        ],
+                    },
+                    {
+                        id: "growth",
+                        label: "进阶精进项目",
+                        icon: "🚀",
+                        badge: "1",
+                        children: [
+                            { id: "g1", label: "算法刷题 2 道", icon: "💻" },
+                        ],
+                    },
+                ],
+            }),
+            lvxDivider({ text: "日期与时间选择 (Calendar & TimePicker)" }),
+            (() => {
+                const pickerRow = document.createElement("div");
+                pickerRow.style.cssText = "display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;justify-content:space-between;";
+
+                const cal = lvxCalendar({
+                    year: 2026,
+                    month: 11,
+                    selectedDate: "2026-11-18",
+                    ariaLabel: "打卡日历选择",
+                });
+                pickerRow.appendChild(cal);
+
+                const timeSection = document.createElement("div");
+                timeSection.style.cssText = "display:flex;flex-direction:column;gap:8px;";
+                const timeLabel = document.createElement("span");
+                timeLabel.style.fontSize = "12px";
+                timeLabel.style.color = "var(--lvx-text-muted,#26262E)";
+                timeLabel.textContent = "提醒时间设置 (TimePicker)";
+                timeSection.appendChild(timeLabel);
+                timeSection.appendChild(lvxTimePicker({ value: "08:30", ariaLabel: "提醒时间设置" }));
+
+                pickerRow.appendChild(timeSection);
+                return pickerRow;
+            })(),
+        ],
+    });
+    root.appendChild(v2Batch4Card);
 
     const caption = document.createElement("p");
     caption.style.cssText = "font-size:11px;color:var(--lvx-text-muted,#26262E);margin:8px 4px 0;text-align:center;";
