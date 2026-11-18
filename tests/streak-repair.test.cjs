@@ -23,6 +23,7 @@ const filesToCompile = [
     "date-keys.ts",
     "model.ts",
     path.join("features", "streak-repair.ts"),
+    path.join("features", "habit-resilience.ts"),
     path.join("features", "habit-score.ts"),
 ];
 

@@ -108,6 +108,10 @@ export interface BindTodayHost {
     openOccasionBlock?(blockId: string): Promise<void> | void;
     /** T-2022：打开 Task Horizon 日历视图。 */
     openOccasionTaskHorizonView?(viewType: "calendar" | "kanban"): Promise<void> | void;
+    /** P0: 呼出打卡伴生微反思回写弹窗 */
+    openMicroReflection?(itemId?: string, eventId?: string, root?: HTMLElement): void;
+    /** P0: 使用自律免死金牌保护连击不断 */
+    applyStreakFreeze?(item: CheckinItem, targetDate: string, root?: HTMLElement): Promise<boolean> | void;
 }
 
 const DOCK_TOMATO_MESSAGE_KEYS: Record<DockTomatoProviderState, string> = {
@@ -946,6 +950,27 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
             const card = btn.closest<HTMLElement>("[data-repair-item-id]");
             if (card && host.openStreakRepairConfirm) {
                 host.openStreakRepairConfirm(item, card, root);
+            }
+        });
+    });
+    root.querySelectorAll<HTMLElement>("[data-action='apply-streak-freeze']").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const itemId = btn.dataset.itemId;
+            const targetDate = btn.dataset.targetDate;
+            if (!itemId || !targetDate) return;
+            const item = getItemById(host.store, itemId);
+            if (!item) return;
+            if (host.applyStreakFreeze) {
+                void host.applyStreakFreeze(item, targetDate, root);
+            }
+        });
+    });
+    root.querySelectorAll<HTMLElement>("[data-action='open-micro-reflection'], [data-action='micro-reflection']").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            const itemId = btn.dataset.itemId;
+            const eventId = btn.dataset.eventId;
+            if (host.openMicroReflection) {
+                host.openMicroReflection(itemId, eventId, root);
             }
         });
     });

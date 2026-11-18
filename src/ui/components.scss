@@ -9762,3 +9762,377 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 .b3-dialog:has(> .b3-dialog__container.lc-checkin-dialog) {
     z-index: 60 !important; /* 内联 z-index(11) 由 SiYuan Dialog 运行时写入，必须 !important 压制 */
 }
+
+/* ============================================================
+   P0: 习惯韧性指数、自律免死金牌与打卡微反思回写样式
+   ============================================================ */
+
+/* 习惯韧性指数徽章 */
+.lc-checkin__resilience-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    padding: 2px 7px;
+    border-radius: 9999px;
+    border: 1px solid var(--lc-checkin-border);
+    background: var(--lc-checkin-muted-surface);
+    color: var(--lc-checkin-text);
+    vertical-align: middle;
+    cursor: default;
+    transition: transform .15s ease;
+
+    &:hover {
+        transform: translateY(-1px);
+    }
+
+    &.is-s {
+        color: var(--lc-checkin-success-text);
+        background: var(--lc-checkin-success-soft);
+        border-color: var(--lc-checkin-success);
+    }
+    &.is-a {
+        color: var(--lc-checkin-accent-text);
+        background: var(--lc-checkin-accent-soft);
+        border-color: var(--lc-checkin-accent);
+    }
+    &.is-b {
+        color: var(--lc-checkin-warm-text);
+        background: var(--lc-checkin-warm-soft);
+        border-color: var(--lc-checkin-warm);
+    }
+    &.is-c,
+    &.is-d {
+        color: var(--lc-checkin-muted);
+        background: var(--lc-checkin-muted-surface);
+    }
+}
+
+/* 连击救赎卡片中的免死金牌抵扣按钮 */
+.lc-checkin__streak-freeze-btn {
+    flex-shrink: 0;
+    min-height: 34px;
+    padding: 4px 12px;
+    border-radius: 9999px;
+    background: var(--lc-checkin-warm-soft);
+    border: 1px solid var(--lc-checkin-warm);
+    color: var(--lc-checkin-warm-text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s ease;
+
+    &:hover {
+        background: color-mix(in srgb, var(--lc-checkin-warm) 28%, transparent);
+        transform: translateY(-1px);
+    }
+}
+
+/* 打卡条目微反思动作按钮 */
+.lc-checkin__reflection-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    cursor: pointer;
+    transition: transform .12s ease;
+
+    &:hover {
+        transform: scale(1.12);
+    }
+}
+
+/* 打卡成功回执上的微反思快捷按钮 */
+.lc-checkin__reflection-btn {
+    font-weight: 600;
+    color: var(--lc-checkin-accent-text) !important;
+    margin-right: 4px;
+}
+
+/* 微反思弹窗 */
+.lc-reflection-dialog-host {
+    padding: 18px 22px;
+    box-sizing: border-box;
+
+    &.is-mobile {
+        padding: 12px 14px;
+    }
+
+    .lc-reflection-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+    }
+
+    .lc-reflection-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .lc-reflection-icon {
+        font-size: 26px;
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--lc-checkin-accent-soft);
+        border-radius: 12px;
+        flex-shrink: 0;
+    }
+
+    .lc-reflection-name {
+        font-size: 16px;
+        font-weight: 700;
+        margin: 0 0 4px;
+        color: var(--lc-checkin-text);
+    }
+
+    .lc-reflection-meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .lc-reflection-streak-badge {
+        font-size: 11px;
+        padding: 2px 7px;
+        border-radius: 9999px;
+        background: var(--lc-checkin-warm-soft);
+        color: var(--lc-checkin-warm-text);
+        font-weight: 600;
+    }
+
+    .lc-reflection-resilience-badge {
+        font-size: 11px;
+        padding: 2px 7px;
+        border-radius: 9999px;
+        background: var(--lc-checkin-accent-soft);
+        color: var(--lc-checkin-accent-text);
+        font-weight: 600;
+
+        &.is-s {
+            color: var(--lc-checkin-success-text);
+            background: var(--lc-checkin-success-soft);
+        }
+        &.is-a {
+            color: var(--lc-checkin-accent-text);
+            background: var(--lc-checkin-accent-soft);
+        }
+        &.is-b {
+            color: var(--lc-checkin-warm-text);
+            background: var(--lc-checkin-warm-soft);
+        }
+    }
+
+    .lc-reflection-buffer-tip {
+        background: var(--lc-checkin-warm-soft);
+        border: 1px solid var(--lc-checkin-warm);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--lc-checkin-warm-text);
+        margin-bottom: 14px;
+    }
+
+    .lc-reflection-status-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13px;
+        color: var(--lc-checkin-text);
+        margin-bottom: 14px;
+        padding: 8px 12px;
+        background: var(--lc-checkin-muted-surface);
+        border-radius: 8px;
+    }
+
+    .lc-reflection-time {
+        font-size: 12px;
+        color: var(--lc-checkin-muted);
+    }
+
+    .lc-reflection-input-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+
+    .lc-reflection-val-label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--lc-checkin-text);
+    }
+
+    .lc-reflection-val-input {
+        width: 100px;
+        padding: 4px 8px;
+        border-radius: 6px;
+    }
+
+    .lc-reflection-unit {
+        font-size: 13px;
+        color: var(--lc-checkin-muted);
+    }
+
+    .lc-reflection-field-group {
+        margin-bottom: 14px;
+    }
+
+    .lc-reflection-field-label {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--lc-checkin-text);
+        margin-bottom: 6px;
+        display: block;
+    }
+
+    .lc-reflection-label-between {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 6px;
+    }
+
+    .lc-reflection-word-count {
+        font-size: 11px;
+        color: var(--lc-checkin-muted);
+    }
+
+    .lc-reflection-energy-bar {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .lc-reflection-energy-btn {
+        flex: 1;
+        min-width: 56px;
+        padding: 6px 4px;
+        border-radius: 8px;
+        border: 1px solid var(--lc-checkin-border);
+        background: var(--lc-checkin-surface);
+        color: var(--lc-checkin-text);
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        transition: all .15s ease;
+
+        span {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        small {
+            font-size: 11px;
+            color: var(--lc-checkin-muted);
+        }
+
+        &:hover {
+            border-color: var(--lc-checkin-accent);
+            background: color-mix(in srgb, var(--lc-checkin-accent) 8%, transparent);
+        }
+
+        &.is-active {
+            border-color: var(--lc-checkin-accent);
+            background: var(--lc-checkin-accent-soft);
+            color: var(--lc-checkin-accent-text);
+
+            small {
+                color: var(--lc-checkin-accent-text);
+                font-weight: 600;
+            }
+        }
+    }
+
+    .lc-reflection-textarea {
+        width: 100%;
+        box-sizing: border-box;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 13px;
+        line-height: 1.5;
+        resize: vertical;
+        min-height: 70px;
+        border: 1px solid var(--lc-checkin-border);
+        background: var(--lc-checkin-surface);
+        color: var(--lc-checkin-text);
+
+        &:focus {
+            border-color: var(--lc-checkin-accent);
+            outline: none;
+        }
+    }
+
+    .lc-reflection-tags-bar {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 8px;
+    }
+
+    .lc-reflection-tag-chip {
+        font-size: 11.5px;
+        padding: 3px 8px;
+        border-radius: 9999px;
+        border: 1px solid var(--lc-checkin-border);
+        background: var(--lc-checkin-surface);
+        color: var(--lc-checkin-muted);
+        cursor: pointer;
+        transition: all .12s ease;
+
+        &:hover {
+            border-color: var(--lc-checkin-accent);
+            color: var(--lc-checkin-accent-text);
+            background: var(--lc-checkin-accent-soft);
+        }
+    }
+
+    .lc-reflection-target-row {
+        margin-bottom: 16px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--lc-checkin-accent) 6%, transparent);
+        border: 1px dashed var(--lc-checkin-border);
+    }
+
+    .lc-reflection-sync-label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12.5px;
+        color: var(--lc-checkin-text);
+        cursor: pointer;
+
+        input[type="checkbox"] {
+            margin: 0;
+            cursor: pointer;
+        }
+    }
+
+    .lc-reflection-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 10px;
+
+        .b3-button {
+            padding: 6px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+    }
+}

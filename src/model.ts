@@ -969,6 +969,34 @@ export function updateEventNote(store: CheckinStore, eventId: string, note: stri
     return {...store, events};
 }
 
+/** Replace user-editable note and/or energy rating while preserving event identity and time. */
+export function updateEventDetails(
+    store: CheckinStore,
+    eventId: string,
+    patch: { note?: string; energy?: 1 | 2 | 3 | 4 | 5 }
+): CheckinStore {
+    const eventIndex = getStoreIndex(store).ordinalById.get(eventId);
+    if (eventIndex === undefined) return store;
+    const current = store.events[eventIndex];
+    if (!current) return store;
+    const normalizedNote = patch.note !== undefined
+        ? (typeof patch.note === "string" ? patch.note.trim().slice(0, 2000) || undefined : undefined)
+        : current.note;
+    const normalizedEnergy = patch.energy !== undefined ? patch.energy : current.energy;
+    if (normalizedNote === current.note && normalizedEnergy === current.energy) return store;
+    const events = [...store.events];
+    const updated: CheckinEvent = {
+        ...current,
+        note: normalizedNote,
+        ...(normalizedEnergy ? {energy: normalizedEnergy} : {}),
+    };
+    if (!normalizedEnergy) {
+        delete updated.energy;
+    }
+    events[eventIndex] = updated;
+    return {...store, events};
+}
+
 export function removeEventsForDay(store: CheckinStore, itemId: string, date = new Date(), deletedAt = new Date().toISOString()): CheckinStore {
     return removeEvents(store, getEventsForDay(store, itemId, date), deletedAt);
 }

@@ -10,7 +10,7 @@ const ts = require("typescript");
 
 const root = path.join(__dirname, "..");
 const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), "siyuan-api-v5-"));
-for (const filename of ["types.ts", "i18n.ts", "shared.ts", "lunar.ts", "record-step.ts", "quota.ts", "rules.ts", "date-keys.ts", "model.ts", "analytics.ts", "model-helpers.ts", "features/record-notes.ts", "ui/labels.ts", "api-contract.ts", "ecosystem.ts", "features/diagnostics.ts", "features/api-v5.ts", "storage-transaction.ts", "features/habit-score.ts", "features/pace-projection.ts", "export.ts", "occasions.ts", "integrations.ts", "features/schedule-validate.ts", "features/project-draft.ts", "agent-suggestions.ts", "features/suggestion-workflow.ts", "features/calendar-projection.ts", "charts.ts", "api.ts"]) {
+for (const filename of ["types.ts", "i18n.ts", "shared.ts", "lunar.ts", "record-step.ts", "quota.ts", "rules.ts", "date-keys.ts", "model.ts", "analytics.ts", "model-helpers.ts", "features/record-notes.ts", "ui/labels.ts", "api-contract.ts", "ecosystem.ts", "features/diagnostics.ts", "features/api-v5.ts", "storage-transaction.ts", "features/habit-resilience.ts", "features/habit-score.ts", "features/pace-projection.ts", "export.ts", "occasions.ts", "integrations.ts", "features/schedule-validate.ts", "features/project-draft.ts", "agent-suggestions.ts", "features/suggestion-workflow.ts", "features/calendar-projection.ts", "charts.ts", "api.ts"]) {
     const target = path.join(outputRoot, filename.replace(/\.ts$/, ".js"));
     fs.mkdirSync(path.dirname(target), {recursive: true});
     fs.writeFileSync(target, ts.transpileModule(fs.readFileSync(path.join(root, "src", filename), "utf8"), {

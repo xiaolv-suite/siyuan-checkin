@@ -81,7 +81,9 @@ import {
     type TaskHorizonCompletedEventDetail,
     type TaskHorizonItem,
 } from "./ecosystem-bridge-kit";
-import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, appendStoreSnapshotHistory, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, removeEvents, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
+import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, appendStoreSnapshotHistory, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, removeEvents, updateEventDetails, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
+import {computeHabitResilience, applyStreakFreezePeriod, canApplyStreakFreeze, getMonthlyStreakFreezeCount, MONTHLY_STREAK_FREEZE_LIMIT} from "./features/habit-resilience";
+import {openMicroReflectionDialog} from "./render/micro-reflection-dialog";
 import type {FocusAdapter, SummaryProvider} from "./integrations";
 import type {CheckinEvent, CheckinIntegrationEvent, CheckinItem, CheckinItemRevision, CheckinItemSortMode, CheckinKind, CheckinPriority, CheckinSchedule, CheckinStore, CheckinTimeSlot, CompletionSource, ScheduleType, TomatoValueMode, TodayRootContext, UserTemplate} from "./types";
 import type {CustomSummaryRange, SummaryRange, EventRangeSummary, EventRangeSummaryOptions} from "./analytics";
@@ -11469,6 +11471,193 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         } catch {
             // 旁路操作安全降级，不阻断主打卡流程
         }
+    }
+
+    /** P0: 增量回写或更新微反思至当日日记文档 */
+    public async writeMicroReflectionToDailyNote(item: CheckinItem, event: CheckinEvent): Promise<boolean> {
+        if (this.disposed || this.disposing || !this.acceptingOperations) return false;
+        try {
+            const target = await this.resolveJournalTarget();
+            if (!target.docId) return false;
+            return await withDocLock(target.docId, async () => {
+                const timeStr = formatTimeOnly(event.occurredAt);
+                const blockMarkdown = formatLifelogMarkdownBlock({
+                    timeStr,
+                    itemName: item.name,
+                    value: event.value,
+                    unit: event.unit,
+                    kind: event.kind,
+                    note: event.note,
+                    energy: event.energy,
+                    attachment: event.attachment,
+                });
+                const existingBlockId = this.recentLifelogBlocks.get(event.id);
+                if (existingBlockId) {
+                    const updateRes = await this.kernelPost("/api/block/updateBlock", {
+                        id: existingBlockId,
+                        data: blockMarkdown,
+                        dataType: "markdown",
+                    }).catch(() => undefined) as {code?: number} | undefined;
+                    if (updateRes && updateRes.code === 0) {
+                        void this.kernelPost("/api/attr/setBlockAttrs", {
+                            id: existingBlockId,
+                            attrs: {
+                                "custom-lv-checkin-reflection": "true",
+                                ...(event.note ? {"custom-lv-checkin-note": event.note} : {}),
+                                ...(event.energy ? {"custom-lv-checkin-energy": String(event.energy)} : {}),
+                            },
+                        }).catch(() => undefined);
+                        return true;
+                    }
+                }
+                const header = this.lifelogJournal.sectionHeader?.trim() || "今日打卡与行动";
+                const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, blockMarkdown);
+                if (createdBlockId) {
+                    this.recentLifelogBlocks.set(event.id, String(createdBlockId));
+                    void this.kernelPost("/api/attr/setBlockAttrs", {
+                        id: String(createdBlockId),
+                        attrs: {
+                            "custom-lv-checkin-item": item.name,
+                            "custom-lv-checkin-item-id": item.id,
+                            "custom-lv-checkin-val": String(event.value ?? 1),
+                            "custom-lv-checkin-date": event.localDate || dateKey(currentCalendarDate()),
+                            "custom-lv-checkin-reflection": "true",
+                            ...(event.unit ? {"custom-lv-checkin-unit": event.unit} : {}),
+                            ...(event.note ? {"custom-lv-checkin-note": event.note} : {}),
+                            ...(event.energy ? {"custom-lv-checkin-energy": String(event.energy)} : {}),
+                        },
+                    }).catch(() => undefined);
+                }
+                return ok;
+            });
+        } catch {
+            return false;
+        }
+    }
+
+    /** P0: 更新事件的微反思与精力状态，并根据参数增量回写至当日 Daily Note */
+    public async updateEventReflection(
+        eventId: string,
+        reflection: string,
+        energy?: 1 | 2 | 3 | 4 | 5,
+        writebackToDailyNote = true
+    ): Promise<boolean> {
+        if (this.disposed || this.disposing) return false;
+        return this.enqueueMutation(async () => {
+            const event = getEventById(this.store, eventId);
+            if (!event) return false;
+            const item = getItemById(this.store, event.itemId);
+            if (!item) return false;
+
+            const previous = this.store;
+            const next = updateEventDetails(this.store, eventId, {note: reflection, energy});
+            if (next !== this.store) {
+                this.store = next;
+                try {
+                    await this.persist();
+                } catch {
+                    this.store = previous;
+                    showMessage(t("msg.saveFail"));
+                    return false;
+                }
+            }
+            const updatedEvent = getEventById(this.store, eventId) || {...event, note: reflection, energy};
+            this.invalidateSummary();
+            this.broadcast({type: "event-recorded", item, event: updatedEvent});
+            this.broadcast({type: "analytics-updated", analyticsAsOf: updatedEvent.localDate});
+
+            if (writebackToDailyNote) {
+                const synced = await this.writeMicroReflectionToDailyNote(item, updatedEvent);
+                if (synced) {
+                    showMessage("✨ 微反思已保存并成功回写今日 Daily Note！");
+                } else {
+                    showMessage(t("msg.savedToast"));
+                }
+            } else {
+                showMessage(t("msg.savedToast"));
+            }
+            this.renderBackgroundUpdate();
+            return true;
+        });
+    }
+
+    /** P0: 呼出打卡微反思回写对话框 */
+    public openMicroReflection(itemId?: string, eventId?: string, root?: HTMLElement): void {
+        const event = eventId ? getEventById(this.store, eventId) : undefined;
+        const targetItemId = itemId || event?.itemId;
+        if (!targetItemId) return;
+        const item = getItemById(this.store, targetItemId);
+        if (!item) return;
+
+        const nowDate = currentCalendarDate();
+        const actionDate = event ? calendarDateFromKey(event.localDate) : nowDate;
+        const currentStreak = computeStreaksValue(this.store, this.streakFreezePeriods).get(item.id) || 0;
+        const resilience = computeHabitResilience(this.store, item, actionDate);
+        const revision = getItemRevisionForDate(item, actionDate);
+        const remaining = evaluateItemRule(this.store, item, actionDate).remaining ?? 0;
+        const suggestedValue = revision.kind === "binary" ? 1 : Math.max(0.1, remaining || revision.recordStep || 1);
+
+        openMicroReflectionDialog({
+            item,
+            event,
+            date: actionDate,
+            isMobileFrontend: this.isMobileFrontend,
+            currentStreak,
+            resilience,
+            targetSectionHeader: this.lifelogJournal.sectionHeader?.trim() || "今日打卡与行动",
+            suggestedValue,
+            onSave: async ({value, note, energy, writebackToDailyNote}) => {
+                if (event) {
+                    return await this.updateEventReflection(event.id, note, energy, writebackToDailyNote);
+                } else {
+                    const moment = captureActionMoment();
+                    const fingerprint = this.revisionFingerprint(item, actionDate);
+                    const recorded = await this.recordEvent(
+                        item,
+                        value || 1,
+                        moment,
+                        fingerprint,
+                        note,
+                        undefined,
+                        undefined,
+                        energy
+                    );
+                    if (recorded && writebackToDailyNote) {
+                        await this.writeMicroReflectionToDailyNote(item, recorded);
+                        showMessage("✨ 打卡成功并已回写微反思至今日 Daily Note！");
+                    }
+                    return Boolean(recorded);
+                }
+            },
+        });
+    }
+
+    /** P0: 使用自律免死金牌保护连击不断签 */
+    public async applyStreakFreeze(item: CheckinItem, targetDate: string, root?: HTMLElement): Promise<boolean> {
+        if (this.disposed || this.disposing) return false;
+        const monthPrefix = targetDate.slice(0, 7);
+        if (!canApplyStreakFreeze(this.streakFreezePeriods, targetDate)) {
+            const used = getMonthlyStreakFreezeCount(this.streakFreezePeriods, monthPrefix);
+            if (used >= MONTHLY_STREAK_FREEZE_LIMIT) {
+                showMessage(`本月自律免死金牌已达上限 (${used}/${MONTHLY_STREAK_FREEZE_LIMIT})`);
+            } else {
+                showMessage("该日期已在冷冻保护期内");
+            }
+            return false;
+        }
+
+        const nextPeriods = applyStreakFreezePeriod(this.streakFreezePeriods, targetDate, "自律免死金牌保护");
+        this.streakFreezePeriods = nextPeriods;
+        try {
+            await this.persistViewPreferences();
+        } catch {
+            showMessage(t("msg.saveFail"));
+            return false;
+        }
+        this.invalidateSummary();
+        showMessage(t("today.streakFreezeSuccess"));
+        this.renderBackgroundUpdate();
+        return true;
     }
 
     /* T-1887：一键将今日全部打卡/跳过记录同步至日记 LifeLog */

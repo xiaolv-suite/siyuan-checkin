@@ -18,7 +18,7 @@ for (const filename of ["types.ts", "date-keys.ts", "record-step.ts", "quota.ts"
     fs.writeFileSync(path.join(dir, filename.replace(/\.ts$/, ".js")), ts.transpileModule(fs.readFileSync(path.join(__dirname, "..", "src", filename), "utf8"), {compilerOptions}).outputText);
 }
 fs.mkdirSync(path.join(dir, "features"), {recursive: true});
-for (const filename of ["habit-score.ts", "insights.ts", "calendar-projection.ts"]) {
+for (const filename of ["habit-resilience.ts", "habit-score.ts", "insights.ts", "calendar-projection.ts"]) {
     fs.writeFileSync(path.join(dir, "features", filename.replace(/\.ts$/, ".js")), ts.transpileModule(fs.readFileSync(path.join(__dirname, "..", "src", "features", filename), "utf8"), {compilerOptions}).outputText);
 }
 const model = require(path.join(dir, "model.js"));
