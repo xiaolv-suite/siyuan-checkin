@@ -32,6 +32,11 @@ import {
     lvxPopover,
     lvxSlider,
     lvxMenu,
+    lvxTimeline,
+    lvxList,
+    lvxListItem,
+    lvxTable,
+    lvxCombobox,
 } from "./ui/lv-ui";
 import { lvMascot } from "./ui/mascots";
 
@@ -275,6 +280,74 @@ export function mountDl2Showcase(host: HTMLElement): HTMLElement {
         ],
     });
     root.appendChild(v2Batch2Card);
+
+    /* —— 八、v2 第三批结构组件演示（Timeline/List/Table/Combobox） —— */
+    const v2Batch3Card = lvxCard({
+        children: [
+            (() => {
+                const cbWrap = document.createElement("div");
+                cbWrap.style.marginBottom = "14px";
+                const cb = lvxCombobox({
+                    ariaLabel: "习惯分类筛选",
+                    placeholder: "搜索/选择分类...",
+                    options: [
+                        { value: "all", label: "全部习惯 (6)" },
+                        { value: "study", label: "研习精进 (3)" },
+                        { value: "health", label: "健康作息 (2)" },
+                        { value: "life", label: "生活整理 (1)" },
+                    ],
+                    value: "all",
+                });
+                cbWrap.appendChild(cb);
+                return cbWrap;
+            })(),
+            lvxDivider({ text: "打卡列表 (List & ListItem)" }),
+            lvxList({
+                ariaLabel: "习惯列表演示",
+                items: [
+                    lvxListItem({
+                        prefix: "📚",
+                        title: "深度阅读计划",
+                        desc: "今日目标 45 分钟 · 已完成 30 分钟",
+                        suffix: lvxChip({ text: "进行中", tone: "brand" }),
+                        interactive: true,
+                    }),
+                    lvxListItem({
+                        prefix: "🏃",
+                        title: "每日慢跑 3km",
+                        desc: "连续达成 12 天 · 心流稳固",
+                        suffix: lvxChip({ text: "已达成", tone: "energy" }),
+                        interactive: true,
+                    }),
+                ],
+            }),
+            lvxDivider({ text: "今日节点 (Timeline)" }),
+            lvxTimeline({
+                ariaLabel: "打卡时间线演示",
+                items: [
+                    { title: "晨间阅读打卡", time: "08:15", content: "完成《认知天性》第二章摘录与闪卡制作", tone: "success" },
+                    { title: "午间专注打卡", time: "13:30", content: "番茄钟 45 分钟无打扰编码", tone: "brand" },
+                    { title: "晚间复盘待办", time: "21:00", content: "回顾全天完成度并归档台账", tone: "energy" },
+                ],
+            }),
+            lvxDivider({ text: "周期报表 (Table)" }),
+            lvxTable({
+                ariaLabel: "打卡报表演示",
+                compact: true,
+                columns: [
+                    { key: "habit", title: "习惯名称", width: 140 },
+                    { key: "streak", title: "连续天数", align: "center" },
+                    { key: "rate", title: "达成率", align: "right" },
+                ],
+                rows: [
+                    { habit: "深度阅读", streak: "21 天", rate: "100%" },
+                    { habit: "早睡早起", streak: "14 天", rate: "92%" },
+                    { habit: "每日慢跑", streak: "7 天", rate: "85%" },
+                ],
+            }),
+        ],
+    });
+    root.appendChild(v2Batch3Card);
 
     const caption = document.createElement("p");
     caption.style.cssText = "font-size:11px;color:var(--lvx-text-muted,#26262E);margin:8px 4px 0;text-align:center;";
