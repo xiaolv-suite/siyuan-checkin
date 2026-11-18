@@ -27,6 +27,11 @@ import {
     lvxTabs,
     lvxPagination,
     lvxBreadcrumb,
+    lvxResult,
+    lvxDrawer,
+    lvxPopover,
+    lvxSlider,
+    lvxMenu,
 } from "./ui/lv-ui";
 import { lvMascot } from "./ui/mascots";
 
@@ -148,7 +153,7 @@ export function mountDl2Showcase(host: HTMLElement): HTMLElement {
     });
     root.appendChild(errorCard);
 
-    /* —— 六、v2 结构组件演示（Alert/Divider/Tabs/Pagination/Breadcrumb） —— */
+    /* —— 六、v2 第一批组件演示（Alert/Divider/Tabs/Pagination/Breadcrumb） —— */
     const v2Card = lvxCard({
         children: [
             lvxAlert({ title: "已同步到思源云端", desc: "全部打卡记录与复盘已写入", tone: "success" }),
@@ -164,6 +169,112 @@ export function mountDl2Showcase(host: HTMLElement): HTMLElement {
         ],
     });
     root.appendChild(v2Card);
+
+    /* —— 七、v2 第二批交互组件演示（Result/Drawer/Popover/Slider/Menu） —— */
+    const drawer = lvxDrawer({
+        title: "打卡详情抽屉演示",
+        body: [
+            (() => {
+                const content = document.createElement("div");
+                content.style.fontSize = "13px";
+                content.textContent = "抽屉组件支持自右侧/左侧滑入，适合承载复杂配置、长列表或打卡历史详情。";
+                return content;
+            })(),
+        ],
+        footer: [
+            lvxButton({
+                label: "关闭抽屉",
+                sm: true,
+                onClick: () => drawer.setAttribute("data-open", "false"),
+            }),
+        ],
+        onClose: () => drawer.setAttribute("data-open", "false"),
+    });
+    root.appendChild(drawer);
+
+    const v2Batch2Card = lvxCard({
+        children: [
+            lvxResult({
+                tone: "success",
+                icon: "🎉",
+                title: "打卡周期圆满达成",
+                desc: "已连续打卡 21 天，达成率 100%，恭喜获得「坚韧小驴」勋章！",
+                actions: [lvxButton({ label: "分享成就", variant: "primary", sm: true })],
+            }),
+            lvxDivider({ text: "交互与菜单演示" }),
+            (() => {
+                const sliderRow = document.createElement("div");
+                sliderRow.style.cssText = "display:flex;flex-direction:column;gap:6px;";
+                const sliderLabel = document.createElement("span");
+                sliderLabel.style.fontSize = "12px";
+                sliderLabel.style.color = "var(--lvx-text-muted,#26262E)";
+                sliderLabel.textContent = "目标达成度滑杆：80%";
+                const slider = lvxSlider({
+                    value: 80,
+                    min: 0,
+                    max: 100,
+                    step: 5,
+                    ariaLabel: "达成度滑杆演示",
+                    onInput: (v) => { sliderLabel.textContent = `目标达成度滑杆：${v}%`; },
+                });
+                sliderRow.appendChild(sliderLabel);
+                sliderRow.appendChild(slider);
+                return sliderRow;
+            })(),
+            (() => {
+                const interactiveRow = document.createElement("div");
+                interactiveRow.style.cssText = "display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-top:12px;";
+
+                const popoverWrap = document.createElement("div");
+                popoverWrap.style.cssText = "position:relative;display:inline-block;";
+                const popoverBtn = lvxButton({ label: "气泡浮层 (Popover)", sm: true });
+                const popover = lvxPopover({
+                    ariaLabel: "气泡提示内容",
+                    content: [
+                        (() => {
+                            const p = document.createElement("div");
+                            p.style.cssText = "font-size:12px;line-height:1.4;";
+                            p.textContent = "基于 DL2 纯 CSS/DOM 构建的气泡浮层，支持无依赖轻量弹出。";
+                            return p;
+                        })(),
+                    ],
+                });
+                popoverBtn.onclick = () => {
+                    const cur = popover.getAttribute("data-open") === "true";
+                    popover.setAttribute("data-open", cur ? "false" : "true");
+                };
+                popoverWrap.appendChild(popoverBtn);
+                popoverWrap.appendChild(popover);
+                interactiveRow.appendChild(popoverWrap);
+
+                const openDrawerBtn = lvxButton({
+                    label: "侧边抽屉 (Drawer)",
+                    sm: true,
+                    onClick: () => drawer.setAttribute("data-open", "true"),
+                });
+                interactiveRow.appendChild(openDrawerBtn);
+
+                return interactiveRow;
+            })(),
+            (() => {
+                const menuWrap = document.createElement("div");
+                menuWrap.style.marginTop = "12px";
+                const menuDemo = lvxMenu({
+                    ariaLabel: "快捷操作菜单",
+                    items: [
+                        { groupLabel: "快捷操作" },
+                        { label: "导出打卡数据", icon: "📥" },
+                        { label: "补卡申请", icon: "📝" },
+                        { divider: true },
+                        { label: "重置本周进度", icon: "🗑️", danger: true },
+                    ],
+                });
+                menuWrap.appendChild(menuDemo);
+                return menuWrap;
+            })(),
+        ],
+    });
+    root.appendChild(v2Batch2Card);
 
     const caption = document.createElement("p");
     caption.style.cssText = "font-size:11px;color:var(--lvx-text-muted,#26262E);margin:8px 4px 0;text-align:center;";
