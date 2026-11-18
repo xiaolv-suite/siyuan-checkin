@@ -7,5 +7,6 @@ export const UI_ICON_PATHS: Record<string, string> = LV_ICON_PATHS;
 export type UiIconName = Extract<keyof typeof UI_ICON_PATHS, string>;
 
 export function uiIcon(name: UiIconName, className = "", opts?: Omit<LvIconOptions, "className">): string {
-    return lvIcon(name as LvIconName, { className, ...opts });
+    const merged = className ? `lc-checkin__glyph ${className}` : "lc-checkin__glyph";
+    return lvIcon(name as LvIconName, { className: merged, ...opts });
 }
