@@ -2422,3 +2422,68 @@ body:has(.lc-checkin__daily-reminder-notice:not([hidden])) .lc-checkin {
         min-width: 320px;
     }
 }
+
+
+/* ============================================================
+   DL2 深度现代视觉注入引擎 (XiaoLv Design Language 2.0 Injected Layer)
+   ============================================================ */
+@import "../render/ui/lv-ui.css";
+
+// 1. 快速打卡弹窗大视窗与毛玻璃拟态质感
+.b3-dialog__container.lc-checkin-dialog,
+.b3-dialog__container:has(.lc-checkin-dialog-host) {
+  border-radius: var(--lvx-r-xl, 16px) !important;
+  border: 1px solid var(--lvx-border, rgba(52, 55, 86, 0.12)) !important;
+  box-shadow: 0 16px 48px -8px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  backdrop-filter: blur(28px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+  overflow: hidden !important;
+}
+
+// 2. 打卡卡片与条目现代圆角矩形 (Squircle Cards & Micro-interactions)
+.lc-checkin__card,
+.lc-checkin__habit-item,
+.lc-checkin__card-tile,
+.lc-checkin__occasion-card {
+  border-radius: 12px !important;
+  border: 1px solid var(--lvx-border, rgba(52, 55, 86, 0.1)) !important;
+  box-shadow: var(--lvx-shadow-1, 0 1px 3px rgba(0,0,0,0.06)), var(--lvx-inner-sheen) !important;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
+
+  &:hover {
+    transform: translateY(-1.5px) !important;
+    box-shadow: var(--lvx-shadow-2, 0 4px 14px rgba(0,0,0,0.08)), var(--lvx-inner-sheen) !important;
+  }
+}
+
+// 3. 现代化打卡药丸主操作按钮 (Pill Action Buttons)
+.lc-checkin__btn--primary,
+.lc-checkin__punch-btn,
+.b3-button--text {
+  border-radius: 9999px !important;
+  font-weight: 600 !important;
+  background: linear-gradient(180deg, #6366f1 0%, #4f46e5 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+  transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
+
+  &:hover {
+    filter: brightness(1.08) !important;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+    transform: translateY(-1px) !important;
+  }
+}
+
+.b3-button--cancel,
+.b3-button--outline {
+  border-radius: 9999px !important;
+  border: 1px solid var(--lvx-border, rgba(52, 55, 86, 0.16)) !important;
+  background: var(--lvx-surface-elevated, #ffffff) !important;
+  color: var(--lvx-text, #1c1b26) !important;
+  transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1) !important;
+
+  &:hover {
+    background: var(--lvx-surface-sunken, #f0f1f8) !important;
+    transform: translateY(-1px) !important;
+  }
+}
