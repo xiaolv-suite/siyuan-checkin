@@ -1,5 +1,5 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
-import {isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, showDocTreeNativeMenu, withDocLock, getCleanBlockText, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
+import {isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, showDocTreeNativeMenu, withDocLock, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {createLvUiPrefsSection, installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
@@ -826,7 +826,7 @@ export default class CheckinPlugin extends Plugin {
                 customAttrs[key] = attr.value;
             }
         }
-        const text = getCleanBlockText(listItem);
+        const text = listItem.textContent || "";
         const isDoneBeforeClick = taskAction.classList.contains("protyle-action--task--done") || listItem.classList.contains("protyle-task--done");
         const nextChecked = !isDoneBeforeClick;
 
@@ -1706,7 +1706,7 @@ export default class CheckinPlugin extends Plugin {
                 cursor: this.healthScanCursor,
                 windowSize: HEALTH_INBOX_MAX_ROWS,
                 maxPages: SOURCE_SCAN_MAX_PAGES,
-                fetchPage: (cursor) => this.kernelPost("/api/query/sql", {stmt: `SELECT id, content FROM blocks WHERE root_id = '${docId.replace(/'/g, "''")}' AND content LIKE 'health:%'${blockIdCursorClause(cursor)} ORDER BY id ASC LIMIT ${HEALTH_INBOX_MAX_ROWS}`}).then((response) => {
+                fetchPage: (cursor) => this.kernelPost("/api/query/sql", {stmt: `SELECT id, content FROM blocks WHERE root_id = '${docId}' AND content LIKE 'health:%'${blockIdCursorClause(cursor)} ORDER BY id ASC LIMIT ${HEALTH_INBOX_MAX_ROWS}`}).then((response) => {
                     if ((response as {code?: number})?.code !== 0 || !Array.isArray((response as {data?: unknown}).data)) throw new Error("health-scan-read-failed");
                     return (response as {data: Array<{id?: string; content?: string}>}).data;
                 }),
@@ -2266,7 +2266,7 @@ export default class CheckinPlugin extends Plugin {
             cursor: this.yeguifScanCursor,
             windowSize: YEGUIF_MAX_BLOCKS,
             maxPages: SOURCE_SCAN_MAX_PAGES,
-            fetchPage: (cursor) => this.kernelPost("/api/query/sql", {stmt: `SELECT id, content, root_id FROM blocks WHERE type = 'p' AND box = '${notebookId.replace(/'/g, "''")}' AND created >= '${createdFloor}' AND (content GLOB '[0-9]:[0-9][0-9]*' OR content GLOB '[0-9][0-9]:[0-9][0-9]*')${blockIdCursorClause(cursor)} ORDER BY id ASC LIMIT ${YEGUIF_MAX_BLOCKS}`}).then((response) => {
+            fetchPage: (cursor) => this.kernelPost("/api/query/sql", {stmt: `SELECT id, content, root_id FROM blocks WHERE type = 'p' AND box = '${notebookId}' AND created >= '${createdFloor}' AND (content GLOB '[0-9]:[0-9][0-9]*' OR content GLOB '[0-9][0-9]:[0-9][0-9]*')${blockIdCursorClause(cursor)} ORDER BY id ASC LIMIT ${YEGUIF_MAX_BLOCKS}`}).then((response) => {
                 if (!response || (response as {code?: number}).code !== 0 || !Array.isArray((response as {data?: unknown}).data)) throw new Error("yeguif-scan-read-failed");
                 return (response as {data: Array<{id?: string; content?: string; root_id?: string}>}).data;
             }),
@@ -2987,7 +2987,6 @@ private reviewCompatibilitySnapshot?: {
                 /* 侧边栏面板需要自己的宿主类名：窄面板靠它拿到底部导航与紧凑布局
                    （容器查询不能匹配容器自身，rail 在窄容器又是隐藏的）。 */
                 plugin.dockElement.classList.add("lc-checkin-dock-host");
-                setupLvUiRoot(plugin.dockElement);
                 plugin.setPageForRoot("today", plugin.dockElement);
                 plugin.render(plugin.dockElement);
             },
@@ -3065,13 +3064,6 @@ private reviewCompatibilitySnapshot?: {
             this.addCommand({langKey: preset.langKey, callback: () => void this.insertCheckinBlockPreset(preset.id)});
         }
 
-        /* T-数据主权：一键生成/刷新习惯总览与自律看板实体文档 */
-        this.addCommand({
-            langKey: "cmd.syncHabitsOverview",
-            langText: "小驴打卡：生成/刷新《🎯 习惯总览与自律看板》实体文档",
-            callback: () => void this.exportHabitsOverviewDoc(),
-        });
-
         this.api = this.createApi();
         const w = window as any;
         this.mountedAliases = [];
@@ -3100,8 +3092,6 @@ private reviewCompatibilitySnapshot?: {
             this.healthInboxStartupTimers.push(window.setTimeout(() => void this.ingestHealthInbox(), delay));
         }
         this.healthInboxStartupTimers.push(window.setTimeout(() => void this.ingestNoteQuery(), 4_000));
-        /* T-数据主权：就绪后 3s 自动扫描思源日记中的原生任务复选框 - [x] 自动自愈打卡 */
-        this.healthInboxStartupTimers.push(window.setTimeout(() => void this.scanAndHealDailyTasks(), 3_000));
         /* T-1402 微信读书：就绪后 5s 首拉 + 30 分钟有界轮询；失败静默（官方统计按日粒度，无需密集重试）。 */
         this.wereadTickerUnsubscribe = lvTicker.subscribe("siyuan-checkin", WEREAD_INGEST_INTERVAL_MS, () => void this.ingestWeread());
         this.wereadStartupTimer = window.setTimeout(() => {
@@ -11501,21 +11491,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     energy: event.energy,
                     attachment: event.attachment,
                 });
-                let existingBlockId = this.recentLifelogBlocks.get(event.id);
-                if (!existingBlockId) {
-                    try {
-                        const safeTargetDocId = target.docId.replace(/'/g, "''");
-                        const safeItemId = item.id.replace(/'/g, "''");
-                        const safeDate = String(event.localDate || "").replace(/'/g, "''");
-                        const findRes = await this.kernelPost("/api/query/sql", {
-                            stmt: `SELECT id FROM blocks WHERE root_id = '${safeTargetDocId}' AND instr(ial, 'custom-lv-checkin-item-id="${safeItemId}"') > 0 AND instr(ial, 'custom-lv-checkin-date="${safeDate}"') > 0 LIMIT 1`
-                        }) as { code?: number; data?: Array<{ id?: string }> };
-                        if (findRes?.code === 0 && Array.isArray(findRes.data) && findRes.data[0]?.id) {
-                            existingBlockId = String(findRes.data[0].id);
-                            this.recentLifelogBlocks.set(event.id, existingBlockId);
-                        }
-                    } catch { /* soft fallback */ }
-                }
+                const existingBlockId = this.recentLifelogBlocks.get(event.id);
                 if (existingBlockId) {
                     const updateRes = await this.kernelPost("/api/block/updateBlock", {
                         id: existingBlockId,
@@ -12036,71 +12012,6 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         } finally {
             this.aiCoachLoading = false;
             if (root) this.render(root);
-        }
-    }
-
-    /**
-     * T-数据主权：从思源默认日记中自动扫描已打勾的原生任务列表（- [x] 任务），
-     * 智能匹配未打卡项目并反向自愈打卡流水，实现正文打勾与插件数据双向闭环。
-     */
-    async scanAndHealDailyTasks(): Promise<void> {
-        if (this.disposed || this.disposing || !this.acceptingOperations) return;
-        try {
-            const target = await this.resolveJournalTarget(this.journalIntegrationPref, false);
-            if (!target.docId) return;
-            const { healDailyTasksFromJournal } = await import("./features/daily-task-healer");
-            const res = await healDailyTasksFromJournal(
-                (url, payload) => this.kernelPost(url, payload),
-                target.docId,
-                this.store,
-                async (item) => {
-                    const moment = captureActionMoment();
-                    const fp = this.revisionFingerprint(item, calendarDateFromKey(moment.localDate));
-                    await this.enqueueMutation(() => this.recordEvent(item, item.recordStep || 1, moment, fp, undefined, undefined, "manual"));
-                    return true;
-                }
-            );
-            if (res.healedCount > 0) {
-                lvNotify.capsule({
-                    source: "小驴打卡",
-                    message: `🌱 已从日记原生任务自动自愈 ${res.healedCount} 项打卡：${res.matchedItemNames.join("、")}`,
-                    archive: false,
-                });
-                this.renderBackgroundUpdate();
-            }
-        } catch {
-            // 旁路静默容错
-        }
-    }
-
-    /**
-     * T-数据主权：一键在思源笔记中沉淀或受控刷新《🎯 习惯总览与自律看板》实体文档
-     */
-    async exportHabitsOverviewDoc(): Promise<void> {
-        if (this.disposed || this.disposing) return;
-        try {
-            const target = await this.resolveJournalTarget();
-            let notebookId = this.journalIntegrationPref?.notebookId;
-            if (!notebookId && target.docId) {
-                const info = await this.kernelPost("/api/block/getBlockInfo", { id: target.docId }) as { code?: number; data?: { box?: string } };
-                if (info?.code === 0 && info.data?.box) notebookId = info.data.box;
-            }
-            if (!notebookId) {
-                const allNbs = await this.listNotebooksForJournal();
-                notebookId = allNbs[0]?.id;
-            }
-            if (!notebookId) {
-                showMessage(t("msg.diaryNotBound") || "未检测到可用笔记本");
-                return;
-            }
-            const { syncHabitsOverviewDocument } = await import("./features/habits-doc-sync");
-            const res = await syncHabitsOverviewDocument((url, payload) => this.kernelPost(url, payload), notebookId, this.store);
-            if (res?.docId) {
-                showMessage(res.created ? "已成功生成《🎯 习惯总览与自律看板》实体文档！✓" : "《🎯 习惯总览与自律看板》实体文档已增量刷新！✓", 3500, "info");
-                await this.openDocOrBlockInHost(res.docId);
-            }
-        } catch (e) {
-            showMessage(String(e instanceof Error ? e.message : e), 4000, "error");
         }
     }
 
@@ -13131,49 +13042,23 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     private async syncOccasionCompletionToLifelog(item: Occasion, occurrenceDate: string, completed: boolean): Promise<void> {
         if (!this.lifelogJournal.enabled || this.disposed || this.disposing || !this.acceptingOperations) return;
         const lifelogKey = `${item.id}:${occurrenceDate}`;
-        const target = await this.resolveJournalTarget().catch(() => ({ docId: "", docName: "" }));
-        if (!target.docId) return;
-        const safeDocId = target.docId.replace(/'/g, "''");
-        const safeKey = lifelogKey.replace(/'/g, "''");
-
         if (!completed) {
-            let createdBlockId = this.recentOccasionLifelogBlocks.get(lifelogKey);
+            const createdBlockId = this.recentOccasionLifelogBlocks.get(lifelogKey);
+            if (!createdBlockId) return;
             this.recentOccasionLifelogBlocks.delete(lifelogKey);
-            if (!createdBlockId) {
-                // 内存丢失时通过 SQL 反查日记中对应事项完成块，杜绝孤儿块残留
-                try {
-                    const findRes = await this.kernelPost("/api/query/sql", {
-                        stmt: `SELECT id FROM blocks WHERE root_id='${safeDocId}' AND instr(ial, 'custom-lv-occasion-key="${safeKey}"') > 0 LIMIT 1`,
-                    }) as { code?: number; data?: Array<{ id?: string }> };
-                    if (findRes?.code === 0 && Array.isArray(findRes.data) && findRes.data[0]?.id) {
-                        createdBlockId = String(findRes.data[0].id);
-                    }
-                } catch { /* soft */ }
-            }
-            if (createdBlockId) {
-                try {
-                    await this.kernelPost("/api/block/deleteBlock", { id: createdBlockId }).catch(() => undefined);
-                } catch {
-                    // T-2003 软关联兜底：若用户已编辑或删除日记块，仅解绑不报错
+            try {
+                const existsRes = await this.kernelPost("/api/block/getBlockInfo", {id: createdBlockId}).catch(() => undefined);
+                if (existsRes?.code === 0) {
+                    await this.kernelPost("/api/block/deleteBlock", {id: createdBlockId}).catch(() => undefined);
                 }
+            } catch {
+                // T-2003 软关联兜底：若用户已编辑或删除日记块，仅解绑不报错
             }
             return;
         }
         try {
-            // 防重复追加：若已存在该事项完成记录块，原地跳过
-            let existingBlockId = this.recentOccasionLifelogBlocks.get(lifelogKey);
-            if (!existingBlockId) {
-                try {
-                    const findRes = await this.kernelPost("/api/query/sql", {
-                        stmt: `SELECT id FROM blocks WHERE root_id='${safeDocId}' AND instr(ial, 'custom-lv-occasion-key="${safeKey}"') > 0 LIMIT 1`,
-                    }) as { code?: number; data?: Array<{ id?: string }> };
-                    if (findRes?.code === 0 && Array.isArray(findRes.data) && findRes.data[0]?.id) {
-                        existingBlockId = String(findRes.data[0].id);
-                        this.recentOccasionLifelogBlocks.set(lifelogKey, existingBlockId);
-                        return; // 已存在则幂等返回，绝不重复追加
-                    }
-                } catch { /* soft */ }
-            }
+            const target = await this.resolveJournalTarget();
+            if (!target.docId) return;
             const timeStr = formatTimeOnly(new Date().toISOString());
             const milestone = nextOccasionMilestones(item, occurrenceDate, 1)[0];
             const milestoneNote = milestone && milestone.daysUntil === 0 ? describeOccasionMilestone(item, milestone) : "";
@@ -13189,14 +13074,6 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const {createdBlockId} = await this.appendUnderMarkdownSection(target.docId, header, `${line}\n`);
             if (createdBlockId) {
                 this.recentOccasionLifelogBlocks.set(lifelogKey, String(createdBlockId));
-                void this.kernelPost("/api/attr/setBlockAttrs", {
-                    id: String(createdBlockId),
-                    attrs: {
-                        "custom-lv-occasion-key": lifelogKey,
-                        "custom-lv-occasion-id": item.id,
-                        "custom-lv-occasion-date": occurrenceDate,
-                    },
-                }).catch(() => undefined);
             }
         } catch {
             // 旁路写入安全降级

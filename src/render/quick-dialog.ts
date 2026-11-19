@@ -1,6 +1,3 @@
-import { setupLvUiRoot } from "./ui/lv-ui";
-import { watchSiYuanTheme } from "./lv-theme";
-import { installLvUiPrefsAutoApply } from "./lv-ui-prefs";
 /* 快速弹窗生命周期：从 index.ts 外置（T-022）。
    含窗口尺寸偏好、移动端 topbar 按钮与「小驴速切」快捷动作注册。 */
 import {t} from "../i18n";
@@ -129,8 +126,6 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
     const mobile = host.isMobileFrontend;
     const hostClass = mobile ? "lc-checkin-dialog-host lc-checkin-dialog-host--mobile lc-mobile" : "lc-checkin-dialog-host";
     const size = quickDialogSizeOf(host);
-    let unwatchTheme: (() => void) | undefined;
-    let unPrefs: (() => void) | undefined;
     dialog = new Dialog({
         title: "",
         content: `<div class="${hostClass}" role="region" aria-label="${t("app.quickDialogAria")}"></div>`,
@@ -138,8 +133,6 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
         height: mobile ? "100dvh" : size.height,
         disableAnimation: mobile,
         destroyCallback: () => {
-            unwatchTheme?.();
-            unPrefs?.();
             if (dialog) handleQuickDialogDestroyedFor(host, dialog);
         },
     });
@@ -149,9 +142,6 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
         showMessage(t("msg.quickDialogInitFail"));
         return;
     }
-    setupLvUiRoot(root);
-    unwatchTheme = watchSiYuanTheme(root);
-    unPrefs = installLvUiPrefsAutoApply(root);
     dialog.element.querySelector<HTMLElement>(".b3-dialog__container")?.classList.add("lc-checkin-dialog");
     dialog.element.querySelector<HTMLElement>(".b3-dialog__body")?.classList.add("lc-checkin-dialog__body");
     const dialogBody = dialog.element.querySelector<HTMLElement>(".b3-dialog__body");
