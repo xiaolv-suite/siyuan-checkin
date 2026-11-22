@@ -68,9 +68,10 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     }).join("");
 
     const isAlreadyCheckedIn = Boolean(deps.event);
+    const defaultUnit = t("microReflection.defaultUnit");
     const statusLine = isAlreadyCheckedIn
-        ? `<div class="lc-reflection-status-row"><span>已打卡：<strong>+${deps.event!.value} ${deps.event!.unit || '次'}</strong></span><span class="lc-reflection-time">${formatTimeOnly(deps.event!.occurredAt)}</span></div>`
-        : `<div class="lc-reflection-input-row"><label class="lc-reflection-val-label"><span>打卡增量：</span><input type="number" step="any" min="0.01" class="b3-text-field lc-reflection-val-input" value="${deps.suggestedValue || 1}" /></label><span class="lc-reflection-unit">${escapeHtml(deps.item.unit || '次')}</span></div>`;
+        ? `<div class="lc-reflection-status-row"><span>${t("microReflection.checkedIn")}<strong>+${deps.event!.value} ${deps.event!.unit || defaultUnit}</strong></span><span class="lc-reflection-time">${formatTimeOnly(deps.event!.occurredAt)}</span></div>`
+        : `<div class="lc-reflection-input-row"><label class="lc-reflection-val-label"><span>${t("microReflection.increment")}</span><input type="number" step="any" min="0.01" class="b3-text-field lc-reflection-val-input" value="${deps.suggestedValue || 1}" /></label><span class="lc-reflection-unit">${escapeHtml(deps.item.unit || defaultUnit)}</span></div>`;
 
     const contentHtml = `
         <div class="lc-reflection-dialog-host ${isMobile ? "is-mobile" : ""}">
@@ -114,8 +115,8 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
                 </div>
 
                 <div class="lc-reflection-actions">
-                    <button type="button" class="b3-button b3-button--cancel" data-action="cancel">取消</button>
-                    <button type="submit" class="b3-button b3-button--text" data-action="submit">${isAlreadyCheckedIn ? "💾 保存并回写日记" : "✓ 打卡并回写日记"}</button>
+                    <button type="button" class="b3-button b3-button--cancel" data-action="cancel">${t("common.cancel")}</button>
+                    <button type="submit" class="b3-button b3-button--text" data-action="submit">${isAlreadyCheckedIn ? t("microReflection.saveWriteback") : t("microReflection.checkinWriteback")}</button>
                 </div>
             </form>
         </div>
@@ -184,7 +185,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         e.preventDefault();
         if (submitBtn) {
             submitBtn.disabled = true;
-            submitBtn.textContent = "正在保存...";
+            submitBtn.textContent = t("microReflection.saving");
         }
         const note = textarea?.value?.trim() || "";
         const writeback = syncChk?.checked ?? true;
@@ -203,7 +204,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         } finally {
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.textContent = isAlreadyCheckedIn ? "💾 保存并回写日记" : "✓ 打卡并回写日记";
+                submitBtn.textContent = isAlreadyCheckedIn ? t("microReflection.saveWriteback") : t("microReflection.checkinWriteback");
             }
         }
     });

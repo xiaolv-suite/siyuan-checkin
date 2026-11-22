@@ -147,16 +147,18 @@ function makeFacade(name, options = {}) {
         assert.equal(Object.hasOwn(request, "durationMinutes"), expected !== undefined);
         await adapters[0].stop();
     }
+    /* 待办 20261121-01 兼容目标：非时间单位（秒/个/次/组）、非整分钟及超标时长均平滑回退，
+       绝不报错阻断，durationMinutes 省略并由 DockTomato 默认时长接管。 */
     for (const overrides of [
         ...[undefined, null, "60", NaN, Infinity, -1, 0, 181, 1.5].map(target => ({target})),
         {unit: "小时", target: 3.1}, {unit: "小时", target: 0.025}, {unit: "秒", target: 60},
+        {unit: "个", target: 10}, {unit: "次", target: 5}, {unit: "组", target: 3},
     ]) {
-        const before = facade.starts.length;
-        await assert.rejects(adapters[0].start({...items[0], ...overrides}), error => error.code === (overrides.unit === "秒" ? "DOCK_TOMATO_UNSUPPORTED_TIME_UNIT" : "DOCK_TOMATO_INVALID_DURATION"));
-        assert.equal(facade.starts.length, before, "invalid goal must not reach provider");
-        const pauses = facade.pauses.length;
+        await adapters[0].start({...items[0], ...overrides});
+        const request = facade.starts.at(-1);
+        assert.equal(request.durationMinutes, undefined, "fallback target must omit durationMinutes");
+        assert.equal(Object.hasOwn(request, "durationMinutes"), false);
         await adapters[0].stop();
-        assert.equal(facade.pauses.length, pauses, "invalid goal must not take session ownership");
     }
     facade.starts.length = 0;
     facade.pauses.length = 0;
@@ -243,7 +245,10 @@ function makeFacade(name, options = {}) {
     const lateAdapter = adapters[adapters.length - 1];
     let resolveLateStart;
     lateFacade.start = (input) => new Promise((resolve) => {
-        resolveLateStart = () => resolve({ready: true, active: true, running: true, paused: false, sessionId: "late-session-1", mode: "countdown"});
+        resolveLateStart = () => {
+            lateFacade.status = {ready: false, active: true, running: true, paused: false, sessionId: "late-session-1", mode: "countdown"};
+            resolve(lateFacade.status);
+        };
         void input;
     });
     const pendingLateStart = lateAdapter.start(items[0]);
@@ -252,9 +257,9 @@ function makeFacade(name, options = {}) {
     fakeWindow.dispatch("tomato:focus-api-availability-changed");
     await flush();
     resolveLateStart?.();
-    await pendingLateStart;
+    await assert.rejects(pendingLateStart, (error) => error?.code === "DOCK_TOMATO_START_SUPERSEDED");
     await lateAdapter.stop();
-    assert.equal(lateFacade.pauses.length, 0, "an unbound start must not claim ownership or pause");
+    assert.equal(lateFacade.pauses.length, 1, "an unbound start must safely clean up its orphan session");
     assert.equal(nextFacade.pauses.length, 0, "the replacement facade must not be taken over by a stale start");
 
     /* 完成通知:经宿主收件箱通道回写,载荷完整、completedAt 固定;stopFocus/recordEvent 不被调用。 */
@@ -440,6 +445,129 @@ function makeFacade(name, options = {}) {
     fakeWindow.dispatch("tomato:focus-api-availability-changed");
     await flush();
     assert.equal(adapters[adapters.length - 1] !== unavailableAdapter, true, "a new facade object binds again");
+
+    /* 待办 20261121-01 补充断言：
+       1. started / paused 事件只触发状态刷新，绝不产生入账；
+       2. completed 事件幂等入账；
+       3. 确定性复现 Facade A deferred start 替换为 Facade B：旧调用明确取消 (DOCK_TOMATO_START_SUPERSEDED)，不接管 B 的会话。 */
+    const processedBeforeEvents = processed.length;
+    fakeWindow.dispatch("tomato:focus-session-started", {sessionId: "test-started"});
+    await flush();
+    assert.equal(processed.length, processedBeforeEvents, "focus-session-started must not record completion");
+    fakeWindow.dispatch("tomato:focus-session-paused", {sessionId: "test-paused"});
+    await flush();
+    assert.equal(processed.length, processedBeforeEvents, "focus-session-paused must not record completion");
+
+    // completed 幂等入账
+    const idempotenceId = "idempotent-session-1";
+    fakeWindow.dispatch("tomato:focus-session-completed", completion({sessionId: idempotenceId, durationMinutes: 25, context: {consumer: "siyuan-checkin", itemId: "read", itemUnit: "分钟", tomatoMode: "minutes"}}));
+    await flush(); await flush();
+    assert.equal(processed.length, processedBeforeEvents + 1, "completed session must record once");
+    fakeWindow.dispatch("tomato:focus-session-completed", completion({sessionId: idempotenceId, durationMinutes: 25, context: {consumer: "siyuan-checkin", itemId: "read", itemUnit: "分钟", tomatoMode: "minutes"}}));
+    await flush(); await flush();
+    assert.equal(processed.length, processedBeforeEvents + 1, "repeated completed event with same sessionId must not double-record");
+
+    // Deferred start 替换竞态测试
+    let resolveDeferredStart;
+    const deferredPromise = new Promise(resolve => { resolveDeferredStart = resolve; });
+    const raceFacadeA = makeFacade("race-A", {capabilities: ["status", "start", "pause", "pause-session", "completion-event"]});
+    const originalStartA = raceFacadeA.start;
+    raceFacadeA.start = async (input) => {
+        await deferredPromise;
+        return originalStartA(input);
+    };
+    fakeWindow.__dockTomato = {focus: raceFacadeA};
+    fakeWindow.dispatch("tomato:focus-api-availability-changed", {available: true});
+    await flush();
+    const raceAdapterA = adapters[adapters.length - 1];
+
+    // 发起 A.start()，此时挂起在 deferredPromise
+    const startPromiseA = raceAdapterA.start(items[0]);
+
+    // 此时 Facade B 上线并替换
+    const raceFacadeB = makeFacade("race-B", {capabilities: ["status", "start", "pause", "pause-session", "completion-event"]});
+    fakeWindow.__dockTomato = {focus: raceFacadeB};
+    fakeWindow.dispatch("tomato:focus-api-availability-changed", {available: true});
+    await flush();
+    const raceAdapterB = adapters[adapters.length - 1];
+    assert.notEqual(raceAdapterA, raceAdapterB, "Adapter B must be a new registration");
+
+    // 放行 A 的 start，断言 A 的旧调用明确被拒绝且抛出 DOCK_TOMATO_START_SUPERSEDED
+    resolveDeferredStart();
+    await assert.rejects(startPromiseA, (error) => error?.code === "DOCK_TOMATO_START_SUPERSEDED", "superseded start must reject explicitly");
+
+    // 核心安全回收断言：A 的孤儿会话必须被精确定向回收 pause，绝不影响 B
+    assert.equal(raceFacadeA.pauses.length, 1, "superseded Facade A session must be paused cleanly");
+    assert.deepEqual(raceFacadeA.pauses[0], {sessionId: "race-A-session-1"}, "pause target must be Facade A's sessionId");
+    assert.equal(raceFacadeB.pauses.length, 0, "Facade B must not be paused during Facade A teardown");
+
+    // B 依然可以正常启动和停止
+    await raceAdapterB.start(items[0]);
+    assert.equal(raceFacadeB.starts.length, 1, "Adapter B can start normally");
+    await raceAdapterB.stop();
+    assert.equal(raceFacadeB.pauses.length, 1, "Adapter B can stop normally");
+
+    /* 兼容性测试：旧版无 pause-session 能力时的 superseded 安全回收守门
+       场景 1：A 返回 sessionId 后，旧 facade A 的状态在 pause 检查前已漂移到另一个 session，
+       断言绝不执行无参 pause 误杀新会话，且 Facade B 不受任何影响。 */
+    let resolveLegacyStart;
+    const legacyDeferred = new Promise(resolve => { resolveLegacyStart = resolve; });
+    const legacyFacadeA = makeFacade("legacy-A", {capabilities: ["status", "start", "pause", "completion-event"]});
+    const originalLegacyStartA = legacyFacadeA.start;
+    legacyFacadeA.start = async (input) => {
+        await legacyDeferred;
+        const res = await originalLegacyStartA(input);
+        // 关键：在返回结果给 adapter 之前，模拟此时 Facade A 状态已漂移（换成了另一个 session）
+        legacyFacadeA.status = {...legacyFacadeA.status, sessionId: "foreign-session-switched"};
+        return res;
+    };
+    fakeWindow.__dockTomato = {focus: legacyFacadeA};
+    fakeWindow.dispatch("tomato:focus-api-availability-changed", {available: true});
+    await flush();
+    const legacyAdapterA = adapters[adapters.length - 1];
+
+    const legacyStartPromise = legacyAdapterA.start(items[0]);
+
+    // Facade B 上线
+    const legacyFacadeB = makeFacade("legacy-B", {capabilities: ["status", "start", "pause", "completion-event"]});
+    fakeWindow.__dockTomato = {focus: legacyFacadeB};
+    fakeWindow.dispatch("tomato:focus-api-availability-changed", {available: true});
+    await flush();
+
+    // 放行 A 的 start，A 在返回结果给 adapter 前其自身 status.sessionId 已完成漂移
+    resolveLegacyStart();
+
+    await assert.rejects(legacyStartPromise, (error) => error?.code === "DOCK_TOMATO_START_SUPERSEDED", "legacy superseded start must reject explicitly");
+    assert.equal(legacyFacadeA.pauses.length, 0, "when sessionId drifted, legacy facade without pause-session must not call argument-free pause");
+    assert.equal(legacyFacadeB.pauses.length, 0, "legacy Facade B must not be paused");
+
+    // 场景 2：无 pause-session 且状态未漂移时，旧 A 正常降级执行无参 pause，B 零受波及
+    let resolveLegacyMatchStart;
+    const legacyMatchDeferred = new Promise(resolve => { resolveLegacyMatchStart = resolve; });
+    const legacyMatchFacadeA = makeFacade("legacy-match-A", {capabilities: ["status", "start", "pause", "completion-event"]});
+    const origMatchStartA = legacyMatchFacadeA.start;
+    legacyMatchFacadeA.start = async (input) => {
+        await legacyMatchDeferred;
+        return origMatchStartA(input);
+    };
+    fakeWindow.__dockTomato = {focus: legacyMatchFacadeA};
+    fakeWindow.dispatch("tomato:focus-api-availability-changed", {available: true});
+    await flush();
+    const legacyMatchAdapterA = adapters[adapters.length - 1];
+
+    const matchStartPromise = legacyMatchAdapterA.start(items[0]);
+
+    // Facade B 上线
+    const legacyMatchFacadeB = makeFacade("legacy-match-B", {capabilities: ["status", "start", "pause", "completion-event"]});
+    fakeWindow.__dockTomato = {focus: legacyMatchFacadeB};
+    fakeWindow.dispatch("tomato:focus-api-availability-changed", {available: true});
+    await flush();
+
+    resolveLegacyMatchStart();
+    await assert.rejects(matchStartPromise, (error) => error?.code === "DOCK_TOMATO_START_SUPERSEDED");
+    assert.equal(legacyMatchFacadeA.pauses.length, 1, "when session matches, legacy facade calls argument-free pause");
+    assert.equal(legacyMatchFacadeA.pauses[0], null, "legacy pause has no arguments");
+    assert.equal(legacyMatchFacadeB.pauses.length, 0, "legacy Facade B must not be paused");
 
     /* 诊断折叠矩阵。 */
     const repeatedFailureBaseline = processed.length;

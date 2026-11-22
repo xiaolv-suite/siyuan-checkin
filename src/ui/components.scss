@@ -1217,9 +1217,45 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
     }
 }
 
+/* 免疫底栏番茄钟 (DockTomato) 呼吸闪烁与聚焦暗化穿透 (Issue #20261121-01) */
+:is(.lc-checkin, .lc-checkin-tab-host, .lc-checkin-dock-host, .lc-checkin-dialog) {
+    opacity: 1 !important;
+    filter: none !important;
+
+    // 精确阻断 DockTomato 外部注入的呼吸动画与类名，完全保留本插件卡片/反馈/骨架屏等内置动效
+    &.breathing,
+    .breathing,
+    .tomato-preview-indicator,
+    .tomato-preview-bar {
+        animation-name: none !important;
+    }
+}
+
+.tomato-focus-mode :is(.lc-checkin, .lc-checkin-tab-host, .lc-checkin-dock-host, .lc-checkin-dialog, .tomato-keep-opaque) {
+    opacity: 1 !important;
+    filter: none !important;
+}
+
+// 全局免疫 Dock Tomato 阶梯硬切闪烁，彻底消除全屏 30fps 晃眼闪烁 (20261121-01 / 20261122)
+:is(.tomato-progress-bar, .tomato-progress-indicator, .tomato-preview-bar, .tomato-preview-indicator, #tomato-timeline-bar .timeline-visual, #tomato-timeline-bar .timeline-viewport).breathing {
+    animation: none !important;
+}
+
+// 免疫编辑区全局暗化，避免打卡联动专注时思源正文被粗暴置灰 50%
+.protyle-wysiwyg.tomato-focus-mode > [data-node-id],
+.protyle-content.tomato-focus-mode > [data-node-id] {
+    opacity: 1 !important;
+    transition: none !important;
+}
+
 /* Editor foundations: empty states, templates, search, fields and kind picker. */
 .lc-checkin__focus-button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 7px; color: var(--lc-checkin-muted); background: transparent; font-size: 14px; cursor: pointer;
     &:hover { border-color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); }
+    &.is-focusing {
+        color: #fff !important;
+        background: var(--lc-checkin-accent, #ef4444) !important;
+        border-color: transparent !important;
+    }
 }
 /* DL2 阶段3：初始化骨架屏（lvx 加载指示域白名单纪律） */
 .lc-checkin__init-skeleton { display: flex; flex-direction: column; gap: 12px; width: min(360px, 82%); margin: 0 auto 12px; }

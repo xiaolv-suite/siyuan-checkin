@@ -153,6 +153,7 @@ function createDrillHarness(sharedStorage = new Map(), sharedLock = new SharedLo
         formatNumber: String,
         STREAK_MILESTONES: [],
         computeStreaksValue: () => new Map(),
+        lvWithSyncRetry: (operation) => operation(),
     };
 
     const DrillHostClass = new Function(
@@ -647,6 +648,36 @@ try {
         assert.deepEqual(winA.journalDrafts.get("item-a:daily:2026-10-29"), ["草稿答案 1", "草稿答案 2"], "Drill 9.3: local journal draft preserved");
 
         console.log("  ✓ Drill 9: onDataChanged cross-window sync and local session draft safety verified");
+    }
+
+    /* =========================================================================
+       Drill 10: forced reconcile ???? mutation ? 3 ????
+       ========================================================================= */
+    {
+        const sharedStorage = new Map();
+        const initialStore = {version: 2, items: [baseItemA], events: [], eventTombstones: []};
+        sharedStorage.set("checkin-store", productionModel.normalizeStore(initialStore));
+        sharedStorage.set("checkin-occasions", {version: 1, occasions: []});
+        sharedStorage.set("checkin-reminder-actions", "");
+        const harness = createDrillHarness(sharedStorage);
+        const winA = harness.createWindow("Win-A", initialStore);
+        winA.lastStoreReconciledAt = Date.now();
+
+        const remoteEvent = {...makeEvent("item-a", 1, "2026-10-29", "12:00"), id: "remote-normal"};
+        sharedStorage.set("checkin-store", productionModel.appendEvent(initialStore, remoteEvent));
+
+        await winA.enqueueMutation(async () => undefined);
+        assert.equal(winA.store.events.some((event) => event.id === "remote-normal"), true,
+            "Drill 10.1: ordinary write mutation must reconcile the peer event even within 3 seconds");
+
+        const remoteForcedEvent = {...makeEvent("item-a", 2, "2026-10-29", "12:15"), id: "remote-forced"};
+        const latest = structuredClone(sharedStorage.get("checkin-store"));
+        latest.events.push(remoteForcedEvent);
+        sharedStorage.set("checkin-store", productionModel.normalizeStore(latest));
+        await winA.enqueueMutation(async () => undefined, {forceReconcile: true});
+        assert.equal(winA.store.events.some((event) => event.id === "remote-forced"), true,
+            "Drill 10.2: a forced host refresh also imports the latest peer event");
+        console.log("  ? Drill 10: both regular mutations and forced host refresh reconcile peer data");
     }
 
     console.log("All T-1622 cross-window storage drills completed successfully!");

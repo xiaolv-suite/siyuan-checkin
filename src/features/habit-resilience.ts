@@ -191,12 +191,20 @@ export function getMonthlyStreakFreezeCount(
         if (!p.startDate || !p.endDate) continue;
         const isFreezeToken = /免死|金牌|token|shield/i.test(p.reason || "");
         if (!isFreezeToken) continue;
-        if (p.startDate.startsWith(monthPrefix) || p.endDate.startsWith(monthPrefix)) {
-            // 单日金牌或跨日算实际天数
-            const startDay = new Date(p.startDate).getTime();
-            const endDay = new Date(p.endDate).getTime();
-            const days = Math.max(1, Math.round((endDay - startDay) / (24 * 3600 * 1000)) + 1);
-            count += days;
+        if (p.startDate.startsWith(monthPrefix) || p.endDate.startsWith(monthPrefix) || (p.startDate < monthPrefix && p.endDate > monthPrefix)) {
+            // 跨月精确切分：只计算落在当前目标月份内的实际天数，杜绝双重扣减额度
+            let cur = new Date(`${p.startDate}T12:00:00`);
+            const end = new Date(`${p.endDate}T12:00:00`);
+            let daysInMonth = 0;
+            while (cur <= end) {
+                const y = cur.getFullYear();
+                const m = String(cur.getMonth() + 1).padStart(2, "0");
+                if (`${y}-${m}` === monthPrefix) {
+                    daysInMonth += 1;
+                }
+                cur.setDate(cur.getDate() + 1);
+            }
+            count += daysInMonth;
         }
     }
     return count;

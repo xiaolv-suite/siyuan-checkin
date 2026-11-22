@@ -26,6 +26,7 @@ const {startFocusFor, focusMappingFingerprint, focusStartErrorMessage} = loadMod
     "../features/diagnostics": {sanitizeDiagnosticDetail: (value) => String(value).replace(/C:\\\\[^\\s]+/g, "<path>").slice(0, 200)},
     "../model": modelStub,
     "../shared": {currentCalendarDate: () => new Date()},
+    "./notice": {showMessage: () => undefined},
     "siyuan": {showMessage: () => undefined},
 });
 
@@ -199,6 +200,7 @@ function makeTimerAdapter() {
             "../i18n": {t: key => key},
             "../model": {...modelStub, getItemById: modelStub.getActiveItemById},
             "../shared": shared,
+            "./notice": {showMessage: text => messages.push(text)},
             "siyuan": {showMessage: text => messages.push(text)},
         }, {window: {
             setInterval: () => ++timerCalls.created,

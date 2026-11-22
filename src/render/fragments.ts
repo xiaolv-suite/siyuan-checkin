@@ -28,6 +28,7 @@ import type {CheckinEvent, CheckinItem, CheckinItemSortMode, CheckinPriority, Ch
 import type {OccasionStore} from "../occasions";
 import {evaluateTieredMilestone} from "../analytics";
 import {lvActivity, type LvActivityRecord} from "./lv-notice-kit";
+import {DOCK_TOMATO_ADAPTER_ID} from "../integrations";
 
 export interface TodayItemContext {
     store: CheckinStore;
@@ -36,6 +37,8 @@ export interface TodayItemContext {
     bulkSelected: Set<string>;
     todaySortMode: CheckinItemSortMode;
     focusTimerItemId?: string;
+    activeFocusItemId?: string;
+    activeFocusAdapterId?: string;
     /** T-1455：展开中的精确录入面板（itemId 列表；会话态，随重渲染保持）。 */
     expandedExactEntries?: readonly string[];
     pendingAttachments?: ReadonlyMap<string, string>;
@@ -301,9 +304,14 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
     const recordLabel = atMost
         ? (lapseExists ? t("item.cancelLapse") : t("item.recordLapse"))
         : complete ? t("item.cancel") : t("item.checkin");
-    const hasTimer = ctx.focusTimerItemId === item.id && completionSource !== "tomato";
-    const focusLabel = t(hasTimer ? "item.focusView" : "item.focus");
-    const focusShortLabel = t(hasTimer ? "item.focusViewShort" : "item.focusShort");
+    const isDockTomatoFocusing = ctx.activeFocusItemId === item.id && (ctx.activeFocusAdapterId === DOCK_TOMATO_ADAPTER_ID || completionSource === "tomato");
+    const hasTimer = (ctx.focusTimerItemId === item.id && completionSource !== "tomato") || isDockTomatoFocusing;
+    const focusLabel = isDockTomatoFocusing
+        ? "🍅 专注中 · 点击结束"
+        : t(hasTimer ? "item.focusView" : "item.focus");
+    const focusShortLabel = isDockTomatoFocusing
+        ? "🍅 专注中"
+        : t(hasTimer ? "item.focusViewShort" : "item.focusShort");
     const manualLabelKey = revision.kind === "duration" ? "item.manualDuration" : "item.manualEntry";
     const exactLabel = t(canFocus ? manualLabelKey : isBinary ? "item.noteEntry" : "item.exact");
     const stepText = formatNumber(recordStep);
@@ -345,7 +353,7 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
                 ${item.journal?.templateId ? `<button class="lc-checkin__small-button lc-checkin__item-secondary-action" type="button" data-action="journal" data-journal-template="${escapeHtml(item.journal.templateId)}" aria-label="${t("journal.recordLabel")} · ${escapeHtml(item.name)}" title="${t("journal.recordLabel")}">${uiIcon("edit")}</button>` : ""}
                 <button class="lc-checkin__small-button lc-checkin__item-secondary-action" type="button" data-action="edit" aria-label="${escapeHtml(t("item.editAria", {name: item.name}))}" title="${escapeHtml(t("item.editAria", {name: item.name}))}">${uiIcon("edit")}</button>
                 ${canFocus
-                    ? `<button class="lc-checkin__focus-button lc-checkin__focus-primary" type="button" data-action="focus" aria-label="${escapeHtml(focusLabel + " · " + item.name)}" title="${escapeHtml(focusLabel + " · " + item.name)}">${uiIcon("timer")}<span class="lc-checkin__focus-label">${focusLabel}</span><span class="lc-checkin__focus-label-short" aria-hidden="true">${focusShortLabel}</span></button>`
+                    ? `<button class="lc-checkin__focus-button lc-checkin__focus-primary${isDockTomatoFocusing ? " is-focusing" : ""}" type="button" data-action="focus" data-focusing="${isDockTomatoFocusing ? "true" : "false"}" aria-label="${escapeHtml(focusLabel + " · " + item.name)}" title="${escapeHtml(focusLabel + " · " + item.name)}">${isDockTomatoFocusing ? "" : uiIcon("timer")}<span class="lc-checkin__focus-label">${focusLabel}</span><span class="lc-checkin__focus-label-short" aria-hidden="true">${focusShortLabel}</span></button>`
                     : isBinary
                     ? (item.journal?.templateId && !atMost
                         ? `<button class="lc-checkin__record-button" type="button" data-action="journal" data-journal-template="${escapeHtml(item.journal.templateId)}" aria-label="${t(complete ? "journal.refillLabel" : "journal.recordLabel")} · ${escapeHtml(item.name)}" title="${t(complete ? "journal.refillLabel" : "journal.recordLabel")}">${t(complete ? "journal.refillLabel" : "journal.recordLabel")}</button>`
@@ -770,7 +778,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
     const freezeBanner = activeFreeze
         ? `<div class="lc-checkin__freeze-banner" role="status"><span class="lc-checkin__freeze-icon" aria-hidden="true">🧊</span><div class="lc-checkin__freeze-text"><strong>${t("today.freezeBannerTitle")}</strong><span>${t("today.freezeBannerDesc", {start: activeFreeze.startDate, end: activeFreeze.endDate, reason: activeFreeze.reason ? ` · ${escapeHtml(activeFreeze.reason)}` : ""})}</span></div></div>`
         : "";
-    return `<div class="lc-checkin lc-checkin--today" data-density="${scheduledItems.length > 12 ? "compact" : "comfortable"}" data-bulk="${ctx.bulkMode}" data-appearance="${ctx.appearance}" data-reduced-motion="${ctx.reducedMotion}">
+    return `<div class="lc-checkin lc-checkin--today tomato-keep-opaque" data-density="${scheduledItems.length > 12 ? "compact" : "comfortable"}" data-bulk="${ctx.bulkMode}" data-appearance="${ctx.appearance}" data-reduced-motion="${ctx.reducedMotion}">
             <header class="lc-checkin__header">
                 <div class="lc-checkin__header-titles">
                     <h1 class="lc-checkin__title">${t("today.title")}</h1>

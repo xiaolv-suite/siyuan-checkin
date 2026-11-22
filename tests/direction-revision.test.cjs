@@ -165,4 +165,14 @@ assert.equal(model.computeEventStreaks(pureAtMost, date("2026-09-06")).get("p1")
 assert.equal(model.computeLongestStreaks(pureAtMost, date("2026-09-06")).get("p1"), 5,
     "longest streak uses the same per-day direction semantics");
 
+/* —— 夹具 8：无任何事件记录的纯粹戒除项目，历史最长连击绝不可因零事件被清零 —— */
+const zeroEventAtMost = model.normalizeStore({
+    version: 3,
+    items: [item({direction: "atMost", revisions: [revision("2026-09-01", "atMost")]})],
+    events: [],
+    eventTombstones: [],
+});
+assert.equal(model.computeLongestStreaks(zeroEventAtMost, date("2026-09-06")).get("p1"), 6,
+    "zero-event abstinence habit must compute full longest streak without 0-short-circuit");
+
 console.log("direction-revision: all assertions passed");

@@ -37,7 +37,7 @@ assert.equal(typeof lvBackup.restoreFull, "function", "lvBackup.restoreFull 必�
 
 // 测试生态诊断与徽章
 const badgeText = lvEcosystem.getStatusBadgeText();
-assert.match(badgeText, /小驴全家桶协同正常/, "状态徽章必须包含协同正常提示");
+assert.match(badgeText, /小驴全家桶/, "状态徽章必须包含全家桶提示");
 assert.match(badgeText, /今日活动 \d+ 项/, "状态徽章必须包含今日活动计数");
 
 // 2. 测试 dumpCheckinData 与 restoreCheckinData

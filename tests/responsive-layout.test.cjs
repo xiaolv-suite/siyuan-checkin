@@ -37,7 +37,7 @@ assert.match(components, /@container\s+lc5\s*\(min-width:\s*720px\)[\s\S]*?\.lc-
     "desktop today shelves give an odd final card the full row");
 
 /* Header discipline: compact, never sticky. */
-assert.match(components, /\.lc-checkin__header,\n\.lc-checkin__editor-header \{[^}]*position:\s*static;/,
+assert.match(components, /\.lc-checkin__header,[\r\n]+\.lc-checkin__editor-header \{[^}]*position:\s*static;/,
     "page headers must not go sticky over scrolling content");
 assert.match(components, /\.lc-checkin__header-date/,
     "today header must show the date inline with the title");

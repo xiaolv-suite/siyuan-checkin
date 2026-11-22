@@ -344,6 +344,12 @@ function makeTestItem(overrides = {}) {
     });
     assert.equal(getMonthlyStreakRepairCount(store, item.id, monthPrefix), 2, "跨月救赎不应累加至本月");
 
+    // 跨月边界：在 12 月 1 日扫描 11 月 30 日断签，配额应核算 12 月（当前操作月份）而非 11 月
+    const dec1st = new Date(2026, 11, 1, 12); // 2026-12-01
+    const oppsDec1st = scanStreakRepairOpportunities(store, dec1st);
+    assert.equal(oppsDec1st[0].monthlyRepairsUsed, 0, "12月1日补卡应核算12月全新配额，不被11月已用完配额锁死");
+    assert.equal(oppsDec1st[0].exhausted, false, "12月全新配额未超限");
+
     console.log("✓ 每月 2 次上限拦截断言全部通过");
 }
 

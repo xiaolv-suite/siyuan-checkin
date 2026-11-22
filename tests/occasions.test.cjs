@@ -140,6 +140,11 @@ const lunarBirthday = occasions.normalizeOccasion({id: "lunar-bday", name: "农�
 assert.ok(lunarBirthday, "lunar birthday normalizes");
 assert.equal(occasions.getVisibleOccasions({version: 1, occasions: [lunarBirthday]}, new Date(2027, 1, 4, 12))[0].occurrenceDate, "2027-02-06",
     "lunar annual must land on 正月初一 2027 (2027-02-06)");
+const lunarLeapBirthday = occasions.normalizeOccasion({id: "lunar-leap-bday", name: "农历闰月生日", kind: "birthday", date: "2020-05-23", recurrence: "annual", calendar: "lunar", lunarLeap: true, remindBeforeDays: 3, enabled: true});
+assert.ok(lunarLeapBirthday, "lunar leap birthday normalizes");
+const leapOccurrence = occasions.getOccurrenceDate(lunarLeapBirthday, "2026-01-01");
+assert.ok(leapOccurrence, "lunar leap birthday must not disappear in non-leap-month years (fallback to regular month)");
+assert.match(leapOccurrence, /^2026-\d{2}-\d{2}$/, "leap birthday should fallback to regular 4th lunar month in 2026");
 const weekly = occasions.normalizeOccasion({id: "weekly", name: "周会", kind: "scheduled", date: "2026-09-10", recurrence: "weekly", weekday: 4, remindBeforeDays: 1, enabled: true});
 assert.equal(occasions.getVisibleOccasions({version: 1, occasions: [weekly]}, new Date(2026, 8, 10, 12))[0].status, "today");
 assert.equal(occasions.getVisibleOccasions({version: 1, occasions: [weekly]}, new Date(2026, 8, 16, 12))[0].occurrenceDate, "2026-09-17");

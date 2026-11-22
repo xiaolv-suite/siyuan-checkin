@@ -76,7 +76,7 @@ assert.match(
 
 /* 断言 4：行为级模拟测试 */
 const ts = require("typescript");
-const fnMatch = opsSource.match(/export function renderBackgroundUpdateFor\(host: PluginOpsHost\): void \{[\s\S]*?\n\}/);
+const fnMatch = opsSource.match(/export function renderBackgroundUpdateFor\(host: PluginOpsHost, options\?: BackgroundRenderOptions\): void \{[\s\S]*?\n\}/);
 assert.ok(fnMatch, "found renderBackgroundUpdateFor in source");
 const transpiled = ts.transpileModule(fnMatch[0], {compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS}}).outputText;
 const renderBackgroundUpdateFor = new Function("exports", `${transpiled}; return renderBackgroundUpdateFor;`)({});
