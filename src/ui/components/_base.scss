@@ -1,0 +1,30 @@
+// ============================================================
+// S7 SCSS Submodule: Base & Foundations
+// ============================================================
+
+.lc-checkin__skeleton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 120px;
+    color: var(--lc-checkin-muted);
+    font-size: 13px;
+    letter-spacing: 0.3px;
+}
+
+.lc-checkin__card--pulse {
+    animation: lcCardPulse 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes lcCardPulse {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.025); box-shadow: 0 0 0 3px rgba(128, 132, 234, 0.35); }
+    100% { transform: scale(1); }
+}
+
+.lc-checkin__glyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+}

@@ -1,6 +1,16 @@
 @use "sass:meta";
 @use "./yeguif-mappings";
 @use "./project-choice";
+
+// S7: SCSS 8大页面子模块汇合架构 (@use 汇合)
+@use "./components/base";
+@use "./components/today";
+@use "./components/editor";
+@use "./components/review";
+@use "./components/insights";
+@use "./components/archived";
+@use "./components/occasions";
+@use "./components/settings";
 /* ============================================================
    小驴打卡 5.0 · Components
    最终视觉层：按容器宽度切换四档形态（完整桌面 / 中等 / 速记 / 弹窗）。
