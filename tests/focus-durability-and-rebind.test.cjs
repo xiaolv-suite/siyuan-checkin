@@ -42,12 +42,22 @@ function loadModule(filePath, deps = {}) {
     return mod.exports;
 }
 
+const focusTypes = loadModule("src/features/focus/types.ts");
+const focusStateMachineMod = loadModule("src/features/focus/state-machine.ts", {
+    "./types": focusTypes,
+});
+const focusMod = loadModule("src/features/focus/index.ts", {
+    "./types": focusTypes,
+    "./state-machine": focusStateMachineMod,
+});
+
 const dockTomatoMod = loadModule("src/dock-tomato.ts", {
     "./integrations": {DOCK_TOMATO_ADAPTER_ID: "siyuan-plugin-docktomato"},
     "./types": {},
     "./features/docktomato-inbox": {
         completionClock: () => ({occurredAt: new Date().toISOString(), localDate: "2026-11-22"}),
     },
+    "./features/focus": focusMod,
 });
 
 const {installDockTomatoBridge, inspectDockTomatoProvider} = dockTomatoMod;

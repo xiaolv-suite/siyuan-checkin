@@ -208,6 +208,7 @@ import {sandboxYeguifSample, sandboxHealthSample, sandboxNoteQuerySample, type S
 import {toDocumentChoiceRows} from "./features/diary-search";
 import {CHECKIN_BATCH_RECORD_LIMITS} from "./api-contract";
 import {isTaskHorizonExternalRef, TASK_HORIZON_CONTRACT} from "./ecosystem";
+import {FocusSessionStateMachine} from "./features/focus";
 
 import {
     STORAGE_NAME,
@@ -2585,6 +2586,7 @@ export default class CheckinPlugin extends Plugin {
     private focusTimerInterval?: number;
     private focusCelebrationTimer?: number;
     private focusTimerRoot?: HTMLElement;
+    public readonly focusStateMachine = new FocusSessionStateMachine();
     private focusTimerMinutes = 25;
     private heatmapYearOffset = 0;
     private heatmapGranularity: "year" | "month" | "week" = "year";
@@ -6492,8 +6494,11 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                窄 dock 面板由 CSS 隐藏 —— v9.5.1 曾在窄容器裸渲染出独立导航行（用户点名）。
                桌面导航挂在宿主而不是滚动的 .lc-checkin__layout 上，切页/滚动时几何基线保持不变。 */
             if (!this.isMobileFrontend) root.insertAdjacentHTML("afterbegin", this.renderTopNav(root, page, context.moreActive));
-            const isFocusRoot = this.focusTimerRoot === root
-                || (!this.focusTimerRoot && (root === this.quickDialogElement || root === this.tabElement || root === this.dockElement || root === this.activeRoot));
+            const connectedRoot = FocusSessionStateMachine.resolveConnectedSurface(
+                this.focusTimerRoot,
+                [root, this.quickDialogElement, this.tabElement, this.dockElement, this.activeRoot]
+            );
+            const isFocusRoot = this.focusTimerRoot === root || (!this.focusTimerRoot && connectedRoot === root);
             if (this.focusTimerState && isFocusRoot) {
                 this.focusTimerRoot = root;
                 layout.insertAdjacentHTML("beforeend", this.renderFocusTimerPanel());
