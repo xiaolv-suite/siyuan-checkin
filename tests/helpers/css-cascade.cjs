@@ -119,9 +119,18 @@ function ensureCascade() {
     };
     const css = fs.readFileSync(path.join(root, "dist", "index.css"), "utf8");
     ingestAst(postcss.parse(css));
+    const sass = require("sass");
     for (const f of ORDER) {
         const file = path.join(root, "src", "ui", `${f}.scss`);
-        if (fs.existsSync(file)) ingestAst(postcss.parse(fs.readFileSync(file, "utf8")));
+        if (fs.existsSync(file)) {
+            try {
+                const compiled = sass.compile(file, { loadPaths: [path.join(root, "src", "ui")] });
+                ingestAst(postcss.parse(compiled.css));
+            } catch {
+                const raw = fs.readFileSync(file, "utf8").replace(/\/\/[^\n]*/g, "");
+                try { ingestAst(postcss.parse(raw)); } catch { /* ignore */ }
+            }
+        }
     }
     cached = {byCtx, css};
     return cached;

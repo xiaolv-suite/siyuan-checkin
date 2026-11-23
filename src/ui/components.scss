@@ -3909,7 +3909,8 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
 }
 .lc-checkin__settings-groups { display: grid; gap: 12px; min-width: 0; }
 .lc-checkin--settings .lc-checkin__settings-groups,
-.lc-checkin--settings .lc-checkin__settings-card { width: 100%; max-width: 100%; box-sizing: border-box; }
+.lc-checkin--settings .lc-checkin__settings-card,
+.lc-checkin--settings .lc-checkin__source-panel { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .lc-checkin__settings-card { padding: 4px 16px; border: 1px solid var(--lc-checkin-border); }
 .lc-checkin__settings-card h2 { margin: 10px 0 4px; color: var(--lc-checkin-text); font-size: 14px; font-weight: var(--lc-checkin-settings-title-weight); }
 .lc-checkin__settings-row {
@@ -5478,16 +5479,27 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
         overflow-x: auto; }
     .lc-checkin-dock-host .lc-checkin--review .lc-checkin__review-tools { width: 100%; justify-content: space-between; }
     .lc-checkin-dock-host .lc-checkin--settings .lc-checkin__source-panel .lc-checkin__settings-row {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) !important;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+
+        &:has(> .lc-checkin__switch) {
+            grid-template-columns: minmax(0, 1fr) 44px !important;
+        }
 
         > .lc-checkin__settings-inline {
-            grid-column: 1;
-            justify-self: stretch;
-            justify-content: flex-start;
-            width: 100%;
+            grid-column: 1 / -1 !important;
+            justify-self: stretch !important;
+            justify-content: flex-start !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            flex-wrap: wrap !important;
 
             > :is(select, input, button) {
                 min-height: 44px;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
             }
         }
     }
@@ -9229,6 +9241,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
    layers so the compact first-screen guarantee is deterministic. */
 /* Settings authoring: wrap at narrow widths, keep touch targets and native focus. */
 .lc-checkin--settings {
+    overflow-x: clip;
     [hidden] { display: none !important; }
     .lc-checkin__settings-search { display: grid; grid-template-columns: auto 1fr; gap: 8px; margin-bottom: 8px; }
     .lc-checkin__journal-target-settings {

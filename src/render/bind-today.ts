@@ -867,6 +867,14 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                     };
                     await host.enqueueMutation(async () => {
                         try {
+                            setExpandedExactEntries(expandedExactEntries().filter((id) => id !== item.id));
+                            const exactEntry = element.querySelector<HTMLElement>("[data-exact-entry]");
+                            const trigger = element.querySelector<HTMLElement>("[data-action='toggle-exact']");
+                            if (exactEntry) exactEntry.hidden = true;
+                            if (trigger) trigger.setAttribute("aria-expanded", "false");
+                            const active = (element.ownerDocument?.activeElement ?? null) as HTMLElement | null;
+                            active?.blur?.();
+
                             const recorded = await host.recordEvent(item, value, moment, expectedRevisionFingerprint, note, attachment, undefined, energy);
                             if (!recorded) {
                                 /* A second queued binary submit can arrive after the first
@@ -886,15 +894,6 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                             pendingAttachments.delete(itemId);
                             const attachButton = element.querySelector<HTMLElement>("[data-attach-button]");
                             if (attachButton) { attachButton.classList.remove("has-photo"); attachButton.dataset.photo = ""; }
-                            /* T-1455：录完即收起面板并交还焦点——否则输入挂起策略会吞掉打卡后
-                               的界面刷新（Enter 保存场景），条目看起来没变。 */
-                            setExpandedExactEntries(expandedExactEntries().filter((id) => id !== item.id));
-                            const exactEntry = element.querySelector<HTMLElement>("[data-exact-entry]");
-                            if (exactEntry) exactEntry.hidden = true;
-                            const trigger = element.querySelector<HTMLElement>("[data-action='toggle-exact']");
-                            if (trigger) trigger.setAttribute("aria-expanded", "false");
-                            const active = (element.ownerDocument?.activeElement ?? null) as HTMLElement | null;
-                            active?.blur?.();
                             return recorded;
                         } catch (error) {
                             restoreDraft();
@@ -1024,7 +1023,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
     });
     root.querySelectorAll<HTMLElement>("[data-action='open-micro-reflection'], [data-action='micro-reflection']").forEach((btn) => {
         btn.addEventListener("click", () => {
-            const itemId = btn.dataset.itemId;
+            const itemId = btn.dataset.reflectionItemId || btn.dataset.itemId || btn.closest<HTMLElement>("[data-item-id]")?.dataset.itemId;
             const eventId = btn.dataset.eventId;
             if (host.openMicroReflection) {
                 host.openMicroReflection(itemId, eventId, root);

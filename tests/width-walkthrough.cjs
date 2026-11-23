@@ -105,6 +105,13 @@ const cases = [
         };
     }, {frontend: qaFrontend, language: process.env.CHECKIN_QA_LANG || ""});
     await page.addScriptTag({path: path.join(projectRoot, "dist", "index.js")});
+    // S8 动态分包支持：在无独立 HTTP 服务的 about:blank 靶场中，同步载入 dist 下的全部动态 chunk 脚本
+    const distFiles = fs.readdirSync(path.join(projectRoot, "dist"));
+    for (const file of distFiles) {
+        if (file.endsWith(".chunk.js")) {
+            await page.addScriptTag({path: path.join(projectRoot, "dist", file)});
+        }
+    }
     await page.evaluate(async ({host, theme}) => {
         const PluginClass = window.module.exports.default || window.module.exports;
         window.__plugin = new PluginClass();
@@ -119,6 +126,8 @@ const cases = [
         }
         else window.__dockOptions.init.call({element: document.querySelector("#dock")});
         await window.__plugin.onLayoutReady();
+        if (typeof window.__plugin.loadReviewModule === "function") await window.__plugin.loadReviewModule();
+        if (typeof window.__plugin.loadArchivedModule === "function") await window.__plugin.loadArchivedModule();
         window.__plugin.appearance = theme;
         window.__plugin.render();
         window.__initialBaseline = structuredClone(window.__plugin.store);

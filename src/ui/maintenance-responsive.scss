@@ -195,6 +195,31 @@
         .lc-checkin__settings-row:has(> .lc-checkin__kbd-group) { grid-template-columns: minmax(0, 1fr) auto; }
         .lc-checkin__settings-row:has(> .lc-checkin__settings-inline > button) { grid-template-columns: minmax(0, 1fr); }
         .lc-checkin__settings-row:has(> .lc-checkin__settings-inline > button) > .lc-checkin__settings-inline { justify-self: stretch; justify-content: flex-start; }
+        .lc-checkin__source-panel .lc-checkin__settings-row,
+        .lc-checkin__source-panel .lc-checkin__settings-row:has(> .lc-checkin__settings-inline > :nth-child(2)) {
+            grid-template-columns: minmax(0, 1fr) !important;
+            width: 100%;
+            max-width: 100%;
+            box-sizing: border-box;
+
+            > .lc-checkin__settings-inline {
+                grid-column: 1 / -1;
+                justify-self: stretch;
+                justify-content: flex-start;
+                width: 100%;
+                max-width: 100%;
+                flex-wrap: wrap;
+
+                > :is(select, input, button) {
+                    min-height: 44px;
+                    max-width: 100%;
+                    box-sizing: border-box;
+                }
+            }
+        }
+        .lc-checkin__source-panel .lc-checkin__settings-row:has(> .lc-checkin__switch) {
+            grid-template-columns: minmax(0, 1fr) 44px !important;
+        }
     }
     .lc-checkin.lc-checkin--occasions {
         /* Override the older desktop-dialog 26px action rail. */
@@ -239,5 +264,30 @@
 
 @container lc5 (max-width: 359px) {
     .lc-checkin.lc-checkin--occasions .lc-checkin__occasion-form-panel .lc-checkin__form-row { grid-template-columns: minmax(0, 1fr); }
-    .lc-checkin.lc-checkin--settings .lc-checkin__settings-row { grid-template-columns: minmax(0, 1fr) minmax(92px, 40%); }
+    .lc-checkin.lc-checkin--settings .lc-checkin__settings-row:not(.lc-checkin__source-panel *) { grid-template-columns: minmax(0, 1fr) minmax(92px, 40%); }
+    .lc-checkin.lc-checkin--settings .lc-checkin__source-panel .lc-checkin__settings-row {
+        grid-template-columns: minmax(0, 1fr) !important;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+
+        &:has(> .lc-checkin__switch) {
+            grid-template-columns: minmax(0, 1fr) 44px !important;
+        }
+
+        > .lc-checkin__settings-inline {
+            grid-column: 1 / -1;
+            justify-self: stretch;
+            justify-content: flex-start;
+            width: 100%;
+            max-width: 100%;
+            flex-wrap: wrap;
+
+            > :is(select, input, button) {
+                min-height: 44px;
+                max-width: 100%;
+                box-sizing: border-box;
+            }
+        }
+    }
 }

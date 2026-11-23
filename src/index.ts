@@ -268,7 +268,7 @@ import {isTaskHorizonExternalRef, TASK_HORIZON_CONTRACT} from "./ecosystem";
 import {FocusSessionStateMachine} from "./features/focus";
 import {CompositeDisposer} from "./lifecycle/disposer";
 import {SurfaceRegistry, type SurfaceKind} from "./surface";
-import {patchCardNode, patchItemInRoots, type CardPatchData} from "./render/patcher";
+import {patchCardNode, patchItemInRoots, patchTodaySurface, type CardPatchData} from "./render/patcher";
 
 import {
     STORAGE_NAME,
@@ -1683,7 +1683,7 @@ export default class CheckinPlugin extends Plugin {
         if (!governance.enabled || !governance.itemId || this.disposed || this.disposing || !this.acceptingOperations) {
             /* T-1995 傻瓜式联动：从未绑定（itemId 为空）时自动找到/创建项目并启用；
                显式停用（itemId 仍在）不受影响。 */
-            if (!governance.itemId) this.ensureIntegrationAutoBound("siplayer");
+            if (governance.enabled && !governance.itemId) this.ensureIntegrationAutoBound("siplayer");
             return;
         }
         const controller = (window as unknown as {siyuanMediaPlayer?: {controller?: {isPlaying?: () => boolean; getCurrentMedia?: () => unknown}}}).siyuanMediaPlayer?.controller;
@@ -2737,8 +2737,20 @@ export default class CheckinPlugin extends Plugin {
            surface 保留 today 初始页，避免一个旧的无 root 调用污染后来打开的
            dock/tab。显式 root 仍只更新当前 surface。 */
         this.setPageForRoot(page, root);
-        if (page === "review") void loadReviewModule();
-        if (page === "archived") void loadArchivedModule();
+        if (page === "review") {
+            if (!_reviewModule) {
+                void loadReviewModule().then((m) => {
+                    if (m && (!root || root.isConnected)) this.render(root);
+                });
+            }
+        }
+        if (page === "archived") {
+            if (!_archivedModule) {
+                void loadArchivedModule().then((m) => {
+                    if (m && (!root || root.isConnected)) this.render(root);
+                });
+            }
+        }
         // 洞察年度网格默认定位到最右端（当月最新数据），免去每次手动滑到最右；
         // rAF 双保险：layout 完成后 scrollWidth 才真实，同步 scrollTo 在首帧会滚到 0
         if (page === "insights") {
@@ -3660,6 +3672,14 @@ private reviewCompatibilitySnapshot?: {
             }
         })();
         return this.tier2LoadingPromise;
+    }
+
+    public async loadReviewModule() {
+        return await loadReviewModule();
+    }
+
+    public async loadArchivedModule() {
+        return await loadArchivedModule();
     }
 
     private async loadTier2Storage(): Promise<void> {
@@ -5702,20 +5722,24 @@ private reviewCompatibilitySnapshot?: {
 
     private syncRecentRecordToast() {
         const markup = renderRecentRecordView(this.recentRecord, this.recentRecord ? getEventById(this.store, this.recentRecord.eventId) : undefined, this.reducedMotion);
-        const roots = [this.dockElement, this.tabElement, this.quickDialogElement]
-            .filter((root, index, all): root is HTMLElement => Boolean(root) && all.indexOf(root) === index);
+        const roots = [this.dockElement, this.tabElement, this.quickDialogElement, ...this.roots()]
+            .filter((root, index, all): root is HTMLElement => Boolean(root && root.isConnected) && all.indexOf(root) === index);
         for (const root of roots) {
-            const current = [...root.children].find((child): child is HTMLElement => child.classList.contains("lc-checkin__recent-record"));
+            const current = root.querySelector<HTMLElement>(".lc-checkin__recent-record");
             if (!markup) {
-                current?.remove();
+                root.querySelectorAll<HTMLElement>(".lc-checkin__recent-record").forEach((el) => el.remove());
                 continue;
             }
             const template = document.createElement("template");
             template.innerHTML = markup.trim();
             const next = template.content.firstElementChild;
             if (!(next instanceof HTMLElement)) continue;
-            current?.replaceWith(next);
-            if (!current) root.appendChild(next);
+            if (current) {
+                current.replaceWith(next);
+            } else {
+                const surface = root.querySelector<HTMLElement>(".lc-checkin--today") ?? root;
+                surface.appendChild(next);
+            }
             next.querySelector<HTMLElement>("[data-action='undo-record']")?.addEventListener("click", () => {
                 // undoRecentRecord 内部 await enqueueMutation，operation 异常会向上传播；浮空 rejection 静默丢失（2026-11-17 走查）
                 void this.undoRecentRecord().catch((err) => { try { console.warn("[小驴打卡] 撤销打卡失败:", err); } catch { /* ignore */ } });
@@ -11317,14 +11341,34 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             .filter((root, index, arr): root is HTMLElement => Boolean(root && root.isConnected && arr.indexOf(root) === index));
         const todayRoots = candidateRoots.filter((root) => this.pageForRoot(root) === "today");
         if (!todayRoots.length) return false;
-        const res = patchItemInRoots(todayRoots, itemId, resolvedPatch);
-        return res.patched;
+
+        const scheduledItems = this.store.items.filter((entry) => !entry.archived && isScheduledToday(entry, today));
+        const completed = scheduledItems.filter((entry) => isComplete(this.store, entry, today)).length;
+        const completionRate = scheduledItems.length ? Math.round((completed / scheduledItems.length) * 100) : 0;
+
+        let allPatched = true;
+        for (const root of todayRoots) {
+            const ok = patchTodaySurface(root, {
+                card: resolvedPatch,
+                overviewRingPercent: completionRate,
+                completedCount: completed,
+                scheduledCount: scheduledItems.length,
+            });
+            if (!ok) allPatched = false;
+        }
+
+        if (!allPatched) {
+            return false;
+        }
+
+        return true;
     }
 
     private setRecentRecord(record: RecentRecord) {
         this.advanceFirstSuccess("record-done");
         this.advanceFirstSuccess("feedback-shown");
         this.recentRecord = record;
+        this.syncRecentRecordToast();
         const todayVisible = Boolean(this.activeRoot && this.pageForRoot(this.activeRoot) === "today" && this.activeRoot.isConnected);
         if (!todayVisible) {
             lvNotify.card({
@@ -11361,6 +11405,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             window.clearTimeout(this.recentRecordTimer);
             this.recentRecordTimer = undefined;
         }
+        this.syncRecentRecordToast();
         const event = getEventById(this.store, recent.eventId);
     if (!event) {
         this.renderBackgroundUpdate();

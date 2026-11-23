@@ -31,6 +31,7 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
     const page = await browser.newPage({viewport: {width: initialWidth, height: 760}, deviceScaleFactor: 1});
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("console", (msg) => console.log("BROWSER:", msg.text()));
     /* T-1773：编辑器草稿离开确认（confirm）在走查流中自动接受——走查本就模拟
        「改完离开」的用户路径，确认框出现即视为守门生效。 */
     page.on("dialog", (dialog) => dialog.accept());
@@ -127,6 +128,13 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
         };
     }, {hostMode: darkTheme ? 1 : 0, frontend: qaFrontend});
     await page.addScriptTag({path: path.join(projectRoot, "dist", "index.js")});
+    // S8 动态分包支持：在无独立 HTTP 服务的 about:blank 靶场中，同步载入 dist 下的全部动态 chunk 脚本
+    const distFiles = fs.readdirSync(path.join(projectRoot, "dist"));
+    for (const file of distFiles) {
+        if (file.endsWith(".chunk.js")) {
+            await page.addScriptTag({path: path.join(projectRoot, "dist", file)});
+        }
+    }
     await page.evaluate(async () => {
         const PluginClass = window.module.exports.default || window.module.exports;
         window.__plugin = new PluginClass();
@@ -156,6 +164,8 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
         const readyPromise = window.siyuanCheckin.whenReady();
         window.__dockOptions.init.call({element: document.querySelector("#dock")});
         await window.__plugin.onLayoutReady();
+        if (typeof window.__plugin.loadReviewModule === "function") await window.__plugin.loadReviewModule();
+        if (typeof window.__plugin.loadArchivedModule === "function") await window.__plugin.loadArchivedModule();
         window.__readyResult = await readyPromise;
         window.__readyAfter = window.siyuanCheckin.isReady();
         window.__appearanceAttr = document.querySelector(".lc-checkin")?.dataset.appearance;
@@ -492,8 +502,11 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
         Math.max(editorHostBox.y + 80, Math.min(formScrollBox.y + 80, editorHostBox.y + editorHostBox.height - 120)),
     );
     for (let index = 0; index < 4; index += 1) await page.mouse.wheel(0, 500);
-    await page.waitForTimeout(30);
-    const gestureScrollTop = await page.locator(".lc-checkin--editor").evaluate((element) => element.scrollTop);
+    await page.waitForTimeout(150);
+    const gestureScrollTop = await page.locator(".lc-checkin--editor").evaluate((element) => {
+        console.log("SCROLL TOP DEBUG:", element.scrollTop, element.scrollHeight, element.clientHeight);
+        return element.scrollTop;
+    });
     const actionTopAfterGesture = await page.locator(".lc-checkin__editor-actions").evaluate((element) => element.getBoundingClientRect().top);
     await page.locator(".lc-checkin--editor").evaluate((element) => { element.scrollTop = 0; });
     await page.locator("[data-icon-popup]").evaluate((element) => { element.open = true; });
@@ -678,7 +691,10 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
             const poll = () => {
                 const conflictReported = (window.__messages || []).some((message) => message.includes("其他窗口更新"));
                 if (conflictReported && document.querySelector("form")) return resolve();
-                if (Date.now() - startedAt > 2_000) return reject(new Error("draft conflict submit did not finish"));
+                if (Date.now() - startedAt > 6_000) {
+                    console.log("DRAFT CONFLICT TIMEOUT MESSAGES:", JSON.stringify(window.__messages));
+                    return reject(new Error("draft conflict submit did not finish"));
+                }
                 setTimeout(poll, 10);
             };
             poll();

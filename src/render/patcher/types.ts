@@ -15,3 +15,10 @@ export interface PatchResult {
     cardFound: boolean;
     rootsUpdated: number;
 }
+
+export interface TodayPatchData {
+    card: CardPatchData;
+    overviewRingPercent?: number;
+    completedCount?: number;
+    scheduledCount?: number;
+}

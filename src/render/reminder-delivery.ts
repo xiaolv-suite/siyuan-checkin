@@ -154,11 +154,6 @@ function isUnifiedNotificationActive(): boolean {
 
 /** Keep an existing mobile notice in the host flow after a page redraw. */
 export function ensureReminderNoticePlacementFor(host: ReminderDeliveryHost, root?: HTMLElement): void {
-    if (isUnifiedNotificationActive()) {
-        // 全生态统一通知架构（lvNotify/lvNoticeHub）已激活：
-        // 打卡提醒全面收敛至生态通知中枢（lvNotify.card），彻底停用孤立在页面/底部的旧版 .lc-checkin__daily-reminder-notice 弹条！
-        return;
-    }
     watchReminderPlacement(host);
     const notice = runtimeFor(host).notice;
     if (!notice) return;

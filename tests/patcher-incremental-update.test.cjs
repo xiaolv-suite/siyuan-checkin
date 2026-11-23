@@ -162,6 +162,28 @@ const resMissing = patchItemInRoots(roots, "non-existing-item", {
 assert.equal(resMissing.patched, false);
 assert.equal(fallbackInvoked, true, "卡片不存在时（如过滤/排序变动），必须平滑降级调用全量重绘");
 
+// 1.4 partial-root 负向对照：部分活跃 root 缺失卡片时，必须降级重绘以维护多表面一致性
+fallbackInvoked = false;
+const mockRootWithoutCard = {
+    isConnected: true,
+    nodeType: 1,
+    querySelector() { return null; },
+};
+const partialRoots = [mockRoot, mockRootWithoutCard];
+const resPartial = patchItemInRoots(partialRoots, "item-1", {
+    itemId: "item-1",
+    complete: true,
+    progress: 10,
+    target: 10,
+    unit: "次",
+    percent: 100,
+    currentStreak: 14,
+}, () => { fallbackInvoked = true; });
+
+assert.equal(resPartial.patched, false, "多表面部分未命中时 patched 必须为 false");
+assert.equal(resPartial.rootsUpdated, 1, "记录已命中的 root 数量");
+assert.equal(fallbackInvoked, true, "多表面部分未命中时必须整体触发 fallback 全量重绘");
+
 console.log("✓ patchCardNode / patchItemInRoot / patchItemInRoots 核心局部增量逻辑验证通过！");
 
 console.log("=== 2. CheckinPlugin 生产链路 patchItemCard 真实接线断言 ===");

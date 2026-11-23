@@ -33,7 +33,6 @@ class PackageZipPlugin {
                         content: asset.source.source(),
                     })));
                     compilation.emitAsset("../package.zip", new webpack.sources.RawSource(archive));
-                    compilation.emitAsset("package.zip", new webpack.sources.RawSource(archive));
                 },
             );
         });

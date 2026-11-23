@@ -1,5 +1,5 @@
 import {t} from "../../i18n";
-import type {CardPatchData, PatchResult} from "./types";
+import type {CardPatchData, PatchResult, TodayPatchData} from "./types";
 
 export function formatNumber(value: number): string {
     return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
@@ -107,22 +107,59 @@ export function patchItemInRoots(
     patch: CardPatchData,
     fallbackFn?: () => void
 ): PatchResult {
-    let cardFound = false;
-    let rootsUpdated = 0;
+    const activeRoots = roots.filter(r => Boolean(r && r.isConnected !== false));
+    if (!activeRoots.length) {
+        if (fallbackFn) fallbackFn();
+        return {patched: false, cardFound: false, rootsUpdated: 0};
+    }
 
-    for (const root of roots) {
-        if (!root || root.isConnected === false) continue;
+    let rootsUpdated = 0;
+    for (const root of activeRoots) {
         const success = patchItemInRoot(root, itemId, patch);
         if (success) {
-            cardFound = true;
             rootsUpdated++;
         }
     }
 
-    if (!cardFound && fallbackFn) {
-        fallbackFn();
-        return {patched: false, cardFound: false, rootsUpdated: 0};
+    // 契约（对标审查意见）：任一活跃 today root 未命中卡片时，必须降级至全量重绘保证多表面一致性
+    if (rootsUpdated < activeRoots.length) {
+        if (fallbackFn) fallbackFn();
+        return {patched: false, cardFound: rootsUpdated > 0, rootsUpdated};
     }
 
-    return {patched: cardFound, cardFound, rootsUpdated};
+    return {patched: true, cardFound: true, rootsUpdated};
+}
+
+/**
+ * 定向 Patch 整个 Today 表面的卡片与概览环
+ */
+export function patchTodaySurface(
+    root: HTMLElement,
+    patch: TodayPatchData
+): boolean {
+    if (!root || root.isConnected === false) return false;
+
+    // 1. 卡片就地更新
+    const cardPatched = patchItemInRoot(root, patch.card.itemId, patch.card);
+
+    // 2. 概览环与进度就地更新
+    if (patch.overviewRingPercent !== undefined) {
+        const ring = root.querySelector<HTMLElement>(".lc-checkin__overview-ring");
+        if (ring) {
+            ring.textContent = `${patch.overviewRingPercent}%`;
+            ring.style.setProperty("--overview-progress", `${patch.overviewRingPercent}%`);
+        }
+        const bar = root.querySelector<HTMLElement>(".lc-checkin__overview-progress .lc-checkin__progress span");
+        if (bar) {
+            bar.style.width = `${patch.overviewRingPercent}%`;
+        }
+    }
+    if (patch.completedCount !== undefined && patch.scheduledCount !== undefined) {
+        const countEl = root.querySelector<HTMLElement>(".lc-checkin__overview-progress .lc-checkin__count");
+        if (countEl) {
+            countEl.innerHTML = `${patch.completedCount}<span>/</span>${patch.scheduledCount}`;
+        }
+    }
+
+    return cardPatched;
 }

@@ -1717,14 +1717,20 @@
     border-radius: var(--lc-checkin-radius);
     background: var(--lc-checkin-surface);
     box-shadow: var(--lc-checkin-shadow-sm);
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
 }
 .lc-checkin__occasion-quickbar-row {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
     gap: 8px;
+    box-sizing: border-box;
+    width: 100%;
     input {
         flex: 1 1 0;
+        width: 0;
         min-width: 0;
         min-height: 38px;
         padding: 6px 12px;
@@ -1733,11 +1739,13 @@
         background: var(--lc-checkin-bg);
         color: var(--lc-checkin-text);
         font-size: 13px;
+        box-sizing: border-box;
     }
     button {
         flex: 0 0 auto;
         white-space: nowrap;
         min-height: 38px;
+        box-sizing: border-box;
     }
 }
 .lc-checkin__occasion-quick-preview { color: var(--lc-checkin-accent-text); font-size: 12px; font-weight: 550; }
