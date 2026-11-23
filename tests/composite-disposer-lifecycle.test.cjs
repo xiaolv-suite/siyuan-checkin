@@ -85,9 +85,9 @@ global.window = {
     removeEventListener: (type) => {
         if (type === "focus") focusRemoveCount++;
     },
-    setTimeout: (fn) => setTimeout(fn, 1000),
+    setTimeout: (fn) => { const t = setTimeout(fn, 1000); t.unref?.(); return t; },
     clearTimeout: (id) => clearTimeout(id),
-    setInterval: (fn) => setInterval(fn, 1000),
+    setInterval: (fn) => { const i = setInterval(fn, 1000); i.unref?.(); return i; },
     clearInterval: (id) => clearInterval(id),
     cancelAnimationFrame: () => {},
 };
@@ -158,16 +158,75 @@ const CheckinPlugin = PluginModule.default || PluginModule;
     await plugin.onload();
 
     assert.equal(focusAddCount, 1, "onload 必须且仅能将 window focus 注册恰好 1 次（杜绝双轨重复注册）");
-    assert.ok(plugin.disposer.size > 0, "onload 后全局 Disposer 必须已纳管各类清理器");
+    assert.ok(plugin.disposer.size > 0, "onload 后全局 Disposer 必须已纳管各类清理器与定时器");
+
+    // 注入 6 个 ticker unbind 探针
+    let tickerUnsubCounts = {
+        health: 0,
+        noteQuery: 0,
+        weread: 0,
+        yeguif: 0,
+        reminder: 0,
+        dateCross: 0,
+    };
+    plugin.healthInboxTickerUnsubscribe = () => tickerUnsubCounts.health++;
+    plugin.noteQueryTickerUnsubscribe = () => tickerUnsubCounts.noteQuery++;
+    plugin.wereadTickerUnsubscribe = () => tickerUnsubCounts.weread++;
+    plugin.yeguifTickerUnsubscribe = () => tickerUnsubCounts.yeguif++;
+    plugin.reminderSlotTickerUnsubscribe = () => tickerUnsubCounts.reminder++;
+    plugin.dateCrossUnsubscribe = () => tickerUnsubCounts.dateCross++;
+
+    // 注入 5 类定时器
+    plugin.healthInboxTimer = 101;
+    plugin.noteQueryTimer = 102;
+    plugin.wereadTimer = 103;
+    plugin.yeguifTimer = 104;
+    plugin.reminderSlotTimer = 105;
 
     await plugin.onunload();
     assert.equal(focusRemoveCount, 1, "onunload 必须且仅能通过 Disposer 将 window focus 移除恰好 1 次（杜绝双轨手动移除）");
     assert.equal(plugin.disposer.isDisposed, true, "onunload 后全局 Disposer 必须已处于 disposed 状态");
 
+    // 验证 6 个 ticker 均被且仅被注销 1 次
+    assert.equal(tickerUnsubCounts.health, 1, "healthInboxTicker 必须被单一 Disposer 注销恰好 1 次");
+    assert.equal(tickerUnsubCounts.noteQuery, 1, "noteQueryTicker 必须被单一 Disposer 注销恰好 1 次");
+    assert.equal(tickerUnsubCounts.weread, 1, "wereadTicker 必须被单一 Disposer 注销恰好 1 次");
+    assert.equal(tickerUnsubCounts.yeguif, 1, "yeguifTicker 必须被单一 Disposer 注销恰好 1 次");
+    assert.equal(tickerUnsubCounts.reminder, 1, "reminderSlotTicker 必须被单一 Disposer 注销恰好 1 次");
+    assert.equal(tickerUnsubCounts.dateCross, 1, "dateCross 必须被单一 Disposer 注销恰好 1 次");
+
+    // 验证 5 类定时器均已通过 Disposer 清空
+    assert.equal(plugin.healthInboxTimer, undefined, "healthInboxTimer 已被清除置空");
+    assert.equal(plugin.noteQueryTimer, undefined, "noteQueryTimer 已被清除置空");
+    assert.equal(plugin.wereadTimer, undefined, "wereadTimer 已被清除置空");
+    assert.equal(plugin.yeguifTimer, undefined, "yeguifTimer 已被清除置空");
+    assert.equal(plugin.reminderSlotTimer, undefined, "reminderSlotTimer 已被清除置空");
+
     // 2.3 验证 onunload 幂等性（再次执行零二次清理）
     await plugin.onunload();
     assert.equal(focusRemoveCount, 1, "再次 onunload 必须 100% 幂等，不得二次重复调用清理");
+    assert.equal(tickerUnsubCounts.health, 1, "再次 onunload 不得二次触发 ticker 注销");
+
+    // 2.4 源码负向断言：onunload 内部杜绝任何手动旁路
+    const fs = require("node:fs");
+    const indexSrc = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+    const unloadStart = indexSrc.indexOf("async onunload()");
+    const unloadEnd = indexSrc.indexOf("\n    private ", unloadStart);
+    const unloadBody = indexSrc.slice(unloadStart, unloadEnd);
+
+    assert.doesNotMatch(unloadBody, /this\.healthInboxTickerUnsubscribe\?\.\(\);/, "onunload 严禁残留手动 healthInboxTickerUnsubscribe");
+    assert.doesNotMatch(unloadBody, /this\.wereadTickerUnsubscribe\?\.\(\);/, "onunload 严禁残留手动 wereadTickerUnsubscribe");
+    assert.doesNotMatch(unloadBody, /this\.noteQueryTickerUnsubscribe\?\.\(\);/, "onunload 严禁残留手动 noteQueryTickerUnsubscribe");
+    assert.doesNotMatch(unloadBody, /this\.yeguifTickerUnsubscribe\?\.\(\);/, "onunload 严禁残留手动 yeguifTickerUnsubscribe");
+    assert.doesNotMatch(unloadBody, /this\.reminderSlotTickerUnsubscribe\?\.\(\);/, "onunload 严禁残留手动 reminderSlotTickerUnsubscribe");
+    assert.doesNotMatch(unloadBody, /this\.dateCrossUnsubscribe\?\.\(\);/, "onunload 严禁残留手动 dateCrossUnsubscribe");
+    assert.doesNotMatch(unloadBody, /window\.clearInterval\(this\.healthInboxTimer\)/, "onunload 严禁残留手动 clearInterval(healthInboxTimer)");
+    assert.doesNotMatch(unloadBody, /window\.clearInterval\(this\.noteQueryTimer\)/, "onunload 严禁残留手动 clearInterval(noteQueryTimer)");
+    assert.doesNotMatch(unloadBody, /window\.clearInterval\(this\.wereadTimer\)/, "onunload 严禁残留手动 clearInterval(wereadTimer)");
+    assert.doesNotMatch(unloadBody, /window\.clearInterval\(this\.yeguifTimer\)/, "onunload 严禁残留手动 clearInterval(yeguifTimer)");
+    assert.doesNotMatch(unloadBody, /window\.clearInterval\(this\.reminderSlotTimer\)/, "onunload 严禁残留手动 clearInterval(reminderSlotTimer)");
 
     console.log("✓ CheckinPlugin 生产路径单一 Disposer 全面接管生命周期且 10 根开合零泄漏！");
     console.log("🎉 S4 统一注销树与心跳归口测试全部全绿！");
+    process.exit(0);
 })();

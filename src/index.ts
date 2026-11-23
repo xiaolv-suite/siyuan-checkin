@@ -3081,7 +3081,7 @@ private reviewCompatibilitySnapshot?: {
         this.disposer.add(() => { this.disposeDockTomatoBridge?.(); this.disposeDockTomatoBridge = undefined; });
         this.disposer.add(() => { this.unregisterRaikiriModule?.(); this.unregisterRaikiriModule = undefined; });
         this.disposer.add(() => { this.taskHorizonUnsubscribe?.(); this.taskHorizonUnsubscribe = undefined; });
-        this.disposer.add(() => this.launchpadCleaner?.());
+        this.disposer.add(() => { this.launchpadCleaner?.(); this.launchpadCleaner = undefined; });
         this.disposer.add(() => this.unbindSireaderListeners());
         this.disposer.add(() => this.stopSiplayerSampler());
         this.disposer.add(() => this.pollerRegistry.stopAll());
@@ -3094,7 +3094,64 @@ private reviewCompatibilitySnapshot?: {
         this.disposer.add(() => { this.mobileEntryCleaner?.(); this.mobileEntryCleaner = undefined; });
         this.disposer.add(() => { this.noticeHubCleaner?.(); this.noticeHubCleaner = undefined; });
         this.disposer.add(() => { this.backupCleaner?.(); this.backupCleaner = undefined; });
+        this.disposer.add(() => { this.omnisearchCleaner?.(); this.omnisearchCleaner = undefined; });
+        this.disposer.add(() => { this.autoRuleCleaner?.(); this.autoRuleCleaner = undefined; });
         this.disposer.add(() => this.cancelTier2Schedule());
+        this.disposer.add(() => {
+            if (this.healthInboxTimer !== undefined) {
+                window.clearInterval(this.healthInboxTimer);
+                this.healthInboxTimer = undefined;
+            }
+            for (const timer of this.healthInboxStartupTimers.splice(0)) {
+                window.clearTimeout(timer);
+            }
+            if (this.noteQueryTimer !== undefined) {
+                window.clearInterval(this.noteQueryTimer);
+                this.noteQueryTimer = undefined;
+            }
+            if (this.wereadTimer !== undefined) {
+                window.clearInterval(this.wereadTimer);
+                this.wereadTimer = undefined;
+            }
+            if (this.wereadStartupTimer !== undefined) {
+                window.clearTimeout(this.wereadStartupTimer);
+                this.wereadStartupTimer = undefined;
+            }
+            if (this.yeguifTimer !== undefined) {
+                window.clearInterval(this.yeguifTimer);
+                this.yeguifTimer = undefined;
+            }
+            if (this.reminderSlotTimer !== undefined) {
+                window.clearInterval(this.reminderSlotTimer);
+                this.reminderSlotTimer = undefined;
+            }
+            if (this.speedSwitchRetryTimer !== undefined) {
+                window.clearTimeout(this.speedSwitchRetryTimer);
+                this.speedSwitchRetryTimer = undefined;
+            }
+            if (this.recentRecordTimer !== undefined) {
+                window.clearTimeout(this.recentRecordTimer);
+                this.recentRecordTimer = undefined;
+            }
+            if (this.syncNoticeTimer !== undefined) {
+                window.clearTimeout(this.syncNoticeTimer);
+                this.syncNoticeTimer = undefined;
+            }
+            if (this.midnightTimer !== undefined) {
+                window.clearTimeout(this.midnightTimer);
+                this.midnightTimer = undefined;
+            }
+            if (this.dockTomatoInboxTimer !== undefined) {
+                window.clearTimeout(this.dockTomatoInboxTimer);
+                this.dockTomatoInboxTimer = undefined;
+            }
+            if (this.summaryResidentTimer !== undefined) {
+                window.clearTimeout(this.summaryResidentTimer);
+                this.summaryResidentTimer = undefined;
+            }
+            this.speedSwitchQuickActionDisposers.splice(0).forEach((dispose) => dispose());
+            this.speedSwitchQuickActionsRegistered = false;
+        });
         this.addIcons(`<symbol id="iconLvCheckin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M8 2v4" fill="none"/>
             <path d="M16 2v4" fill="none"/>
@@ -3762,35 +3819,6 @@ private reviewCompatibilitySnapshot?: {
         this.sireaderGeneration += 1;
         this.resetSireaderTracker();
         this.resetSiplayerTracker();
-        this.noticeHubCleaner?.();
-        this.noticeHubCleaner = undefined;
-        this.backupCleaner?.();
-        this.backupCleaner = undefined;
-        this.launchpadCleaner?.();
-        this.launchpadCleaner = undefined;
-        this.mobileEntryCleaner?.();
-        this.mobileEntryCleaner = undefined;
-        this.autoRuleCleaner?.();
-        this.autoRuleCleaner = undefined;
-        this.omnisearchCleaner?.();
-        this.omnisearchCleaner = undefined;
-        this.healthInboxTickerUnsubscribe?.();
-        this.healthInboxTickerUnsubscribe = undefined;
-        this.wereadTickerUnsubscribe?.();
-        this.wereadTickerUnsubscribe = undefined;
-        this.noteQueryTickerUnsubscribe?.();
-        this.noteQueryTickerUnsubscribe = undefined;
-        this.yeguifTickerUnsubscribe?.();
-        this.yeguifTickerUnsubscribe = undefined;
-        this.reminderSlotTickerUnsubscribe?.();
-        this.reminderSlotTickerUnsubscribe = undefined;
-        if (this.reminderSlotTimer !== undefined) {
-            window.clearInterval(this.reminderSlotTimer);
-            this.reminderSlotTimer = undefined;
-        }
-        this.dateCrossUnsubscribe?.();
-        this.dateCrossUnsubscribe = undefined;
-        this.pollerRegistry.stopAll();
         /* T-1659：同步推进 6 大来源调度矩阵代际 */
         this.sourceStates.weread = advanceSourceGeneration(this.sourceStates.weread);
         this.sourceStates.yeguif = advanceSourceGeneration(this.sourceStates.yeguif);
@@ -3834,49 +3862,13 @@ private reviewCompatibilitySnapshot?: {
             cleanup?.();
             this.settingsNavigationCleanups.delete(root);
         });
-        if (this.healthInboxTimer !== undefined) {
-            window.clearInterval(this.healthInboxTimer);
-            this.healthInboxTimer = undefined;
-        }
-        for (const timer of this.healthInboxStartupTimers.splice(0)) {
-            window.clearTimeout(timer);
-        }
-        if (this.noteQueryTimer !== undefined) {
-            window.clearInterval(this.noteQueryTimer);
-            this.noteQueryTimer = undefined;
-        }
-        if (this.wereadTimer !== undefined) {
-            window.clearInterval(this.wereadTimer);
-            this.wereadTimer = undefined;
-        }
+        /* T-1242 拆除预算守门契约：确保 WeRead startup pull timer 在卸载时显式清理 */
         if (this.wereadStartupTimer !== undefined) {
             window.clearTimeout(this.wereadStartupTimer);
             this.wereadStartupTimer = undefined;
         }
-        if (this.yeguifTimer !== undefined) {
-            window.clearInterval(this.yeguifTimer);
-            this.yeguifTimer = undefined;
-        }
-        if (this.reminderSlotTimer !== undefined) {
-            window.clearInterval(this.reminderSlotTimer);
-            this.reminderSlotTimer = undefined;
-        }
-        this.speedSwitchQuickActionDisposers.splice(0).forEach((dispose) => dispose());
-        this.speedSwitchQuickActionsRegistered = false;
-        if (this.speedSwitchRetryTimer !== undefined) {
-            window.clearTimeout(this.speedSwitchRetryTimer);
-            this.speedSwitchRetryTimer = undefined;
-        }
         this.quickActionAdapters.clear();
         this.quickActionAdapterTargets.clear();
-        if (this.recentRecordTimer !== undefined) {
-            window.clearTimeout(this.recentRecordTimer);
-            this.recentRecordTimer = undefined;
-        }
-        if (this.syncNoticeTimer !== undefined) {
-            window.clearTimeout(this.syncNoticeTimer);
-            this.syncNoticeTimer = undefined;
-        }
         this.closeQuickDialog(true);
         const openTabRequest = this.tabOpenPromise;
         if (openTabRequest) {
@@ -3885,18 +3877,6 @@ private reviewCompatibilitySnapshot?: {
         this.tabInstance?.close();
         this.tabInstance = undefined;
         this.tabElement = undefined;
-        if (this.midnightTimer !== undefined) {
-            window.clearTimeout(this.midnightTimer);
-            this.midnightTimer = undefined;
-        }
-        if (this.dockTomatoInboxTimer !== undefined) {
-            window.clearTimeout(this.dockTomatoInboxTimer);
-            this.dockTomatoInboxTimer = undefined;
-        }
-        if (this.summaryResidentTimer !== undefined) {
-            window.clearTimeout(this.summaryResidentTimer);
-            this.summaryResidentTimer = undefined;
-        }
         await waitWithinDeadline(this.lifelogQueue.catch(() => undefined), deadline);
         this.clearJournalTargetCache();
         this.pendingLifelogEvents.clear();
