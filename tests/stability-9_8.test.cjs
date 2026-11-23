@@ -1,12 +1,13 @@
 /* 9.8 稳定化结构守门：把近期现场反馈固化为不可回退的契约。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const read = (...parts) => fs.readFileSync(path.join(__dirname, "..", ...parts), "utf8");
 
 const plugin = read("src", "index.ts");
 const settings = read("src", "render", "settings.ts");
-const components = read("src", "ui", "components.scss");
+const components = readComponentsScss();
 const roadmap = read("docs", "archive", "development-roadmap.md");
 const i18n = read("src", "i18n.ts");
 const occasions = read("src", "render", "occasions.ts");

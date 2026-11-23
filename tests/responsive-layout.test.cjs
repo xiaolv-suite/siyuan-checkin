@@ -1,10 +1,11 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const {assertEffectiveStyle} = require("./helpers/css-cascade.cjs");
 
 const tokens = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "tokens.scss"), "utf8");
-const components = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components.scss"), "utf8");
+const components = readComponentsScss();
 const source = fs.readFileSync(path.join(__dirname, "..", "src", "index.ts"), "utf8");
 const reviewSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "review.ts"), "utf8");
 const occasionsSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "occasions.ts"), "utf8");

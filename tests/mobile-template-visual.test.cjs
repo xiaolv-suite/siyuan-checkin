@@ -1,11 +1,12 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const i18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
-const components = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const components = readComponentsScss();
 
 // Archive is the reversible delete operation and must have a visible, labelled action in the editor.
 const editorSource = fs.readFileSync(path.join(root, "src", "render", "editor.ts"), "utf8");

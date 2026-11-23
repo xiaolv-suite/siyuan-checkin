@@ -1,5 +1,6 @@
 // @ts-check
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 
 console.log("Starting quick-note-chips tests...");
@@ -7,7 +8,7 @@ console.log("Starting quick-note-chips tests...");
 // 1. 验证源码中关于 quick-note-chips 的结构与引用
 const fragmentsSrc = fs.readFileSync("src/render/fragments.ts", "utf8");
 const bindTodaySrc = fs.readFileSync("src/render/bind-today.ts", "utf8");
-const componentsScss = fs.readFileSync("src/ui/components.scss", "utf8");
+const componentsScss = readComponentsScss();
 
 assert.ok(
     fragmentsSrc.includes("lc-checkin__quick-note-chips"),

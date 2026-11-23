@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -102,7 +103,7 @@ assert.equal(flowSummary.averageEnergy, 4.0);
 const srcFragments = fs.readFileSync(path.join(root, "src", "render", "fragments.ts"), "utf8");
 const srcBindToday = fs.readFileSync(path.join(root, "src", "render", "bind-today.ts"), "utf8");
 const srcReview = fs.readFileSync(path.join(root, "src", "render", "review.ts"), "utf8");
-const srcComponents = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const srcComponents = readComponentsScss();
 const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
 
 // 1. fragments.ts 包含精确录入面板中的心流/精力选项

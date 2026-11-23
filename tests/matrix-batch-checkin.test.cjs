@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -127,7 +128,7 @@ const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const srcReview = fs.readFileSync(path.join(root, "src", "render", "review.ts"), "utf8");
 const srcBind = fs.readFileSync(path.join(root, "src", "render", "bind-page-navigation.ts"), "utf8");
 const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
-const srcComponents = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const srcComponents = readComponentsScss();
 
 // 原子提交：失败写回 previous 并抛错，用户草稿保留
 assert.match(srcIndex, /async recordMatrixBackfill\(itemId: string, drafts: ReadonlyMap<string, import\("\.\/features\/batch-backfill"\)\.MatrixTriState>/, "index.ts 必须暴露 recordMatrixBackfill");

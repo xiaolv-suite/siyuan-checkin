@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -7,7 +8,7 @@ const ts = require("typescript");
 const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const i18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
-const styles = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const styles = readComponentsScss();
 /* 归档视图已外置（15.0-A）：标记断言读 render/archived.ts。 */
 const view = fs.readFileSync(path.join(root, "src", "render", "archived.ts"), "utf8");
 const bindings = fs.readFileSync(path.join(root, "src", "render", "bind-page-navigation.ts"), "utf8");

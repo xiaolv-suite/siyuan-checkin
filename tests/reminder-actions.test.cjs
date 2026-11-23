@@ -1,5 +1,6 @@
 /* 11.0-C 提醒延期/跳过/恢复：模型语义执行测试 + 存储序列化 + 界面接线守门。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -92,7 +93,7 @@ assert.match(navigation, /host\.reminderUserAction\(id, action\)/, "actions must
 const plugin = fs.readFileSync("src/index.ts", "utf8");
 assert.match(plugin, /REMINDER_ACTIONS_NAME = "checkin-reminder-actions"/, "actions need an isolated storage key");
 assert.match(plugin, /reminderUserAction\(id: string, action: "snooze" \| "skip" \| "restore" \| "defer"\)/, "host must implement the action handler (incl. T-1421 defer)");
-const styles = fs.readFileSync("src/ui/components.scss", "utf8");
+const styles = readComponentsScss();
 const densityStyles = fs.readFileSync("src/ui/reminder-density.scss", "utf8");
 assert.match(styles, /\.lc-checkin__reminder-action\b/, "text action buttons need their own pill style");
 /* v4 层退役后提醒中心基础布局曾整体缺席（D-051 教训）：活层必须保留行网格与标签样式。 */

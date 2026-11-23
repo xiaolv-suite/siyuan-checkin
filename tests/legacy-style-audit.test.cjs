@@ -1,9 +1,10 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const root = path.join(__dirname, "..");
 const legacy = fs.readFileSync(path.join(root, "src", "index.scss"), "utf8");
-const components = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const components = readComponentsScss();
 const tokens = fs.readFileSync(path.join(root, "src", "ui", "tokens.scss"), "utf8");
 const plugin = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 assert.ok(legacy.length > 0, "legacy floor stylesheet must remain available");

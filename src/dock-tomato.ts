@@ -6,6 +6,17 @@ import {FocusSessionStateMachine} from "./features/focus";
 const DOCK_TOMATO_API_EVENT = "tomato:focus-api-availability-changed";
 const DOCK_TOMATO_COMPLETED_EVENT = "tomato:focus-session-completed";
 const DOCK_TOMATO_ENDED_EVENT = "tomato:focus-ended";
+
+/** 外部底栏番茄钟 (DockTomato) 联动与呼吸闪烁防御类表 (Issue #20261121-01) */
+export const DOCK_TOMATO_OVERLAY_CLASSES = [
+    "tomato-focus-mode",
+    "tomato-preview-bar",
+    "tomato-preview-indicator",
+    "tomato-progress-bar",
+    "tomato-progress-indicator",
+    "timeline-viewport",
+    "timeline-visual",
+] as const;
 const CONSUMER_ID = "siyuan-checkin";
 
 interface DockTomatoFocusStatus {

@@ -4,6 +4,7 @@
    R-18.5 里程碑分级庆祝——阶梯命中、is-milestone 呈现、reducedMotion 静态降级、i18n 双语；
    R-18.4 退役词表不复流（SCSS/i18n）。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -92,7 +93,7 @@ assert.match(indexMilestones, /STREAK_MILESTONES\.includes\(currentStreak\)/, "m
 const fragmentsSource = read("src/render/fragments.ts");
 assert.match(fragmentsSource, /is-milestone/, "milestone toast carries the tier class");
 assert.match(fragmentsSource, /today\.streakMilestone/, "milestone copy uses i18n");
-const scss = read("src/ui/components.scss");
+const scss = readComponentsScss();
 assert.match(scss, /lc-checkin-check-pop-milestone/, "milestone pop keyframes exist");
 assert.match(scss, /\.lc-checkin__recent-record\.is-milestone\[data-reduced-motion="true"\] i \{ color: var\(--lc-checkin-gold-text\); \}/, "reduced-motion keeps the static gold channel (three-channel redundancy)");
 for (const key of ["today.streakMilestone", "review.exportShareCard", "review.exportShareCardAria", "share.cardTitle", "share.cardStats", "share.cardFooter"]) {
@@ -106,7 +107,7 @@ function i18nSourceFor(root) {
 
 /* —— 5. R-18.4 退役词表不复流（权威断言在 ui-state-ledger，此处防本批回潮）。 —— */
 for (const retired of ["lc-checkin__loading", "msg.saving"]) {
-    assert.ok(!read("src/ui/components.scss").includes(retired), `retired token must not re-enter SCSS: ${retired}`);
+    assert.ok(!readComponentsScss().includes(retired), `retired token must not re-enter SCSS: ${retired}`);
 }
 
 /* —— 6. R-18.2 诊断导出结构化预览：confirm 升级为对话框（原因码计数/范围/边界披露）。 —— */
@@ -120,7 +121,7 @@ for (const key of ["set.diagnosticsPreviewTitle", "set.diagPreviewCode", "set.di
     const count = i18nSourceFor(root).split(`"${key}"`).length - 1;
     assert.equal(count, 2, `${key} must exist in both locales (${count})`);
 }
-const diagScss = read("src/ui/components.scss");
+const diagScss = readComponentsScss();
 assert.match(diagScss, /\.lc-checkin__diag-preview \{/, "diagnostics preview styles exist");
 
 /* —— 7. R-18.3a 66 天成熟度刻度：洞察页成熟度条（研究中位数参考，非标准）。 —— */

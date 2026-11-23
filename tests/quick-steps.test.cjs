@@ -2,6 +2,7 @@
    保存与加载两侧同构、今日页 chips 与 today 渲染块 chips 接线、i18n 双语。
    归一化函数独立于 model（record-step.ts 零依赖），源码接线用结构断言。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -81,7 +82,7 @@ assert.match(indexSource, /recordBlockToday\(itemId: string, amount\?: number\)/
 assert.match(indexSource, /const step = amount && amount > 0 \? amount : getRecordStep\(/, "host prefers the chip amount and falls back to the default step");
 
 /* —— 6. 样式：chips + 移动触控基线覆盖（含 T-1461 基线对 chips 的抬升）。 —— */
-const scss = read("src/ui/components.scss");
+const scss = readComponentsScss();
 assert.match(scss, /\.lc-checkin__chip-button \{/, "chip styles exist");
 assert.match(scss, /\.lc-checkin__renderblock-today-steps \{/, "block chip group styles exist");
 assert.match(scss, /T-1461 低压力触控基线[^]*\.lc-checkin__chip-button/, "mobile 44px baseline covers chips");

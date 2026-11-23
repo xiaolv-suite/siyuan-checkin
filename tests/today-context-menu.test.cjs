@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -7,7 +8,7 @@ const source = fs.readFileSync(path.join(root, "src", "render", "today-bindings.
 const busySource = fs.readFileSync(path.join(root, "src", "render", "action-busy.ts"), "utf8");
 const index = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const fragments = fs.readFileSync(path.join(root, "src", "render", "fragments.ts"), "utf8");
-const styles = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const styles = readComponentsScss();
 
 assert.match(source, /export function bindItemContextMenuFor\(/, "Today cards expose a context-menu binding");
 assert.match(source, /event\.pointerType !== "touch" && event\.pointerType !== "pen"/, "touch and pen pointers are eligible for long press");

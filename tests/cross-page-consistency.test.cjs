@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -170,7 +171,7 @@ try {
     });
 
     check("target cards opt out of the two-column row grid at every width (T-1615)", () => {
-        const components = read("src", "ui", "components.scss");
+        const components = readComponentsScss();
         /* T-1616 批次二：卡片退役 settings-row 复用类——行栅格规则不再与卡竞争，
            卡自有类规则在所有容器宽度天然单列（D-322 豁免规则随之退役）。 */
         assert.doesNotMatch(settings, /lc-checkin__settings-row lc-checkin__document-target-card/, "doc cards must not reuse the settings-row class");
@@ -186,7 +187,7 @@ try {
 
     check("settings typography collapses onto shared tokens (T-1617)", () => {
         const tokens = read("src", "ui", "tokens.scss");
-        const componentsSheet = read("src", "ui", "components.scss");
+        const componentsSheet = readComponentsScss();
         const maintenance = read("src", "ui", "maintenance-responsive.scss");
         /* 三档令牌在档：标题 720 / 次级强调 650 / 帮助 11px（主题无关）。 */
         for (const token of ["--lc-checkin-settings-title-weight: 720", "--lc-checkin-settings-strong-weight: 650", "--lc-checkin-settings-help-size: 11px"]) {

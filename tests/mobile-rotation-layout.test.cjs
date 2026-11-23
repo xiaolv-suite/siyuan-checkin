@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -6,7 +7,7 @@ const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const quickDialogSource = fs.readFileSync(path.join(root, "src", "render", "quick-dialog.ts"), "utf8");
 const styles = fs.readFileSync(path.join(root, "src", "index.scss"), "utf8");
-const liveStyles = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const liveStyles = readComponentsScss();
 const components = liveStyles;
 
 assert.match(quickDialogSource, /const sync = \(\) => \{[\s\S]*viewport\.height - 16[\s\S]*container\.style\.height/,

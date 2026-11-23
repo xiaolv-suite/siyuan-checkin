@@ -1,5 +1,6 @@
 // @ts-check
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -40,7 +41,7 @@ const srcAnalytics = fs.readFileSync(path.join(root, "src", "analytics.ts"), "ut
 const srcReview = fs.readFileSync(path.join(root, "src", "render", "review.ts"), "utf8");
 const srcTodayBindings = fs.readFileSync(path.join(root, "src", "render", "today-bindings.ts"), "utf8");
 const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
-const srcComponentsScss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const srcComponentsScss = readComponentsScss();
 
 // 1. analytics 导出
 assert.ok(srcAnalytics.includes("export function summarizeSkipFriction"), "analytics.ts must export summarizeSkipFriction");

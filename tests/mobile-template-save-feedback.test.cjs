@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -7,7 +8,7 @@ const source = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const editorSource = fs.readFileSync(path.join(root, "src", "render", "editor.ts"), "utf8");
 const i18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
 const styles = fs.readFileSync(path.join(root, "src", "index.scss"), "utf8");
-const components = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const components = readComponentsScss();
 
 assert.match(editorSource, /class="lc-checkin__save-button" type="submit"/,
     "template save must remain an explicit submit action");

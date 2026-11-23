@@ -1,5 +1,6 @@
 // @ts-check
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -12,7 +13,7 @@ const path = require("node:path");
 console.log("Starting siyuan-official-alignment tests...");
 
 const root = path.join(__dirname, "..");
-const srcScss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const srcScss = readComponentsScss();
 const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 
 // 1. T-1895 思源桌面紧凑模式自适应 (:root[data-ui-density="compact"])

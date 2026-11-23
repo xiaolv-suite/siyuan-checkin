@@ -7,6 +7,7 @@
    5. 专注中 UI 按钮准确挂载「🍅 专注中 · 点击结束」；
    6. 呼吸动效与暗化穿透精准免疫（绝不伤害本插件卡片/反馈/骨架屏等内置动画）。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
@@ -16,7 +17,7 @@ const tomatoTs = fs.readFileSync("src/dock-tomato.ts", "utf8");
 const focusAdapterTs = fs.readFileSync("src/render/focus-adapter.ts", "utf8");
 const fragmentsTs = fs.readFileSync("src/render/fragments.ts", "utf8");
 const bindTodayTs = fs.readFileSync("src/render/bind-today.ts", "utf8");
-const compScss = fs.readFileSync("src/ui/components.scss", "utf8");
+const compScss = readComponentsScss();
 
 // CSS 免疫与暗化保护精准核验
 const normalizedScss = compScss.replace(/\r\n/g, "\n");

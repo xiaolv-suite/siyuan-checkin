@@ -4,13 +4,14 @@
    D-292（2026-09-27）：概览统计区迷你趋势线（R-16.2 sparkline）按用户反馈移除；
    D-263 零动效、T-1461 文字冗余基线继续有效。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const fragmentsSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "fragments.ts"), "utf8");
 const chartsSource = fs.readFileSync(path.join(__dirname, "..", "src", "charts.ts"), "utf8");
 const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
-const scss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components.scss"), "utf8");
+const scss = readComponentsScss();
 const workbench = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "workbench.scss"), "utf8");
 
 /* —— 1. 环视觉件全链退役：charts 助手、fragments 接线、样式零残留。 —— */

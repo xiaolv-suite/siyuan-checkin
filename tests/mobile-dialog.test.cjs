@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -12,7 +13,7 @@ const bindPageNavSource = fs.readFileSync(path.join(root, "src", "render", "bind
 const quickDialogSource = fs.readFileSync(path.join(root, "src", "render", "quick-dialog.ts"), "utf8");
 const pluginOpsSource = fs.readFileSync(path.join(root, "src", "plugin-ops.ts"), "utf8");
 const styles = fs.readFileSync(path.join(root, "src", "index.scss"), "utf8");
-const v5Components = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const v5Components = readComponentsScss();
 const contentResponsive = fs.readFileSync(path.join(root, "src", "ui", "content-responsive.scss"), "utf8");
 
 assert.match(quickDialogSource, /hostClass = mobile \? "lc-checkin-dialog-host lc-checkin-dialog-host--mobile lc-mobile"/,

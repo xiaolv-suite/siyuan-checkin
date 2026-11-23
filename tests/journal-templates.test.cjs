@@ -4,6 +4,7 @@
    T-1484 提示词池守门：池归一化 fail-closed、ISO 周确定性轮换、空池/单候选/非法日期回落、
    解析/序列化往返、弹窗与 Markdown 共用取词、宿主接线。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -179,7 +180,7 @@ for (const key of uniqueKeys) {
     const count = i18nSource.split(key).length - 1; /* match 结果自带引号，直接计数 */
     assert.equal(count, 2, `${key} must exist exactly in both locales (${count})`);
 }
-const scss = read("src/ui/components.scss");
+const scss = readComponentsScss();
 assert.match(scss, /\.lc-checkin__journal-answer,/, "mobile 44px baseline covers journal answers");
 assert.match(scss, /\.lc-checkin__journal-actions button \{ min-height: 44px; \}/, "mobile 44px baseline covers journal actions");
 

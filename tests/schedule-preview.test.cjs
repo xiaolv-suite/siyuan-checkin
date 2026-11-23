@@ -3,6 +3,7 @@
    闰日与月末窗口、配额不编造固定执行日且展示窗口剩余、
    非法草稿 fail-closed 不回落默认排期、确定性与编辑器接线、双语。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -87,7 +88,7 @@ assert.match(bindSource, /buildSchedulePreview\(draft, dateKey\(currentCalendarD
 assert.match(bindSource, /input\[name='weekday'\]"\)\.forEach\(\(input\) => input\.addEventListener\("change", updateEditorPreview\)/, "weekday edits recalculate the preview");
 assert.match(bindSource, /input\[name='anchorDate'\]/, "anchor edits recalculate the preview");
 assert.match(bindSource, /data-schedule-preview/, "preview markup target exists");
-const scss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const scss = readComponentsScss();
 assert.match(scss, /\.editor-schedule-days li\.is-on \{/, "scheduled day chips styled on the accent ladder");
 assert.match(scss, /\.editor-schedule-invalid \{/, "invalid draft message styled");
 const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");

@@ -1,5 +1,6 @@
 // @ts-check
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -17,7 +18,7 @@ const srcBindToday = fs.readFileSync(path.join(root, "src", "render", "bind-toda
 const srcReview = fs.readFileSync(path.join(root, "src", "render", "review.ts"), "utf8");
 const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
-const srcScss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const srcScss = readComponentsScss();
 
 /* ---------------------------------------------------------
    一、静态代码与架构规范断言

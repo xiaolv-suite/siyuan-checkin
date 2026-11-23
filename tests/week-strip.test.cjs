@@ -6,6 +6,7 @@
    今日筛选与滚动；空日格保持不可交互；文字状态明确：无排期/待记录/部分达成/
    全部完成 + 戒除破戒后缀。不新建历史计算。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
@@ -33,7 +34,7 @@ const interfaceMatch = bindSource.match(/showEditor\(item\?: CheckinItem[\s\S]{0
 assert.ok(interfaceMatch, "the host declares the drill state and showReview members");
 
 /* —— 样式钉：button 变体的键盘焦点环。 —— */
-const cssSource = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components.scss"), "utf8");
+const cssSource = readComponentsScss();
 assert.match(cssSource, /week-strip button\.lc-checkin__day-chip:focus-visible/, "keyboard focus ring for strip buttons");
 
 /* —— i18n 双语键在位。 —— */

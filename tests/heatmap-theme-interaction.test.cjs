@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -34,7 +35,7 @@ const srcCharts = fs.readFileSync(path.join(root, "src", "charts.ts"), "utf8");
 const srcReview = fs.readFileSync(path.join(root, "src", "render", "review.ts"), "utf8");
 const srcBindNav = fs.readFileSync(path.join(root, "src", "render", "bind-page-navigation.ts"), "utf8");
 const srcTokens = fs.readFileSync(path.join(root, "src", "ui", "tokens.scss"), "utf8");
-const srcComponents = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const srcComponents = readComponentsScss();
 const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
 
 // 1. view-preferences 预设定义与归一化

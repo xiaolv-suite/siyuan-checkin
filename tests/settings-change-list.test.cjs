@@ -2,6 +2,7 @@
    白名单注册表（敏感字段遮罩、普通值截断）、草稿≠已保存才入清单、
    分节分组确定性、撤回/分节恢复接线、不得把草稿当已生效、双语。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -64,7 +65,7 @@ assert.match(settingsSource, /data-revert-setting=/, "entries expose revert acti
 assert.match(settingsSource, /data-revert-section=/, "sections expose restore actions");
 assert.match(settingsSource, /set\.changeNone/, "empty state says nothing to save");
 assert.match(settingsSource, /set\.changeDraftHint/, "the panel states drafts are not yet effective");
-const scss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const scss = readComponentsScss();
 assert.match(scss, /\.lc-checkin__change-list\b/, "change list styles exist");
 
 /* —— 4. 双语。 —— */

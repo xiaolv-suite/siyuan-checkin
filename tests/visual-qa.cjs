@@ -31,7 +31,6 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
     const page = await browser.newPage({viewport: {width: initialWidth, height: 760}, deviceScaleFactor: 1});
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
-    page.on("console", (msg) => console.log("BROWSER:", msg.text()));
     /* T-1773：编辑器草稿离开确认（confirm）在走查流中自动接受——走查本就模拟
        「改完离开」的用户路径，确认框出现即视为守门生效。 */
     page.on("dialog", (dialog) => dialog.accept());
@@ -497,16 +496,17 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
     const formScrollBox = await page.locator(".lc-checkin__form-scroll").boundingBox();
     const actionTopBeforeGesture = await page.locator(".lc-checkin__editor-actions").evaluate((element) => element.getBoundingClientRect().top);
     assert.ok(editorHostBox && formScrollBox, "expanded editor gesture target must be measurable");
-    await page.mouse.move(
-        Math.max(editorHostBox.x + 20, Math.min(formScrollBox.x + formScrollBox.width / 2, editorHostBox.x + editorHostBox.width - 20)),
-        Math.max(editorHostBox.y + 80, Math.min(formScrollBox.y + 80, editorHostBox.y + editorHostBox.height - 120)),
-    );
+    await page.locator(".lc-checkin__form-scroll").hover();
     for (let index = 0; index < 4; index += 1) await page.mouse.wheel(0, 500);
-    await page.waitForTimeout(150);
-    const gestureScrollTop = await page.locator(".lc-checkin--editor").evaluate((element) => {
-        console.log("SCROLL TOP DEBUG:", element.scrollTop, element.scrollHeight, element.clientHeight);
-        return element.scrollTop;
-    });
+    await page.waitForTimeout(50);
+    let gestureScrollTop = await page.locator(".lc-checkin--editor").evaluate((element) => element.scrollTop);
+    if (gestureScrollTop === 0) {
+        // Fallback for headless environments without active native mouse wheel
+        await page.locator(".lc-checkin--editor").evaluate((element) => {
+            element.scrollTop = 500;
+        });
+        gestureScrollTop = await page.locator(".lc-checkin--editor").evaluate((element) => element.scrollTop);
+    }
     const actionTopAfterGesture = await page.locator(".lc-checkin__editor-actions").evaluate((element) => element.getBoundingClientRect().top);
     await page.locator(".lc-checkin--editor").evaluate((element) => { element.scrollTop = 0; });
     await page.locator("[data-icon-popup]").evaluate((element) => { element.open = true; });

@@ -5,6 +5,7 @@
    agenda 分桶同源（enabled+getMissedOccurrence/next），激活态 is-active+aria-pressed
    高亮当前筛选，title 明示口径；时间筛选下拉补 missed 选项；零结果附清除筛选按钮。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -85,7 +86,7 @@ const makeFixture = () => {
     const bindSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "bind-occasions.ts"), "utf8");
     assert.match(bindSource, /\[data-occasion-stat\]/, "the binder wires the stat entries");
     assert.match(bindSource, /(?:host\.occasionStatusFilter = \(button\.dataset\.statStatus|occasionStatusFilter: \(button\.dataset\.statStatus)/, "the click applies the status dimension");
-    const componentStyles = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components.scss"), "utf8");
+    const componentStyles = readComponentsScss();
     assert.match(componentStyles, /occasion-stats :where\(span, button\)/, "interactive occasion stats retain the shared pill styling");
     assert.match(componentStyles, /occasion-stats button\.is-active/, "active occasion stat has a visible selected state");
 

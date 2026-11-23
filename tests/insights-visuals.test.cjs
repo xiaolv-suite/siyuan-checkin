@@ -4,6 +4,7 @@
    R-17.2 超额日——month 块 overage 判定与正向表达（描边不改色阶）；
    R-17.3 时段分组——today 块 ≥2 条记录按早/午/晚计数，单条不产出。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -112,7 +113,7 @@ assert.deepEqual(rows[0].slots, {morning: 1, afternoon: 1, evening: 1});
 const todayHtml = block.buildTodayViewHtml(store, {view: "today", itemIds: ["water"]}, new Date(2026, 8, 25, 21));
 assert.match(todayHtml, /lc-checkin__renderblock-today-slots/, "today block renders the slot grouping");
 
-const scss = read("src/ui/components.scss");
+const scss = readComponentsScss();
 assert.match(scss, /\.lc-checkin__renderblock-cell\.is-overage \{ box-shadow: inset 0 0 0 1\.5px var\(--lc-checkin-accent-text\); \}/, "overage uses an accent inset ring (positive, ladder untouched)");
 assert.match(scss, /\.lc-checkin__renderblock-today-slots \{/, "slot grouping styles exist");
 

@@ -8,13 +8,14 @@
    6. 移动端虚拟键盘安全边距（scroll-margin-bottom: 96px）。 */
 
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const iconsSource = fs.readFileSync(path.join(root, "src", "ui", "icons.ts"), "utf8");
 const tokensScss = fs.readFileSync(path.join(root, "src", "ui", "tokens.scss"), "utf8");
-const componentsScss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const componentsScss = readComponentsScss();
 const workbenchScss = fs.readFileSync(path.join(root, "src", "ui", "workbench.scss"), "utf8");
 
 console.log("Starting design-system-integration tests...");

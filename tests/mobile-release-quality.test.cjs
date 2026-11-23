@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const {assertEffectiveStyle} = require("./helpers/css-cascade.cjs");
@@ -7,7 +8,7 @@ const root = path.join(__dirname, "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "plugin.json"), "utf8"));
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const styles = fs.readFileSync(path.join(root, "src", "index.scss"), "utf8");
-const components = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const components = readComponentsScss();
 const polish = fs.readFileSync(path.join(root, "src", "ui", "polish.scss"), "utf8");
 const plugin = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const browserEntry = fs.readFileSync(path.join(root, "tests", "mobile-visual-browser.cjs"), "utf8");

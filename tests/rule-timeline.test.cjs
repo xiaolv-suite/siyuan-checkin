@@ -6,6 +6,7 @@
    "无法还原"；渲染层只读（editor 高级区 details，不触发重算或保存）；
    从回顾/洞察「编辑规则」进编辑器即达（间接跨页跳入）。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -103,7 +104,7 @@ const preFixEditor = tryGitShow("3bdef3b:src/render/editor.ts");
 if (preFixEditor !== null) {
     assert.doesNotMatch(preFixEditor, /data-rule-timeline/, "the pre-fix editor had no timeline (red evidence)");
 }
-const cssSource = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components.scss"), "utf8");
+const cssSource = readComponentsScss();
 assert.match(cssSource, /rule-timeline-entry/, "the timeline ships with its styles");
 
 console.log("rule-timeline: all assertions passed");

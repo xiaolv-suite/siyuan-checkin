@@ -3,13 +3,14 @@
       （历史上 @media 版本写在该上限之前，同特异性被覆盖成死规则，宽弹窗恒为单列）；
    * 尺寸策略含自适应默认值，且拖拽缩放/双击最大化与记忆链路完整。*/
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const {assertEffectiveStyle} = require("./helpers/css-cascade.cjs");
 
 const read = (...segments) => fs.readFileSync(path.join(__dirname, "..", ...segments), "utf8");
 const scss = read("src", "index.scss");
-const components = read("src", "ui", "components.scss");
+const components = readComponentsScss();
 const quickDialog = read("src", "render", "quick-dialog.ts");
 const preferences = read("src", "view-preferences.ts");
 const settings = read("src", "render", "settings.ts");

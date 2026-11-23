@@ -5,6 +5,7 @@
    - 重渲染/卸载 cleanup 必须释放所有监听与观察器；
    - 导航按钮、section 和标题的 ARIA 引用必须一一对应。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -872,7 +873,7 @@ for (const target of ["diary", "journal", "summary", "health", "yeguif"]) {
 for (const className of ["lc-checkin__document-target-heading", "lc-checkin__document-target-field", "lc-checkin__document-target-actions"]) {
     assert.match(settingsSourceT1442, new RegExp(className), `目标卡片必须包含 ${className}`);
 }
-const targetStyle = read("src", "ui", "components.scss");
+const targetStyle = readComponentsScss();
 assert.match(targetStyle, /\.lc-checkin__document-target-card[\s\S]*min-height: 44px/, "目标卡片控件必须保留 44px 触控高度");
 assert.match(targetStyle, /\.lc-checkin__document-target-copy small[\s\S]*overflow-wrap: anywhere/, "目标说明必须允许长文案换行");
 const panelI18n = read("src", "i18n.ts");

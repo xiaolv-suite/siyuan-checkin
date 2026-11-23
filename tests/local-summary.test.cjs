@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -6,7 +7,7 @@ const ts = require("typescript");
 
 const reviewSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "review.ts"), "utf8");
 const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
-const stylesSource = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components.scss"), "utf8");
+const stylesSource = readComponentsScss();
 assert.match(reviewSource, /buildLocalSummaryText/);
 assert.match(reviewSource, /data-summary-source="local"/);
 assert.match(reviewSource, /data-summary-source="agent"/);

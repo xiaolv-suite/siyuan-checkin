@@ -1,6 +1,7 @@
 /* T-1487 新建打卡智能默认守门：名称→模板命中（zh 锚点+显示名）、关键词字段推断
    （类型/单位/数值/时段/排期）、fail-closed 边界、确定性；外加编辑器/宿主接线与双语。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -66,7 +67,7 @@ assert.match(bindEditorSource, /setTimeout\(\(\) => \{[\s\S]*?isCurrentSession\(
 assert.match(bindEditorSource, /applyTemplateFields\(template\)/, "template apply path is shared with the chip flow");
 const indexSource = read("src/index.ts");
 assert.match(indexSource, /nameInferenceCatalog\(\): ReadonlyArray<\{anchor: string; display: string\}>/, "host projects catalog anchors with localized display names");
-const scss = read("src/ui/components.scss");
+const scss = readComponentsScss();
 assert.match(scss, /\.lc-checkin__name-inference\[hidden\]/, "inference row has a hidden-state style");
 
 /* —— i18n 双语。 —— */

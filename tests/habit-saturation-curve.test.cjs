@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -117,7 +118,7 @@ assert.equal(report.saturation.stage, "seed");
    --------------------------------------------------------- */
 
 const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
-const srcComponents = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const srcComponents = readComponentsScss();
 const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
 
 // 1. index.ts 渲染饱和度 banner 与阶段徽标

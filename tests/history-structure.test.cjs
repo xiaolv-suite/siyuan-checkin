@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -18,7 +19,7 @@ assert.match(source, /data-action="export-csv"/);
 assert.match(source, /nextDisabled = ctx\.historyMonth >= currentMonth/);
 assert.match(opsSource, /candidate > currentMonth/);
 
-const styles = fs.readFileSync(path.join(__dirname, "..", "src", "index.scss"), "utf8") + fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components.scss"), "utf8");
+const styles = fs.readFileSync(path.join(__dirname, "..", "src", "index.scss"), "utf8") + readComponentsScss();
 assert.match(styles, /\.lc-checkin__calendar\s*\{/);
 assert.match(styles, /\.lc-checkin__history-selected\s*\{/);
 assert.match(styles, /\.lc-checkin__history-event\s*\{/);

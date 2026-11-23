@@ -1,5 +1,6 @@
 // @ts-check
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -41,7 +42,7 @@ assert.ok(iconStat.size > 10000, "icon.png must remain the updated high-res asse
 
 // 3. 任务三：经典长春花紫+暖橙 Bento 美学
 const srcTokens = fs.readFileSync(path.join(root, "src", "ui", "tokens.scss"), "utf8");
-const srcComponents = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const srcComponents = readComponentsScss();
 
 assert.ok(srcTokens.includes("--lv-brand: #6366F1;"), "tokens.scss must define --lv-brand");
 assert.ok(srcTokens.includes("--lv-accent-orange: #FB8C00;"), "tokens.scss must define --lv-accent-orange");

@@ -6,11 +6,12 @@
    4. 表单标签与备注 overflow-wrap: anywhere 覆盖，杜绝 400% 缩放撕裂。 */
 
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.join(__dirname, "..");
-const componentsScss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const componentsScss = readComponentsScss();
 const tokensScss = fs.readFileSync(path.join(root, "src", "ui", "tokens.scss"), "utf8");
 const workbenchScss = fs.readFileSync(path.join(root, "src", "ui", "workbench.scss"), "utf8");
 

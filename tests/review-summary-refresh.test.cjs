@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 
 const review = fs.readFileSync("src/render/review.ts", "utf8");
@@ -6,7 +7,7 @@ const index = fs.readFileSync("src/index.ts", "utf8");
 const navigation = fs.readFileSync("src/navigation.ts", "utf8");
 const bind = fs.readFileSync("src/render/bind-page-navigation.ts", "utf8");
 const i18n = fs.readFileSync("src/i18n.ts", "utf8");
-const components = fs.readFileSync("src/ui/components.scss", "utf8");
+const components = readComponentsScss();
 
 assert.match(review, /summaryRefreshing: boolean/);
 assert.match(review, /data-summary-refresh-state=/);

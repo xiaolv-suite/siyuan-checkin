@@ -1,7 +1,8 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const render = fs.readFileSync("src/render/suggestion-workflow.ts", "utf8");
-const styles = fs.readFileSync("src/ui/components.scss", "utf8");
+const styles = readComponentsScss();
 const i18n = fs.readFileSync("src/i18n.ts", "utf8");
 assert.match(render, /renderSuggestionWorkflowPanel/);
 assert.match(render, /data-suggestion-workflow/);

@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require('node:fs');
 const source = fs.readFileSync('src/agent-suggestions.ts', 'utf8');
 assert.match(source, /requiresConfirmation: true/);
@@ -80,7 +81,7 @@ const preview = fs.readFileSync('src/render/agent-preview.ts', 'utf8');
 assert.match(preview, /renderAgentPreviewContent/);
 assert.match(preview, /renderSuggestionChanges/);
 assert.match(preview, /summarizeSuggestionImpact/);
-const styles = fs.readFileSync('src/ui/components.scss', 'utf8');
+const styles = readComponentsScss();
 assert.match(styles, /\.lc-agent-suggestion-changes/);
 assert.match(styles, /\.lc-agent-suggestion-empty/);
 assert.match(styles, /\.lc-agent-compare-diff/);

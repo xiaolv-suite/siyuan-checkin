@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -60,7 +61,7 @@ assert.ok(doneSample && doneSample.completed && doneSample.progress === 20, "超
 
 /* ——— 3. 静态结构 ——— */
 const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
-const srcComponents = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const srcComponents = readComponentsScss();
 const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
 assert.match(srcIndex, /data-coaching-evidence/, "index.ts 必须挂载证据折叠面板");
 assert.match(srcIndex, /lc-checkin__coaching-evidence-row/, "index.ts 必须渲染证据样本行");

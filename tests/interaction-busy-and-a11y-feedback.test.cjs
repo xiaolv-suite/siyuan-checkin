@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -17,7 +18,7 @@ assert.ok(
 console.log("  ✓ Check 1: Action-busy and aria-busy feedback styles verified");
 
 // 2. 验证 components.scss 中 day-chip 与 energy-option 具备 tabular-nums
-const componentsCss = fs.readFileSync(path.join(__dirname, "../src/ui/components.scss"), "utf8");
+const componentsCss = readComponentsScss();
 assert.ok(
     componentsCss.includes(".lc-checkin--today .lc-checkin__day-chip strong") &&
     componentsCss.includes("font-variant-numeric: tabular-nums"),
@@ -181,7 +182,7 @@ assert.ok(
 console.log("  ✓ Check 19: Goto-binding target missing feedback verified");
 
 // 17. 验证 components.scss 中周复盘文本域样式
-const latestComponentsCss = fs.readFileSync(path.join(__dirname, "../src/ui/components.scss"), "utf8");
+const latestComponentsCss = readComponentsScss();
 assert.ok(
     latestComponentsCss.includes(".lc-checkin__weekly-field textarea { width: 100%; min-height: 72px; line-height: 1.5;"),
     "weekly review textarea must have min-height 72px and line-height 1.5"

@@ -7,6 +7,7 @@
    R-18.4（R-A18）：原保留词表 lc-checkin__loading / lc-checkin__success /
    is-saving / msg.saving 经核查零消费方，已统一退役（见文末退役断言）。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -18,7 +19,8 @@ const settings = read("src", "render", "settings.ts");
 const bindToday = read("src", "render", "bind-today.ts");
 const bindEditor = read("src", "render", "bind-editor.ts");
 const interactionStates = read("src", "ui", "interaction-states.scss");
-const components = read("src", "ui", "components.scss");
+const componentsDir = path.join(root, "src", "ui", "components");
+const components = readComponentsScss() + "\n" + (fs.existsSync(componentsDir) ? fs.readdirSync(componentsDir).filter(f => f.endsWith(".scss")).map(f => fs.readFileSync(path.join(componentsDir, f), "utf8")).join("\n") : "");
 const i18n = read("src", "i18n.ts");
 
 const bilingual = (key, note) => {

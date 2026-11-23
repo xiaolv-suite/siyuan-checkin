@@ -1,6 +1,7 @@
 /* T-1493「X 年前的今天」守门：同月日往年聚合（打卡计数+去重名称+溢出、事项锚点）、
    年份降序与有界、当前年不计入、非法输入 fail-closed、确定性；外加接线与双语。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -85,7 +86,7 @@ const indexSource = read("src/index.ts");
 assert.match(indexSource, /private async openPastDiary\(pastDate: string\): Promise<void>/, "host resolves past diaries");
 assert.match(indexSource, /custom-dailynote-\$\{yyyymmdd\}/, "past diaries locate via the host-owned custom-dailynote ial");
 assert.match(indexSource, /msg\.pastDiaryMissing/, "missing diaries degrade to a message (never create documents)");
-const scss = read("src/ui/components.scss");
+const scss = readComponentsScss();
 assert.match(scss, /\.lc-checkin__this-day /, "this-day card has styles");
 const i18nSource = read("src/i18n.ts");
 for (const key of ["today.thisDayTitle", "today.thisDayCheckin", "today.thisDayOverflow", "today.thisDayOccasion", "today.thisDayJump", "today.thisDayJumpAria", "msg.pastDiaryMissing"]) {

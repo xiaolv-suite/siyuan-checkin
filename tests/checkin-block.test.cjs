@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -122,7 +123,7 @@ assert.match(manyTodayHtml, /data-item-id="today-4"/);
 assert.doesNotMatch(manyTodayHtml, /data-item-id="today-5"/);
 assert.match(manyTodayHtml, /role="status"[^>]*aria-live="polite"[^>]*>[^<]*5[^<]*2[^<]*/, "truncation must be announced with shown and hidden counts");
 assert.match(read("i18n.ts"), /"block\.todayTruncated":/);
-assert.match(read("ui", "components.scss"), /\.lc-checkin__renderblock-today-truncated/);
+assert.match(readComponentsScss(), /\.lc-checkin__renderblock-today-truncated/);
 /* 接线：胶水节流 + 宿主回调 + i18n。 */
 assert.match(glueSource, /data-block-record/, "glue routes today record buttons");
 assert.match(glueSource, /data-record-pending/, "record button throttles double clicks");
@@ -131,7 +132,7 @@ assert.match(glueSource, /preview\.addEventListener\("keydown"/, "semantic rende
 assert.match(glueSource, /event\.key !== "Enter" && event\.key !== " "/, "render-block keyboard jumps accept Enter and Space");
 assert.match(glueSource, /event\.preventDefault\(\);\s*\(target as HTMLElement\)\.click\(\);/, "render-block keyboard jumps reuse click behavior and prevent Space scrolling");
 assert.match(glueSource, /\[role='button'\]\[tabindex='0'\]\[data-jump-date\], \[role='listitem'\]\[tabindex='0'\]\[data-jump-item\]/, "keyboard delegation excludes native record buttons");
-assert.match(read("ui", "components.scss"), /\[tabindex="0"\]:focus-visible/, "render-block semantic targets inherit the shared visible keyboard focus ring");
+assert.match(readComponentsScss(), /\[tabindex="0"\]:focus-visible/, "render-block semantic targets inherit the shared visible keyboard focus ring");
 assert.match(read("index.ts"), /onBlockTodayRecord: \(itemId: string, amount\?: number\) => this\.recordBlockToday\(itemId, amount\)/, "host must wire the block record callback (T-1462: optional chip amount)");
 assert.match(read("index.ts"), /private async recordBlockToday/, "host implements the block record path via recordEvent");
 for (const key of ["block.todayDone", "block.todayStreak", "block.todayLastMissed", "block.todayCongrats", "block.todayRecord", "block.todayTruncated"]) {
@@ -334,7 +335,7 @@ assert.match(read("index.ts"), /const fresh = await resolveAnchorBlock\(/, "anch
 /* —— T-1856：渲染块锚点解析失败重试、超时与代际清理守门 —— */
 const rendererSource = fs.readFileSync(path.join(root, "src", "render", "block-renderer.ts"), "utf8");
 const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
-const componentsCss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const componentsCss = readComponentsScss();
 
 assert.match(rendererSource, /export function clearAnchorResolveCache\(\): void/, "clearAnchorResolveCache exported");
 assert.match(rendererSource, /const ANCHOR_RESOLVE_TIMEOUT_MS = 8000;/, "8s anchor resolve timeout constant");

@@ -3,6 +3,7 @@
    敏感外部身份不进投影）、验收夹具（20/15 分钟两条、官方日汇总、手动/导入/未知来源、
    历史规则缺失、跨日事件）、宿主接线（详情切换/焦点保持/跳过行不显示）与双语。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -85,7 +86,7 @@ const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 assert.match(indexSource, /private recordDetailsExpanded = new Set<string>\(\)/, "host holds the session expanded set");
 assert.match(indexSource, /recordDetailsExpanded: review\.recordDetailsExpanded/, "host passes the root's expanded set into review ctx");
 const {assertEffectiveStyle} = require("./helpers/css-cascade.cjs");
-const scss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const scss = readComponentsScss();
 assert.match(scss, /\.lc-checkin__record-details \{/, "details panel styles exist");
 assertEffectiveStyle(".lc-checkin__record-details[hidden]", {display: /none/}, "collapsed details panels stay non-interactive outside the main surface");
 assert.match(scss, /\.lc-checkin__record-details-row > \.is-unknown\b/, "unknown state is styled");

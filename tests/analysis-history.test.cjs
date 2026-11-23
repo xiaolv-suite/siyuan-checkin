@@ -1,5 +1,6 @@
 /* 分析历史对比守门：历史正文必须来自受校验的独立缓存，并保持只读。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
@@ -27,7 +28,7 @@ const diff = fs.readFileSync("src/render/analysis-diff.ts", "utf8");
 const suggestions = fs.readFileSync("src/agent-suggestions.ts", "utf8");
 const review = fs.readFileSync("src/render/review.ts", "utf8");
 const i18n = fs.readFileSync("src/i18n.ts", "utf8");
-const styles = fs.readFileSync("src/ui/components.scss", "utf8");
+const styles = readComponentsScss();
 const analysis = load(path.resolve("src/agent-suggestions.ts"));
 
 assert.match(navigation, /analysisHistory: import\("\.\.\/agent-suggestions"\)\.AgentAnalysisSnapshot\[\]/);

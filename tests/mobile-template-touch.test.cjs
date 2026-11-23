@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -6,7 +7,7 @@ const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const editorSource = fs.readFileSync(path.join(root, "src", "render", "editor.ts"), "utf8");
 const i18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
-const liveStyles = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const liveStyles = readComponentsScss();
 
 // Built-in templates are applied through real buttons; saving stays a native form submit.
 assert.match(editorSource, /data-template-index="\$\{index\}"/, "each template must expose an apply target");

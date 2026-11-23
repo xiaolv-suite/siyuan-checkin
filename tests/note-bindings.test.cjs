@@ -2,6 +2,7 @@
    目标分组与体检归并（SQL IN 文档 + lsNotebooks 笔记本）、
    设置页面板接线、宿主体检与打开动作、i18n 双语。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -92,7 +93,7 @@ for (const key of keys) {
 }
 
 /* —— 5. 样式：状态三色与行网格。 —— */
-const scss = read("src/ui/components.scss");
+const scss = readComponentsScss();
 assert.match(scss, /\.lc-checkin__binding-row \{/, "binding row grid exists");
 assert.match(scss, /\.lc-checkin__binding-status\.is-ok/, "ok state styled");
 assert.match(scss, /\.lc-checkin__binding-status\.is-missing/, "missing state styled");

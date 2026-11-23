@@ -6,12 +6,13 @@
    4. 事实三行与生效摘要存在且只读自持久化状态。 */
 
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
 
 const root = path.join(__dirname, "..");
 const settingsSource = fs.readFileSync(path.join(root, "src", "render", "settings.ts"), "utf8");
-const componentsScss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const componentsScss = readComponentsScss();
 
 console.log("Starting weread-panel-structure tests...");
 

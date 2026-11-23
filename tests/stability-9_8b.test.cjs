@@ -1,12 +1,13 @@
 /* 9.8 稳定化第二批：数据安全、跨端状态与移动端边界结构守门。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const read = (...parts) => fs.readFileSync(path.join(__dirname, "..", ...parts), "utf8");
 const plugin = `${read("src", "index.ts")}\n${read("src", "render", "bind-today.ts")}`;
 const model = read("src", "model.ts");
 const reminders = read("src", "reminders.ts");
-const components = read("src", "ui", "components.scss");
+const components = readComponentsScss();
 const checklist = read("docs", "integration-smoke-checklist.md");
 
 const checks = [

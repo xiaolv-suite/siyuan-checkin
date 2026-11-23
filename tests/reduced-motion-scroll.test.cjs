@@ -1,6 +1,7 @@
 /* R24 无障碍动效契约：凡声明 scroll-behavior: smooth 的样式文件，
    必须同文件包含 prefers-reduced-motion 降级块（平滑滚动对运动敏感用户也应退化为 auto）。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 

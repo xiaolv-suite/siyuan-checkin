@@ -12,6 +12,7 @@
       - 具备 aria-live 读屏防抖。 */
 
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
 
@@ -19,7 +20,7 @@ const root = path.join(__dirname, "..");
 const fragmentsSource = fs.readFileSync(path.join(root, "src", "render", "fragments.ts"), "utf8");
 const reviewSource = fs.readFileSync(path.join(root, "src", "render", "review.ts"), "utf8");
 const deliverySource = fs.readFileSync(path.join(root, "src", "render", "reminder-delivery.ts"), "utf8");
-const componentsScss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const componentsScss = readComponentsScss();
 
 console.log("Starting reminder-usability-integration tests...");
 

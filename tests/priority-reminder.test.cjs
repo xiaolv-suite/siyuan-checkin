@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -8,7 +9,7 @@ const sourceRoot = path.join(__dirname, "..", "src");
 const fragmentsSource = fs.readFileSync(path.join(sourceRoot, "render", "fragments.ts"), "utf8");
 const todayBindSource = fs.readFileSync(path.join(sourceRoot, "render", "bind-today.ts"), "utf8");
 const indexSource = fs.readFileSync(path.join(sourceRoot, "index.ts"), "utf8");
-const stylesSource = fs.readFileSync(path.join(sourceRoot, "ui", "components.scss"), "utf8");
+const stylesSource = readComponentsScss();
 const i18nSource = fs.readFileSync(path.join(sourceRoot, "i18n.ts"), "utf8");
 assert.match(fragmentsSource, /renderPriorityReminderView/);
 assert.match(fragmentsSource, /selectPriorityReminders\(projectReminderCenter/);

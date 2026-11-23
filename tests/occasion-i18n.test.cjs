@@ -4,12 +4,13 @@
    契约：CSS 不再持有任何中文文案字面量（content: none）；停用状态由渲染层
    双语徽章唯一承担；datalist id 用递增序列多 root 不冲突。 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const cp = require("node:child_process");
 const {tryGitShow} = require("./helpers/git-history.cjs");
 
-const cssSource = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components.scss"), "utf8");
+const cssSource = readComponentsScss();
 assert.doesNotMatch(cssSource, /content:\s*"已停用"/, "the hardcoded Chinese pseudo-element is gone (red was 4529)");
 assert.match(cssSource, /is-disabled::after \{ content: none; \}/, "the disabled pseudo-element is explicitly neutralized");
 

@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const {assertEffectiveStyle} = require("./helpers/css-cascade.cjs");
@@ -12,7 +13,7 @@ const {assertEffectiveStyle} = require("./helpers/css-cascade.cjs");
    5. 横竖屏自适应与 200%/400% 大字号/窄视口防横向溢出断言。 */
 
 const projectRoot = path.resolve(__dirname, "..");
-const componentsCss = fs.readFileSync(path.join(projectRoot, "src", "ui", "components.scss"), "utf8");
+const componentsCss = readComponentsScss();
 const tokensCss = fs.readFileSync(path.join(projectRoot, "src", "ui", "tokens.scss"), "utf8");
 const polishCss = fs.readFileSync(path.join(projectRoot, "src", "ui", "polish.scss"), "utf8");
 const compiledCss = fs.readFileSync(path.join(projectRoot, "dist", "index.css"), "utf8");

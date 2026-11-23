@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -13,7 +14,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const srcPluginOps = fs.readFileSync(path.join(root, "src", "plugin-ops.ts"), "utf8");
-const srcComponents = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const srcComponents = readComponentsScss();
 const srcWorkbench = fs.readFileSync(path.join(root, "src", "ui", "workbench.scss"), "utf8");
 
 /* —— 断言 1：renderInto 统一闭环绑定与图标归一 —— */

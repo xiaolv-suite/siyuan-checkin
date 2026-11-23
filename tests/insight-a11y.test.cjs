@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const source = fs.readFileSync("src/index.ts", "utf8");
 const i18n = fs.readFileSync("src/i18n.ts", "utf8");
@@ -8,14 +9,14 @@ assert.match(source, /role="group" aria-label="\$\{t\("insights\.window"\)\}"/);
 /* T-1591/T-1649：日历格保留原生 button；窗口只有当前日（或末日）一个 Tab 停靠点。 */
 assert.match(source, /<button class="lc-checkin__insight-day is-\$\{day\.status\}\$\{day\.isToday \? " is-today" : ""\}" type="button" data-insight-day="\$\{escapeHtml\(day\.date\)\}" title=/);
 assert.match(source, /data-insight-day="\$\{escapeHtml\(day\.date\)\}" title="\$\{escapeHtml\(label\)\}" aria-label="\$\{escapeHtml\(`\$\{label\}，\$\{t\("insights\.dayJumpHint"\)\}`\)\}"\$\{day\.isToday \? ` aria-current="date"` : ""\} tabindex="\$\{day\.date === initialFocusDate \? "0" : "-1"\}"/);
-assert.match(fs.readFileSync("src/ui/components.scss", "utf8"), /\.lc-checkin__insight-grid \.lc-checkin__insight-day\.is-today \{/, "the current insight day must have a visible marker");
+assert.match(readComponentsScss(), /\.lc-checkin__insight-grid \.lc-checkin__insight-day\.is-today \{/, "the current insight day must have a visible marker");
 assert.match(source, /role="progressbar" aria-label="\$\{escapeHtml\(t\("insights\.maturityBarTitle"\)\)\}"/, "the maturity indicator must have a readable name");
 assert.match(source, /aria-valuetext="\$\{escapeHtml\(t\("insights\.maturityDays", \{n: maturityDays\}\)\)\}"/, "the maturity indicator must expose its localized value text");
 assert.match(source, /day\.status === "complete"/);
 assert.match(source, /day\.status === "pending" \? t\("insights\.noRecord"\)/, "scheduled pending days must be labelled as unrecorded");
 assert.match(source, /day\.status === "unavailable" \? t\("insights\.unavailable"\)/, "unavailable days must not be labelled as off");
 assert.match(source, /<i class="is-pending" aria-hidden="true"><\/i>\$\{t\("insights\.noRecord"\)\}/, "the legend must explain the pending state");
-assert.match(fs.readFileSync("src/ui/components.scss", "utf8"), /\.lc-checkin__insight-legend \.is-pending \{/, "the pending legend must have a distinct color");
+assert.match(readComponentsScss(), /\.lc-checkin__insight-legend \.is-pending \{/, "the pending legend must have a distinct color");
 assert.match(source, /role="list" aria-label="\$\{t\("insights\.legendAria"\)\}"/);
 assert.match(i18n, /"insights\.partial": "部分完成"/);
 assert.match(i18n, /"insights\.missed": "未完成"/);

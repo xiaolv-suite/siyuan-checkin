@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const {assertEffectiveStyle} = require("./helpers/css-cascade.cjs");
@@ -7,7 +8,7 @@ const ts = require("typescript");
 const root = path.join(__dirname, "..");
 const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const fragments = fs.readFileSync(path.join(root, "src", "render", "fragments.ts"), "utf8");
-const components = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const components = readComponentsScss();
 const todayBindings = fs.readFileSync(path.join(root, "src", "render", "bind-today.ts"), "utf8");
 
 /* T-1804: local Today refreshes must not clear a pending focus request queued

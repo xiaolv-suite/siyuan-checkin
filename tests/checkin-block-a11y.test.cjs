@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -14,7 +15,7 @@ const sourceRoot = path.join(__dirname, "..", "src");
 /* 断言 1：源码静态守门 */
 const blockSource = fs.readFileSync(path.join(sourceRoot, "features", "checkin-block.ts"), "utf8");
 const rendererSource = fs.readFileSync(path.join(sourceRoot, "render", "block-renderer.ts"), "utf8");
-const scssSource = fs.readFileSync(path.join(sourceRoot, "ui", "components.scss"), "utf8");
+const scssSource = readComponentsScss();
 
 assert.match(
     blockSource,

@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -47,7 +48,7 @@ assert.match(fragmentSource, /review\.logMoreItems/);
 assert.match(fragmentSource, /review\.logMoreDays/);
 assert.match(fragmentSource, /review\.logMoreEntries/);
 
-const styles = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const styles = readComponentsScss();
 assert.match(styles, /\.lc-checkin__log-month-body/);
 assert.match(styles, /\.lc-checkin__log-week-body/);
 assert.match(styles, /\.lc-checkin__log-more-body/);

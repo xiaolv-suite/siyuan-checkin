@@ -1,5 +1,6 @@
 /* 代码整洁度、依赖纯净度与边界防御契约测试 */
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const path = require("node:path");
 const fs = require("node:fs");
 
@@ -18,7 +19,7 @@ const root = path.join(__dirname, "..");
 // 2. 外部第三方字体/图标库检查：确保无 font-awesome、material-icons、ionicons 等
 {
     const tokens = fs.readFileSync(path.join(root, "src", "ui", "tokens.scss"), "utf8");
-    const components = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+    const components = readComponentsScss();
     const allCss = tokens + "\n" + components;
     assert(!allCss.includes("@import url("), "No remote CSS or webfont @import allowed");
     assert(!allCss.includes("font-family: 'FontAwesome'"), "No third-party icon fonts");

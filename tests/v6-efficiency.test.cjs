@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -9,7 +10,7 @@ const todayBindings = fs.readFileSync(path.join(root, "src", "render", "today-bi
 const focusTimer = fs.readFileSync(path.join(root, "src", "render", "focus-timer.ts"), "utf8");
 const occasions = fs.readFileSync(path.join(root, "src", "render", "occasions.ts"), "utf8");
 const bindOccasions = fs.readFileSync(path.join(root, "src", "render", "bind-occasions.ts"), "utf8");
-const components = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const components = readComponentsScss();
 
 /* 6.0 P0 拖拽排序 */
 assert.match(fragments, /data-drag-handle/, "today rows expose a drag handle");

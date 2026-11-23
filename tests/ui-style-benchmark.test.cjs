@@ -5,12 +5,13 @@
    3. 独立包含与重排隔离（contain: layout / min-width: 0）在位。 */
 
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const {performance} = require("node:perf_hooks");
 
 const root = path.join(__dirname, "..");
-const componentsScss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const componentsScss = readComponentsScss();
 
 console.log("Starting ui-style-benchmark tests...");
 

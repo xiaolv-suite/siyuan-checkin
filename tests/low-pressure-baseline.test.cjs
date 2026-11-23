@@ -4,6 +4,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 
 const root = path.join(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
@@ -39,7 +40,7 @@ assert.match(read("src/features/report.ts"), /t\("report\.stalledNote"\)/, "repo
 /* —— 4. 热力图色阶：单色亮度阶梯（accent/surface 派生）+ 每格 title 冗余编码。 —— */
 const charts = read("src/charts.ts");
 assert.match(charts, /<title>\$\{escapeChartText\(title\)\}<\/title>/, "heatmap cells keep escaped hover titles as redundant encoding");
-const scss = read("src/ui/components.scss");
+const scss = readComponentsScss();
 for (const line of scss.split("\n").filter((entry) => /\.lc-yearheatmap \.is-level-\d/.test(entry))) {
     assert.match(line, /var\(--lc-checkin-(accent|heat-step-)\d?\d?\)/, `heatmap level color stays on the accent ladder (or heat-step token): ${line.trim()}`);
     assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(line), `heatmap level color must not use raw hex (red/green risk): ${line.trim()}`);

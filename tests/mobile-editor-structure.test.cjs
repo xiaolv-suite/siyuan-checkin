@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -10,7 +11,7 @@ const saveForm = fs.readFileSync(path.join(root, "src", "render", "save-form.ts"
 const recordStepSource = fs.readFileSync(path.join(root, "src", "record-step.ts"), "utf8");
 const i18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
 const styles = fs.readFileSync(path.join(root, "src", "index.scss"), "utf8");
-const components = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+const components = readComponentsScss();
 const contentStyles = fs.readFileSync(path.join(root, "src", "ui", "content-responsive.scss"), "utf8");
 assert.ok(!styles.includes("height: 88vh !important"), "mobile dialog shell must not return to legacy index.scss");
 
