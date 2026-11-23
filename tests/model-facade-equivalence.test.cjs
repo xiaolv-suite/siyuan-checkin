@@ -29,6 +29,7 @@ transpileFile("record-step.ts");
 transpileFile("quota.ts");
 transpileFile("rules.ts");
 transpileFile("domain/habits/types.ts");
+transpileFile("domain/habits/store-index.ts");
 transpileFile("domain/habits/streaks.ts");
 transpileFile("domain/habits/saturation.ts");
 transpileFile("domain/habits/completion.ts");

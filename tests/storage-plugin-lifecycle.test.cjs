@@ -46,6 +46,55 @@ locksModule.registerLockAdapters({
     assert.equal(locksModule.isSyncLockError({message: "sync-locked"}), true);
     assert.equal(locksModule.isSyncLockError({message: "other"}), false);
 
+    // 1.4 测试 ifAvailable 锁争用防护：当锁已被占用时必须返回 undefined，绝对禁止越锁执行！
+    const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    try {
+        let opExecutedWhenLocked = false;
+        Object.defineProperty(globalThis, "navigator", {
+            value: {
+                locks: {
+                    request: async (name, opts, callback) => {
+                        if (opts.ifAvailable) {
+                            // 模拟已被其他窗口占用的锁，WebLocks 标准回调传 null
+                            return callback(null);
+                        }
+                        return callback({});
+                    },
+                },
+            },
+            configurable: true,
+        });
+        const lockedResult = await locksModule.acquireStorageLockIfAvailable(async () => {
+            opExecutedWhenLocked = true;
+            return "written";
+        });
+        assert.equal(lockedResult, undefined, "当锁已被占用时 acquireStorageLockIfAvailable 必须返回 undefined");
+        assert.equal(opExecutedWhenLocked, false, "当未拿到锁时绝对禁止越锁执行写入回调！");
+
+        let opExecutedWhenAvailable = false;
+        Object.defineProperty(globalThis, "navigator", {
+            value: {
+                locks: {
+                    request: async (name, opts, callback) => {
+                        return callback({name}); // 锁空闲，成功拿到 lock
+                    },
+                },
+            },
+            configurable: true,
+        });
+        const availResult = await locksModule.acquireStorageLockIfAvailable(async () => {
+            opExecutedWhenAvailable = true;
+            return "flushed-ok";
+        });
+        assert.equal(availResult, "flushed-ok");
+        assert.equal(opExecutedWhenAvailable, true);
+    } finally {
+        if (originalDescriptor) {
+            Object.defineProperty(globalThis, "navigator", originalDescriptor);
+        }
+    }
+
+    console.log("✓ ifAvailable 锁争用防护与防越锁写断言全部通过！");
     console.log("✓ storage/locks 适配器桥接与异常判定动态回归全部通过！");
     console.log("🎉 S2 生产路径存储与锁委托集成回归测试全绿！");
 })();

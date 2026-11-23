@@ -35,6 +35,14 @@ function loadDomainHabitsModule<T>(relPath: "streaks" | "completion"): T {
                                 dateKey: (date = new Date()): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
                             };
                         }
+                        if (id === "./store-index") {
+                            const storeIndexCandidate = path.join(cwd, "src", "domain", "habits", "store-index.ts");
+                            const storeIndexCode = fs.readFileSync(storeIndexCandidate, "utf8");
+                            const storeIndexJs = ts.transpileModule(storeIndexCode, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
+                            const subM = {exports: {}};
+                            new Function("require", "module", "exports", storeIndexJs)(customRequire, subM, subM.exports);
+                            return subM.exports;
+                        }
                         if (id.startsWith("../../")) {
                             const sub = id.slice(6);
                             if (typeof __dirname !== "undefined") {

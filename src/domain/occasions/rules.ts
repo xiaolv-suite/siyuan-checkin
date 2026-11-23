@@ -4,7 +4,9 @@ import {addDays, daysBetweenHalfOpen} from "../../date-keys";
 import type {
     ElapsedSpan,
     IntervalUnit,
+    MonthlySubtype,
     Occasion,
+    OccasionCalendar,
     OccasionCategory,
     OccasionKind,
     OccasionMilestone,
@@ -127,8 +129,9 @@ function calculateBaseOccurrenceDate(item: Occasion, localDate: string): string 
         case "annual": return annualOccurrence(item, localDate);
         case "monthly": return monthlyOccurrence(item, localDate);
         case "weekly": return weeklyOccurrence(item, localDate);
-        case "quarterly": return quarterlyOccurrence(item, localDate);
-        case "halfyearly": return halfyearlyOccurrence(item, localDate);
+        case "quarterly":
+        case "halfyearly":
+            return stepMonthlyOccurrence(item, localDate, item.recurrence === "quarterly" ? 3 : 6);
         case "interval": return intervalOccurrence(item, localDate);
         default: return undefined;
     }
@@ -140,15 +143,17 @@ function annualOccurrence(item: Occasion, localDate: string): string | undefined
 }
 
 function annualSolarOccurrence(item: Occasion, localDate: string): string | undefined {
-    const [anchorYear, anchorMonth, anchorDay] = item.date.split("-").map(Number);
-    const targetYear = parseLocalDate(localDate).getFullYear();
-    for (let year = targetYear; year <= targetYear + 2; year += 1) {
-        const candidate = monthDate(year, anchorMonth, anchorDay);
-        if (candidate >= localDate && (year > anchorYear || (year === anchorYear && candidate >= item.date))) {
-            return candidate;
-        }
-    }
-    return undefined;
+    const monthDay = item.date.slice(5);
+    const year = Number(localDate.slice(0, 4));
+    const resolveAnnualDay = (targetYear: number): string | undefined => {
+        const exact = `${targetYear}-${monthDay}`;
+        if (isValidLocalDate(exact)) return exact;
+        if (monthDay === "02-29" && isValidLocalDate(`${targetYear}-02-28`)) return `${targetYear}-02-28`;
+        return undefined;
+    };
+    const current = resolveAnnualDay(year);
+    if (current && current >= localDate) return current;
+    return resolveAnnualDay(year + 1);
 }
 
 function annualLunarOccurrence(item: Occasion, localDate: string): string | undefined {
@@ -242,29 +247,20 @@ function weeklyOccurrence(item: Occasion, localDate: string): string | undefined
     return candidate >= item.date ? candidate : undefined;
 }
 
-function quarterlyOccurrence(item: Occasion, localDate: string): string | undefined {
-    return intervalMonthsOccurrence(item, localDate, 3);
-}
-
-function halfyearlyOccurrence(item: Occasion, localDate: string): string | undefined {
-    return intervalMonthsOccurrence(item, localDate, 6);
-}
-
-function intervalMonthsOccurrence(item: Occasion, localDate: string, stepMonths: number): string | undefined {
-    const anchor = parseLocalDate(item.date);
-    const anchorDay = anchor.getDate();
-    const target = parseLocalDate(localDate);
-    const diffMonths = (target.getFullYear() - anchor.getFullYear()) * 12 + (target.getMonth() - anchor.getMonth());
-    let step = Math.max(0, Math.floor(diffMonths / stepMonths));
-    while (step < 1200) {
-        const total = step * stepMonths;
-        const candidate = monthDate(
-            anchor.getFullYear() + Math.floor((anchor.getMonth() + total) / 12),
-            ((anchor.getMonth() + total) % 12) + 1,
-            anchorDay
-        );
-        if (candidate >= localDate && candidate >= item.date) return candidate;
-        step += 1;
+function stepMonthlyOccurrence(item: Occasion, localDate: string, step: number): string | undefined {
+    const seed = parseLocalDate(item.date);
+    const seedMonth = seed.getMonth() + 1;
+    const seedDay = seed.getDate();
+    let [year, month] = localDate.split("-").slice(0, 2).map(Number);
+    for (let guard = 0; guard < 12 * 3; guard += 1) {
+        const offset = ((month - seedMonth) % step + step) % step;
+        if (offset !== 0) {
+            month += step - offset;
+            while (month > 12) { month -= 12; year += 1; }
+        }
+        const candidate = monthDate(year, month, seedDay);
+        if (candidate >= localDate) return candidate;
+        [year, month] = nextMonthPair(year, month, step);
     }
     return undefined;
 }
@@ -423,7 +419,7 @@ export function elapsedSpanSince(anchor: string, localDate: string): ElapsedSpan
     if (localDate < monthDate(today.getFullYear(), today.getMonth() + 1, base.getDate())) months -= 1;
     if (months < 0) months = 0;
     const anchorPlusMonths = monthDate(base.getFullYear() + Math.floor((base.getMonth() + months) / 12), (base.getMonth() + months) % 12 + 1, base.getDate());
-    return {years: Math.floor(months / 12), months: months % 12, days: differenceInDays(anchorPlusMonths, localDate), totalDays: differenceInDays(anchor, localDate)};
+    return {years: Math.floor(months / 12), months: months % 12, days: differenceInDays(anchorPlusMonths, localDate)};
 }
 
 export function describeElapsedSpan(span: ElapsedSpan): string {
@@ -548,4 +544,311 @@ export function cleanOccasionBlockRef(raw: unknown): string {
 export function validateOccasionBlockRef(raw: unknown): string | undefined {
     const cleaned = cleanOccasionBlockRef(raw);
     return /^[A-Za-z0-9_-]{10,64}$/.test(cleaned) ? cleaned : undefined;
+}
+
+export function nextMonthPair(year: number, month: number, step: number): [number, number] {
+    const index = year * 12 + (month - 1) + step;
+    return [Math.floor(index / 12), (index % 12) + 1];
+}
+
+const CN_WEEKDAY_MAP: Record<string, number> = {
+    "日": 0, "天": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6,
+};
+
+export function parseQuickOccasionInput(raw: string, baseDateKey: string): QuickOccasionDraft | undefined {
+    if (typeof raw !== "string" || !isValidLocalDate(baseDateKey)) return undefined;
+    let working = raw.replace(/[\r\n]+/g, " ").trim();
+    if (!working) return undefined;
+
+    let contextBlockId: string | undefined;
+    let refFallbackTitle = "";
+    working = working.replace(/\(\(\s*([A-Za-z0-9_-]{10,64})(?:\s+['"](.*?)['"])?\s*\)\)/g, (_, id: string, title?: string) => {
+        if (!contextBlockId && /^[A-Za-z0-9_-]{10,64}$/.test(id)) contextBlockId = id;
+        if (title && title.trim() && !refFallbackTitle) refFallbackTitle = title.trim();
+        return " ";
+    });
+    working = working.replace(/siyuan:\/\/blocks\/([A-Za-z0-9_-]{10,64})/g, (_, id: string) => {
+        if (!contextBlockId && /^[A-Za-z0-9_-]{10,64}$/.test(id)) contextBlockId = id;
+        return " ";
+    });
+
+    let priority: OccasionPriority | undefined;
+    const prioRules: Array<[RegExp, OccasionPriority]> = [
+        [/(?:^|\s)(?:[!！](?:高优?|紧急|重要|high|1)|!{3}|！{3}|#(?:重要|高优|紧急))(?=\s|$)/i, "high"],
+        [/(?:^|\s)(?:[!！](?:中|普通|medium|2)|!{2}|！{2}|#(?:中等|关注))(?=\s|$)/i, "medium"],
+        [/(?:^|\s)(?:[!！](?:低|low|3)|#低优)(?=\s|$)/i, "low"],
+    ];
+    for (const [pattern, level] of prioRules) {
+        if (pattern.test(working)) {
+            priority = level;
+            working = working.replace(pattern, " ");
+            break;
+        }
+    }
+
+    let explicitRemindDays: number | undefined;
+    const remindMatch = working.match(/提前\s*(\d{1,3})\s*天(?:提醒)?/);
+    if (remindMatch) {
+        explicitRemindDays = clampInteger(Number(remindMatch[1]), 0, 365, 1);
+        working = working.replace(remindMatch[0], " ");
+    }
+
+    let time: string | undefined;
+    let impliedRelativeOffset: number | undefined;
+    const colonTimeMatch = working.match(/(?:(今天|今日|今晚|明天|明日|明早|明晚|后天)\s*)?(上午|早上|晨间|中午|下午|傍晚|晚上)?\s*\b([01]?\d|2[0-3])[:：]([0-5]\d)\b/);
+    if (colonTimeMatch) {
+        const relWord = colonTimeMatch[1] || "";
+        const period = colonTimeMatch[2] || "";
+        let hour = Number(colonTimeMatch[3]);
+        const min = colonTimeMatch[4];
+        if ((period === "下午" || period === "傍晚" || period === "晚上" || relWord === "今晚" || relWord === "明晚") && hour >= 1 && hour < 12) hour += 12;
+        if (relWord.startsWith("今")) impliedRelativeOffset = 0;
+        else if (relWord.startsWith("明")) impliedRelativeOffset = 1;
+        else if (relWord === "后天") impliedRelativeOffset = 2;
+        time = `${String(hour).padStart(2, "0")}:${min}`;
+        working = working.replace(colonTimeMatch[0], " ");
+    } else {
+        const cnTimeMatch = working.match(/(?:(今晚|明早|明晚)\s*|(今天|今日|明天|明日|后天)\s*(上午|早上|晨间|中午|下午|傍晚|晚上)?\s*|(上午|早上|晨间|中午|下午|傍晚|晚上)\s*)?(\d{1,2})\s*(?:点|时)(?:(半)|(\d{1,2})\s*分?)?(?!\s*[前内后])/);
+        if (cnTimeMatch && (cnTimeMatch[1] || cnTimeMatch[2] || cnTimeMatch[3] || cnTimeMatch[4] || Number(cnTimeMatch[5]) <= 23)) {
+            const relSpecial = cnTimeMatch[1] || "";
+            const relDay = cnTimeMatch[2] || "";
+            const period = cnTimeMatch[3] || cnTimeMatch[4] || "";
+            let hour = Number(cnTimeMatch[5]);
+            const min = cnTimeMatch[6] ? 30 : cnTimeMatch[7] ? Number(cnTimeMatch[7]) : 0;
+            if (hour >= 0 && hour <= 23 && min >= 0 && min <= 59) {
+                if ((period === "下午" || period === "傍晚" || period === "晚上" || relSpecial === "今晚" || relSpecial === "明晚") && hour >= 1 && hour < 12) hour += 12;
+                else if (period === "中午" && hour >= 1 && hour <= 3) hour += 12;
+                if (relSpecial === "今晚" || relDay.startsWith("今")) impliedRelativeOffset = 0;
+                else if (relSpecial.startsWith("明") || relDay.startsWith("明")) impliedRelativeOffset = 1;
+                else if (relDay === "后天") impliedRelativeOffset = 2;
+                time = `${String(hour).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+                working = working.replace(cnTimeMatch[0], " ");
+            }
+        }
+    }
+
+    const baseYear = Number(baseDateKey.slice(0, 4));
+    const baseMonth = Number(baseDateKey.slice(5, 7));
+    const baseDay = Number(baseDateKey.slice(8, 10));
+    let calendar: OccasionCalendar | undefined;
+    let lunarLeap = false;
+    let recurrence: OccasionRecurrence | undefined;
+    let monthlySubtype: MonthlySubtype | undefined;
+    let weekday: number | undefined;
+    let resolvedDate: string | undefined;
+
+    if (/农历\s*闰/.test(working)) {
+        calendar = "lunar";
+        lunarLeap = true;
+        recurrence = "annual";
+        working = working.replace(/农历\s*闰/g, " ");
+    } else if (/农历/.test(working)) {
+        calendar = "lunar";
+        recurrence = "annual";
+        working = working.replace(/农历/g, " ");
+    }
+
+    const monthlyLastMatch = working.match(/每月(?:底|末|最后一天)/);
+    const monthlyDayMatch = working.match(/每月\s*(\d{1,2})\s*[号日]?/);
+    const weeklyMatch = working.match(/每周\s*([一二三四五六日天])/);
+    if (monthlyLastMatch) {
+        recurrence = "monthly";
+        monthlySubtype = "lastday";
+        resolvedDate = monthDate(baseYear, baseMonth, 31);
+        working = working.replace(monthlyLastMatch[0], " ");
+    } else if (monthlyDayMatch) {
+        const dayNum = clampInteger(Number(monthlyDayMatch[1]), 1, 31, baseDay);
+        recurrence = "monthly";
+        const thisMonthCandidate = monthDate(baseYear, baseMonth, dayNum);
+        const [nextY, nextM] = nextMonthPair(baseYear, baseMonth, 1);
+        resolvedDate = thisMonthCandidate >= baseDateKey ? thisMonthCandidate : monthDate(nextY, nextM, dayNum);
+        working = working.replace(monthlyDayMatch[0], " ");
+    } else if (weeklyMatch) {
+        recurrence = "weekly";
+        weekday = CN_WEEKDAY_MAP[weeklyMatch[1]] ?? 1;
+        const baseDow = parseLocalDate(baseDateKey).getDay();
+        const delta = (weekday - baseDow + 7) % 7;
+        resolvedDate = addDays(baseDateKey, delta) || baseDateKey;
+        working = working.replace(weeklyMatch[0], " ");
+    } else if (/每季度/.test(working)) {
+        recurrence = "quarterly";
+        working = working.replace(/每季度/g, " ");
+    } else if (/每半年/.test(working)) {
+        recurrence = "halfyearly";
+        working = working.replace(/每半年/g, " ");
+    } else if (/每年/.test(working)) {
+        recurrence = "annual";
+        working = working.replace(/每年/g, " ");
+    } else if (/每月/.test(working)) {
+        recurrence = "monthly";
+        working = working.replace(/每月/g, " ");
+    }
+
+    const isoDateMatch = working.match(/\b(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})[日号]?(?!\d)/);
+    const mdDateMatch = !isoDateMatch ? working.match(/(?:(正|腊|[一二三四五六七八九十]{1,2}|\d{1,2})\s*月\s*(初[一二三四五六七八九十]|廿[一二三四五六七八九]|三十|[一二三四五六七八九十]{1,3}|\d{1,2})\s*[日号]?)/) : null;
+    if (isoDateMatch) {
+        const y = Number(isoDateMatch[1]);
+        const m = Number(isoDateMatch[2]);
+        const d = Number(isoDateMatch[3]);
+        const candidate = `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        if (isValidLocalDate(candidate)) {
+            resolvedDate = candidate;
+            working = working.replace(isoDateMatch[0], " ");
+        }
+    } else if (mdDateMatch) {
+        const m = parseChineseMonthOrNumber(mdDateMatch[1]);
+        const d = parseChineseDayOrNumber(mdDateMatch[2]);
+        if (m && d) {
+            if (calendar === "lunar") {
+                const solarThis = lunarToSolar(baseYear, m, d, lunarLeap);
+                const solarNext = lunarToSolar(baseYear + 1, m, d, lunarLeap);
+                const keyThis = solarThis ? toLocalDateKey(solarThis) : undefined;
+                const keyNext = solarNext ? toLocalDateKey(solarNext) : undefined;
+                resolvedDate = (keyThis && keyThis >= baseDateKey ? keyThis : (keyNext || keyThis)) || baseDateKey;
+            } else {
+                const candidateThis = monthDate(baseYear, m, d);
+                resolvedDate = candidateThis >= baseDateKey ? candidateThis : monthDate(baseYear + 1, m, d);
+            }
+            working = working.replace(mdDateMatch[0], " ");
+        }
+    }
+
+    if (!resolvedDate) {
+        const afterDaysMatch = working.match(/(\d{1,3})\s*天后/);
+        const weekdayRelMatch = working.match(/(下周|本周|这周|周|星期)([一二三四五六日天])/);
+        if (afterDaysMatch) {
+            resolvedDate = addDays(baseDateKey, clampInteger(Number(afterDaysMatch[1]), 0, 365, 0)) || baseDateKey;
+            working = working.replace(afterDaysMatch[0], " ");
+        } else if (weekdayRelMatch) {
+            const prefix = weekdayRelMatch[1];
+            const targetDow = CN_WEEKDAY_MAP[weekdayRelMatch[2]] ?? 1;
+            const baseDow = parseLocalDate(baseDateKey).getDay();
+            let delta = (targetDow - baseDow + 7) % 7;
+            if (prefix === "下周") {
+                const daysToNextMonday = ((8 - (baseDow === 0 ? 7 : baseDow)) % 7) || 7;
+                const offsetFromMonday = targetDow === 0 ? 6 : targetDow - 1;
+                delta = daysToNextMonday + offsetFromMonday;
+            }
+            resolvedDate = addDays(baseDateKey, delta) || baseDateKey;
+            working = working.replace(weekdayRelMatch[0], " ");
+        } else if (/(?:^|\s)(?:大后天)(?=\s|$)/.test(working) || working.includes("大后天")) {
+            resolvedDate = addDays(baseDateKey, 3) || baseDateKey;
+            working = working.replace(/大后天/g, " ");
+        } else if (working.includes("后天")) {
+            resolvedDate = addDays(baseDateKey, 2) || baseDateKey;
+            working = working.replace(/后天/g, " ");
+        } else if (/(?:明天|明日|tomorrow)/i.test(working)) {
+            resolvedDate = addDays(baseDateKey, 1) || baseDateKey;
+            working = working.replace(/(?:明天|明日|tomorrow)/gi, " ");
+        } else if (/(?:今天|今日|today)/i.test(working)) {
+            resolvedDate = baseDateKey;
+            working = working.replace(/(?:今天|今日|today)/gi, " ");
+        } else if (impliedRelativeOffset !== undefined) {
+            resolvedDate = addDays(baseDateKey, impliedRelativeOffset) || baseDateKey;
+        }
+    }
+
+    const finalDate = resolvedDate || baseDateKey;
+
+    let cleanName = working.replace(/\s+/g, " ").replace(/^[-·,，。:：]+|[-·,，。:：]+$/g, "").trim();
+    if (!cleanName && refFallbackTitle) cleanName = refFallbackTitle;
+    cleanName = cleanName.slice(0, 120).trim();
+    if (!cleanName) return undefined;
+
+    let kind: OccasionKind = "scheduled";
+    if (/(?:生日|生辰|寿辰|诞辰)/.test(cleanName)) {
+        kind = "birthday";
+        if (!recurrence) recurrence = "annual";
+    } else if (/(?:纪念日|周年|相识|结婚|恋爱|入职)/.test(cleanName)) {
+        kind = "anniversary";
+        if (!recurrence) recurrence = "annual";
+    }
+    const inferredCategory = inferOccasionCategory(cleanName, "", kind);
+    const finalRecurrence: OccasionRecurrence = recurrence || (inferredCategory === "expense" ? "monthly" : inferredCategory === "renewal" || inferredCategory === "festival" ? "annual" : "once");
+    const defaultRemind = kind === "birthday" || kind === "anniversary" || inferredCategory === "renewal" || inferredCategory === "health"
+        ? 7
+        : finalRecurrence === "once"
+            ? (finalDate === baseDateKey ? 0 : 1)
+            : 3;
+
+    return {
+        name: cleanName,
+        kind,
+        category: inferredCategory,
+        date: finalDate,
+        recurrence: finalRecurrence,
+        ...(calendar ? {calendar} : {}),
+        ...(lunarLeap ? {lunarLeap: true} : {}),
+        ...(monthlySubtype ? {monthlySubtype} : {}),
+        ...(weekday !== undefined ? {weekday} : {}),
+        remindBeforeDays: explicitRemindDays ?? defaultRemind,
+        ...(time ? {time} : {}),
+        ...(priority ? {priority} : {}),
+        ...(contextBlockId ? {contextBlockId} : {}),
+        note: "",
+    };
+}
+
+export function formatQuickOccasionPreview(draft: QuickOccasionDraft): string {
+    const cat = draft.category || inferOccasionCategory(draft.name, "", draft.kind);
+    const icon = occasionCategoryIcon(cat);
+    const tempItem: Occasion = {
+        id: "",
+        name: draft.name,
+        kind: draft.kind,
+        category: cat,
+        date: draft.date,
+        recurrence: draft.recurrence,
+        calendar: draft.calendar,
+        lunarLeap: draft.lunarLeap,
+        monthlySubtype: draft.monthlySubtype,
+        weekday: draft.weekday,
+        remindBeforeDays: draft.remindBeforeDays,
+        time: draft.time,
+        priority: draft.priority,
+        contextBlockId: draft.contextBlockId,
+        note: "",
+        enabled: true,
+        completedDates: [],
+        createdAt: "",
+        updatedAt: "",
+    };
+    const parts = [`${icon} ${draft.name}`, t(occasionCategoryLabelKey(cat)), draft.time ? `${draft.date} ${draft.time}` : draft.date, describeRecurrence(tempItem)];
+    if (draft.priority) {
+        parts.push(t(draft.priority === "high" ? "occ.priorityHigh" : draft.priority === "medium" ? "occ.priorityMedium" : "occ.priorityLow"));
+    }
+    if (draft.remindBeforeDays > 0) parts.push(t("occ.remindSummary", {n: draft.remindBeforeDays}));
+    if (draft.contextBlockId) parts.push("📎");
+    return parts.filter(Boolean).join(" · ");
+}
+
+function parseChineseMonthOrNumber(token: string): number | undefined {
+    const tStr = token.trim();
+    if (/^\d+$/.test(tStr)) {
+        const n = Number(tStr);
+        return n >= 1 && n <= 12 ? n : undefined;
+    }
+    const map: Record<string, number> = {
+        "正": 1, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6,
+        "七": 7, "八": 8, "九": 9, "十": 10, "十一": 11, "十二": 12, "腊": 12,
+    };
+    return map[tStr];
+}
+
+function parseChineseDayOrNumber(token: string): number | undefined {
+    const tStr = token.trim();
+    if (/^\d+$/.test(tStr)) {
+        const n = Number(tStr);
+        return n >= 1 && n <= 31 ? n : undefined;
+    }
+    const digits: Record<string, number> = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10};
+    if (tStr.startsWith("初") && tStr.length === 2 && digits[tStr[1]]) return digits[tStr[1]];
+    if (tStr === "十") return 10;
+    if (tStr.startsWith("十") && tStr.length === 2 && digits[tStr[1]]) return 10 + digits[tStr[1]];
+    if (tStr === "二十") return 20;
+    if (tStr.startsWith("廿") && tStr.length === 2 && digits[tStr[1]]) return 20 + digits[tStr[1]];
+    if (tStr.startsWith("二十") && tStr.length === 3 && digits[tStr[2]]) return 20 + digits[tStr[2]];
+    if (tStr === "三十") return 30;
+    if (tStr === "三十一") return 31;
+    return digits[tStr];
 }

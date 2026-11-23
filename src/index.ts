@@ -186,7 +186,7 @@ import {applySuggestion, createSuggestionWorkflow, decideSuggestion, deserialize
 import {createSuggestionDecisionToken} from "./agent-suggestions";
 import {mergeUserTemplates, normalizeUserTemplate, upsertUserTemplate, deleteUserTemplate, recordRecentTemplate} from "./features/templates";
 import type {CheckinAppearance, FocusTimerProvider, PluginLanguageSetting, TodayGroupMode} from "./view-preferences";
-import {applyOccasionTemplate, cleanOccasionBlockRef, createDefaultOccasionStore, deleteOccasion, describeOccasionMilestone, describeRecurrence, findSimilarOccasions, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, markOccasionCompleted, mergeOccasionCompletions, nextOccasionMilestones, normalizeOccasion, normalizeOccasionStore, OCCASIONS_STORAGE_NAME, OCCASION_TEMPLATES, occasionTemplateName, parseQuickOccasionInput, resolveOccasionCategory, setOccasionOverride, upsertOccasion, weekdayName, type MonthlySubtype} from "./occasions";
+import {applyOccasionTemplate, cleanOccasionBlockRef, createDefaultOccasionStore, deleteOccasion, describeOccasionMilestone, describeRecurrence, findSimilarOccasions, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, markOccasionCompleted, mergeOccasionCompletions, nextOccasionMilestones, normalizeOccasion, normalizeOccasionStore, OCCASION_TEMPLATES, occasionTemplateName, parseQuickOccasionInput, resolveOccasionCategory, setOccasionOverride, upsertOccasion, weekdayName, type MonthlySubtype} from "./occasions";
 import type {Occasion, OccasionCategory, OccasionKind, OccasionRecurrence, OccasionStore, VisibleOccasion} from "./occasions";
 import {ensureOccasionBookDoc, reconcileOccasionsFromSiyuanBlocks, removeOccasionMirroredBlock, syncOccasionToSiyuanBlock} from "./features/occasion-siyuan-sync";
 import {createDurableJsonIO} from "./features/durable-json";
@@ -222,6 +222,7 @@ import {
     FOCUS_DIAGNOSTICS_STORAGE_NAME,
     DOCKTOMATO_INBOX_STORAGE_NAME,
     EXTERNAL_PENDING_STORAGE_NAME,
+    OCCASIONS_STORAGE_NAME,
     STORAGE_LOCK_NAME,
     AUDIT_COALESCE_MS,
     safeUserErrorDetail as formatSafeUserErrorDetail,
@@ -11592,20 +11593,18 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             // 备份 snapshot 历史与主存储落盘并行化，消除串行 IO 阻塞
             const backupPromise = (async () => {
                 try {
-                    const runRetry = typeof lvWithSyncRetry === "function" ? lvWithSyncRetry : (<T>(fn: () => Promise<T>): Promise<T> => fn());
-                    const history = appendStoreSnapshotHistory(await runRetry(() => this.loadData(BACKUP_STORAGE_NAME)), createStoreSnapshotEnvelope(previous));
-                    await runRetry(() => this.saveData(BACKUP_STORAGE_NAME, history));
+                    const history = appendStoreSnapshotHistory(await safeWithSyncRetry(() => this.loadData(BACKUP_STORAGE_NAME)), createStoreSnapshotEnvelope(previous));
+                    await safeWithSyncRetry(() => this.saveData(BACKUP_STORAGE_NAME, history));
                     this.snapshotHistory = readStoreSnapshotHistory(history);
                 } catch (e) {
                     this.recordDiagnostic("save-failed", safeUserErrorDetail(e));
                 }
             })();
 
-            const runRetry = typeof lvWithSyncRetry === "function" ? lvWithSyncRetry : (<T>(fn: () => Promise<T>): Promise<T> => fn());
             const verified = await persistNormalizedStoreWithVerification(
                 snapshot,
-                () => runRetry(() => this.loadData(STORAGE_NAME)),
-                (candidate) => runRetry(() => this.saveData(STORAGE_NAME, candidate)),
+                () => safeWithSyncRetry(() => this.loadData(STORAGE_NAME)),
+                (candidate) => safeWithSyncRetry(() => this.saveData(STORAGE_NAME, candidate)),
             );
             persistedSnapshot = verified.store;
             this.store = mergeNormalizedStores(this.store, verified.store);
@@ -11615,8 +11614,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.saveQueue = write.catch((error) => {
             this.saveState = "error";
             this.recordDiagnostic("save-failed", safeUserErrorDetail(error));
-            const isLockErr = typeof isLvSyncLockError === "function" ? isLvSyncLockError(error) : false;
-            if (!isLockErr) {
+            if (!isSyncLockError(error)) {
                 showMessage(t("msg.saveDataFail", {error: safeUserErrorDetail(error)}));
             }
             this.renderBackgroundUpdate();
@@ -11825,7 +11823,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         try {
             const target = await this.resolveJournalTarget();
             if (!target.docId) return;
-            await withDocLock(target.docId, async () => {
+            await withDocLockAdapter(target.docId, async () => {
                 if (this.undoneLifelogEventIds.has(event.id)) {
                     this.undoneLifelogEventIds.delete(event.id);
                     return;
@@ -11890,7 +11888,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         try {
             const target = await this.resolveJournalTarget();
             if (!target.docId) return false;
-            return await withDocLock(target.docId, async () => {
+            return await withDocLockAdapter(target.docId, async () => {
                 const timeStr = formatTimeOnly(event.occurredAt);
                 const blockMarkdown = formatLifelogMarkdownBlock({
                     timeStr,
@@ -12082,7 +12080,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             showMessage(t("msg.diaryNotBound"));
             return {total: 0, synced: 0, docName: ""};
         }
-        return await withDocLock(target.docId, async () => {
+        return await withDocLockAdapter(target.docId, async () => {
             const todayEvents = getEventsInDateRange(this.store, todayKey, tomorrowKey)
                 .filter((e) => this.lifelogJournal.includeSkip || e.kind !== "skip")
                 .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
@@ -12193,7 +12191,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             return;
         }
         const markdown = lvActivity.formatAsMarkdown();
-        await withDocLock(target.docId, async () => {
+        await withDocLockAdapter(target.docId, async () => {
             const header = this.lifelogJournal.sectionHeader?.trim() || "### 🐴 今日全生态活动轨迹";
             const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, `${markdown}\n`);
             if (ok) {
@@ -12261,7 +12259,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             motto: this.todayAiPolishedSummary || "自律即自由，积跬步以致千里",
         });
 
-        await withDocLock(target.docId, async () => {
+        await withDocLockAdapter(target.docId, async () => {
             const header = this.lifelogJournal.sectionHeader?.trim() || "### 🌅 今日自律成就卡";
             const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, `${markdown}\n`);
             if (ok) {
@@ -12303,7 +12301,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (this.todayAiPolishedSummary) {
             markdown = `> 🌙 **今日成长寄语 (AI 润色)**：${this.todayAiPolishedSummary}\n\n${markdown}`;
         }
-        await withDocLock(target.docId, async () => {
+        await withDocLockAdapter(target.docId, async () => {
             const header = this.lifelogJournal.sectionHeader?.trim() || "### 🌙 今日小驴全生态生活轨迹";
             const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, `${markdown}\n`);
             if (ok) {

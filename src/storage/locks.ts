@@ -1,9 +1,9 @@
 export const STORAGE_LOCK_NAME = "siyuan-checkin-store-write";
 
 export interface LockManagerLike {
-    request<T>(name: string, options: {mode: "exclusive"; signal?: AbortSignal}, callback: () => T | PromiseLike<T>): Promise<T>;
+    request<T>(name: string, options: {mode: "exclusive"; signal?: AbortSignal}, callback: (lock?: unknown) => T | PromiseLike<T>): Promise<T>;
     /** ifAvailable 时拿不到锁会立刻 resolve(undefined)，用于拆除期不排队等待。 */
-    request<T>(name: string, options: {mode: "exclusive"; ifAvailable?: boolean; signal?: AbortSignal}, callback: () => T | PromiseLike<T>): Promise<T | undefined>;
+    request<T>(name: string, options: {mode: "exclusive"; ifAvailable?: boolean; signal?: AbortSignal}, callback: (lock?: unknown) => T | PromiseLike<T>): Promise<T | undefined>;
 }
 
 export type DocLockFn = <T>(docId: string, operation: () => Promise<T>) => Promise<T>;
@@ -61,16 +61,24 @@ export function withStorageLock<T>(operation: () => Promise<T>, timeoutMs = 4000
 
 /**
  * S2: 拆除期锁争用探测 (ifAvailable)
- * 若拿不到锁立刻 resolve(undefined)，避免排队阻塞宿主关闭流程。
+ * 必须检查 ifAvailable 模式下回调的 lock 参数：若未拿到锁（!lock）坚决返回 undefined，
+ * 避免在未持有锁的情况下越锁执行写入，由调用方退化为普通排队等待。
  */
 export async function acquireStorageLockIfAvailable<T>(
     operation: () => Promise<T>
 ): Promise<T | undefined> {
     const locks = getNavigatorLocks();
     if (!locks) {
-        return withStorageLock(operation);
+        return undefined; // 环境不支持时拿不到 ifAvailable，返回 undefined 让调用方走既有排队
     }
-    return locks.request<T>(STORAGE_LOCK_NAME, {mode: "exclusive", ifAvailable: true}, operation);
+    return locks.request<T | undefined>(
+        STORAGE_LOCK_NAME,
+        {mode: "exclusive", ifAvailable: true},
+        async (lock) => {
+            if (!lock) return undefined;
+            return operation();
+        }
+    );
 }
 
 /**

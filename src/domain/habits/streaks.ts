@@ -2,6 +2,12 @@ import type {CheckinEvent, CheckinItem, CheckinSchedule, CheckinStore} from "../
 import {deriveQuotaAutoDays, getItemDirectionForDate, getItemRevisionForDate, type RuleDirection} from "../../rules";
 import type {StreakFreezePeriod} from "./types";
 import {dateKey} from "./types";
+import {
+    getEventDatesForItem as filterEventDatesForItem,
+    getEventsForDay as filterEventsForDay,
+    getEventsForItem as filterEventsForItem,
+    getSkipDatesForItem as filterSkipDatesForItem,
+} from "./store-index";
 
 export {StreakFreezePeriod};
 
@@ -26,31 +32,6 @@ export function streakToleranceFor(item: CheckinItem, asOf: Date): number {
 
 function checkIsSkipEvent(event: Pick<CheckinEvent, "kind"> | undefined): boolean {
     return event?.kind === "skip";
-}
-
-function filterEventsForItem(store: CheckinStore, itemId: string): CheckinEvent[] {
-    return store.events.filter((e) => e.itemId === itemId);
-}
-
-function filterEventDatesForItem(store: CheckinStore, itemId: string): ReadonlySet<string> {
-    const dates = new Set<string>();
-    for (const event of store.events) {
-        if (event.itemId === itemId && event.localDate) dates.add(event.localDate);
-    }
-    return dates;
-}
-
-function filterSkipDatesForItem(store: CheckinStore, itemId: string): ReadonlySet<string> {
-    const dates = new Set<string>();
-    for (const event of store.events) {
-        if (event.itemId === itemId && event.kind === "skip" && event.localDate) dates.add(event.localDate);
-    }
-    return dates;
-}
-
-function filterEventsForDay(store: CheckinStore, itemId: string, date: Date): CheckinEvent[] {
-    const key = dateKey(date);
-    return store.events.filter((e) => e.itemId === itemId && e.localDate === key);
 }
 
 function checkItemAvailableOnDate(item: CheckinItem, date: Date): boolean {

@@ -3,6 +3,7 @@ import {isValidDateKey} from "../../date-keys";
 import {evaluateQuotaSchedule, getItemDirectionForDate, getItemRevisionForDate} from "../../rules";
 import type {DayCompletionInput} from "./types";
 import {dateKey} from "./types";
+import {getEventsForDay, getEventsForItem, getSkipDatesForItem} from "./store-index";
 
 export {DayCompletionInput};
 
@@ -22,25 +23,6 @@ function atLeastWithTolerance(progress: number, target: number): boolean {
 
 function isSkipEvent(event: Pick<CheckinEvent, "kind"> | undefined): boolean {
     return event?.kind === "skip";
-}
-
-function getEventsForItem(store: CheckinStore, itemId: string): CheckinEvent[] {
-    return store.events.filter((e) => e.itemId === itemId);
-}
-
-function getEventsForDay(store: CheckinStore, itemId: string, date: Date): CheckinEvent[] {
-    const key = dateKey(date);
-    return store.events.filter((e) => e.itemId === itemId && e.localDate === key);
-}
-
-function getSkipDatesForItem(store: CheckinStore, itemId: string): ReadonlySet<string> {
-    const dates = new Set<string>();
-    for (const event of store.events) {
-        if (event.itemId === itemId && event.kind === "skip" && event.localDate) {
-            dates.add(event.localDate);
-        }
-    }
-    return dates;
 }
 
 export function getProgress(store: CheckinStore, item: CheckinItem, date = new Date()): number {

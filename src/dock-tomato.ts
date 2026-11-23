@@ -715,7 +715,7 @@ export function installDockTomatoBridge(api: DockCheckinApi, onProviderStateChan
             }
             const {item, identity, entry} = decision;
             if (!item || !entry || !identity) return;
-            if (!focusStateMachine.recordCompletionOnce(identity)) return;
+            if (focusStateMachine.hasCompleted(identity) || completedIdentities.has(identity) || inFlightIdentities.has(identity)) return;
             failureItemId = item.id;
             failureIdentity = identity;
             /* 会话已结束:先释放归属与"正在专注"登记,再进入独立回写流程。 */
@@ -728,6 +728,7 @@ export function installDockTomatoBridge(api: DockCheckinApi, onProviderStateChan
             /* 排队器刷新失败等极端路径会把结果吞成 undefined:不得误判为已入账。 */
             if (!result) throw new Error("DOCK_TOMATO_CHECKIN_WRITE_REJECTED");
             if (result.kind === "recorded" || result.kind === "duplicate") {
+                focusStateMachine.recordCompletionOnce(identity);
                 resolveDockTomatoCompletionWriteIssue(identity);
                 completedIdentities.add(identity);
                 completionIdentityOrder.push(identity);

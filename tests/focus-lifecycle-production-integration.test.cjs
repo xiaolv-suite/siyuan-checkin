@@ -89,11 +89,14 @@ const {installDockTomatoBridge} = dockTomatoMod;
         getEvents: () => [],
     };
 
-    let processedCount = 0;
+    let attempts = 0;
     const host = {
         processDockTomatoCompletion: async () => {
-            processedCount += 1;
-            return {kind: "recorded"};
+            attempts += 1;
+            if (attempts === 1) {
+                return {kind: "retry"}; // 首次落库失败，进入重试分支
+            }
+            return {kind: "recorded"}; // 二次重播顺利落库
         },
     };
 
@@ -121,7 +124,7 @@ const {installDockTomatoBridge} = dockTomatoMod;
     assert.ok(adapter, "适配器必须成功注册");
     await adapter.start({id: "item-1", name: "读书", kind: "duration", target: 25, unit: "分钟"});
 
-    // 1. 触发一次完成事件
+    // 1. 首次完成派发：模拟外部落库返回 retry，状态机不得过早锁定为 completed
     fakeWindow.dispatch("tomato:focus-session-completed", {
         apiVersion: 1,
         sessionId: "dt-sess-1",
@@ -130,9 +133,9 @@ const {installDockTomatoBridge} = dockTomatoMod;
         completedAt: new Date().toISOString(),
     });
     await new Promise((r) => setTimeout(r, 20));
-    assert.equal(processedCount, 1, "首次完成必须成功记账");
+    assert.equal(attempts, 1, "首次派发调用了落库尝试");
 
-    // 2. 模拟提供方重复派发相同 sessionId
+    // 2. 失败后重播同一事件：状态机必须允许重试，进入第二次落库并成功
     fakeWindow.dispatch("tomato:focus-session-completed", {
         apiVersion: 1,
         sessionId: "dt-sess-1",
@@ -141,7 +144,18 @@ const {installDockTomatoBridge} = dockTomatoMod;
         completedAt: new Date().toISOString(),
     });
     await new Promise((r) => setTimeout(r, 20));
-    assert.equal(processedCount, 1, "重复相同 sessionId 必须被状态机拦截，零重复入账！");
+    assert.equal(attempts, 2, "失败后重播同一事件必须允许重试落库");
+
+    // 3. 成功后再重播同一事件：状态机与去重池必须坚决拦截，attempts 恒为 2（幂等不重复入账）
+    fakeWindow.dispatch("tomato:focus-session-completed", {
+        apiVersion: 1,
+        sessionId: "dt-sess-1",
+        context: {consumer: "siyuan-checkin", itemId: "item-1", itemUnit: "分钟", tomatoMode: "minutes"},
+        durationMinutes: 25,
+        completedAt: new Date().toISOString(),
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(attempts, 2, "成功后再重播必须被幂等拦截，零重复入账！");
 
     disposeBridge();
     console.log("✓ 生产路径 DockTomato 桥接与 FocusSessionStateMachine 真实集成测试通过！");

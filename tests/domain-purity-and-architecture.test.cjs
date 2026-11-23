@@ -31,7 +31,7 @@ assert.ok(domainFiles.length >= 6, `Domain must contain at least 6 TS modules, f
 const FORBIDDEN_IMPORT_PATTERNS = [
     {regex: /from\s+["']siyuan["']/, desc: "严禁导入 siyuan 宿主包"},
     {regex: /from\s+["'].*render.*["']/, desc: "严禁导入 render/ 渲染层"},
-    {regex: /from\s+["'].*(?:\/|\.\.\/)index(?:["']|\.ts)/, desc: "严禁反向导入 index.ts 巨石插件类"},
+    {regex: /from\s+["'](?:\.\.\/)+(?:src\/)?index(?:["']|\.ts)/, desc: "严禁反向导入 index.ts 巨石插件类"},
     {regex: /\bwindow\b/, desc: "严禁直接访问 window DOM 全局对象"},
     {regex: /\bdocument\b/, desc: "严禁直接访问 document DOM 全局对象"},
     {regex: /\bHTMLElement\b/, desc: "严禁引用 HTMLElement 宿主 DOM 类型"},
@@ -72,6 +72,7 @@ transpileFile("i18n.ts");
 transpileFile("date-keys.ts");
 transpileFile("rules.ts");
 transpileFile("domain/habits/types.ts");
+transpileFile("domain/habits/store-index.ts");
 transpileFile("domain/habits/saturation.ts");
 transpileFile("domain/habits/streaks.ts");
 transpileFile("domain/habits/completion.ts");

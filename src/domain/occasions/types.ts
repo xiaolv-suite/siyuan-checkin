@@ -116,18 +116,21 @@ export interface ElapsedSpan {
     years: number;
     months: number;
     days: number;
-    totalDays: number;
 }
 
 export interface QuickOccasionDraft {
     name: string;
-    anchorDate: string;
     kind: OccasionKind;
+    date: string;
     recurrence: OccasionRecurrence;
     calendar?: OccasionCalendar;
+    lunarLeap?: boolean;
     monthlySubtype?: MonthlySubtype;
+    weekday?: number;
     remindBeforeDays: number;
     time?: string;
-    note?: string;
-    sourceRaw: string;
+    priority?: OccasionPriority;
+    contextBlockId?: string;
+    category?: OccasionCategory;
+    note: string;
 }
