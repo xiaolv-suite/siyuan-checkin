@@ -8,14 +8,20 @@ const sourceRoot = path.join(__dirname, "..", "src");
 const read = (...parts) => fs.readFileSync(path.join(sourceRoot, ...parts), "utf8");
 
 /* 结构守门：连击走统一状态序列，AUTO 惰性推导仅对 quota 项。 */
-const modelSource = read("model.ts");
-assert.match(modelSource, /deriveQuotaAutoDays\(schedule, store\.events, item\.id, key, key, \{asOf: today\}\)/, "streak walk derives AUTO lazily per break day");
-assert.match(modelSource, /else if \(skipped\) \{/, "skip days remain neutral bridges in the unified walk (T-1766 per-day direction)");
+const streakSource = fs.existsSync(path.join(sourceRoot, "domain", "habits", "streaks.ts"))
+    ? read("domain", "habits", "streaks.ts")
+    : read("model.ts");
+assert.match(streakSource, /deriveQuotaAutoDays\(schedule, store\.events, item\.id, key, key, \{asOf: today\}\)/, "streak walk derives AUTO lazily per break day");
+assert.match(streakSource, /else if \(skipped\) \{/, "skip days remain neutral bridges in the unified walk (T-1766 per-day direction)");
 const achievementsSource = read("features", "achievements.ts");
 assert.match(achievementsSource, /getSkipDatesForItem\(store, item\.id\)\.has\(dateKey\(date\)\)/, "perfect-day denominator excludes skipped items");
 
 const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), "siyuan-auto-streak-"));
-for (const filename of ["types.ts", "record-step.ts", "quota.ts", "rules.ts", "date-keys.ts", "model.ts", "features/achievements.ts"]) {
+for (const filename of [
+    "types.ts", "record-step.ts", "quota.ts", "rules.ts", "date-keys.ts",
+    "domain/habits/types.ts", "domain/habits/streaks.ts", "domain/habits/saturation.ts", "domain/habits/completion.ts", "domain/habits/index.ts",
+    "model.ts", "features/achievements.ts"
+]) {
     const target = path.join(outputRoot, filename.replace(/\.ts$/, ".js"));
     fs.mkdirSync(path.dirname(target), {recursive: true});
     fs.writeFileSync(target, ts.transpileModule(read(filename), {
