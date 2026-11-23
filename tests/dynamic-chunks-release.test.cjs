@@ -79,16 +79,17 @@ global.document = {
     head: {
         appendChild(script) {
             if (script && script.src) {
-                const chunkFile = path.resolve(distDir, path.basename(script.src));
-                if (fs.existsSync(chunkFile)) {
-                    try {
-                        require(chunkFile);
-                        if (script.onload) setTimeout(script.onload, 0);
-                    } catch (err) {
-                        if (script.onerror) setTimeout(() => script.onerror(err), 0);
-                    }
-                } else {
-                    if (script.onerror) setTimeout(() => script.onerror(new Error("Chunk not found")), 0);
+                assert.ok(script.src.startsWith("./"), `script.src 必须是严格根相对路径: ${script.src}`);
+                assert.doesNotMatch(script.src, /dist\//, `script.src 严禁包含 dist/ 目录前缀: ${script.src}`);
+                const relativePath = script.src.replace(/^\.\//, "");
+                assert.ok(zipListing.includes(relativePath), `script.src 对应的 chunk 相对路径 (${relativePath}) 必须存在于 package.zip 条目中`);
+                const chunkFile = path.resolve(distDir, relativePath);
+                assert.ok(fs.existsSync(chunkFile), `script.src 解析物理文件 (${chunkFile}) 必须存在于 dist 根目录`);
+                try {
+                    require(chunkFile);
+                    if (script.onload) setTimeout(script.onload, 0);
+                } catch (err) {
+                    if (script.onerror) setTimeout(() => script.onerror(err), 0);
                 }
             }
         },

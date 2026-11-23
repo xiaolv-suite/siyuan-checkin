@@ -26,12 +26,13 @@ class PackageZipPlugin {
                 },
                 async () => {
                     const entries = compilation.getAssets()
-                        .filter((asset) => asset.name.startsWith("dist/"))
+                        .filter((asset) => !asset.name.endsWith(".zip") && !asset.name.startsWith("../"))
                         .sort((left, right) => left.name.localeCompare(right.name));
                     const archive = await createZip(entries.map((asset) => ({
-                        name: asset.name.slice("dist/".length),
+                        name: asset.name,
                         content: asset.source.source(),
                     })));
+                    compilation.emitAsset("../package.zip", new webpack.sources.RawSource(archive));
                     compilation.emitAsset("package.zip", new webpack.sources.RawSource(archive));
                 },
             );
@@ -60,17 +61,17 @@ module.exports = (env, argv) => {
     const production = argv.mode === "production";
     const plugins = [
         new MiniCssExtractPlugin({
-            filename: production ? "dist/index.css" : "index.css",
+            filename: "index.css",
         }),
         new CopyPlugin({
             patterns: production ? [
-                {from: "plugin.json", to: "./dist/plugin.json"},
-                {from: "README.md", to: "./dist/README.md"},
-                {from: "README_en.md", to: "./dist/README_en.md"},
-                {from: "LICENSE", to: "./dist/LICENSE.txt"},
-                {from: "i18n", to: "./dist/i18n"},
-                {from: pluginManifest.icon, to: `./dist/${pluginManifest.icon}`},
-                ...(pluginManifest.preview ? [{from: pluginManifest.preview, to: `./dist/${pluginManifest.preview}`}] : []),
+                {from: "plugin.json", to: "./plugin.json"},
+                {from: "README.md", to: "./README.md"},
+                {from: "README_en.md", to: "./README_en.md"},
+                {from: "LICENSE", to: "./LICENSE.txt"},
+                {from: "i18n", to: "./i18n"},
+                {from: pluginManifest.icon, to: `./${pluginManifest.icon}`},
+                ...(pluginManifest.preview ? [{from: pluginManifest.preview, to: `./${pluginManifest.preview}`}] : []),
             ] : [
                 {from: pluginManifest.icon, to: `./${pluginManifest.icon}`},
                 ...(pluginManifest.preview ? [{from: pluginManifest.preview, to: `./${pluginManifest.preview}`}] : []),
@@ -97,9 +98,9 @@ module.exports = (env, argv) => {
         watch: false,
         devtool: production ? false : "eval-source-map",
         output: {
-            filename: production ? "dist/index.js" : "index.js",
-            chunkFilename: production ? "dist/[name].chunk.js" : "[name].chunk.js",
-            path: path.resolve(__dirname),
+            filename: "index.js",
+            chunkFilename: "[name].chunk.js",
+            path: production ? path.resolve(__dirname, "dist") : path.resolve(__dirname),
             publicPath: "./",
             libraryTarget: "commonjs2",
             library: {type: "commonjs2"},
