@@ -51,6 +51,7 @@ function loadFocusTimer(dir) {
             renderIconMarkup: () => "",
         };
         if (specifier === "siyuan" || specifier === "./notice") return {showMessage: () => undefined};
+        if (specifier === "../features/focus") return {FocusSessionStateMachine: class { static resolveConnectedSurface(cur, cand) { return cand.find(c => c && c.isConnected !== false) || cur; } }};
         if (specifier === "../model") return require(path.join(dir, "src", "model.js"));
         throw new Error("unexpected dependency " + specifier);
     };
@@ -195,6 +196,13 @@ function behaviorHarness() {
         },
         "siyuan": {showMessage: (text) => messages.push(text)},
         "./notice": {showMessage: (text) => messages.push(text)},
+        "../features/focus": {
+            FocusSessionStateMachine: class {
+                static resolveConnectedSurface(cur, cand) {
+                    return cand.find((c) => c && c.isConnected !== false) || cur;
+                }
+            },
+        },
     });
     function makeHost(minutes = 25, unit = "分钟") {
         const calls = [];

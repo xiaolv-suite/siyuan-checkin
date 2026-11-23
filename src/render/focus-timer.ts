@@ -92,15 +92,13 @@ function refreshFocusClock(state: FocusTimerState): FocusSession {
 }
 
 function focusRootsFor(host: FocusTimerHost): HTMLElement[] {
-    const connectedSurface = FocusSessionStateMachine.resolveConnectedSurface(host.focusTimerRoot, [
+    if (host.focusTimerRoot?.isConnected === false) host.focusTimerRoot = undefined;
+    const resolved = FocusSessionStateMachine.resolveConnectedSurface(host.focusTimerRoot, [
         host.dockElement,
         host.tabElement,
         host.quickDialogElement,
     ]);
-    if (host.focusTimerRoot !== connectedSurface) {
-        host.focusTimerRoot = connectedSurface;
-    }
-    return [...new Set([host.focusTimerRoot, host.dockElement, host.tabElement, host.quickDialogElement])]
+    return [...new Set([resolved, host.dockElement, host.tabElement, host.quickDialogElement])]
         .filter((root): root is HTMLElement => root !== undefined && root.isConnected !== false);
 }
 

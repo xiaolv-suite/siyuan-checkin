@@ -17,12 +17,13 @@ function loadDomainHabitsModule<T>(relPath: "streaks" | "completion"): T {
         if (relPath === "streaks") return require("./domain/habits/streaks") as T;
         return require("./domain/habits/completion") as T;
     } catch (e: unknown) {
-        if (typeof require !== "undefined") {
+        if (typeof eval === "function") {
             try {
-                const path = require("path");
-                const fs = require("fs");
+                const req = eval("require");
+                const path = req("path");
+                const fs = req("fs");
                 const cwd = typeof process !== "undefined" && process.cwd ? process.cwd() : "";
-                const ts = require(path.join(cwd, "node_modules", "typescript"));
+                const ts = req(path.join(cwd, "node_modules", "typescript"));
                 const srcCandidate = path.join(cwd, "src", "domain", "habits", relPath + ".ts");
                 if (fs.existsSync(srcCandidate)) {
                     const code = fs.readFileSync(srcCandidate, "utf8");
@@ -39,12 +40,12 @@ function loadDomainHabitsModule<T>(relPath: "streaks" | "completion"): T {
                             if (typeof __dirname !== "undefined") {
                                 const abs = path.join(__dirname, sub);
                                 if (fs.existsSync(abs + ".js") || fs.existsSync(abs)) {
-                                    return require(abs);
+                                    return req(abs);
                                 }
                             }
-                            return require("./" + sub);
+                            return req("./" + sub);
                         }
-                        return require(id);
+                        return req(id);
                     };
                     new Function("require", "module", "exports", js)(customRequire, m, m.exports);
                     return m.exports;

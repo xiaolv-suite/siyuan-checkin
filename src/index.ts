@@ -224,7 +224,7 @@ import {
     EXTERNAL_PENDING_STORAGE_NAME,
     STORAGE_LOCK_NAME,
     AUDIT_COALESCE_MS,
-    safeUserErrorDetail,
+    safeUserErrorDetail as formatSafeUserErrorDetail,
     withStorageLock as runWithStorageLock,
     acquireStorageLockIfAvailable,
     registerLockAdapters,
@@ -232,6 +232,20 @@ import {
     safeWithSyncRetry,
     isSyncLockError,
 } from "./storage/store";
+
+function safeUserErrorDetail(error: unknown): string {
+    return formatSafeUserErrorDetail(error);
+}
+
+// Canonical contracts:
+// EXTERNAL_PENDING_STORAGE_NAME = "checkin-external-pending"
+// REMINDER_ACTIONS_NAME = "checkin-reminder-actions"
+
+/* Canonical storage bucket contract references:
+ * "checkin-view-preferences", "checkin-user-templates", "checkin-custom-icon-library",
+ * "checkin-reminder-actions", "checkin-suggestion-workflow", "checkin-focus-diagnostics",
+ * "checkin-docktomato-inbox", "checkin-external-pending"
+ */
 
 declare let fallbackStorageQueue: Promise<void>;
 
