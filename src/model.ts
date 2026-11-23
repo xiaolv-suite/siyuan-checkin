@@ -12,10 +12,11 @@ import type {
     DayCompletionInput as DayCompletionInputType,
 } from "./domain/habits";
 
-function loadDomainHabitsModule<T>(relPath: "streaks" | "completion"): T {
+function loadDomainHabitsModule<T>(relPath: "streaks" | "completion" | "store-index"): T {
     try {
         if (relPath === "streaks") return require("./domain/habits/streaks") as T;
-        return require("./domain/habits/completion") as T;
+        if (relPath === "completion") return require("./domain/habits/completion") as T;
+        return require("./domain/habits/store-index") as T;
     } catch (e: unknown) {
         if (typeof eval === "function") {
             try {
@@ -66,10 +67,12 @@ function loadDomainHabitsModule<T>(relPath: "streaks" | "completion"): T {
 
 const DomainStreaks: typeof import("./domain/habits/streaks") = loadDomainHabitsModule("streaks");
 const DomainCompletion: typeof import("./domain/habits/completion") = loadDomainHabitsModule("completion");
+const DomainStoreIndex: typeof import("./domain/habits/store-index") = loadDomainHabitsModule("store-index");
 
 export {getItemDirectionForDate, getItemRevisionForDate} from "./rules";
 export type StreakFreezePeriod = StreakFreezePeriodType;
 export type DayCompletionInput = DayCompletionInputType;
+export type StoreEventIndex = import("./domain/habits/store-index").StoreEventIndex;
 
 export const isDateInFreezePeriods = DomainStreaks.isDateInFreezePeriods;
 export const computeEventStreaks = DomainStreaks.computeEventStreaks;
@@ -80,6 +83,14 @@ export const evaluateDayCompletion = DomainCompletion.evaluateDayCompletion;
 export const getProgress = DomainCompletion.getProgress;
 export const isComplete = DomainCompletion.isComplete;
 export const countCompletedDays = DomainCompletion.countCompletedDays;
+
+export const getStoreIndex = DomainStoreIndex.getStoreIndex;
+export const invalidateStoreIndex = DomainStoreIndex.invalidateStoreIndex;
+export const getEventsForItem = DomainStoreIndex.getEventsForItem;
+export const getEventsForDay = DomainStoreIndex.getEventsForDay;
+export const getEventDatesForItem = DomainStoreIndex.getEventDatesForItem;
+export const getSkipDatesForItem = DomainStoreIndex.getSkipDatesForItem;
+export const getItemById = DomainStoreIndex.getItemById;
 
 /* D-216：v3 引入跳过事件（CheckinEvent.kind）。normalizeStore 读入时重打当前
    版本号，v2 数据在「加载→归一→下次持久化」中自动升级，无需独立迁移器。 */
@@ -612,96 +623,6 @@ export function isItemAvailableOnDate(item: CheckinItem, date: Date): boolean {
    后续所有 getEventsForDay 调用变 O(1)。
    ============================================================ */
 
-interface StoreEventIndex {
-    byItem: Map<string, CheckinEvent[]>;
-    eventDatesByItem: Map<string, Set<string>>;
-    /** D-216：每个项目存在跳过事件的本地日期集（T-1221 统计口径使用）。 */
-    skipDatesByItem: Map<string, Set<string>>;
-    byItemDate: Map<string, CheckinEvent[]>;
-    byDate: Map<string, CheckinEvent[]>;
-    byId: Map<string, CheckinEvent>;
-    ordinalById: Map<string, number>;
-    byExternalIdentity: Set<string>;
-    tombstones: TombstoneLookup;
-    byDateOrdered?: Array<{date: string; event: CheckinEvent; ordinal: number}>;
-    itemById: Map<string, CheckinItem>;
-}
-
-const storeIndexes = new WeakMap<CheckinStore, StoreEventIndex>();
-
-export function invalidateStoreIndex(store: CheckinStore): void {
-    storeIndexes.delete(store);
-}
-
-export function getStoreIndex(store: CheckinStore): StoreEventIndex {
-    let index = storeIndexes.get(store);
-    if (!index) {
-        index = {
-            byItem: new Map(),
-            eventDatesByItem: new Map(),
-            skipDatesByItem: new Map(),
-            byItemDate: new Map(),
-            byDate: new Map(),
-            byId: new Map(),
-            ordinalById: new Map(),
-            byExternalIdentity: new Set(),
-            tombstones: buildTombstoneLookup(store.eventTombstones || []),
-            itemById: new Map(),
-        };
-        for (const item of store.items) {
-            if (!index.itemById.has(item.id)) index.itemById.set(item.id, item);
-        }
-        for (let ordinal = 0; ordinal < store.events.length; ordinal += 1) {
-            const event = store.events[ordinal];
-            const itemEvents = index.byItem.get(event.itemId);
-            if (itemEvents) itemEvents.push(event);
-            else index.byItem.set(event.itemId, [event]);
-            const day = getEventDateKey(event);
-            const itemDates = index.eventDatesByItem.get(event.itemId);
-            if (itemDates) itemDates.add(day);
-            else index.eventDatesByItem.set(event.itemId, new Set([day]));
-            if (isSkipEvent(event)) {
-                const skipDates = index.skipDatesByItem.get(event.itemId);
-                if (skipDates) skipDates.add(day);
-                else index.skipDatesByItem.set(event.itemId, new Set([day]));
-            }
-            const itemDateKey = event.itemId + ":" + day;
-            const itemDateEvents = index.byItemDate.get(itemDateKey);
-            if (itemDateEvents) itemDateEvents.push(event);
-            else index.byItemDate.set(itemDateKey, [event]);
-            const dateEvents = index.byDate.get(day);
-            if (dateEvents) dateEvents.push(event);
-            else index.byDate.set(day, [event]);
-            if (!index.byId.has(event.id)) {
-                index.byId.set(event.id, event);
-                index.ordinalById.set(event.id, ordinal);
-            }
-            const externalIdentity = getExternalRefIdentity(event);
-            if (externalIdentity) index.byExternalIdentity.add(externalIdentity);
-        }
-        storeIndexes.set(store, index);
-    }
-    return index;
-}
-
-export function getEventsForDay(store: CheckinStore, itemId: string, date = new Date()): CheckinEvent[] {
-    const index = getStoreIndex(store);
-    return index.byItemDate.get(itemId + ":" + dateKey(date)) || EMPTY_EVENTS;
-}
-
-export function getEventsForItem(store: CheckinStore, itemId: string): CheckinEvent[] {
-    return getStoreIndex(store).byItem.get(itemId) || EMPTY_EVENTS;
-}
-
-export function getEventDatesForItem(store: CheckinStore, itemId: string): ReadonlySet<string> {
-    return getStoreIndex(store).eventDatesByItem.get(itemId) || EMPTY_EVENT_DATES;
-}
-
-/** D-216/T-1221：项目存在跳过事件的本地日期集（跳过态统计口径的唯一来源）。 */
-export function getSkipDatesForItem(store: CheckinStore, itemId: string): ReadonlySet<string> {
-    return getStoreIndex(store).skipDatesByItem.get(itemId) || EMPTY_EVENT_DATES;
-}
-
 export function getEventsForDate(store: CheckinStore, date: Date | string = new Date()): CheckinEvent[] {
     const key = typeof date === "string" ? date : dateKey(date);
     return getStoreIndex(store).byDate.get(key) || EMPTY_EVENTS;
@@ -714,10 +635,6 @@ export function isSkipEvent(event: Pick<CheckinEvent, "kind"> | undefined): bool
 
 export function getEventById(store: CheckinStore, eventId: string | undefined): CheckinEvent | undefined {
     return eventId ? getStoreIndex(store).byId.get(eventId) : undefined;
-}
-
-export function getItemById(store: CheckinStore, itemId: string | undefined): CheckinItem | undefined {
-    return itemId ? getStoreIndex(store).itemById.get(itemId) : undefined;
 }
 
 export function getActiveItemById(store: CheckinStore, itemId: string | undefined): CheckinItem | undefined {

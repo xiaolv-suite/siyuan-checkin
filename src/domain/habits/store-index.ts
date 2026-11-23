@@ -1,6 +1,11 @@
 import type {CheckinEvent, CheckinEventTombstone, CheckinItem, CheckinStore} from "../../types";
 import {dateKey} from "./types";
 
+export interface TombstoneLookup {
+    eventIds: Set<string>;
+    externalIdentities: Set<string>;
+}
+
 export interface StoreEventIndex {
     byItem: Map<string, CheckinEvent[]>;
     eventDatesByItem: Map<string, Set<string>>;
@@ -9,9 +14,15 @@ export interface StoreEventIndex {
     byDate: Map<string, CheckinEvent[]>;
     byId: Map<string, CheckinEvent>;
     ordinalById: Map<string, number>;
+    byExternalIdentity: Set<string>;
+    tombstones: TombstoneLookup;
+    byDateOrdered?: Array<{date: string; event: CheckinEvent; ordinal: number}>;
     itemById: Map<string, CheckinItem>;
 }
 
+/**
+ * S1 唯一共享 WeakMap 事件索引池（单例，杜绝 model 与 domain 双缓存漂移）
+ */
 const storeIndexes = new WeakMap<CheckinStore, StoreEventIndex>();
 const EMPTY_EVENTS: CheckinEvent[] = [];
 const EMPTY_SET: ReadonlySet<string> = new Set<string>();
@@ -28,6 +39,22 @@ function getEventKey(event: CheckinEvent): string {
     return Number.isNaN(occurredAt.getTime()) ? event.occurredAt.slice(0, 10) : dateKey(occurredAt);
 }
 
+function getExternalRefIdentity(event: CheckinEvent): string | undefined {
+    return event.externalRef ? JSON.stringify([event.itemId, event.source, event.externalRef]) : undefined;
+}
+
+function buildTombstoneLookup(tombstones: readonly CheckinEventTombstone[]): TombstoneLookup {
+    const eventIds = new Set<string>();
+    const externalIdentities = new Set<string>();
+    tombstones.forEach((tombstone) => {
+        eventIds.add(tombstone.eventId);
+        if (tombstone.itemId && tombstone.source && tombstone.externalRef) {
+            externalIdentities.add(JSON.stringify([tombstone.itemId, tombstone.source, tombstone.externalRef]));
+        }
+    });
+    return {eventIds, externalIdentities};
+}
+
 export function getStoreIndex(store: CheckinStore): StoreEventIndex {
     let index = storeIndexes.get(store);
     if (!index) {
@@ -39,6 +66,8 @@ export function getStoreIndex(store: CheckinStore): StoreEventIndex {
             byDate: new Map(),
             byId: new Map(),
             ordinalById: new Map(),
+            byExternalIdentity: new Set(),
+            tombstones: buildTombstoneLookup(store.eventTombstones || []),
             itemById: new Map(),
         };
         for (const item of store.items) {
@@ -74,6 +103,9 @@ export function getStoreIndex(store: CheckinStore): StoreEventIndex {
                 index.byId.set(event.id, event);
                 index.ordinalById.set(event.id, ordinal);
             }
+
+            const externalIdentity = getExternalRefIdentity(event);
+            if (externalIdentity) index.byExternalIdentity.add(externalIdentity);
         }
         storeIndexes.set(store, index);
     }
@@ -84,7 +116,7 @@ export function getEventsForItem(store: CheckinStore, itemId: string): CheckinEv
     return getStoreIndex(store).byItem.get(itemId) || EMPTY_EVENTS;
 }
 
-export function getEventsForDay(store: CheckinStore, itemId: string, date: Date | string): CheckinEvent[] {
+export function getEventsForDay(store: CheckinStore, itemId: string, date: Date | string = new Date()): CheckinEvent[] {
     const key = typeof date === "string" ? date : dateKey(date);
     return getStoreIndex(store).byItemDate.get(itemId + ":" + key) || EMPTY_EVENTS;
 }
