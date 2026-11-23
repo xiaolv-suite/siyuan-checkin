@@ -43,12 +43,12 @@ export class SurfaceContext {
         this.context.page = newPage;
     }
 
-    public rememberScroll(page: PageId, scrollTop: number): void {
-        this.context.scrollTops[page] = Math.max(0, Math.floor(scrollTop));
+    public rememberScroll(key: string, scrollTop: number): void {
+        this.context.scrollTops[key] = Math.max(0, Math.floor(scrollTop));
     }
 
-    public getSavedScroll(page: PageId): number {
-        return this.context.scrollTops[page] ?? 0;
+    public getSavedScroll(key: string): number {
+        return this.context.scrollTops[key] ?? 0;
     }
 
     public isConnected(): boolean {
@@ -131,9 +131,14 @@ export class SurfaceRegistry {
         currentRoot: HTMLElement | undefined,
         priorityOrder: Array<HTMLElement | undefined | null> = []
     ): HTMLElement | undefined {
-        return FocusSessionStateMachine.resolveConnectedSurface(
-            currentRoot,
-            [...priorityOrder, ...this.findConnectedRoots()]
-        );
+        if (currentRoot && currentRoot.isConnected !== false && this.has(currentRoot)) {
+            return currentRoot;
+        }
+        for (const candidate of [...priorityOrder, ...this.findConnectedRoots()]) {
+            if (candidate && candidate !== currentRoot && candidate.isConnected !== false) {
+                return candidate;
+            }
+        }
+        return undefined;
     }
 }

@@ -2651,6 +2651,8 @@ export default class CheckinPlugin extends Plugin {
            surface is active, mirror only that surface so rendering one root
            cannot silently change another root's dirty/editor page. */
         if (this.activeRoot && this.rootContexts.has(this.activeRoot)) {
+            const surfaceCtx = this.surfaceRegistry.get(this.activeRoot);
+            if (surfaceCtx) surfaceCtx.page = page;
             this.rootContexts.get(this.activeRoot)!.page = page;
             this.rootPages.navigate(this.activeRoot, page);
         } else {
@@ -2677,13 +2679,8 @@ export default class CheckinPlugin extends Plugin {
         }
         return true;
     }
-    public pageOfRoot(root: HTMLElement): CheckinPageId { return this.rootContexts.get(root)?.page ?? this.rootPages.pageOf(root); }
+    public pageOfRoot(root: HTMLElement): CheckinPageId { return this.surfaceRegistry.get(root)?.page ?? this.rootContexts.get(root)?.page ?? this.rootPages.pageOf(root); }
     public releaseRootContext(root: HTMLElement): void {
-        const lvUiCleanup = this.lvThemeCleanups.get(root);
-        if (lvUiCleanup) {
-            lvUiCleanup();
-            this.lvThemeCleanups.delete(root);
-        }
         this.rootPages.release(root);
         this.pendingFocusByRoot.delete(root);
         this.surfaceRegistry.release(root);
@@ -3081,12 +3078,23 @@ private reviewCompatibilitySnapshot?: {
         this.disposer.add(() => this.stopHostThemeWatcher());
         this.disposer.add(() => this.stopHostMessageOffsetWatcher());
         this.disposer.add(() => this.asyncLifecycle.disposeAll());
-        this.disposer.add(() => this.disposeDockTomatoBridge?.());
-        this.disposer.add(() => this.unregisterRaikiriModule?.());
+        this.disposer.add(() => { this.disposeDockTomatoBridge?.(); this.disposeDockTomatoBridge = undefined; });
+        this.disposer.add(() => { this.unregisterRaikiriModule?.(); this.unregisterRaikiriModule = undefined; });
+        this.disposer.add(() => { this.taskHorizonUnsubscribe?.(); this.taskHorizonUnsubscribe = undefined; });
         this.disposer.add(() => this.launchpadCleaner?.());
         this.disposer.add(() => this.unbindSireaderListeners());
         this.disposer.add(() => this.stopSiplayerSampler());
         this.disposer.add(() => this.pollerRegistry.stopAll());
+        this.disposer.add(() => { this.healthInboxTickerUnsubscribe?.(); this.healthInboxTickerUnsubscribe = undefined; });
+        this.disposer.add(() => { this.noteQueryTickerUnsubscribe?.(); this.noteQueryTickerUnsubscribe = undefined; });
+        this.disposer.add(() => { this.wereadTickerUnsubscribe?.(); this.wereadTickerUnsubscribe = undefined; });
+        this.disposer.add(() => { this.yeguifTickerUnsubscribe?.(); this.yeguifTickerUnsubscribe = undefined; });
+        this.disposer.add(() => { this.reminderSlotTickerUnsubscribe?.(); this.reminderSlotTickerUnsubscribe = undefined; });
+        this.disposer.add(() => { this.dateCrossUnsubscribe?.(); this.dateCrossUnsubscribe = undefined; });
+        this.disposer.add(() => { this.mobileEntryCleaner?.(); this.mobileEntryCleaner = undefined; });
+        this.disposer.add(() => { this.noticeHubCleaner?.(); this.noticeHubCleaner = undefined; });
+        this.disposer.add(() => { this.backupCleaner?.(); this.backupCleaner = undefined; });
+        this.disposer.add(() => this.cancelTier2Schedule());
         this.addIcons(`<symbol id="iconLvCheckin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M8 2v4" fill="none"/>
             <path d="M16 2v4" fill="none"/>
@@ -3220,7 +3228,6 @@ private reviewCompatibilitySnapshot?: {
             processDockTomatoCompletion: (entry) => this.processDockTomatoCompletion(entry),
             dockTomatoTombstonedIdentities: () => this.collectDockTomatoTombstonedIdentities(),
         });
-        window.addEventListener("focus", this.handleWindowFocus);
         this.bindSireaderListeners();
         this.healthInboxTickerUnsubscribe = lvTicker.subscribe("siyuan-checkin", HEALTH_INGEST_INTERVAL_MS, () => void this.ingestHealthInbox());
         this.noteQueryTickerUnsubscribe = lvTicker.subscribe("siyuan-checkin", NOTE_QUERY_INTERVAL_MS, () => void this.ingestNoteQuery());
@@ -3819,8 +3826,6 @@ private reviewCompatibilitySnapshot?: {
         this.renderBlockObservers.forEach((disconnect) => disconnect());
         this.renderBlockObservers.clear();
         clearAnchorResolveCache();
-        this.stopHostThemeWatcher();
-        this.stopHostMessageOffsetWatcher();
         [this.dockElement, this.tabElement, this.quickDialogElement].forEach((root) => {
             if (!root) return;
             disposeResponsiveCharts(root);
@@ -3829,11 +3834,6 @@ private reviewCompatibilitySnapshot?: {
             cleanup?.();
             this.settingsNavigationCleanups.delete(root);
         });
-        window.removeEventListener("focus", this.handleWindowFocus);
-        this.taskHorizonUnsubscribe?.();
-        this.taskHorizonUnsubscribe = undefined;
-        this.unbindSireaderListeners();
-        this.stopSiplayerSampler();
         if (this.healthInboxTimer !== undefined) {
             window.clearInterval(this.healthInboxTimer);
             this.healthInboxTimer = undefined;
@@ -3853,7 +3853,6 @@ private reviewCompatibilitySnapshot?: {
             window.clearTimeout(this.wereadStartupTimer);
             this.wereadStartupTimer = undefined;
         }
-        this.cancelTier2Schedule();
         if (this.yeguifTimer !== undefined) {
             window.clearInterval(this.yeguifTimer);
             this.yeguifTimer = undefined;
@@ -3904,15 +3903,11 @@ private reviewCompatibilitySnapshot?: {
         this.undoneLifelogEventIds.clear();
         this.summaryRequestId += 1;
         [...this.apiSubscriptions].forEach((dispose) => dispose());
-        this.disposeDockTomatoBridge?.();
-        this.disposeDockTomatoBridge = undefined;
         const w = window as any;
         for (const alias of this.mountedAliases) {
             if (w[alias] === this.api) delete w[alias];
         }
         this.mountedAliases = [];
-        this.unregisterRaikiriModule?.();
-        this.unregisterRaikiriModule = undefined;
         const drained = await waitWithinDeadline(Promise.all([
             this.mutationQueue.catch(() => undefined),
             this.saveQueue.catch(() => undefined),
@@ -5744,7 +5739,22 @@ private reviewCompatibilitySnapshot?: {
         };
         this.rootContexts.set(root, context);
         const kind: SurfaceKind = root === this.dockElement ? "dock" : root === this.tabElement ? "tab" : root === this.quickDialogElement ? "dialog" : "dock";
-        this.surfaceRegistry.register(root, kind, context, this.disposer);
+        const surfaceCtx = this.surfaceRegistry.register(root, kind, context, this.disposer);
+        surfaceCtx.disposer.add(() => {
+            const lvUiCleanup = this.lvThemeCleanups.get(root);
+            if (lvUiCleanup) {
+                lvUiCleanup();
+                this.lvThemeCleanups.delete(root);
+            }
+            const settingsCleanup = this.settingsNavigationCleanups.get(root);
+            if (settingsCleanup) {
+                settingsCleanup();
+                this.settingsNavigationCleanups.delete(root);
+            }
+            disposeResponsiveCharts(root);
+            cleanupEditorFor(root);
+            this.hostThemeSignatures.delete(root);
+        });
         return context;
     }
 
@@ -5994,7 +6004,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
     }
 
     public pageForRoot(root: HTMLElement): PageId {
-        return this.rootContexts.get(root)?.page ?? this.currentPage;
+        return this.surfaceRegistry.get(root)?.page ?? this.rootContexts.get(root)?.page ?? this.currentPage;
     }
 
     private setPendingFocusFor(itemId: string, root: HTMLElement): void {
@@ -6282,6 +6292,8 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
     public setPageForRoot(page: PageId, root?: HTMLElement): void {
         if (root) {
             const context = this.ensureRootContext(root);
+            const surfaceCtx = this.surfaceRegistry.get(root);
+            if (surfaceCtx) surfaceCtx.page = page;
             if (context.page === "review" && page !== "review") this.cancelReviewSummary(root);
             context.page = page;
             /* Details opened from another surface keep an explicit return page
@@ -6302,6 +6314,8 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         }
         for (const surface of surfaces) {
             const context = this.ensureRootContext(surface);
+            const surfaceCtx = this.surfaceRegistry.get(surface);
+            if (surfaceCtx) surfaceCtx.page = page;
             if (context.page === "review" && page !== "review") this.cancelReviewSummary(surface);
             context.page = page;
             if (page !== "archived") context.returnTo = undefined;
@@ -6329,14 +6343,16 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
 
     public forgetSurfaceRoot(root: HTMLElement): void {
         if (this.rootContexts.get(root)?.page === "review") this.cancelReviewSummary(root);
+        this.surfaceRegistry.release(root);
         this.rootContexts.delete(root);
         this.pendingFocusByRoot.delete(root);
         this.hostThemeSignatures.delete(root);
         this.settingsNavigationCleanups.get(root)?.();
         this.settingsNavigationCleanups.delete(root);
-        if (this.focusTimerRoot === root) this.focusTimerRoot = this.roots().find(surface => surface !== root);
+        const fallback = this.surfaceRegistry.resolveFallbackRoot(root, [this.tabElement, this.dockElement]);
+        if (this.focusTimerRoot === root) this.focusTimerRoot = fallback;
         if (this.activeRoot === root) {
-            this.activeRoot = this.roots().find((surface) => surface !== root);
+            this.activeRoot = fallback;
             if (this.activeRoot) {
                 const context = this.ensureRootContext(this.activeRoot);
                 this.currentPage = context.page;
@@ -6467,13 +6483,21 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             for (const source of openSourcePanels) settings.openSourcePanels.add(source);
         }
         if (previousScroller) {
-            context.scrollTops[context.renderedPage ?? "today"] = previousScroller.scrollTop;
             const prevPage = context.renderedPage ?? "today";
+            const surfaceCtx = this.surfaceRegistry.get(root);
+            if (surfaceCtx) {
+                surfaceCtx.rememberScroll(prevPage, previousScroller.scrollTop);
+            } else {
+                context.scrollTops[prevPage] = previousScroller.scrollTop;
+            }
             const prevItemId = prevPage === "editor" ? context.editor?.editingId
                 : prevPage === "insights" ? context.insights?.insightsItemId
                 : undefined;
             const compoundKey = getScrollTopKey(prevPage, prevItemId ? {itemId: prevItemId} : undefined);
-            if (compoundKey !== prevPage) context.scrollTops[compoundKey] = previousScroller.scrollTop;
+            if (compoundKey !== prevPage) {
+                if (surfaceCtx) surfaceCtx.rememberScroll(compoundKey, previousScroller.scrollTop);
+                else context.scrollTops[compoundKey] = previousScroller.scrollTop;
+            }
         }
         if (context.renderedPage === "editor" && context.renderedEditor) captureEditorDraft(root, context.renderedEditor);
         if (context.renderedPage === "occasions" && context.renderedOccasions) captureOccasionDraftFor(root, context.renderedOccasions);
@@ -6606,13 +6630,16 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             /* 重绘后的位置恢复必须瞬时完成：任何 smooth（含宿主注入）都会把
                「从 0 滚回原位」动画化，表现为整页闪烁（用户实测反馈）。 */
             scroller.style.scrollBehavior = "auto";
-            scroller.scrollTop = context.scrollTops[page] ?? 0;
+            const surfaceCtx = this.surfaceRegistry.get(root);
+            const savedScroll = surfaceCtx ? surfaceCtx.getSavedScroll(page) : (context.scrollTops[page] ?? 0);
+            scroller.scrollTop = savedScroll;
             const currentItemId = page === "editor" ? context.editor?.editingId
                 : page === "insights" ? context.insights?.insightsItemId
                     : undefined;
             const compoundKey = getScrollTopKey(page, currentItemId ? {itemId: currentItemId} : undefined);
-            if (compoundKey !== page && context.scrollTops[compoundKey] !== undefined) {
-                scroller.scrollTop = context.scrollTops[compoundKey]!;
+            if (compoundKey !== page) {
+                const compoundScroll = surfaceCtx ? surfaceCtx.getSavedScroll(compoundKey) : context.scrollTops[compoundKey];
+                if (compoundScroll !== undefined) scroller.scrollTop = compoundScroll;
             }
             scroller.style.scrollBehavior = "";
         }

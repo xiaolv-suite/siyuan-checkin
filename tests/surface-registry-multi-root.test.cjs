@@ -91,8 +91,70 @@ assert.match(indexSrc, /import\s*\{[\s\S]*?SurfaceRegistry[\s\S]*?\}\s*from\s*["
 assert.match(indexSrc, /public readonly surfaceRegistry = new SurfaceRegistry\(\);/, "CheckinPlugin 必须持有 public surfaceRegistry 实例");
 assert.match(indexSrc, /this\.surfaceRegistry\.register\(root,\s*kind,\s*context,\s*this\.disposer\);/, "ensureRootContext 必须在 surfaceRegistry 登记表面并挂载子注销器");
 assert.match(indexSrc, /this\.surfaceRegistry\.release\(root\);/, "releaseRootContext 必须调用 surfaceRegistry.release");
+assert.match(indexSrc, /this\.surfaceRegistry\.resolveFallbackRoot/, "forgetSurfaceRoot 与 releaseRootContext 必须通过 surfaceRegistry.resolveFallbackRoot 自愈回退");
 
-console.log("✓ CheckinPlugin 生产路径 surfaceRegistry 接线验证全部通过！");
+console.log("=== 3. CheckinPlugin 生产类真实路由、滚动与专注回退测试 ===");
+
+const Module = require("module");
+const originalRequire = Module.prototype.require;
+Module.prototype.require = function (id) {
+    if (id === "siyuan") {
+        return {
+            Plugin: class MockPluginBase {
+                constructor() { this.data = {}; this.eventBus = { on() {}, off() {} }; }
+                addTopBar() { return { addEventListener() {} }; }
+                addDock() {}
+                addTab() {}
+                addCommand() {}
+                addIcons() {}
+                loadData(k) { return Promise.resolve(this.data[k]); }
+                saveData(k, v) { this.data[k] = v; return Promise.resolve(); }
+            },
+            Dialog: class MockDialog { constructor() { this.element = {}; } destroy() {} },
+            getFrontend: () => "desktop",
+            fetchSyncPost: async () => ({code: 0}),
+            openTab: async () => {},
+            openMobileFileById: async () => {},
+        };
+    }
+    return originalRequire.apply(this, arguments);
+};
+
+const distPath = path.join(root, "dist", "index.js");
+const PluginModule = require(distPath);
+const CheckinPlugin = PluginModule.default || PluginModule;
+
+const plugin = new CheckinPlugin();
+const mockDock = { isConnected: true, nodeType: 1, dataset: {} };
+const mockTab = { isConnected: true, nodeType: 1, dataset: {} };
+
+plugin.dockElement = mockDock;
+plugin.tabElement = mockTab;
+
+// 3.1 表面注册与路由绑定
+plugin.ensureRootContext(mockDock);
+plugin.ensureRootContext(mockTab);
+
+assert.equal(plugin.surfaceRegistry.size, 2);
+assert.equal(plugin.pageOfRoot(mockDock), "today");
+assert.equal(plugin.pageForRoot(mockTab), "today");
+
+// 3.2 独立路由设置
+plugin.setPageForRoot("review", mockDock);
+plugin.setPageForRoot("settings", mockTab);
+assert.equal(plugin.pageOfRoot(mockDock), "review");
+assert.equal(plugin.surfaceRegistry.get(mockDock).page, "review");
+assert.equal(plugin.pageOfRoot(mockTab), "settings");
+assert.equal(plugin.surfaceRegistry.get(mockTab).page, "settings");
+
+// 3.3 专注回退自愈 (focusTimerRoot)
+plugin.focusTimerRoot = mockDock;
+// 当 Dock 表面断链/关闭时
+plugin.forgetSurfaceRoot(mockDock);
+assert.equal(plugin.surfaceRegistry.has(mockDock), false, "forgetSurfaceRoot 必须释放 surfaceRegistry");
+assert.equal(plugin.focusTimerRoot, mockTab, "focusTimerRoot 必须由 resolveFallbackRoot 自愈回退至活跃 Tab 表面");
+
+console.log("✓ CheckinPlugin 生产类真实路由更新与专注回退验证全部通过！");
 
 try {
     fs.rmSync(tempDir, {recursive: true, force: true});

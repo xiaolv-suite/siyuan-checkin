@@ -18,6 +18,11 @@ export class CompositeDisposer implements IDisposable {
     private readonly items = new Set<DisposableItem>();
     private readonly children = new Set<CompositeDisposer>();
     private _isDisposed = false;
+    private parent?: CompositeDisposer;
+
+    constructor(parent?: CompositeDisposer) {
+        this.parent = parent;
+    }
 
     public get isDisposed(): boolean {
         return this._isDisposed;
@@ -109,7 +114,7 @@ export class CompositeDisposer implements IDisposable {
             child.dispose();
             return child;
         }
-        const child = new CompositeDisposer();
+        const child = new CompositeDisposer(this);
         this.children.add(child);
         return child;
     }
@@ -121,11 +126,17 @@ export class CompositeDisposer implements IDisposable {
         if (this._isDisposed) return;
         this._isDisposed = true;
 
+        if (this.parent) {
+            this.parent.children.delete(this);
+            this.parent = undefined;
+        }
+
         // 1. 先释放所有子作用域
         const childList = [...this.children];
         this.children.clear();
         for (let i = childList.length - 1; i >= 0; i--) {
             try {
+                childList[i].parent = undefined;
                 childList[i].dispose();
             } catch (e) {
                 console.error("[CompositeDisposer] Child disposer error:", e);
