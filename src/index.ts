@@ -1415,7 +1415,7 @@ export default class CheckinPlugin extends Plugin {
 
     private async openJournalEntry(itemId: string): Promise<void> {
         if (this.disposed || this.disposing || !this.acceptingOperations) return;
-        await this.ensureTier2Loaded();
+        if (typeof this.ensureTier2Loaded === "function") await this.ensureTier2Loaded();
         const item = getActiveItemById(this.store, itemId);
         if (!item) return;
         const templateId = item.journal?.templateId;
@@ -11568,18 +11568,20 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             // 备份 snapshot 历史与主存储落盘并行化，消除串行 IO 阻塞
             const backupPromise = (async () => {
                 try {
-                    const history = appendStoreSnapshotHistory(await lvWithSyncRetry(() => this.loadData(BACKUP_STORAGE_NAME)), createStoreSnapshotEnvelope(previous));
-                    await lvWithSyncRetry(() => this.saveData(BACKUP_STORAGE_NAME, history));
+                    const runRetry = typeof lvWithSyncRetry === "function" ? lvWithSyncRetry : (<T>(fn: () => Promise<T>): Promise<T> => fn());
+                    const history = appendStoreSnapshotHistory(await runRetry(() => this.loadData(BACKUP_STORAGE_NAME)), createStoreSnapshotEnvelope(previous));
+                    await runRetry(() => this.saveData(BACKUP_STORAGE_NAME, history));
                     this.snapshotHistory = readStoreSnapshotHistory(history);
                 } catch (e) {
                     this.recordDiagnostic("save-failed", safeUserErrorDetail(e));
                 }
             })();
 
+            const runRetry = typeof lvWithSyncRetry === "function" ? lvWithSyncRetry : (<T>(fn: () => Promise<T>): Promise<T> => fn());
             const verified = await persistNormalizedStoreWithVerification(
                 snapshot,
-                () => lvWithSyncRetry(() => this.loadData(STORAGE_NAME)),
-                (candidate) => lvWithSyncRetry(() => this.saveData(STORAGE_NAME, candidate)),
+                () => runRetry(() => this.loadData(STORAGE_NAME)),
+                (candidate) => runRetry(() => this.saveData(STORAGE_NAME, candidate)),
             );
             persistedSnapshot = verified.store;
             this.store = mergeNormalizedStores(this.store, verified.store);
@@ -11589,7 +11591,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.saveQueue = write.catch((error) => {
             this.saveState = "error";
             this.recordDiagnostic("save-failed", safeUserErrorDetail(error));
-            if (!isLvSyncLockError(error)) {
+            const isLockErr = typeof isLvSyncLockError === "function" ? isLvSyncLockError(error) : false;
+            if (!isLockErr) {
                 showMessage(t("msg.saveDataFail", {error: safeUserErrorDetail(error)}));
             }
             this.renderBackgroundUpdate();
@@ -11611,7 +11614,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     private persistSuggestionWorkflow(): Promise<void> {
         if (this.disposed || !this.storageReady) return Promise.reject(new Error("数据存储尚未就绪"));
         const write = this.auxiliarySaveQueue.catch(() => undefined).then(async () => {
-            await this.ensureTier2Loaded();
+            if (typeof this.ensureTier2Loaded === "function") await this.ensureTier2Loaded();
             return this.withStorageLock(() => this.persistSuggestionWorkflowUnlocked());
         }).then(() => {
             this.renderBackgroundUpdate();
