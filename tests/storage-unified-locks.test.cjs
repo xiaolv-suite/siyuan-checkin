@@ -34,6 +34,7 @@ transpileFile("model.ts");
 transpileFile("storage-transaction.ts");
 transpileFile("features/storage-failure.ts");
 transpileFile("features/diagnostics.ts");
+transpileFile("domain/occasions/types.ts");
 transpileFile("storage/locks.ts");
 transpileFile("storage/store.ts");
 

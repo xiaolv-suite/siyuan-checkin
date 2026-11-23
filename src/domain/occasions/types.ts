@@ -76,8 +76,7 @@ export interface VisibleOccasion extends Occasion {
     completionKey: string;
 }
 
-import {OCCASIONS_STORAGE_NAME} from "../../storage/store";
-export {OCCASIONS_STORAGE_NAME};
+export const OCCASIONS_STORAGE_NAME = "checkin-occasions";
 export const OCCASIONS_STORE_VERSION = 1;
 
 export interface OccasionTemplate {

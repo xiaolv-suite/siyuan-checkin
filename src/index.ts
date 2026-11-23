@@ -210,6 +210,7 @@ import {CHECKIN_BATCH_RECORD_LIMITS} from "./api-contract";
 import {isTaskHorizonExternalRef, TASK_HORIZON_CONTRACT} from "./ecosystem";
 import {FocusSessionStateMachine} from "./features/focus";
 import {CompositeDisposer} from "./lifecycle/disposer";
+import {SurfaceRegistry, type SurfaceKind} from "./surface";
 
 import {
     STORAGE_NAME,
@@ -2685,12 +2686,15 @@ export default class CheckinPlugin extends Plugin {
         }
         this.rootPages.release(root);
         this.pendingFocusByRoot.delete(root);
+        this.surfaceRegistry.release(root);
+        this.rootContexts.delete(root);
         if (!this.rootPages.lastActiveRoot()) {
             const fallback = this.dockElement ?? this.tabElement ?? null;
             if (fallback) this.rootPages.setActiveRoot(fallback);
         }
     }
     private primaryRoot(): HTMLElement | undefined { return this.dockElement ?? this.tabElement ?? this.quickDialogElement; }
+    public readonly surfaceRegistry = new SurfaceRegistry();
     private rootContexts = new Map<HTMLElement, RootContext>();
     private insightsCompatibilitySnapshot?: InsightsRootContext;
     private editorCompatibilitySnapshot?: EditorRootContext;
@@ -5739,6 +5743,8 @@ private reviewCompatibilitySnapshot?: {
             occasions: createOccasionsRootContext({formOpen: false, filtersOpen: false}),
         };
         this.rootContexts.set(root, context);
+        const kind: SurfaceKind = root === this.dockElement ? "dock" : root === this.tabElement ? "tab" : root === this.quickDialogElement ? "dialog" : "dock";
+        this.surfaceRegistry.register(root, kind, context, this.disposer);
         return context;
     }
 
