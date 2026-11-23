@@ -333,6 +333,8 @@ interface LockManagerLike {
     request<T>(name: string, options: {mode: "exclusive"; ifAvailable?: boolean; signal?: AbortSignal}, callback: () => T | PromiseLike<T>): Promise<T | undefined>;
 }
 
+let options: {internalTier2?: boolean} | undefined;
+
 export default class CheckinPlugin extends Plugin {
     private store: CheckinStore = createDefaultStore();
     private lastPersistedStore: CheckinStore = createDefaultStore();
@@ -3570,7 +3572,7 @@ private reviewCompatibilitySnapshot?: {
             if (snapshotHistoryCorruption) {
                 this.auditEntries = appendStoreAudit(this.auditEntries, {type: "restore", at: new Date().toISOString(), details: {status: "rejected", source: "local-snapshot", failureKind: "snapshot-history-corrupt", invalidCount: snapshotHistoryCorruption.invalidCount}});
                 this.recordDiagnostic("migration-rejected", "snapshot-history-corrupt");
-                void this.persistAuditBestEffort(true, {internalTier2: true});
+                void this.persistAuditBestEffort(true);
                 showMessage(t("msg.snapshotHistoryCorrupt", {n: snapshotHistoryCorruption.invalidCount}));
             }
             void this.reconcileDockTomatoInbox();
@@ -13695,7 +13697,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         };
     }
 
-    private async persistAuditBestEffort(mergeRemote = true, options?: {internalTier2?: boolean}): Promise<void> {
+    private async persistAuditBestEffort(mergeRemote = true): Promise<void> {
         if (this.disposed && !this.disposing) return;
         if (!options?.internalTier2) await this.ensureTier2Loaded();
         if (this.auditFlushTimer !== undefined) {
