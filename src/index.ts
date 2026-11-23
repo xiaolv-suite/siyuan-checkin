@@ -209,6 +209,7 @@ import {toDocumentChoiceRows} from "./features/diary-search";
 import {CHECKIN_BATCH_RECORD_LIMITS} from "./api-contract";
 import {isTaskHorizonExternalRef, TASK_HORIZON_CONTRACT} from "./ecosystem";
 import {FocusSessionStateMachine} from "./features/focus";
+import {CompositeDisposer} from "./lifecycle/disposer";
 
 import {
     STORAGE_NAME,
@@ -2602,6 +2603,7 @@ export default class CheckinPlugin extends Plugin {
     private focusCelebrationTimer?: number;
     private focusTimerRoot?: HTMLElement;
     public readonly focusStateMachine = new FocusSessionStateMachine();
+    public readonly disposer = new CompositeDisposer();
     private focusTimerMinutes = 25;
     private heatmapYearOffset = 0;
     private heatmapGranularity: "year" | "month" | "week" = "year";
@@ -3071,6 +3073,16 @@ private reviewCompatibilitySnapshot?: {
         const plugin = this;
         this.startHostThemeWatcher();
         this.startHostMessageOffsetWatcher();
+        this.disposer.addEvent(window, "focus", this.handleWindowFocus);
+        this.disposer.add(() => this.stopHostThemeWatcher());
+        this.disposer.add(() => this.stopHostMessageOffsetWatcher());
+        this.disposer.add(() => this.asyncLifecycle.disposeAll());
+        this.disposer.add(() => this.disposeDockTomatoBridge?.());
+        this.disposer.add(() => this.unregisterRaikiriModule?.());
+        this.disposer.add(() => this.launchpadCleaner?.());
+        this.disposer.add(() => this.unbindSireaderListeners());
+        this.disposer.add(() => this.stopSiplayerSampler());
+        this.disposer.add(() => this.pollerRegistry.stopAll());
         this.addIcons(`<symbol id="iconLvCheckin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M8 2v4" fill="none"/>
             <path d="M16 2v4" fill="none"/>
@@ -3798,6 +3810,7 @@ private reviewCompatibilitySnapshot?: {
         stopReminderDeliveryFor(this);
         this.acceptingOperations = false;
         this.settleReady(false);
+        this.disposer.dispose();
         this.renderBlocksUnsubscribers.splice(0).forEach((dispose) => dispose());
         this.renderBlockObservers.forEach((disconnect) => disconnect());
         this.renderBlockObservers.clear();
