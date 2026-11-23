@@ -268,6 +268,7 @@ import {isTaskHorizonExternalRef, TASK_HORIZON_CONTRACT} from "./ecosystem";
 import {FocusSessionStateMachine} from "./features/focus";
 import {CompositeDisposer} from "./lifecycle/disposer";
 import {SurfaceRegistry, type SurfaceKind} from "./surface";
+import {patchCardNode, patchItemInRoots, type CardPatchData} from "./render/patcher";
 
 import {
     STORAGE_NAME,
@@ -11281,9 +11282,43 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.pendingLocalItemId = current.id;
         this.pendingLocalItemDate = moment.localDate;
         this.pulseCard(this.activeRoot ?? this.tabElement ?? this.dockElement ?? document.body, item.id);
-        this.renderBackgroundUpdate();
+        const didPatch = this.patchItemCard(current.id);
+        if (!didPatch) {
+            this.renderBackgroundUpdate();
+        }
         this.maybeAutoArchiveAfterRecord(current);
         return {...event};
+    }
+
+    /**
+     * S6: 局部 Patch 增量更新单个打卡卡片 DOM（不破坏整页 innerHTML，保持输入框焦点）
+     */
+    public patchItemCard(itemId: string, patchData?: CardPatchData): boolean {
+        const item = getActiveItemById(this.store, itemId);
+        if (!item) return false;
+        const today = currentCalendarDate();
+        const revision = getItemRevisionForDate(item, today);
+        const progress = getProgress(this.store, item, today);
+        const target = revision.schedule.type === "quota" ? revision.schedule.quota?.amount || revision.target : revision.target;
+        const complete = isComplete(this.store, item, today);
+        const percent = target > 0 ? (progress / target) * 100 : 0;
+        const currentStreak = computeStreaksValue(this.store).get(item.id) || 0;
+        const resolvedPatch: CardPatchData = patchData ?? {
+            itemId: item.id,
+            complete,
+            progress,
+            target,
+            unit: revision.unit || "次",
+            percent,
+            currentStreak,
+            remainingValue: Math.max(0, target - progress),
+        };
+        const candidateRoots = [this.dockElement, this.tabElement, this.quickDialogElement, ...this.roots()]
+            .filter((root, index, arr): root is HTMLElement => Boolean(root && root.isConnected && arr.indexOf(root) === index));
+        const todayRoots = candidateRoots.filter((root) => this.pageForRoot(root) === "today");
+        if (!todayRoots.length) return false;
+        const res = patchItemInRoots(todayRoots, itemId, resolvedPatch);
+        return res.patched;
     }
 
     private setRecentRecord(record: RecentRecord) {
