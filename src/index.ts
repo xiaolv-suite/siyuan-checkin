@@ -209,23 +209,36 @@ import {toDocumentChoiceRows} from "./features/diary-search";
 import {CHECKIN_BATCH_RECORD_LIMITS} from "./api-contract";
 import {isTaskHorizonExternalRef, TASK_HORIZON_CONTRACT} from "./ecosystem";
 
-const STORAGE_NAME = "checkin-store";
-const BACKUP_STORAGE_NAME = "checkin-store-backup";
-const AUDIT_STORAGE_NAME = "checkin-store-audit";
-const VIEW_PREFERENCES_NAME = "checkin-view-preferences";
-const USER_TEMPLATES_NAME = "checkin-user-templates";
-const CUSTOM_ICON_LIBRARY_NAME = "checkin-custom-icon-library";
-const REMINDER_ACTIONS_NAME = "checkin-reminder-actions";
+import {
+    STORAGE_NAME,
+    BACKUP_STORAGE_NAME,
+    AUDIT_STORAGE_NAME,
+    VIEW_PREFERENCES_NAME,
+    USER_TEMPLATES_NAME,
+    CUSTOM_ICON_LIBRARY_NAME,
+    REMINDER_ACTIONS_NAME,
+    SUGGESTION_WORKFLOW_STORAGE_NAME,
+    FOCUS_DIAGNOSTICS_STORAGE_NAME,
+    DOCKTOMATO_INBOX_STORAGE_NAME,
+    EXTERNAL_PENDING_STORAGE_NAME,
+    STORAGE_LOCK_NAME,
+    AUDIT_COALESCE_MS,
+    safeUserErrorDetail,
+    withStorageLock as runWithStorageLock,
+    acquireStorageLockIfAvailable,
+    registerLockAdapters,
+    withDocLockAdapter,
+    safeWithSyncRetry,
+    isSyncLockError,
+} from "./storage/store";
+
+declare let fallbackStorageQueue: Promise<void>;
+
 /* R-18.5（D-263 收尾）：连击里程碑阶梯——命中即触发里程碑级庆祝（其余完成保持日常轻反馈）。 */
 const STREAK_MILESTONES = [7, 14, 30, 60, 100, 180, 365, 500, 1000];
 /* T-1854：内核读取与网关调用的有界超时常数（客户端兜底超时，防止内核挂起或网络死锁）。 */
 const DEFAULT_KERNEL_POST_TIMEOUT_MS = 10000;
 const WEREAD_CLIENT_TIMEOUT_MS = 18000;
-const SUGGESTION_WORKFLOW_STORAGE_NAME = "checkin-suggestion-workflow";
-const FOCUS_DIAGNOSTICS_STORAGE_NAME = "checkin-focus-diagnostics";
-const DOCKTOMATO_INBOX_STORAGE_NAME = "checkin-docktomato-inbox";
-/* T-1509：外部失败记录待处理箱——独立有界存储桶（容量/保留期常量在 features/external-pending.ts）。 */
-const EXTERNAL_PENDING_STORAGE_NAME = "checkin-external-pending";
 /* T-1509：重试拒绝原因 → 可读提示（双语键见 i18n）。 */
 const REFUSE_TOAST_KEYS: Record<string, string> = {
     "target-gone": "set.externalPendingRefuseTarget",
@@ -235,22 +248,9 @@ const REFUSE_TOAST_KEYS: Record<string, string> = {
     "future-date": "set.externalPendingRefuseFuture",
 };
 type OccasionImport = import("./occasions").Occasion;
-const STORAGE_LOCK_NAME = "siyuan-checkin-store-write";
-/* 审计是旁路诊断，同一变更窗口内的多次追加合成一次整文件写入（T-1246）。 */
-const AUDIT_COALESCE_MS = 1500;
 const DOCK_TYPE = "siyuan-checkin-dock";
 const TAB_TYPE = "checkin";
 const SUMMARY_TIMEOUT_MS = 30000;
-
-function safeUserErrorDetail(error: unknown): string {
-    const raw = error instanceof Error ? error.message : typeof error === "string" ? error : "";
-    const classified = classifyStorageFailure(error);
-    if (classified.kind !== "unknown") {
-        return t(classified.messageKey);
-    }
-    return sanitizeDiagnosticDetail(raw) || t("common.unknownError");
-}
-let fallbackStorageQueue: Promise<void> = Promise.resolve();
 
 /* 顶栏/底栏位于 .lc-checkin 滚动面板之外，无法直接继承独立主题 token。
    渲染后从已应用主题的 surface 复制自定义属性到宿主，保证窗口级 UI 与内容
@@ -3028,6 +3028,11 @@ private reviewCompatibilitySnapshot?: {
     }
 
     onload() {
+        registerLockAdapters({
+            docLock: withDocLock,
+            syncRetry: lvWithSyncRetry,
+            isSyncLockError: isLvSyncLockError,
+        });
         if (typeof performance !== "undefined" && typeof performance.mark === "function") {
             try { performance.mark("siyuan-checkin-onload-start"); } catch { /* ignore */ }
         }
@@ -13823,19 +13828,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     }
 
     private withStorageLock<T>(operation: () => Promise<T>): Promise<T> {
-        const locks = typeof navigator === "undefined" ? undefined : (navigator as Navigator & {locks?: LockManagerLike}).locks;
-        if (locks) {
-            const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-            const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
-            return locks.request<T>(STORAGE_LOCK_NAME, {mode: "exclusive", ...(ctrl ? {signal: ctrl.signal} : {})}, operation)
-                .catch(() => {
-                    const run = fallbackStorageQueue.then(operation, operation);
-                    fallbackStorageQueue = run.then(() => undefined, () => undefined);
-                    return run;
-                })
-                .finally(() => {
-                    if (timer) clearTimeout(timer);
-                });
+        if (typeof runWithStorageLock === "function") {
+            return runWithStorageLock(operation);
         }
         const run = fallbackStorageQueue.then(operation, operation);
         fallbackStorageQueue = run.then(() => undefined, () => undefined);
@@ -13849,7 +13843,6 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
      */
     private async teardownFinalFlush(): Promise<void> {
         if (!this.storageReady) return;
-        const locks = typeof navigator === "undefined" ? undefined : (navigator as Navigator & {locks?: LockManagerLike}).locks;
         const write = async () => {
             /* 收尾也必须先重读：此时内存快照可能早于另一窗口最后一次写入。
                预合并在独占锁内完成，回读校验继续兜底处理不守规矩的旁路写入。 */
@@ -13862,9 +13855,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.store = verified.store;
             this.lastPersistedStore = this.cloneStore(verified.store);
         };
-        if (!locks) { await this.withStorageLock(write); return; }
-        const flushedMark = "teardown-flushed" as const;
-        const acquired = await locks.request<typeof flushedMark>(STORAGE_LOCK_NAME, {mode: "exclusive", ifAvailable: true}, () => write().then(() => flushedMark));
+        const acquireFn = typeof acquireStorageLockIfAvailable === "function" ? acquireStorageLockIfAvailable : null;
+        const acquired = acquireFn ? await acquireFn(async () => {
+            await write();
+            return "teardown-flushed" as const;
+        }) : undefined;
         if (acquired === undefined) {
             /* T-1361：锁竞争信号——另一窗口持有写锁，本次收尾补写退化为普通排队。 */
             this.recordDiagnostic("lock-contended", "teardown final flush deferred");
