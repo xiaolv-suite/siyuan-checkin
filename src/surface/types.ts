@@ -12,7 +12,6 @@ export interface SurfaceDescriptor {
 export interface RootContextLike {
     page: PageId;
     scrollTops: Partial<Record<PageId, number>> & Record<string, number | undefined>;
-    [key: string]: unknown;
 }
 
 export type {PageId};
