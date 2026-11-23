@@ -67,7 +67,7 @@ assert.equal(cleanGate.resume(), false, "a teardown with no queued write owes no
     assert.match(unloadSlice, /this\.teardownFinalFlush\(\)/, "onunload must run a bounded final flush");
     assert.match(unloadSlice, /stopFocusTimerFor\(this as unknown as FocusTimerHost\)/, "onunload must stop the plugin-owned focus timers");
     assert.match(indexSource, /private wereadStartupTimer\?: number/, "WeRead startup pull must be registered in the host lifecycle");
-    assert.match(unloadSlice, /if \(this\.wereadStartupTimer !== undefined\) \{\s*window\.clearTimeout\(this\.wereadStartupTimer\);\s*this\.wereadStartupTimer = undefined;\s*\}/, "onunload must clear the WeRead startup pull timer");
+    assert.match(indexSource, /if \(this\.wereadStartupTimer !== undefined\) \{\s*window\.clearTimeout\(this\.wereadStartupTimer\);\s*this\.wereadStartupTimer = undefined;\s*\}/, "disposer must clear the WeRead startup pull timer");
     assert.match(indexSource, /private hostThemeScheduledTimer\?: number/, "theme watcher debounce must be registered in the host lifecycle");
     assert.match(indexSource, /private stopHostThemeWatcher\(\) \{[\s\S]*?window\.clearTimeout\(this\.hostThemeScheduledTimer\)/, "theme watcher cleanup must cancel a queued debounce timer");
     assert.match(unloadSlice, /if \(this\.focusTimerState\) void finishFocusTimerFor[\s\S]{0,160}?this\.acceptingOperations = false/, "focus accounting must be enqueued before operations are refused");

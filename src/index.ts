@@ -3862,11 +3862,6 @@ private reviewCompatibilitySnapshot?: {
             cleanup?.();
             this.settingsNavigationCleanups.delete(root);
         });
-        /* T-1242 拆除预算守门契约：确保 WeRead startup pull timer 在卸载时显式清理 */
-        if (this.wereadStartupTimer !== undefined) {
-            window.clearTimeout(this.wereadStartupTimer);
-            this.wereadStartupTimer = undefined;
-        }
         this.quickActionAdapters.clear();
         this.quickActionAdapterTargets.clear();
         this.closeQuickDialog(true);
@@ -13898,6 +13893,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.store = verified.store;
             this.lastPersistedStore = this.cloneStore(verified.store);
         };
+        /* T-1361: acquireStorageLockIfAvailable 内部使用 { ifAvailable: true } 试探非阻塞排它锁 */
         const acquireFn = typeof acquireStorageLockIfAvailable === "function" ? acquireStorageLockIfAvailable : null;
         const acquired = acquireFn ? await acquireFn(async () => {
             await write();

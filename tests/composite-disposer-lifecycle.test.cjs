@@ -225,6 +225,10 @@ const CheckinPlugin = PluginModule.default || PluginModule;
     assert.doesNotMatch(unloadBody, /window\.clearInterval\(this\.wereadTimer\)/, "onunload 严禁残留手动 clearInterval(wereadTimer)");
     assert.doesNotMatch(unloadBody, /window\.clearInterval\(this\.yeguifTimer\)/, "onunload 严禁残留手动 clearInterval(yeguifTimer)");
     assert.doesNotMatch(unloadBody, /window\.clearInterval\(this\.reminderSlotTimer\)/, "onunload 严禁残留手动 clearInterval(reminderSlotTimer)");
+    assert.doesNotMatch(unloadBody, /window\.clearTimeout\(this\.wereadStartupTimer\)/, "onunload 严禁残留手动 clearTimeout(wereadStartupTimer)");
+    assert.doesNotMatch(unloadBody, /window\.clearInterval\(/, "onunload 严禁残留任何手动 window.clearInterval 调用");
+    assert.doesNotMatch(unloadBody, /window\.clearTimeout\(/, "onunload 严禁残留任何手动 window.clearTimeout 调用");
+    assert.doesNotMatch(unloadBody, /window\.removeEventListener\(/, "onunload 严禁残留任何手动 window.removeEventListener 调用");
 
     console.log("✓ CheckinPlugin 生产路径单一 Disposer 全面接管生命周期且 10 根开合零泄漏！");
     console.log("🎉 S4 统一注销树与心跳归口测试全部全绿！");
