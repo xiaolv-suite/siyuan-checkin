@@ -148,8 +148,14 @@ import {buildTemplatePackApplicationPlan} from "./features/template-packs";
 import {SiplayerPlaybackTracker, buildSiplayerExternalRef, detectSiplayerController, extractSiplayerMediaTitle, type SiplayerSegment} from "./features/siplayer-adapter";
 import {HEALTH_INGEST_INTERVAL_MS, HEALTH_INBOX_MAX_ROWS, parseHealthInboxLine, parseHealthInboxRows, addHealthMetricBinding, normalizeHealthInboxPreference, getHealthInboxFingerprint, type HealthInboxMetric} from "./features/health-inbox";
 import {isTemplateLinkagePlan, type LinkageBindingState} from "./features/template-linkage";
-import {WEREAD_GATEWAY_URL, WEREAD_INGEST_INTERVAL_MS, buildWereadBookmarkListRequest, buildWereadBookProgressRequest, buildWereadExternalRef, buildWereadFinishRef, buildWereadNotesRef, buildWereadNotebooksRequest, buildWereadReadDetailRequest, buildWereadReviewListRequest, buildWereadShelfRequest, ingestWereadReadDetail, isWereadApiKey, parseWereadBookProgress, parseWereadFinishedBooks, parseWereadHighlightTally, parseWereadNotebookPage, parseWereadReviewTally, settleWereadNotes, wereadFinishRefPrefix, wereadUpgradeBlocked} from "./features/weread-adapter";
-import {YEGUIF_INGEST_INTERVAL_MS, YEGUIF_MAX_BLOCKS, buildYeguifActionMoment, buildYeguifEventNote, buildYeguifExternalRef, parseYeguifMarker, resolveYeguifItemId, settleYeguifEntries, getYeguifFingerprint} from "./features/yeguif-adapter";
+import {
+    WEREAD_GATEWAY_URL,
+    WEREAD_INGEST_INTERVAL_MS,
+    YEGUIF_INGEST_INTERVAL_MS,
+    YEGUIF_MAX_BLOCKS,
+    isWereadApiKey,
+    wereadFinishRefPrefix,
+} from "./features/adapter-constants";
 import {bindYeguifMappings} from "./render/yeguif-mappings";
 import {bindProjectChoices} from "./render/project-choice";
 import {buildLifelogTimeline} from "./features/lifelog-timeline";
@@ -163,9 +169,60 @@ import {bindQuickDialogViewportFor, closeQuickDialogFor, ensureSpeedSwitchQuickA
 import {bindBulkModeFor, bindItemContextMenuFor, bindItemDragFor, bindPageKeyboardFor, bindQuickKeyboardFor, type TodayBindingsHost} from "./render/today-bindings";
 import {bindFocusTimerPanelFor, finishFocusTimerFor, openFocusTimerFor, paintFocusTimer, renderFocusMiniStripFor, renderFocusTimerPanelFor, stopFocusTimerFor, tickFocusTimerFor, type FocusTimerHost} from "./render/focus-timer";
 import {canStartWithAdapter, findFocusAdapterFor, releaseFocusAdapterFor, startFocusFor, stopAdapterSilently, stopFocusFor, type FocusAdapterHost} from "./render/focus-adapter";
-import {renderReviewView} from "./render/review";
 import {renderCheckinBlocksIn, observeCheckinBlocks, clearAnchorResolveCache} from "./render/block-renderer";
-import {buildArchivedItemDetails, buildArchivedItemSummaries, renderArchivedView} from "./render/archived";
+
+let _wereadAdapterPromise: Promise<typeof import("./features/weread-adapter") | null> | null = null;
+export async function loadWereadAdapter(): Promise<typeof import("./features/weread-adapter") | null> {
+    _wereadAdapterPromise ??= import(/* webpackChunkName: "weread-adapter" */ "./features/weread-adapter").catch((err) => {
+        console.error("[Checkin] Failed to load weread-adapter chunk (offline fallback):", err);
+        _wereadAdapterPromise = null;
+        return null;
+    });
+    return await _wereadAdapterPromise;
+}
+
+let _yeguifAdapterPromise: Promise<typeof import("./features/yeguif-adapter") | null> | null = null;
+export async function loadYeguifAdapter(): Promise<typeof import("./features/yeguif-adapter") | null> {
+    _yeguifAdapterPromise ??= import(/* webpackChunkName: "yeguif-adapter" */ "./features/yeguif-adapter").catch((err) => {
+        console.error("[Checkin] Failed to load yeguif-adapter chunk (offline fallback):", err);
+        _yeguifAdapterPromise = null;
+        return null;
+    });
+    return await _yeguifAdapterPromise;
+}
+
+let _archivedModulePromise: Promise<typeof import("./render/archived") | null> | null = null;
+let _archivedModule: typeof import("./render/archived") | null = null;
+export async function loadArchivedModule(): Promise<typeof import("./render/archived") | null> {
+    _archivedModulePromise ??= import(/* webpackChunkName: "archived-view" */ "./render/archived").then((m) => {
+        _archivedModule = m;
+        return m;
+    }).catch((err) => {
+        console.error("[Checkin] Failed to load archived-view chunk (offline fallback):", err);
+        _archivedModulePromise = null;
+        return null;
+    });
+    return await _archivedModulePromise;
+}
+
+let _reviewModulePromise: Promise<typeof import("./render/review") | null> | null = null;
+let _reviewModule: typeof import("./render/review") | null = null;
+export async function loadReviewModule(): Promise<typeof import("./render/review") | null> {
+    _reviewModulePromise ??= import(/* webpackChunkName: "review-view" */ "./render/review").then((m) => {
+        _reviewModule = m;
+        return m;
+    }).catch((err) => {
+        console.error("[Checkin] Failed to load review-view chunk (offline fallback):", err);
+        _reviewModulePromise = null;
+        return null;
+    });
+    return await _reviewModulePromise;
+}
+
+const renderReviewView = (opts: any) => _reviewModule ? _reviewModule.renderReviewView(opts) : `<div class="lc-checkin lc-checkin--review lc-checkin--loading"><div class="lc-checkin__skeleton">${t("init.loading") || "加载中..."}</div></div>`;
+const renderArchivedView = (opts: any) => _archivedModule ? _archivedModule.renderArchivedView(opts) : `<div class="lc-checkin lc-checkin--history lc-checkin--archived"><div class="lc-checkin__skeleton">${t("init.loading") || "加载中..."}</div></div>`;
+const buildArchivedItemSummaries = (items: any, events: any, countFn?: any) => _archivedModule ? _archivedModule.buildArchivedItemSummaries(items, events, countFn) : new Map();
+const buildArchivedItemDetails = (items: any, occasionNames: any, events: any, today: any) => _archivedModule ? _archivedModule.buildArchivedItemDetails(items, occasionNames, events, today) : new Map();
 import {deserializeReminderUserActions, mergeReminderUserActions, normalizeReminderUserActions, projectReminderCenter, serializeReminderUserActions, type ReminderFilter, type ReminderUserAction} from "./reminders";
 import {ensureReminderNoticePlacementFor, maybeSendDailyReminderFor, refreshReminderDeliveryStateFor, stopReminderDeliveryFor, syncPriorityReminderAnnouncementFor, isDailyReminderMutedTodayFor, getDailyReminderPlanPreviewFor, unmuteDailyReminderTodayFor, type ReminderDeliveryHost} from "./render/reminder-delivery";
 import "./ui/reminder-delivery.scss";
@@ -204,7 +261,7 @@ import {buildSettingsChangeList, SETTINGS_FIELD_REGISTRY, type SettingsChangeSec
 import {planBatchRecord, type BatchEntryResult} from "./features/api-v5";
 import {buildObsidianImportPlan, obsidianHabitName, parseObsidianHabitFile, type ObsidianImportPlan} from "./features/obsidian-habits";
 import {planImportConflicts, type ImportConflictDecision} from "./features/import-conflicts";
-import {sandboxYeguifSample, sandboxHealthSample, sandboxNoteQuerySample, type SandboxOutcome, type SandboxSource} from "./features/source-sandbox";
+import type {SandboxOutcome, SandboxSource} from "./features/source-sandbox";
 import {toDocumentChoiceRows} from "./features/diary-search";
 import {CHECKIN_BATCH_RECORD_LIMITS} from "./api-contract";
 import {isTaskHorizonExternalRef, TASK_HORIZON_CONTRACT} from "./ecosystem";
@@ -2071,9 +2128,11 @@ export default class CheckinPlugin extends Plugin {
             /* 时长目标失效时仍继续拉取完读/笔记目标；三条链路绑定相互独立。 */
             const item = getActiveItemById(this.store, governance.itemId);
             const durationItem = item && this.hasMinuteTarget(governance.itemId) ? item : undefined;
-            const gateway = await this.wereadGateway(buildWereadReadDetailRequest());
+            const wereadMod = await loadWereadAdapter();
+            if (!wereadMod) return 0;
+            const gateway = await this.wereadGateway(wereadMod.buildWereadReadDetailRequest());
             if (!isCurrent()) return 0;
-            const outcome = ingestWereadReadDetail(gateway.payload, {
+            const outcome = wereadMod.ingestWereadReadDetail(gateway.payload, {
                 today: dateKey(currentCalendarDate()),
                 /* 官方 readdata.md：readTimes/dailyReadTimes 的 key 均为分桶起始 unix 秒。 */
                 toLocalDateFromUnix: (seconds) => dateKey(new Date(seconds * 1000)),
@@ -2084,7 +2143,7 @@ export default class CheckinPlugin extends Plugin {
                 const status = typeof gateway.status === "number" && gateway.status !== 200 ? ` (HTTP ${gateway.status})` : "";
                 this.wereadLastPull = {ok: false, days: 0, written: 0, error: `${outcome.message || "pull failed"}${status}`, upgrade: outcome.upgrade};
             } else if (durationItem) {
-                const refFor = (localDate: string) => buildWereadExternalRef(governance.itemId, localDate);
+                const refFor = (localDate: string) => wereadMod.buildWereadExternalRef(governance.itemId, localDate);
                 const alreadyWritten = (ref: string) => Boolean(ref) && this.store.events.some((event) => event.source === "weread" && event.externalRef === ref);
                 const tombstoned = (ref: string) => Boolean(ref) && this.store.eventTombstones.some((tombstone) => tombstone.itemId === governance.itemId && tombstone.source === "weread" && tombstone.externalRef === ref);
                 /* 结算按「当日累计分钟」过阈值才算资格日（与思阅/思播同一结算层，D-261 口径）。 */
@@ -2118,6 +2177,7 @@ export default class CheckinPlugin extends Plugin {
             if (outcome.ok) this.wereadLastPull = {ok: true, days: outcome.days.length, written, ...(storageRetryable ? {pendingRetryable: storageRetryable} : {})};
             /* T-1630：官方升级停用口径——upgrade 出现即阻断本轮全部链路（含完读/笔记），
                无论时长读取成功与否；lastPull 如实记录升级信息。 */
+            const wereadUpgradeBlocked = (upgrade: unknown) => wereadMod.wereadUpgradeBlocked(upgrade);
             if (wereadUpgradeBlocked(outcome.upgrade)) {
                 this.wereadLastPull = outcome.ok
                     ? {ok: true, days: outcome.days.length, written, upgrade: outcome.upgrade}
@@ -2168,10 +2228,12 @@ export default class CheckinPlugin extends Plugin {
         if (generation !== undefined && this.wereadGeneration !== generation) return {written: 0, pending: 0};
         const item = getActiveItemById(this.store, governance.finishItemId);
         if (!item) return {written: 0, pending: 0};
+        const wereadMod = await loadWereadAdapter();
+        if (!wereadMod) return {written: 0, pending: 0};
         const toLocalDateFromUnix = (seconds: number) => dateKey(new Date(seconds * 1000));
-        const shelf = await this.wereadGateway(buildWereadShelfRequest());
+        const shelf = await this.wereadGateway(wereadMod.buildWereadShelfRequest());
         if (this.wereadIntegration !== governance || (generation !== undefined && this.wereadGeneration !== generation)) return {written: 0, pending: 0};
-        const finishedBooks = parseWereadFinishedBooks(shelf.payload).filter((book) => {
+        const finishedBooks = wereadMod.parseWereadFinishedBooks(shelf.payload).filter((book) => {
             const prefix = wereadFinishRefPrefix(governance.finishItemId, book.bookId);
             if (!prefix) return false;
             if (this.store.events.some((event) => typeof event.externalRef === "string" && event.externalRef.startsWith(prefix))) return false;
@@ -2183,12 +2245,12 @@ export default class CheckinPlugin extends Plugin {
            pending——身份未写即保留下一轮重试机会，不丢书、不假成功。 */
         let pending = Math.max(0, finishedBooks.length - 10);
         for (const book of finishedBooks.slice(0, 10)) {
-            const progress = await this.wereadGateway(buildWereadBookProgressRequest(book.bookId));
+            const progress = await this.wereadGateway(wereadMod.buildWereadBookProgressRequest(book.bookId));
             if (this.wereadIntegration !== governance || (generation !== undefined && this.wereadGeneration !== generation)) return {written, pending};
-            const outcome = parseWereadBookProgress(progress.payload, {toLocalDateFromUnix, today: dateKey(currentCalendarDate())});
+            const outcome = wereadMod.parseWereadBookProgress(progress.payload, {toLocalDateFromUnix, today: dateKey(currentCalendarDate())});
             if (!progress.payload) { pending += 1; continue; }
             if (!outcome.finished || !outcome.localDate) continue;
-            const externalRef = buildWereadFinishRef(governance.finishItemId, book.bookId, outcome.localDate);
+            const externalRef = wereadMod.buildWereadFinishRef(governance.finishItemId, book.bookId, outcome.localDate);
             if (!externalRef) continue;
             const fingerprint = this.revisionFingerprint(item, calendarDateFromKey(outcome.localDate));
             const moment = {occurredAt: new Date().toISOString(), localDate: outcome.localDate};
@@ -2220,9 +2282,11 @@ export default class CheckinPlugin extends Plugin {
         if (!governance.enabled || !governance.notesItemId || this.disposed || this.disposing || !this.acceptingOperations || !this.storageReady) return {status: "skipped", tally: 0};
         if (generation !== undefined && this.wereadGeneration !== generation) return {status: "skipped", tally: 0};
         const isCurrent = () => this.wereadIntegration === governance && !this.disposed && !this.disposing && this.acceptingOperations && (generation === undefined || this.wereadGeneration === generation);
+        const wereadMod = await loadWereadAdapter();
+        if (!wereadMod) return {status: "skipped", tally: 0};
         const item = getActiveItemById(this.store, governance.notesItemId);
         if (!item) return {status: "skipped", tally: 0};
-        const notesRef = buildWereadNotesRef(governance.notesItemId, yesterdayLocalDate);
+        const notesRef = wereadMod.buildWereadNotesRef(governance.notesItemId, yesterdayLocalDate);
         if (!notesRef) return {status: "skipped", tally: 0};
         if (this.store.events.some((event) => event.source === "weread" && event.externalRef === notesRef)) return {status: "skipped", tally: 0};
         if (this.store.eventTombstones.some((tombstone) => tombstone.itemId === governance.notesItemId && tombstone.source === "weread" && tombstone.externalRef === notesRef)) return {status: "skipped", tally: 0};
@@ -2232,11 +2296,11 @@ export default class CheckinPlugin extends Plugin {
         const activeBooks: string[] = [];
         let complete = true;
         for (let page = 0; page < 5; page += 1) {
-            const pageResult = await this.wereadGateway(buildWereadNotebooksRequest(100, lastSort));
+            const pageResult = await this.wereadGateway(wereadMod.buildWereadNotebooksRequest(100, lastSort));
             if (!isCurrent()) return {status: "skipped", tally: 0};
             /* 网关失败（payload 缺失）≠空数据——标记未完整，tally 不可信。 */
             if (!pageResult.payload) { complete = false; break; }
-            const parsed = parseWereadNotebookPage(pageResult.payload);
+            const parsed = wereadMod.parseWereadNotebookPage(pageResult.payload);
             for (const entry of parsed.books) {
                 if (toLocalDateFromUnix(entry.recentSort) >= yesterdayLocalDate && !activeBooks.includes(entry.bookId)) activeBooks.push(entry.bookId);
             }
@@ -2250,18 +2314,18 @@ export default class CheckinPlugin extends Plugin {
             if (!complete) break;
             /* 划线（bookmarklist 服务端已滤书签）+ 想法/点评（review/list/mine，官方
                synckey 游标，至多 3 页），同书同日合并计入。 */
-            const bookmarkList = await this.wereadGateway(buildWereadBookmarkListRequest(bookId));
+            const bookmarkList = await this.wereadGateway(wereadMod.buildWereadBookmarkListRequest(bookId));
             if (!isCurrent()) return {status: "skipped", tally: 0};
             if (!bookmarkList.payload) { complete = false; break; }
-            const counts = parseWereadHighlightTally(bookmarkList.payload, {toLocalDateFromUnix, today: todayKey});
+            const counts = wereadMod.parseWereadHighlightTally(bookmarkList.payload, {toLocalDateFromUnix, today: todayKey});
             tally += counts.byDate.get(yesterdayLocalDate) || 0;
             let reviewSynckey: number | undefined;
             let reviewSettled = false;
             for (let page = 0; page < 3; page += 1) {
-                const reviewPage = await this.wereadGateway(buildWereadReviewListRequest(bookId, reviewSynckey, 50));
+                const reviewPage = await this.wereadGateway(wereadMod.buildWereadReviewListRequest(bookId, reviewSynckey, 50));
                 if (!isCurrent()) return {status: "skipped", tally: 0};
                 if (!reviewPage.payload) { complete = false; break; }
-                const reviews = parseWereadReviewTally(reviewPage.payload, {toLocalDateFromUnix, today: todayKey});
+                const reviews = wereadMod.parseWereadReviewTally(reviewPage.payload, {toLocalDateFromUnix, today: todayKey});
                 tally += reviews.byDate.get(yesterdayLocalDate) || 0;
                 if (!reviews.hasMore || reviews.nextSynckey === undefined) { reviewSettled = true; break; }
                 if (page === 2) { complete = false; break; }
@@ -2270,6 +2334,7 @@ export default class CheckinPlugin extends Plugin {
             if (!reviewSettled) complete = false;
         }
         const scan = {complete, tally, identityExists: false};
+        const settleWereadNotes = (scan: any) => wereadMod.settleWereadNotes(scan);
         const decision = settleWereadNotes(scan);
         if (decision.action !== "write") return {status: decision.action === "retry" ? "incomplete" : "empty", tally: decision.action === "retry" ? 0 : tally};
         const fingerprint = this.revisionFingerprint(item, calendarDateFromKey(yesterdayLocalDate));
@@ -2355,7 +2420,9 @@ export default class CheckinPlugin extends Plugin {
         }
         if (!notebookId || !hasTargets) { report.outcome = "not-configured"; return; }
         const createdFloor = `${today.replace(/-/g, "")}000000`;
-        const currentFingerprint = getYeguifFingerprint(governance);
+        const yeguifMod = await loadYeguifAdapter();
+        if (!yeguifMod) { report.outcome = "read-failed"; return; }
+        const currentFingerprint = yeguifMod.getYeguifFingerprint(governance);
         if (this.yeguifScanFingerprint !== currentFingerprint) {
             if (!preview) {
                 this.yeguifScanFingerprint = currentFingerprint;
@@ -2384,31 +2451,31 @@ export default class CheckinPlugin extends Plugin {
         report.scanned = rows.length;
         report.windowFull = scan.advanced;
         /* 按文档分组解析 → 当前记录吸收上一条到当前的时长 → 过滤已写/墓碑 → 写入。 */
-        const grouped = new Map<string, Array<NonNullable<ReturnType<typeof parseYeguifMarker>>>>();
+        const grouped = new Map<string, Array<NonNullable<ReturnType<typeof yeguifMod.parseYeguifMarker>>>>();
         for (const row of rows) {
             if (!row?.id || typeof row.content !== "string" || !row.root_id) { report.invalid += 1; continue; }
-            const marker = parseYeguifMarker(row.id, row.content);
+            const marker = yeguifMod.parseYeguifMarker(row.id, row.content);
             if (!marker) { report.invalid += 1; continue; }
             const bucket = grouped.get(row.root_id) || [];
             bucket.push(marker);
             grouped.set(row.root_id, bucket);
         }
         for (const markers of grouped.values()) {
-            const settled = settleYeguifEntries(markers, today);
+            const settled = yeguifMod.settleYeguifEntries(markers, today);
             report.matched += settled.length;
             for (const entry of settled) {
-                const itemId = resolveYeguifItemId(entry.type, governance.mappings || [], this.store.items.filter((item) => !item.archived && this.hasMinuteTargetOnDate(item.id, today)));
+                const itemId = yeguifMod.resolveYeguifItemId(entry.type, governance.mappings || [], this.store.items.filter((item) => !item.archived && this.hasMinuteTargetOnDate(item.id, today)));
                 const item = getActiveItemById(this.store, itemId);
                 /* 未配置映射的 LifeLog 项目只保留在叶归自身，不猜测归属。 */
                 if (!item || !this.hasMinuteTargetOnDate(itemId, today)) { report.blocked += 1; continue; }
-                const externalRef = buildYeguifExternalRef(entry.blockId, today);
+                const externalRef = yeguifMod.buildYeguifExternalRef(entry.blockId, today);
                 if (!externalRef) { report.invalid += 1; continue; }
                 if (this.store.events.some((event) => event.source === "yeguif" && event.externalRef === externalRef)) { report.duplicate += 1; continue; }
                 if (this.store.eventTombstones.some((tombstone) => tombstone.source === "yeguif" && tombstone.externalRef === externalRef)) { report.tombstoned += 1; continue; }
                 report.planned += 1;
                 if (preview) continue;
                 const fingerprint = this.revisionFingerprint(item, calendarDateFromKey(today));
-                const moment = buildYeguifActionMoment(entry.localDate, entry.startMinutes, entry.startSecond);
+                const moment = yeguifMod.buildYeguifActionMoment(entry.localDate, entry.startMinutes, entry.startSecond);
                 if (!moment) { report.invalid += 1; continue; }
                 const writeOutcome: ExternalWriteOutcome = {};
                 const recorded = await this.enqueueMutation(() => {
@@ -2416,11 +2483,11 @@ export default class CheckinPlugin extends Plugin {
                     if (!isCurrent()) return Promise.resolve(undefined);
                     const currentGov = this.yeguifIntegration;
                     if (!currentGov.enabled || (governance.notebookId && currentGov.notebookId !== governance.notebookId)) return Promise.resolve(undefined);
-                    const currentFingerprintNow = getYeguifFingerprint(currentGov);
+                    const currentFingerprintNow = yeguifMod.getYeguifFingerprint(currentGov);
                     if (currentFingerprintNow !== currentFingerprint) return Promise.resolve(undefined);
-                    const activeItemId = resolveYeguifItemId(entry.type, currentGov.mappings || [], this.store.items.filter((item) => !item.archived && this.hasMinuteTargetOnDate(item.id, today)));
+                    const activeItemId = yeguifMod.resolveYeguifItemId(entry.type, currentGov.mappings || [], this.store.items.filter((item) => !item.archived && this.hasMinuteTargetOnDate(item.id, today)));
                     if (!activeItemId || activeItemId !== itemId) return Promise.resolve(undefined);
-                    return this.recordExternalEvent({itemId, value: entry.minutes, source: "yeguif", externalRef, note: buildYeguifEventNote(entry.type, entry.text)}, moment, fingerprint, writeOutcome);
+                    return this.recordExternalEvent({itemId, value: entry.minutes, source: "yeguif", externalRef, note: yeguifMod.buildYeguifEventNote(entry.type, entry.text)}, moment, fingerprint, writeOutcome);
                 }).catch(() => { report.outcome = "write-failed"; return undefined; });
                 if (!isCurrent()) return;
                 if (recorded) {
@@ -2669,6 +2736,8 @@ export default class CheckinPlugin extends Plugin {
            surface 保留 today 初始页，避免一个旧的无 root 调用污染后来打开的
            dock/tab。显式 root 仍只更新当前 surface。 */
         this.setPageForRoot(page, root);
+        if (page === "review") void loadReviewModule();
+        if (page === "archived") void loadArchivedModule();
         // 洞察年度网格默认定位到最右端（当月最新数据），免去每次手动滑到最右；
         // rAF 双保险：layout 完成后 scrollWidth 才真实，同步 scrollTo 在首帧会滚到 0
         if (page === "insights") {
@@ -2822,25 +2891,28 @@ private reviewCompatibilitySnapshot?: {
 
     /** T-1523 样例试算：复用生产解析/映射函数，零 SQL、零网络、零事件写入、零映射修改。 */
     runSourceSandbox(source: SandboxSource, text: string, root?: HTMLElement): void {
-        const settings = root ? this.settingsStateForRoot(root) : undefined;
-        const outcomes = settings?.sourceSandboxOutcomes ?? this.sourceSandboxOutcomes;
-        if (source === "yeguif") {
-            const mappings = this.yeguifIntegration.mappings || [];
-            const items = this.store.items.filter((item) => !item.archived).map((item) => ({id: item.id, name: item.name, kind: item.kind, unit: getItemRevisionForDate(item, currentCalendarDate()).unit}));
-            outcomes.yeguif = sandboxYeguifSample(text, mappings, items);
-        } else if (source === "health") {
-            const governance = normalizeHealthInboxPreference(this.healthInbox);
-            const bindings = governance.metricBindings.map((binding) => ({
-                metric: binding.metric,
-                itemNames: binding.itemId ? [getItemById(this.store, binding.itemId)].filter((item): item is CheckinItem => Boolean(item)).map((item) => item.name) : [],
-            }));
-            outcomes.health = sandboxHealthSample(text, bindings, dateKey(currentCalendarDate()));
-        } else {
-            const targetName = this.store.items.find((item) => item.id === this.noteQuery.itemId)?.name;
-            outcomes.notequery = sandboxNoteQuerySample(text, this.noteQuery, dateKey(currentCalendarDate()), targetName);
-        }
-        if (root) this.render(root);
-        else this.render();
+        void (async () => {
+            const {sandboxYeguifSample, sandboxHealthSample, sandboxNoteQuerySample} = await import(/* webpackChunkName: "source-sandbox" */ "./features/source-sandbox");
+            const settings = root ? this.settingsStateForRoot(root) : undefined;
+            const outcomes = settings?.sourceSandboxOutcomes ?? this.sourceSandboxOutcomes;
+            if (source === "yeguif") {
+                const mappings = this.yeguifIntegration.mappings || [];
+                const items = this.store.items.filter((item) => !item.archived).map((item) => ({id: item.id, name: item.name, kind: item.kind, unit: getItemRevisionForDate(item, currentCalendarDate()).unit}));
+                outcomes.yeguif = sandboxYeguifSample(text, mappings, items);
+            } else if (source === "health") {
+                const governance = normalizeHealthInboxPreference(this.healthInbox);
+                const bindings = governance.metricBindings.map((binding) => ({
+                    metric: binding.metric,
+                    itemNames: binding.itemId ? [getItemById(this.store, binding.itemId)].filter((item): item is CheckinItem => Boolean(item)).map((item) => item.name) : [],
+                }));
+                outcomes.health = sandboxHealthSample(text, bindings, dateKey(currentCalendarDate()));
+            } else {
+                const targetName = this.store.items.find((item) => item.id === this.noteQuery.itemId)?.name;
+                outcomes.notequery = sandboxNoteQuerySample(text, this.noteQuery, dateKey(currentCalendarDate()), targetName);
+            }
+            if (root) this.render(root);
+            else this.render();
+        })();
     }
 
     /** T-1520 模板包导入应用：按逐项决策写入；一次 saveData，失败整批回滚原模板；
@@ -9491,7 +9563,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     /* 方法体外置于 render/archived.ts（15.0-A 模块化）；壳保持类内 API 与存储字段稳定。 */
     private renderArchived(root?: HTMLElement): string {
-        return renderArchivedView({items: this.store.items, summaries: buildArchivedItemSummaries(this.store.items, this.store.events, (item) => countCompletedDays(this.store, item, currentCalendarDate())), details: buildArchivedItemDetails(this.store.items, new Map(this.occasionStore.occasions.map((occasion) => [occasion.id, occasion.name])), this.store.events, currentCalendarDate()), query: root ? this.archivedQueryForRoot(root) : this.archivedQuery, appearance: this.resolvedAppearance()});
+        return renderArchivedView({items: this.store.items, summaries: buildArchivedItemSummaries(this.store.items, this.store.events, (item: CheckinItem) => countCompletedDays(this.store, item, currentCalendarDate())), details: buildArchivedItemDetails(this.store.items, new Map(this.occasionStore.occasions.map((occasion) => [occasion.id, occasion.name])), this.store.events, currentCalendarDate()), query: root ? this.archivedQueryForRoot(root) : this.archivedQuery, appearance: this.resolvedAppearance()});
     }
 
     /* 方法体外置于 render/occasions.ts（T-022）。 */

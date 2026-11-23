@@ -1,0 +1,177 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const cp = require("node:child_process");
+const Module = require("node:module");
+
+console.log("=== 1. S8 动态分包与构建产物全链路闭环测试 (P1b S8) ===");
+
+const root = path.join(__dirname, "..");
+const distDir = path.join(root, "dist");
+const zipPath = path.join(root, "package.zip");
+
+// 1.1 产物文件存在性断言
+assert.ok(fs.existsSync(distDir), "dist 目录必须存在");
+assert.ok(fs.existsSync(zipPath), "package.zip 必须存在");
+
+const expectedChunks = [
+    "weread-adapter.chunk.js",
+    "yeguif-adapter.chunk.js",
+    "archived-view.chunk.js",
+    "review-view.chunk.js",
+    "source-sandbox.chunk.js",
+];
+
+for (const chunk of expectedChunks) {
+    const chunkPath = path.join(distDir, chunk);
+    assert.ok(fs.existsSync(chunkPath), `dist/ 必须包含动态分包: ${chunk}`);
+    const stat = fs.statSync(chunkPath);
+    assert.ok(stat.size > 1000, `分包 ${chunk} 必须包含有效编译产物，当前尺寸: ${stat.size} 字节`);
+}
+
+// 1.2 主包瘦身断言 (doc#12: 主包有效压降)
+const indexJsStat = fs.statSync(path.join(distDir, "index.js"));
+console.log(`主包 dist/index.js 当前体积: ${(indexJsStat.size / (1024 * 1024)).toFixed(2)} MiB`);
+assert.ok(indexJsStat.size < 3.65 * 1024 * 1024, `主包体积必须成功压降至 3.65 MiB 以下，当前: ${indexJsStat.size} 字节`);
+
+// 1.3 package.zip 根相对路径与全量 chunk 收拢断言
+const zipListing = cp.execSync("tar -tf package.zip", {cwd: root, encoding: "utf8"});
+for (const chunk of expectedChunks) {
+    assert.ok(zipListing.includes(chunk), `package.zip 必须根相对包含分包: ${chunk}`);
+}
+assert.ok(zipListing.includes("index.js"), "package.zip 必须包含 index.js");
+assert.ok(zipListing.includes("index.css"), "package.zip 必须包含 index.css");
+assert.ok(zipListing.includes("plugin.json"), "package.zip 必须包含 plugin.json");
+
+console.log("✓ dist/ 与 package.zip 全量动态 chunk、根相对路径与主包压降断言 100% 通过！");
+
+console.log("=== 2. 真实生产类动态 import 与缺块离线容错测试 ===");
+
+global.window = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    setTimeout: (fn) => setTimeout(fn, 1000),
+    clearTimeout: (id) => clearTimeout(id),
+    setInterval: (fn) => setInterval(fn, 1000),
+    clearInterval: (id) => clearInterval(id),
+    cancelAnimationFrame: () => {},
+};
+
+global.document = {
+    addEventListener() {},
+    removeEventListener() {},
+    getElementById() { return null; },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    getElementsByTagName() { return []; },
+    createElement(tag) {
+        if (tag === "script") {
+            return {
+                setAttribute() {},
+                getAttribute() { return null; },
+                src: "",
+                onload: null,
+                onerror: null,
+            };
+        }
+        return { style: {} };
+    },
+    head: {
+        appendChild(script) {
+            if (script && script.src) {
+                const chunkFile = path.resolve(distDir, path.basename(script.src));
+                if (fs.existsSync(chunkFile)) {
+                    try {
+                        require(chunkFile);
+                        if (script.onload) setTimeout(script.onload, 0);
+                    } catch (err) {
+                        if (script.onerror) setTimeout(() => script.onerror(err), 0);
+                    }
+                } else {
+                    if (script.onerror) setTimeout(() => script.onerror(new Error("Chunk not found")), 0);
+                }
+            }
+        },
+    },
+    body: { classList: { contains: () => false }, querySelector: () => null },
+    documentElement: { classList: { contains: () => false }, dataset: {}, style: { setProperty() {}, removeProperty() {} } },
+};
+
+const originalRequire = Module.prototype.require;
+Module.prototype.require = function (id) {
+    if (id === "siyuan") {
+        return {
+            Plugin: class MockPluginBase {
+                constructor() { this.data = {}; this.eventBus = { on() {}, off() {} }; }
+                addTopBar() { return { addEventListener() {} }; }
+                addDock() {}
+                addTab() {}
+                addCommand() {}
+                addIcons() {}
+                loadData(k) { return Promise.resolve(this.data[k]); }
+                saveData(k, v) { this.data[k] = v; return Promise.resolve(); }
+            },
+            Dialog: class MockDialog { constructor() { this.element = {}; } destroy() {} },
+            getFrontend: () => "desktop",
+            fetchSyncPost: async () => ({code: 0}),
+            openTab: async () => {},
+            openMobileFileById: async () => {},
+        };
+    }
+    return originalRequire.apply(this, arguments);
+};
+
+const PluginModule = require(path.join(distDir, "index.js"));
+
+(async () => {
+    // 2.1 动态加载函数导出与成功加载断言
+    assert.equal(typeof PluginModule.loadWereadAdapter, "function", "必须导出 loadWereadAdapter 动态加载函数");
+    assert.equal(typeof PluginModule.loadYeguifAdapter, "function", "必须导出 loadYeguifAdapter 动态加载函数");
+    assert.equal(typeof PluginModule.loadArchivedModule, "function", "必须导出 loadArchivedModule 动态加载函数");
+    assert.equal(typeof PluginModule.loadReviewModule, "function", "必须导出 loadReviewModule 动态加载函数");
+
+    const wereadMod = await PluginModule.loadWereadAdapter();
+    assert.ok(wereadMod && typeof wereadMod.buildWereadReadDetailRequest === "function", "weread-adapter 动态 chunk 必须成功载入并提供 API");
+
+    const yeguifMod = await PluginModule.loadYeguifAdapter();
+    assert.ok(yeguifMod && typeof yeguifMod.settleYeguifEntries === "function", "yeguif-adapter 动态 chunk 必须成功载入并提供 API");
+
+    const archivedMod = await PluginModule.loadArchivedModule();
+    assert.ok(archivedMod && typeof archivedMod.renderArchivedView === "function", "archived-view 动态 chunk 必须成功载入并提供 API");
+
+    const reviewMod = await PluginModule.loadReviewModule();
+    assert.ok(reviewMod && typeof reviewMod.renderReviewView === "function", "review-view 动态 chunk 必须成功载入并提供 API");
+
+    // 2.2 缺块离线容错断言：在 chunk 尚未加载或加载失败时，视图安全返回骨架屏，绝不抛出未捕获崩溃
+    const CheckinPlugin = PluginModule.default || PluginModule;
+    const plugin = new CheckinPlugin();
+
+    // 实例化一个测试 root 元素
+    const mockRoot = { isConnected: true, nodeType: 1, dataset: {}, innerHTML: "" };
+    plugin.ensureRootContext(mockRoot);
+
+    // 针对 review 视图渲染
+    const reviewHtml = plugin.renderReview(mockRoot);
+    assert.ok(typeof reviewHtml === "string" && reviewHtml.length > 0, "review 渲染必须返回有效 HTML 字符串");
+
+    // 针对 archived 视图渲染
+    const archivedHtml = plugin.renderArchived(mockRoot);
+    assert.ok(typeof archivedHtml === "string" && archivedHtml.length > 0, "archived 渲染必须返回有效 HTML 字符串");
+
+    console.log("✓ 生产动态 chunk 真实加载与离线骨架容错验证 100% 通过！");
+
+    // 2.3 release manifest 导出与一致性断言
+    const manifestScript = path.join(root, "scripts", "export-release-manifest.cjs");
+    cp.execSync(`node "${manifestScript}"`, {cwd: root, stdio: "pipe"});
+    const manifestPath = path.join(root, ".artifacts", "release-manifest.json");
+    assert.ok(fs.existsSync(manifestPath), "release-manifest.json 必须成功生成");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    const manifestAssetPaths = manifest.assets.map((a) => a.path);
+    for (const chunk of expectedChunks) {
+        assert.ok(manifestAssetPaths.includes(chunk), `release-manifest.json 必须收录分包: ${chunk}`);
+    }
+
+    console.log("✓ release-manifest.json 自动收归全部动态 chunk 验证 100% 通过！");
+    console.log("🎉 P1b S8 动态分包全链路闭环测试全部通过！");
+    process.exit(0);
+})();

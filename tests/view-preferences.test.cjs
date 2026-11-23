@@ -82,6 +82,10 @@ const preferences = loadTypeScript("src/view-preferences.ts", {}, {
     "./features/health-inbox": healthInboxModule,
     "./features/weread-adapter": wereadModule,
     "./features/yeguif-adapter": yeguifModule,
+    "./features/adapter-constants": {
+        normalizeWereadIntegration: wereadModule.normalizeWereadIntegration,
+        normalizeYeguifMappings: yeguifModule.normalizeYeguifMappings,
+    },
     "./features/reminder-preferences": reminderPreferencesModule,
     "./features/first-success": firstSuccessModule,
     "./features/view-scope": viewScopeModule,

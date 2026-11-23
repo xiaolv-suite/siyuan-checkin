@@ -7,6 +7,15 @@ const CopyPlugin = require("copy-webpack-plugin");
 const yazl = require("yazl");
 const pluginManifest = require("./plugin.json");
 
+// Clean stale chunks before compilation
+if (fs.existsSync(path.join(__dirname, "dist"))) {
+    for (const file of fs.readdirSync(path.join(__dirname, "dist"))) {
+        if (file.endsWith(".chunk.js")) {
+            try { fs.unlinkSync(path.join(__dirname, "dist", file)); } catch { /* ignore */ }
+        }
+    }
+}
+
 class PackageZipPlugin {
     apply(compiler) {
         compiler.hooks.thisCompilation.tap("PackageZipPlugin", (compilation) => {
@@ -89,9 +98,12 @@ module.exports = (env, argv) => {
         devtool: production ? false : "eval-source-map",
         output: {
             filename: production ? "dist/index.js" : "index.js",
+            chunkFilename: production ? "dist/[name].chunk.js" : "[name].chunk.js",
             path: path.resolve(__dirname),
+            publicPath: "./",
             libraryTarget: "commonjs2",
             library: {type: "commonjs2"},
+            globalObject: "globalThis",
         },
         externals: {
             siyuan: "siyuan",
