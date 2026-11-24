@@ -248,8 +248,8 @@ try {
   page.on("console", (msg) => {
     if (msg.type() === "error") {
       const text = msg.text();
-      // 严禁宽泛过滤，仅放行与插件无关的宿主内核网络探针异常 (如集市更新检测、favicon 404)
-      if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate")) {
+      // 严禁宽泛过滤，仅放行与插件无关的宿主内核网络探针异常 (如集市更新检测、favicon 404、移动端内核自带日志)
+      if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate") && !text.includes("Need remove unused code")) {
         consoleErrors.push(`[desktop-console] ${text}`);
       }
     }
@@ -493,7 +493,7 @@ try {
   mobilePage.on("console", (msg) => {
     if (msg.type() === "error") {
       const text = msg.text();
-      if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate")) {
+      if (!text.includes("bazaar") && !text.includes("favicon") && !text.includes("checkUpdate") && !text.includes("Need remove unused code")) {
         consoleErrors.push(`[mobile-console] ${text}`);
       }
     }

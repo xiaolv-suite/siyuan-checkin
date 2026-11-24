@@ -33,26 +33,52 @@ function getNavigatorLocks(): LockManagerLike | undefined {
 
 /**
  * S2: 跨窗口统一排他存储锁实现
- * 优先使用 Web Lock API (navigator.locks)，并在 4 秒超时或环境不支持时自动降级至本地有序 Promise 队列。
+ * 优先使用 Web Lock API (navigator.locks)，并在环境不支持时自动降级至本地有序 Promise 队列。
+ * 锁内业务异常严格原样抛出且绝不重跑；获取锁超时（AbortError）明确按超时错误处理，绝不脱锁并发写盘。
  */
 export function withStorageLock<T>(operation: () => Promise<T>, timeoutMs = 4000): Promise<T> {
     const locks = getNavigatorLocks();
-    if (locks) {
+    if (locks && typeof locks.request === "function") {
         const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
         const timer = ctrl
             ? (globalThis as unknown as {setTimeout: (cb: () => void, ms: number) => unknown})["setTimeout"](() => ctrl.abort(), timeoutMs)
             : null;
-        return locks.request<T>(STORAGE_LOCK_NAME, {mode: "exclusive", ...(ctrl ? {signal: ctrl.signal} : {})}, operation)
-            .catch(() => {
-                const run = fallbackStorageQueue.then(operation, operation);
-                fallbackStorageQueue = run.then(() => undefined, () => undefined);
-                return run;
-            })
-            .finally(() => {
-                if (timer) {
-                    (globalThis as unknown as {clearTimeout: (id: unknown) => void})["clearTimeout"](timer);
+        let operationInvoked = false;
+        try {
+            return locks.request<T>(
+                STORAGE_LOCK_NAME,
+                {mode: "exclusive", ...(ctrl ? {signal: ctrl.signal} : {})},
+                () => {
+                    operationInvoked = true;
+                    return operation();
                 }
-            });
+            )
+                .catch((err: unknown) => {
+                    const isAbort = (err as {name?: string})?.name === "AbortError" || Boolean(ctrl?.signal?.aborted);
+                    if (operationInvoked || isAbort) {
+                        throw err;
+                    }
+                    const run = fallbackStorageQueue.then(operation, operation);
+                    fallbackStorageQueue = run.then(() => undefined, () => undefined);
+                    return run;
+                })
+                .finally(() => {
+                    if (timer) {
+                        (globalThis as unknown as {clearTimeout: (id: unknown) => void})["clearTimeout"](timer);
+                    }
+                });
+        } catch (err: unknown) {
+            if (timer) {
+                (globalThis as unknown as {clearTimeout: (id: unknown) => void})["clearTimeout"](timer);
+            }
+            const isAbort = (err as {name?: string})?.name === "AbortError" || Boolean(ctrl?.signal?.aborted);
+            if (operationInvoked || isAbort) {
+                return Promise.reject(err);
+            }
+            const run = fallbackStorageQueue.then(operation, operation);
+            fallbackStorageQueue = run.then(() => undefined, () => undefined);
+            return run;
+        }
     }
     const run = fallbackStorageQueue.then(operation, operation);
     fallbackStorageQueue = run.then(() => undefined, () => undefined);

@@ -85,15 +85,125 @@ console.log("=== 2. withStorageLock 与降级队列串行排它测试 ===");
     assert.equal(r3, "res3");
     assert.deepEqual(executionOrder, [1, 2, 3], "withStorageLock 降级队列必须保证严格 FIFO 串行排它执行");
 
-    // 2.2 acquireStorageLockIfAvailable 行为
+    // 2.2 降级队列业务异常隔离与队列不阻塞
+    let fallbackCalls = 0;
+    await assert.rejects(
+        locksModule.withStorageLock(async () => {
+            fallbackCalls++;
+            throw new Error("fallback-business-failure");
+        }),
+        /fallback-business-failure/,
+        "降级队列中业务异常必须原样抛出"
+    );
+    assert.equal(fallbackCalls, 1, "降级队列中业务异常严格执行 1 次");
+
+    // 验证后续任务可继续正常执行
+    const postFailResult = await locksModule.withStorageLock(async () => "after-failure-ok");
+    assert.equal(postFailResult, "after-failure-ok", "降级队列在异常后必须恢复调度，不可挂起");
+
+    // 2.3 navigator.locks 启用态深度测试（锁内业务异常单次抛出、超时绝不脱锁并发重跑、API不支持安全降级）
+    const originalNavigatorDesc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    try {
+        // (a) 锁内抛业务异常：严格只调用 fn() 1 次并原样抛出，绝不退化至降级队列重复执行
+        let lockBusinessCalls = 0;
+        let lockRequested = false;
+        Object.defineProperty(globalThis, "navigator", {
+            value: {
+                locks: {
+                    request: async (name, opts, callback) => {
+                        lockRequested = true;
+                        assert.equal(name, locksModule.STORAGE_LOCK_NAME);
+                        assert.equal(opts.mode, "exclusive");
+                        return callback({});
+                    },
+                },
+            },
+            configurable: true,
+        });
+
+        await assert.rejects(
+            locksModule.withStorageLock(async () => {
+                lockBusinessCalls++;
+                throw new Error("business-write-fail");
+            }),
+            /business-write-fail/,
+            "锁内业务异常必须原样抛出"
+        );
+        assert.equal(lockRequested, true, "必须调用 navigator.locks.request");
+        assert.equal(lockBusinessCalls, 1, "锁内业务异常严格只调用 fn() 1 次，严禁脱锁重跑第二次！");
+
+        // (b) 锁等待超时（AbortError）：必须明确抛出超时异常，绝对禁止脱锁无保护并发写盘
+        let lockTimeoutCalls = 0;
+        Object.defineProperty(globalThis, "navigator", {
+            value: {
+                locks: {
+                    request: (name, opts, callback) => {
+                        return new Promise((resolve, reject) => {
+                            if (opts.signal) {
+                                if (opts.signal.aborted) {
+                                    const err = new Error("The request was aborted");
+                                    err.name = "AbortError";
+                                    return reject(err);
+                                }
+                                opts.signal.addEventListener("abort", () => {
+                                    const err = new Error("The request was aborted");
+                                    err.name = "AbortError";
+                                    reject(err);
+                                });
+                            }
+                        });
+                    },
+                },
+            },
+            configurable: true,
+        });
+
+        await assert.rejects(
+            locksModule.withStorageLock(async () => {
+                lockTimeoutCalls++;
+                return "unsafe-concurrent-run";
+            }, 30),
+            (err) => err && err.name === "AbortError",
+            "锁请求超时必须原样抛出 AbortError 超时异常"
+        );
+        assert.equal(lockTimeoutCalls, 0, "锁超时回调绝对禁止脱锁执行，调用次数必须严格为 0！");
+
+        // (c) 浏览器环境不支持 / SecurityError（非业务异常、非 AbortError）：优雅退化至降级队列
+        let securityDegradeCalls = 0;
+        Object.defineProperty(globalThis, "navigator", {
+            value: {
+                locks: {
+                    request: () => {
+                        const err = new Error("SecurityError: The operation is insecure");
+                        err.name = "SecurityError";
+                        return Promise.reject(err);
+                    },
+                },
+            },
+            configurable: true,
+        });
+
+        const degradeResult = await locksModule.withStorageLock(async () => {
+            securityDegradeCalls++;
+            return "degraded-safe-run";
+        });
+        assert.equal(degradeResult, "degraded-safe-run");
+        assert.equal(securityDegradeCalls, 1, "环境不支持时安全退化至降级队列执行 1 次");
+    } finally {
+        if (originalNavigatorDesc) {
+            Object.defineProperty(globalThis, "navigator", originalNavigatorDesc);
+        }
+    }
+
+    // 2.4 acquireStorageLockIfAvailable 行为
     const ifAvailResult = await locksModule.acquireStorageLockIfAvailable(async () => "flushed");
     assert.equal(ifAvailResult, "flushed");
 
-    // 2.3 withDocLockAdapter 安全外部调用
+    // 2.5 withDocLockAdapter 安全外部调用
     const docLockResult = await locksModule.withDocLockAdapter("fake-doc-id", async () => "doc-locked");
     assert.equal(docLockResult, "doc-locked");
 
-    // 2.4 safeWithSyncRetry 与 isSyncLockError 安全适配
+    // 2.6 safeWithSyncRetry 与 isSyncLockError 安全适配
     const retryResult = await locksModule.safeWithSyncRetry(async () => "sync-retried");
     assert.equal(retryResult, "sync-retried");
     assert.equal(locksModule.isSyncLockError(new Error("ordinary")), false);

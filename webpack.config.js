@@ -7,10 +7,10 @@ const CopyPlugin = require("copy-webpack-plugin");
 const yazl = require("yazl");
 const pluginManifest = require("./plugin.json");
 
-// Clean stale chunks before compilation
+// Clean stale chunks and obsolete build artifacts before compilation
 if (fs.existsSync(path.join(__dirname, "dist"))) {
     for (const file of fs.readdirSync(path.join(__dirname, "dist"))) {
-        if (file.endsWith(".chunk.js")) {
+        if (file.endsWith(".js") || file.endsWith(".map") || file.endsWith(".css")) {
             try { fs.unlinkSync(path.join(__dirname, "dist", file)); } catch { /* ignore */ }
         }
     }
@@ -98,6 +98,7 @@ module.exports = (env, argv) => {
             filename: "index.js",
             chunkFilename: "[name].chunk.js",
             path: production ? path.resolve(__dirname, "dist") : path.resolve(__dirname),
+            clean: Boolean(production),
             publicPath: "./",
             libraryTarget: "commonjs2",
             library: {type: "commonjs2"},
