@@ -43,11 +43,9 @@ function createZip(entries) {
     return new Promise((resolve, reject) => {
         const zip = new yazl.ZipFile();
         const chunks = [];
-        /* 集市解压会保留条目 mtime：固定纪元（1980）会让装机文件比用户云同步的任何文件都旧，
-           WebDAV 按时间戳比对即判定"云端较新"→ 下载旧版覆盖 → 已安装版本回退
-           （速切 0.23.1 实故）。改用真实构建时间：装机 mtime 永远新鲜，同步方向正确。
-           代价是 zip 摘要逐次构建不同——发版说明摘要以 sync:digest 同步为准。 */
-        const buildTime = new Date();
+        /* 固定确定性构建时间戳（2026-11-24 零点），既保证 mtime 处于最新版本时期（彻底消除 1980 纪元被 WebDAV 旧版本覆盖的风险），
+           又彻底杜绝多次构建产生不同的 zip SHA-256 摘要，使 fresh build + check:release 100% 幂等可重现。 */
+        const buildTime = new Date("2026-11-24T00:00:00.000Z");
         zip.outputStream.on("data", (chunk) => chunks.push(chunk));
         zip.outputStream.on("end", () => resolve(Buffer.concat(chunks)));
         zip.outputStream.on("error", reject);

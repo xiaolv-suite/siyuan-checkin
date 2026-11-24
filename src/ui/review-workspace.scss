@@ -1409,6 +1409,77 @@
             }
         }
 
+        @media (max-width: 768px), (max-device-width: 900px) {
+            .lc-checkin__heatmap-toolbar {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 8px !important;
+                margin-bottom: 10px !important;
+                padding-bottom: 10px !important;
+            }
+
+            .lc-checkin__heatmap-toolbar-left {
+                width: 100% !important;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                gap: 8px !important;
+                flex-wrap: nowrap !important;
+            }
+
+            .lc-checkin__heatmap-filter-group {
+                width: 100% !important;
+                margin-left: 0 !important;
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 6px !important;
+
+                .lc-checkin__analysis-filter-bar {
+                    grid-column: 1 / -1 !important;
+                    display: grid !important;
+                    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                    gap: 6px !important;
+                    padding: 0 !important;
+                    border: 0 !important;
+                    background: transparent !important;
+                    border-radius: 0 !important;
+                }
+
+                .lc-checkin__analysis-filter-field {
+                    width: 100% !important;
+                    margin: 0 !important;
+                    span {
+                        display: none !important;
+                    }
+                    select {
+                        width: 100% !important;
+                        min-height: 34px !important;
+                        font-size: 12px !important;
+                        border-radius: 8px !important;
+                        box-sizing: border-box !important;
+                    }
+                }
+
+                .lc-checkin__heatmap-filter-select,
+                .lc-checkin__heatmap-theme-select {
+                    width: 100% !important;
+                    min-height: 34px !important;
+                    font-size: 12px !important;
+                    border-radius: 8px !important;
+                    box-sizing: border-box !important;
+                }
+
+                .lc-checkin__heatmap-reset-btn {
+                    grid-column: 1 / -1 !important;
+                    width: 100% !important;
+                    min-height: 32px !important;
+                    text-align: center !important;
+                    border-radius: 8px !important;
+                }
+            }
+        }
+
         /* 按月全景日历热力图 */
         .lc-checkin__month-heatmap-layout {
             width: 100%;

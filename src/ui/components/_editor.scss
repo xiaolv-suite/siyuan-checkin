@@ -2,6 +2,23 @@
 // S7 SCSS Submodule: EDITOR
 // ============================================================
 
+.lc-checkin--editor {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    .lc-checkin__form-scroll {
+        overflow-y: auto;
+        padding-inline: 4px;
+    }
+
+    [data-editor-section="danger"] {
+        border: 1px dashed var(--lc-checkin-danger, #f44336);
+        border-radius: var(--lc-checkin-radius, 8px);
+        padding: 12px;
+    }
+}
+
 .lc-checkin__section-heading,
 .lc-checkin__organize,
 .lc-checkin__editor-preview {

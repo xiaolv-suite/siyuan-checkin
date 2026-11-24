@@ -2,6 +2,17 @@
 // S7 SCSS Submodule: INSIGHTS
 // ============================================================
 
+.lc-checkin--insights {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    .lc-checkin__insight-grid-scroll {
+        overflow-x: auto;
+        padding-bottom: 6px;
+    }
+}
+
 @container lc5 (min-width: 900px) {
   .lc-checkin--insights .lc-checkin__insight-stats div { position: relative; overflow: hidden; }
   .lc-checkin--insights .lc-checkin__insight-stats div::after {

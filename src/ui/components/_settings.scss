@@ -2,6 +2,18 @@
 // S7 SCSS Submodule: SETTINGS
 // ============================================================
 
+.lc-checkin--settings {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    .lc-checkin__settings-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+}
+
 .lc-checkin--settings .lc-checkin__field > label,
 .lc-checkin--settings .lc-checkin__field > legend {
     color: var(--lc-checkin-muted);
