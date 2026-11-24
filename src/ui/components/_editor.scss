@@ -820,9 +820,5 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .lc-checkin--editor {
-    scroll-behavior: auto !important;
-  }
-}
+// prefers-reduced-motion fallback is centrally guaranteed in _base.scss
 
