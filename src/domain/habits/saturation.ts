@@ -88,7 +88,7 @@ const clampCompletion = (value: number): number => Math.min(1, Math.max(0, Numbe
 
 /**
  * 逐日滚动强度序列（0~100）。输入必须按日期升序；
- * 跳过日与非计划日冻结（不加成、不衰减）。
+ * 非计划日、atLeast 跳过日与冻结期保持 S_t = S_{t-1}（不加成、不衰减）。
  */
 export function buildHabitScoreSeries(
     days: readonly HabitScoreDayInput[],
@@ -99,13 +99,38 @@ export function buildHabitScoreSeries(
     let score = Math.min(100, Math.max(0, options?.initial ?? 0));
     const points: HabitScorePoint[] = [];
     for (const day of days) {
-        if (day.scheduled && !day.skipped) {
+        if (day.scheduled && !day.skipped && !day.frozen) {
             const rawDone = clampCompletion(day.completion);
-            const done = (day as any).repair ? rawDone * 0.8 : rawDone;
+            const done = day.repair ? rawDone * 0.8 : rawDone;
             score = score * m + done * (1 - m) * 100;
             score = Math.min(100, Math.max(0, score));
         }
         points.push({date: day.date, score: Math.round(score * 10) / 10});
     }
     return points;
+}
+
+export function summarizeHabitScoreSeries(
+    series: readonly HabitScorePoint[],
+    frequency: HabitScoreFrequency,
+): {
+    strength: number;
+    trend: "up" | "down" | "flat";
+    trendArrow: "↑" | "↓" | "→";
+    delta: number;
+    multiplier: number;
+} {
+    const m = scoreMultiplier(frequency);
+    const strength = series.length ? series[series.length - 1].score : 0;
+    const prevScore = series.length >= 2 ? series[series.length - 2].score : strength;
+    const delta = Math.round((strength - prevScore) * 10) / 10;
+    const trend: "up" | "down" | "flat" = delta > 0.3 ? "up" : delta < -0.3 ? "down" : "flat";
+    const trendArrow: "↑" | "↓" | "→" = trend === "up" ? "↑" : trend === "down" ? "↓" : "→";
+    return {
+        strength,
+        trend,
+        trendArrow,
+        delta,
+        multiplier: Math.round(m * 1000) / 1000,
+    };
 }

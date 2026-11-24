@@ -42,6 +42,8 @@ export interface TodayItemContext {
     /** T-1455：展开中的精确录入面板（itemId 列表；会话态，随重渲染保持）。 */
     expandedExactEntries?: readonly string[];
     pendingAttachments?: ReadonlyMap<string, string>;
+    /** 休假防断签冷冻期（Streak Freeze Periods）列表 */
+    streakFreezePeriods?: ReadonlyArray<import("../model").StreakFreezePeriod>;
 }
 
 export interface TodayViewContext extends TodayItemContext {
@@ -76,8 +78,6 @@ export interface TodayViewContext extends TodayItemContext {
     todayLifelogFoldOpen?: boolean;
     ecosystemActivityOpen?: boolean;
     todayAiPolishedSummary?: string;
-    /** 休假防断签冷冻期（Streak Freeze Periods）列表 */
-    streakFreezePeriods?: ReadonlyArray<import("../model").StreakFreezePeriod>;
     /** 连击救赎候选习惯项 (Streak Repair Flow) */
     streakRepairs?: import("../features/streak-repair").StreakRepairOpportunity[];
     /** T-2022：Task Horizon 今日待办同屏速览条目（已在宿主侧或渲染侧与镜像事项去重）。 */
@@ -315,7 +315,7 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
     const manualLabelKey = revision.kind === "duration" ? "item.manualDuration" : "item.manualEntry";
     const exactLabel = t(canFocus ? manualLabelKey : isBinary ? "item.noteEntry" : "item.exact");
     const stepText = formatNumber(recordStep);
-    const resilience = computeHabitResilience(ctx.store, item, date);
+    const resilience = computeHabitResilience(ctx.store, item, date, ctx.streakFreezePeriods);
     const resilienceBadge = resilience.score > 0
         ? `<span class="lc-checkin__resilience-badge is-${resilience.grade.toLowerCase()}" title="${escapeHtml(`习惯韧性指数: ${resilience.score}% (${resilience.label}) · ${resilience.hint}`)}">🛡️ ${resilience.score}%</span>`
         : "";

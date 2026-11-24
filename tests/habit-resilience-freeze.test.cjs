@@ -57,30 +57,44 @@ const {
     createEmptyStore,
 } = model;
 
-// --- 测试 1: EWMA 习惯强度与抗挫衰减 ---
-console.log("▶ [Test 1] calculateHabitStrength EWMA 科学平滑曲线");
+// --- 测试 1: 总纲 v4 唯一 EMA 习惯强度与抗挫衰减 (m = 0.5^(sqrt(freq)/13)) ---
+console.log("▶ [Test 1] calculateHabitStrength 总纲 v4 唯一 EMA 科学平滑曲线");
 {
     // 空记录返回 0
     assert.equal(calculateHabitStrength([]), 0);
 
-    // 连续 30 天打卡接近 100
+    // 连续 30 天打卡（m = 0.5^(1/13)）：100*(1 - 0.5^(30/13)) ≈ 80%
     const perfect30 = Array(30).fill(true);
-    const score30 = calculateHabitStrength(perfect30, 7);
-    assert.ok(score30 >= 95, `30天全勤应达到95分以上，实际得分: ${score30}`);
+    const score30 = calculateHabitStrength(perfect30, 1);
+    assert.ok(score30 >= 78 && score30 <= 82, `30天全勤按唯一EMA公式应约为80分，实际得分: ${score30}`);
 
-    // 对标规约：halfLifeDays=14 时，前面积累高分(95)，断打 1 天只微跌至 ~91%
+    // 连续 60 天打卡达到 95+
+    const perfect60 = Array(60).fill(true);
+    const score60 = calculateHabitStrength(perfect60, 1);
+    assert.ok(score60 >= 95, `60天全勤应达到95分以上，实际得分: ${score60}`);
+
+    // 对标唯一公式：从 95 分断打 1 天（m = 0.5^(1/13) ≈ 0.9481），95 * m ≈ 90.07 → 90 分
     const scoreHigh = 95;
-    const drop1Day = calculateHabitStrength([false], 14, scoreHigh);
-    assert.ok(drop1Day >= 90 && drop1Day <= 92, `95分断打1天应微跌至90~92分，实际得分: ${drop1Day}`);
+    const drop1Day = calculateHabitStrength([false], 1, scoreHigh);
+    assert.ok(drop1Day >= 89 && drop1Day <= 91, `95分断打1天按唯一EMA应微跌至89~91分，实际得分: ${drop1Day}`);
 
     // 断打 1 天后连续补打 2 天，稳步恢复心流
-    const recover2Days = calculateHabitStrength([false, true, true], 14, scoreHigh);
-    assert.ok(recover2Days >= 91, `补打2天后应稳步恢复心流，实际得分: ${recover2Days}`);
+    const recover2Days = calculateHabitStrength([false, true, true], 1, scoreHigh);
+    assert.ok(recover2Days > drop1Day, `补打2天后应高于断打当日(${drop1Day})，实际得分: ${recover2Days}`);
 
-    // 严苛 halfLifeDays=7 模式下，漏打 1 天也是温和回退到 86% 左右，绝不暴跌归零
-    const dropStrict = calculateHabitStrength([false], 7, scoreHigh);
-    assert.ok(dropStrict >= 85 && dropStrict <= 88, `halfLife=7 断打1天应在85~88分，实际得分: ${dropStrict}`);
-    console.log("  ✓ EWMA 衰减曲线与快速恢复验证通过");
+    // 每周 3 次低频习惯（freq = 3/7）：m 更大，单日衰减更温和
+    const dropWeekly3 = calculateHabitStrength([false], {numerator: 3, denominator: 7}, scoreHigh);
+    assert.ok(dropWeekly3 > drop1Day, `低频习惯单次漏打衰减应更温和(${dropWeekly3} > ${drop1Day})`);
+
+    // 冻结日/跳过日 S_t = S_{t-1}，不衰减也不加成
+    const frozenKeep = calculateHabitStrength([{completion: 0, frozen: true}], 1, scoreHigh);
+    assert.equal(frozenKeep, scoreHigh, "冻结日必须严格保持 S_t = S_{t-1}");
+
+    // D-1 救赎补卡按 0.8 折算
+    const repaired = calculateHabitStrength([{completion: 1, repair: true}], 1, 0);
+    const normal = calculateHabitStrength([{completion: 1}], 1, 0);
+    assert.ok(repaired > 0 && repaired <= normal, `救赎补卡(${repaired})应为正且不超过正常完成(${normal})`);
+    console.log("  ✓ 总纲 v4 唯一 EMA 衰减曲线、冻结保持与救赎折算验证通过");
 }
 
 // --- 测试 2: 等级分阶与心理指导语映射 ---

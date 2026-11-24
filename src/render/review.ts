@@ -3,7 +3,7 @@ import {t, getPluginLocale} from "../i18n";
 import {dateKey, getEventDateKey, getEventsInDateRange, getEventsForDate, getItemRevisionForDate, isSkipEvent, getItemById, isComplete, isItemAvailableOnDate, isScheduledToday, isDateInFreezePeriods} from "../model";
 import {calendarDateFromKey, currentCalendarDate, escapeHtml, formatHistoryDate, formatNumber, renderRecordNote, renderIconMarkup, safeAttachmentUrl} from "../shared";
 import {filterHistoryRecords, type HistorySortOrder, type HistoryChannelFilter, type HistoryMeteringFilter} from "../features/history-filter";
-import {buildCustomSummaryContext, buildMultiYearCalendarAggregate, buildSummaryContext, calculateHabitStrength, diagnoseWeakestDayOfWeek, summarizeEnergyFlow, summarizeSkipFriction, type SummaryRange, type ItemSummary, type SummaryContext} from "../analytics";
+import {buildCustomSummaryContext, buildMultiYearCalendarAggregate, buildSummaryContext, diagnoseWeakestDayOfWeek, summarizeEnergyFlow, summarizeSkipFriction, type SummaryRange, type ItemSummary, type SummaryContext} from "../analytics";
 import {buildReviewComparison, getPreviousReviewRange} from "../features/review-comparison";
 import {summarizeProjectDraft} from "../features/project-draft";
 import {renderReviewCompareSection, renderReviewCompareItems} from "./review-compare";
@@ -21,7 +21,7 @@ import type {CheckinEvent, CheckinStore} from "../types";
 import type {OccasionStore} from "../occasions";
 import {filterReminderEntries, projectOverdueOccurrenceHistory, projectReminderCenter, type ReminderFilter, type ReminderUserAction} from "../reminders";
 import {buildLocalSummaryText} from "../features/local-summary";
-import {buildHabitScoreSeries, collectHabitScoreDays, scheduleFrequency} from "../features/habit-score";
+import {buildHabitScoreSeries, collectHabitScoreDays, scheduleFrequency, summarizeHabitScoreSeries} from "../features/habit-score";
 import {renderSuggestionWorkflowPanel} from "./suggestion-workflow";
 import {buildReviewRhythm, projectPresentation} from "../features/review-presentation";
 import {buildReviewPrompt} from "../features/review-assistant";
@@ -457,7 +457,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
     strengthItems.filter(entry => !selectedStrength || entry.itemId === selectedStrength.id).forEach((entry) => {
         const storeItem = getItemById(ctx.store, entry.itemId);
         if (!storeItem) return "";
-        const scoreDays = collectHabitScoreDays(ctx.store, storeItem, strengthStart, strengthEndExclusive);
+        const scoreDays = collectHabitScoreDays(ctx.store, storeItem, strengthStart, strengthEndExclusive, ctx.streakFreezePeriods);
         const freq = scheduleFrequency(getItemRevisionForDate(storeItem, asOf).schedule);
         const series = buildHabitScoreSeries(scoreDays, freq);
         if (!series.length) return "";
@@ -473,7 +473,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         /* Individual selection generates just this project's chart. */
         if (selectedStrength) {
             selectedChart = renderLineChart({title: storeItem.name, unit: "%", points: series.map(point => ({label: point.date.slice(5), value: point.score}))}, {width: 320, height: 150, labelStride: 7});
-            const ema = calculateHabitStrength(scoreDays.filter(d => d.scheduled).map(d => ({date: d.date, completion: d.completion, skipped: d.skipped})), freq);
+            const ema = summarizeHabitScoreSeries(series, freq);
             selectedResilienceBar = renderHabitStrengthBar(ema, {
                 title: t("insights.strengthBarTitle"),
                 stageLabels: {strong: t("insights.strengthStageStrong"), growing: t("insights.strengthStageGrowing"), seed: t("insights.strengthStageSeed")},

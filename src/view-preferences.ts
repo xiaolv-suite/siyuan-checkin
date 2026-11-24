@@ -253,7 +253,10 @@ export function normalizeViewPreferences(value: unknown): CheckinViewPreferences
     const collapsedGroups = Array.isArray(source.collapsedGroups)
         ? [...new Set(source.collapsedGroups.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0).map((entry) => entry.trim()))].slice(0, 200)
         : [];
-    const REVIEW_FOLD_SECTIONS = new Set(["projects", "trend", "log", "compare", "strength", "balance", "achievements", "upcoming", "reminders", "report", "heatmap", "calendar"]);
+    const REVIEW_FOLD_SECTIONS = new Set([
+        "projects", "trend", "log", "compare", "strength", "balance", "achievements", "upcoming", "reminders", "report", "heatmap", "calendar",
+        "denominators", "weeklyReview", "itemCompare", "energyFlow", "skipFriction",
+    ]);
     const reviewFold = Array.isArray(source.reviewFold)
         ? [...new Set(source.reviewFold.filter((entry): entry is string => typeof entry === "string" && REVIEW_FOLD_SECTIONS.has(entry)))].slice(0, REVIEW_FOLD_SECTIONS.size)
         : [];

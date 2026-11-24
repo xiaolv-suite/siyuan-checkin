@@ -92,7 +92,10 @@ const preferences = loadTypeScript("src/view-preferences.ts", {}, {
     "./features/note-query": noteQueryModule,
     "./features/weekly-review": weeklyReviewModule,
 });
-const foldIds = ["projects", "trend", "log", "compare", "strength", "balance", "achievements", "upcoming", "reminders", "report", "heatmap", "calendar"];
+const foldIds = [
+    "projects", "trend", "log", "compare", "strength", "balance", "achievements", "upcoming", "reminders", "report", "heatmap", "calendar",
+    "denominators", "weeklyReview", "itemCompare", "energyFlow", "skipFriction",
+];
 const manyMappings = Array.from({length: 275}, (_, index) => ({project: `Project ${index}`, itemId: `target-${index}`}));
 assert.equal(preferences.normalizeViewPreferences({yeguifIntegration: {mappings: manyMappings}}).yeguifIntegration.mappings.length, 275, "preference reload preserves every valid mapping");
 const validAvatar = "data:image/png;base64,iVBORw0KGgo=";

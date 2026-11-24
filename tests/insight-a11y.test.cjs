@@ -85,7 +85,7 @@ const {
 } = loadTs(path.resolve("src/features/suggestion-adoption.ts"));
 const {calculateHabitStrength, diagnoseWeakestDayOfWeek} = loadTs(path.resolve("src/analytics.ts"));
 const {renderHabitStrengthBar} = loadTs(path.resolve("src/charts.ts"));
-const {scheduleFrequency} = loadTs(path.resolve("src/features/habit-score.ts"));
+const {buildHabitScoreSeries, collectHabitScoreDays, scheduleFrequency, summarizeHabitScoreSeries} = loadTs(path.resolve("src/features/habit-score.ts"));
 const sourceFile = ts.createSourceFile("index.ts", source, ts.ScriptTarget.Latest, true);
 let method;
 function findRenderer(node) {
@@ -128,7 +128,10 @@ const View = new Function(
     "calculateHabitStrength",
     "diagnoseWeakestDayOfWeek",
     "renderHabitStrengthBar",
+    "buildHabitScoreSeries",
+    "collectHabitScoreDays",
     "scheduleFrequency",
+    "summarizeHabitScoreSeries",
     `${compiled}; return InsightView;`
 )(
     (store, id) => store.items.find(item => item.id === id),
@@ -152,7 +155,10 @@ const View = new Function(
     calculateHabitStrength,
     diagnoseWeakestDayOfWeek,
     renderHabitStrengthBar,
+    buildHabitScoreSeries,
+    collectHabitScoreDays,
     scheduleFrequency,
+    summarizeHabitScoreSeries,
 );
 const view = new View();
 const imageIcon = "data:image/png;base64,aGVsbG8=";

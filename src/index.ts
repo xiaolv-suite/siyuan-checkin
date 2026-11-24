@@ -61,13 +61,13 @@ import "./ui/maintenance-responsive.scss";
 import "./ui/interaction-states.scss";
 import "./ui/review-detail.scss";
 import "./ui/review-workspace.scss";
-import {buildCustomSummaryContext, buildSummaryContext, calculateHabitStrength, diagnoseWeakestDayOfWeek} from "./analytics";
+import {buildCustomSummaryContext, buildSummaryContext, diagnoseWeakestDayOfWeek} from "./analytics";
 import {buildWeeklyReportMarkdown} from "./features/report";
 import {appendDiagnostic, CHECKIN_DIAGNOSTIC_INFO, normalizeDiagnostics, sanitizeDiagnosticDetail, serializeDiagnostics, summarizeDiagnosticsPreview, type CheckinDiagnostic, type CheckinDiagnosticCode} from "./features/diagnostics";
 import {buildReviewComparison, getPreviousReviewRange} from "./features/review-comparison";
 import {summarizeProjectDraft, type ProjectDraft} from "./features/project-draft";import {isEditorFormDirty} from "./features/editor-draft";
 import {buildAnalyticsSnapshot, buildYearHeatmap, renderHabitStrengthBar, type AnalyticsSnapshot} from "./charts";
-import {scheduleFrequency} from "./features/habit-score";
+import {buildHabitScoreSeries, collectHabitScoreDays, scheduleFrequency, summarizeHabitScoreSeries} from "./features/habit-score";
 import {selectInsightRecords, serializeInsightRecordsCsv} from "./features/insight-records";
 import {buildOccasionsIcsCalendar} from "./features/occasion-ics";
 import {AI_DRAFT_HISTORY_STORAGE_NAME, clearAllAiDraftHistory, createEmptyAiDraftHistoryBucket, deleteAiDraftHistoryEntry, normalizeAiDraftHistoryBucket, reconcileCrossWindowAiDraftBuckets, recordAiDraftHistoryEntry, updateAiDraftHistoryStatus, type AiDraftHistoryBucket, type AiDraftHistoryEntry} from "./features/ai-draft-governance";
@@ -691,6 +691,8 @@ export default class CheckinPlugin extends Plugin {
        harness 读取最后活跃 root 的值，不再作为跨 root 的事实来源。 */
     private pendingFocusItemId?: string;
     private pendingFocusByRoot = new WeakMap<HTMLElement, string>();
+    private pendingReviewRenderRoots = new WeakSet<HTMLElement>();
+    private pendingArchivedRenderRoots = new WeakSet<HTMLElement>();
     private pendingLocalItemId?: string;
     /* 仅当变更发生在当前日时才尝试 Today 局部刷新；跨日事件必须走完整投影。 */
     private pendingLocalItemDate?: string;
@@ -6639,13 +6641,17 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         if (context.renderedPage === "editor" && context.renderedEditor) captureEditorDraft(root, context.renderedEditor);
         if (context.renderedPage === "occasions" && context.renderedOccasions) captureOccasionDraftFor(root, context.renderedOccasions);
         const restoreDraftFocus = page === "editor" && context.renderedPage === "editor" && context.renderedEditor === context.editor && root.contains(document.activeElement);
-        if (page === "review" && !_reviewModule && getReviewModuleState() === "idle") {
+        if (page === "review" && !_reviewModule && getReviewModuleState() !== "error" && !this.pendingReviewRenderRoots.has(root)) {
+            this.pendingReviewRenderRoots.add(root);
             void loadReviewModule().then(() => {
+                this.pendingReviewRenderRoots.delete(root);
                 if (root.isConnected && this.pageOfRoot(root) === "review") this.render(root);
             });
         }
-        if (page === "archived" && !_archivedModule && getArchivedModuleState() === "idle") {
+        if (page === "archived" && !_archivedModule && getArchivedModuleState() !== "error" && !this.pendingArchivedRenderRoots.has(root)) {
+            this.pendingArchivedRenderRoots.add(root);
             void loadArchivedModule().then(() => {
+                this.pendingArchivedRenderRoots.delete(root);
                 if (root.isConnected && this.pageOfRoot(root) === "archived") this.render(root);
             });
         }
@@ -6750,6 +6756,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         }
         this.bindDialogClose(root);
         this.bindMobileNav(root);
+        this.normalizeUiIcons(root);
         root.querySelectorAll<HTMLButtonElement>("[data-action='retry-chunk']").forEach((button) => {
             if (button.dataset.bound === "true") return;
             button.dataset.bound = "true";
@@ -6768,7 +6775,6 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 }
             });
         });
-        this.normalizeUiIcons(root);
         if (this.quickDialog && this.quickDialogElement === root) this.bindQuickKeyboard(root);
         /* 桌面弹窗打开/重渲染后把焦点收进弹窗容器：键盘流（j/k/e）立即生效，
            且按键不会再漏进背后的文档编辑器；用户已在弹窗内（搜索框等）时不打断。 */
@@ -9124,7 +9130,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         const rangeDays = insights.insightsRange === "28" ? 28 : insights.insightsRange === "365" ? 365 : 84;
         const customEnd = insights.insightsRange === "custom" ? insights.insightsCustomRange?.endDate : undefined;
         const customStart = insights.insightsRange === "custom" ? insights.insightsCustomRange?.startDate : undefined;
-        const report = buildHabitInsights(this.store, item.id, {days: rangeDays, startDate: customStart, endDate: customEnd, asOf: currentCalendarDate()});
+        const report = buildHabitInsights(this.store, item.id, {days: rangeDays, startDate: customStart, endDate: customEnd, asOf: currentCalendarDate(), freezePeriods: this.streakFreezePeriods});
         /* T-1295:全历史最长连续走模型单一实现(computeLongestStreaks),窗口最佳之外给用户马拉松视角。 */
         const longestEver = computeLongestStreaks(this.store, currentCalendarDate()).get(item.id) || 0;
         const suggestions = buildCoachingSuggestions(report, (key, params) => t(key, params));
@@ -9190,14 +9196,13 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 : t("insights.scopeNoteScheduled");
         const saturationCard = report.saturation ? `<div class="lc-checkin__habit-saturation-banner" data-habit-stage="${report.saturation.stage}"><div class="lc-checkin__habit-saturation-head"><span class="lc-checkin__habit-stage-badge is-${report.saturation.stage}">${t(`habit.stage.${report.saturation.stage}`)}</span><strong>${t("habit.saturationScore")}：${report.saturation.saturationScore}/100</strong><small>${t("habit.saturationTarget")}</small></div><div class="lc-checkin__habit-saturation-track"><div class="lc-checkin__habit-saturation-fill is-${report.saturation.stage}" style="width: ${report.saturation.saturationScore}%"></div></div><p class="lc-checkin__habit-saturation-hint">${escapeHtml(t(report.saturation.stageHintKey))}</p></div>` : "";
         const eligibleStrengthDays = report.days.filter((day) => day.status !== "off" && day.status !== "unavailable");
-        const strengthEma = calculateHabitStrength(
-            eligibleStrengthDays.map((day) => ({
-                date: day.date,
-                completion: day.status === "complete" ? 1 : day.status === "partial" && day.target > 0 ? Math.min(1, day.progress / day.target) : 0,
-                skipped: day.skipped,
-            })),
-            scheduleFrequency(getItemRevisionForDate(item, currentCalendarDate()).schedule),
+        const insightFreq = scheduleFrequency(getItemRevisionForDate(item, currentCalendarDate()).schedule);
+        const endExclusiveKey = dateKey(new Date(calendarDateFromKey(report.endDate).getTime() + 86_400_000));
+        const insightScoreSeries = buildHabitScoreSeries(
+            collectHabitScoreDays(this.store, item, report.startDate, endExclusiveKey, this.streakFreezePeriods),
+            insightFreq,
         );
+        const strengthEma = summarizeHabitScoreSeries(insightScoreSeries, insightFreq);
         const strengthBarMarkup = eligibleStrengthDays.length ? renderHabitStrengthBar(strengthEma, {
             title: t("insights.strengthBarTitle"),
             stageLabels: {strong: t("insights.strengthStageStrong"), growing: t("insights.strengthStageGrowing"), seed: t("insights.strengthStageSeed")},
@@ -9717,6 +9722,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             bulkSelected: this.bulkSelected,
             todaySortMode: this.todaySortMode,
             expandedExactEntries: this.expandedExactEntries,
+            streakFreezePeriods: this.streakFreezePeriods,
         });
     }
 
@@ -12264,7 +12270,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const nowDate = currentCalendarDate();
         const actionDate = event ? calendarDateFromKey(event.localDate) : nowDate;
         const currentStreak = computeStreaksValue(this.store, this.streakFreezePeriods).get(item.id) || 0;
-        const resilience = computeHabitResilience(this.store, item, actionDate);
+        const resilience = computeHabitResilience(this.store, item, actionDate, this.streakFreezePeriods);
         const revision = getItemRevisionForDate(item, actionDate);
         const remaining = evaluateItemRule(this.store, item, actionDate).remaining ?? 0;
         const suggestedValue = revision.kind === "binary" ? 1 : Math.max(0.1, remaining || revision.recordStep || 1);
@@ -12992,7 +12998,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const rangeDays = insights.insightsRange === "28" ? 28 : insights.insightsRange === "365" ? 365 : 84;
         const customEnd = insights.insightsRange === "custom" ? insights.insightsCustomRange?.endDate : undefined;
         const customStart = insights.insightsRange === "custom" ? insights.insightsCustomRange?.startDate : undefined;
-        const report = buildHabitInsights(this.store, item.id, {days: rangeDays, startDate: customStart, endDate: customEnd, asOf: currentCalendarDate()});
+        const report = buildHabitInsights(this.store, item.id, {days: rangeDays, startDate: customStart, endDate: customEnd, asOf: currentCalendarDate(), freezePeriods: this.streakFreezePeriods});
         const inRange = (this.store.events || []).filter((ev) => ev.itemId === item.id && ev.localDate >= report.startDate && ev.localDate <= report.endDate);
         const records = selectInsightRecords(inRange, {order: "newest"});
         if (!records.length) {

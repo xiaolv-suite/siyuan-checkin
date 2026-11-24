@@ -24,6 +24,8 @@ export interface HabitScoreDayInput {
     scheduled: boolean;
     skipped: boolean;
     completion: number;
+    frozen?: boolean;
+    repair?: boolean;
 }
 
 export interface HabitScorePoint {
