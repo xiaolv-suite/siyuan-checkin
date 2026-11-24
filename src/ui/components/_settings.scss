@@ -2,18 +2,6 @@
 // S7 SCSS Submodule: SETTINGS
 // ============================================================
 
-.lc-checkin--settings {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-
-    .lc-checkin__settings-group {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-    }
-}
-
 .lc-checkin--settings .lc-checkin__field > label,
 .lc-checkin--settings .lc-checkin__field > legend {
     color: var(--lc-checkin-muted);
@@ -144,7 +132,8 @@
 .lc-checkin__settings-groups { display: grid; gap: 12px; min-width: 0; }
 
 .lc-checkin--settings .lc-checkin__settings-groups,
-.lc-checkin--settings .lc-checkin__settings-card { width: 100%; max-width: 100%; box-sizing: border-box; }
+.lc-checkin--settings .lc-checkin__settings-card,
+.lc-checkin--settings .lc-checkin__source-panel { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
 
 .lc-checkin__settings-card { padding: 4px 16px; border: 1px solid var(--lc-checkin-border); }
 
@@ -255,16 +244,27 @@
 @container lc-dock (max-width: 719px) {
   .lc-checkin-dock-host .lc-checkin__settings-row { grid-template-columns: minmax(0, 1fr) minmax(110px, 42%); gap: 6px; }
   .lc-checkin-dock-host .lc-checkin--settings .lc-checkin__source-panel .lc-checkin__settings-row {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) !important;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+
+        &:has(> .lc-checkin__switch) {
+            grid-template-columns: minmax(0, 1fr) 44px !important;
+        }
 
         > .lc-checkin__settings-inline {
-            grid-column: 1;
-            justify-self: stretch;
-            justify-content: flex-start;
-            width: 100%;
+            grid-column: 1 / -1 !important;
+            justify-self: stretch !important;
+            justify-content: flex-start !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            flex-wrap: wrap !important;
 
             > :is(select, input, button) {
                 min-height: 44px;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
             }
         }
     }
@@ -442,6 +442,7 @@
 }
 
 .lc-checkin--settings {
+    overflow-x: clip;
     [hidden] { display: none !important; }
     .lc-checkin__settings-search { display: grid; grid-template-columns: auto 1fr; gap: 8px; margin-bottom: 8px; }
     .lc-checkin__journal-target-settings {
@@ -547,20 +548,5 @@
     font-size: 13px;
     text-align: center;
     span { font-size: 24px; opacity: .6; }
-}
-
-.lc-checkin--settings {
-    overflow-x: clip;
-    .lc-checkin__settings-groups,
-    .lc-checkin__settings-card,
-    .lc-checkin__source-panel {
-        min-width: 0 !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-    }
-}
-
-.lc-checkin-dock-host .lc-checkin--settings .lc-checkin__source-panel .lc-checkin__settings-row:has(> .lc-checkin__switch) {
-    grid-template-columns: minmax(0, 1fr) 44px !important;
 }
 
