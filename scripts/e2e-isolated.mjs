@@ -90,6 +90,8 @@ mkdirSync(OUT_DIR, { recursive: true });
 const steps = [];
 const pageErrors = [];
 const consoleErrors = [];
+const chunkResponses = [];
+const chunkFailures = [];
 const screenshots = [];
 
 function record(name, ok, detail = "") {
@@ -226,6 +228,23 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(25000);
   page.on("pageerror", (err) => pageErrors.push(`[desktop-pageerror] ${String(err?.stack ?? err)}`));
+  page.on("response", (res) => {
+    const url = res.url();
+    if (/\.chunk\.js(\?|$)/.test(url)) {
+      const contentType = res.headers()["content-type"] || "";
+      const entry = { url, status: res.status(), contentType };
+      chunkResponses.push(entry);
+      if (res.status() >= 400 || !/javascript/i.test(contentType)) {
+        chunkFailures.push(`${res.status()} (${contentType || "unknown"}) ${url}`);
+      }
+    }
+  });
+  page.on("requestfailed", (req) => {
+    const url = req.url();
+    if (/\.chunk\.js(\?|$)/.test(url)) {
+      chunkFailures.push(`FAILED ${url} (${req.failure()?.errorText || "unknown"})`);
+    }
+  });
   page.on("console", (msg) => {
     if (msg.type() === "error") {
       const text = msg.text();
@@ -359,6 +378,106 @@ try {
   await snap("05-reload-readback.png");
 
   // -------------------------------------------------------------
+  // Step 1.5: 全页签实机点击走查（今日 / 回顾 / 事项 / 更多->已归档 & 设置->外观与操作）
+  // -------------------------------------------------------------
+  console.log("📍 [Step 1.5] 依次真实点击「今日」「回顾」「事项」「更多(已归档/设置->外观与操作)」...");
+  await page.locator(".lc-checkin__topnav [data-mobile-nav='today']").first().click();
+  await page.locator(".lc-checkin--today").first().waitFor({ state: "visible", timeout: 10000 });
+  const todayText = await page.locator(".lc-checkin--today").first().innerText();
+  record("6a. 真实点击「今日」页签正常呈现且非卡死加载态", !todayText.includes("正在加载打卡数据") && todayText.includes("每日晨跑"), "今日页渲染完成");
+
+  // 点击「回顾」页签，强制等待动态分包 review-view.chunk.js 200 实载并渲染出真实内容
+  await page.locator(".lc-checkin__topnav [data-mobile-nav='review']").first().click();
+  await page.waitForFunction(() => {
+    const el = document.querySelector(".lc-checkin--review");
+    if (!el) return false;
+    const text = el.textContent || "";
+    return !text.includes("正在加载打卡数据") && el.getAttribute("data-chunk-state") !== "loading" && el.querySelector("[data-review-workspace-panel], .lc-checkin__review-nav, .lc-checkin__review-summary");
+  }, undefined, { timeout: 15000 }).catch(() => undefined);
+
+  const reviewCheck = await page.evaluate(() => {
+    const el = document.querySelector(".lc-checkin--review");
+    return {
+      exists: Boolean(el),
+      text: (el?.textContent || "").slice(0, 200),
+      chunkState: el?.getAttribute("data-chunk-state") || "",
+      hasWorkspace: Boolean(el?.querySelector("[data-review-workspace-panel], .lc-checkin__review-nav")),
+    };
+  });
+  const reviewChunk200 = chunkResponses.some((r) => r.url.includes("/plugins/siyuan-checkin/review-view.chunk.js") && r.status === 200);
+  record(
+    "6b. 真实点击「回顾」页签成功加载 review-view.chunk.js (HTTP 200) 且彻底退出「正在加载打卡数据」",
+    reviewCheck.exists && reviewCheck.hasWorkspace && !reviewCheck.text.includes("正在加载打卡数据") && reviewChunk200 && chunkFailures.length === 0,
+    `hasWorkspace=${reviewCheck.hasWorkspace}, reviewChunk200=${reviewChunk200}, chunkResponses=${JSON.stringify(chunkResponses)}, chunkFailures=${JSON.stringify(chunkFailures)}, consoleErrors=${JSON.stringify(consoleErrors)}, pageErrors=${JSON.stringify(pageErrors)}, textSample=${JSON.stringify(reviewCheck.text.trim().slice(0, 60))}`,
+  );
+  await snap("05b-review-loaded.png");
+
+  // 点击「事项」页签
+  await page.locator(".lc-checkin__topnav [data-mobile-nav='occasions']").first().click();
+  await page.locator(".lc-checkin--occasions").first().waitFor({ state: "visible", timeout: 10000 });
+  const occasionsCheck = await page.evaluate(() => {
+    const el = document.querySelector(".lc-checkin--occasions");
+    const text = el?.textContent || "";
+    return {
+      exists: Boolean(el),
+      stillLoading: text.includes("正在加载打卡数据"),
+      hasContent: Boolean(el?.querySelector(".lc-checkin__editor-header, .lc-checkin__title")),
+    };
+  });
+  record(
+    "6c. 真实点击「事项」页签正常呈现真实内容且非加载卡死",
+    occasionsCheck.exists && occasionsCheck.hasContent && !occasionsCheck.stillLoading,
+    `hasContent=${occasionsCheck.hasContent}, stillLoading=${occasionsCheck.stillLoading}`,
+  );
+  await snap("05c-occasions-loaded.png");
+
+  // 点击「更多」->「已归档」，验证 archived-view.chunk.js 200 实载并渲染
+  await page.locator(".lc-checkin__topnav [data-mobile-nav='more']").first().click();
+  await page.locator(".lc-checkin--more").first().waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("[data-more-action='archived']").first().click();
+  await page.waitForFunction(() => {
+    const el = document.querySelector(".lc-checkin--archived");
+    if (!el) return false;
+    const text = el.textContent || "";
+    return !text.includes("正在加载打卡数据") && el.getAttribute("data-chunk-state") !== "loading";
+  }, undefined, { timeout: 15000 }).catch(() => undefined);
+  const archivedChunk200 = chunkResponses.some((r) => r.url.includes("/plugins/siyuan-checkin/archived-view.chunk.js") && r.status === 200);
+  const archivedText = await page.locator(".lc-checkin--archived").first().innerText().catch(() => "");
+  record(
+    "6d. 「更多 -> 已归档」成功加载 archived-view.chunk.js (HTTP 200) 且非加载卡死",
+    archivedChunk200 && !archivedText.includes("正在加载打卡数据") && chunkFailures.length === 0,
+    `archivedChunk200=${archivedChunk200}, chunkFailures=${JSON.stringify(chunkFailures)}`,
+  );
+
+  // 点击「更多」->「外观与操作」进入设置页，验证无 DL2 样板泄露
+  await page.locator(".lc-checkin__topnav [data-mobile-nav='more']").first().click();
+  await page.locator(".lc-checkin--more").first().waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("[data-more-action='appearance']").first().click();
+  await page.locator(".lc-checkin--settings [data-settings-group='appearance']").first().waitFor({ state: "visible", timeout: 10000 });
+  const settingsLeakAudit = await page.evaluate(() => {
+    const settingsRoot = document.querySelector(".lc-checkin--settings");
+    const appearancePanel = document.querySelector("[data-settings-group='appearance']");
+    const text = (appearancePanel?.textContent || settingsRoot?.textContent || "");
+    const forbiddenTexts = ["DL2 样板", "lvx-input 演示", "演示：数据加载失败", "保存打卡（默认居中）", "导航演示", "打卡周期圆满达成"];
+    const matchedTexts = forbiddenTexts.filter((phrase) => text.includes(phrase));
+    return {
+      hasShowcaseDom: Boolean(document.querySelector(".lc-dl2-showcase, [data-lvx-showcase-slot]")),
+      matchedTexts,
+      hasRealAppearanceControls: Boolean(appearancePanel?.querySelector("[data-setting-appearance]")) && Boolean(appearancePanel?.querySelector("[data-setting-language]")),
+    };
+  });
+  record(
+    "6e. 设置页「外观与操作」严格只保留真实设置项，零 dl2-showcase 演示样板泄露",
+    !settingsLeakAudit.hasShowcaseDom && settingsLeakAudit.matchedTexts.length === 0 && settingsLeakAudit.hasRealAppearanceControls,
+    `hasShowcaseDom=${settingsLeakAudit.hasShowcaseDom}, matchedTexts=${JSON.stringify(settingsLeakAudit.matchedTexts)}, hasRealControls=${settingsLeakAudit.hasRealAppearanceControls}`,
+  );
+  await snap("05d-settings-appearance-clean.png");
+
+  // 切回「今日」页签
+  await page.locator(".lc-checkin__topnav [data-mobile-nav='today']").first().click();
+  await page.locator(".lc-checkin--today").first().waitFor({ state: "visible", timeout: 10000 });
+
+  // -------------------------------------------------------------
   // Step 2: 390×844 原生 mobile 视口断言可见且 scrollWidth <= 390
   // -------------------------------------------------------------
   console.log("📱 [Step 2] 390×844 原生移动前端 (/stage/build/mobile/) 走查...");
@@ -453,6 +572,7 @@ try {
   record("10. 桌面与移动端运行期 pageerror 为 0", pageErrors.length === 0, pageErrors.join(" | ") || "0 errors");
   record("11. 桌面运行期 unhandledrejection 为 0", desktopUnhandled.length === 0, desktopUnhandled.join(" | ") || "0 rejections");
   record("12. 控制台运行期 console.error 严格为 0 (禁宽泛过滤)", consoleErrors.length === 0, consoleErrors.join(" | ") || "clean");
+  record("13. 动态分包加载 0 个 404/失败请求", chunkFailures.length === 0, `loaded=${chunkResponses.map((r) => `${r.status}:${new URL(r.url).pathname}`).join(", ") || "none"}`);
 
   console.log("\n============================================================");
   console.log(`🎉 小驴打卡真机隔离宿主 E2E 走查全部通过！共 ${steps.length} 项核验 100% 全绿`);

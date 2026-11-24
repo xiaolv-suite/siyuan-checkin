@@ -5,8 +5,28 @@ import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
 import {watchSiYuanTheme} from "./render/lv-theme";
 import {setupLvUiRoot, lvxSkeleton} from "./render/ui/lv-ui";
-import {mountDl2Showcase} from "./render/dl2-showcase";
 import {createPollerRegistry, LvPollerRegistry} from "./render/lv-ticker-kit";
+
+declare let __webpack_public_path__: string;
+
+export function resolvePluginChunkPublicPath(pluginName = "siyuan-checkin"): string | undefined {
+    if (typeof window === "undefined" || !window.location) return undefined;
+    if (!/^https?:$/i.test(window.location.protocol)) return undefined;
+    const pathname = typeof window.location.pathname === "string" ? window.location.pathname : "";
+    const stageIndex = pathname.indexOf("/stage/");
+    const basePrefix = stageIndex > 0 ? pathname.slice(0, stageIndex) : "";
+    const safeName = (pluginName || "siyuan-checkin").trim() || "siyuan-checkin";
+    return `${basePrefix}/plugins/${encodeURIComponent(safeName)}/`;
+}
+
+function syncPluginChunkPublicPath(pluginName = "siyuan-checkin"): void {
+    const resolved = resolvePluginChunkPublicPath(pluginName);
+    if (resolved && typeof __webpack_public_path__ !== "undefined") {
+        __webpack_public_path__ = resolved;
+    }
+}
+
+syncPluginChunkPublicPath("siyuan-checkin");
 
 function showMessage(message: string, timeout = 3000, type: "info" | "error" = "info"): void {
     const raw = String(message ?? "");
@@ -191,36 +211,72 @@ export async function loadYeguifAdapter(): Promise<typeof import("./features/yeg
     return await _yeguifAdapterPromise;
 }
 
+export type DynamicChunkLoadState = "idle" | "loading" | "ready" | "error";
+
 let _archivedModulePromise: Promise<typeof import("./render/archived") | null> | null = null;
 let _archivedModule: typeof import("./render/archived") | null = null;
+let _archivedModuleState: DynamicChunkLoadState = "idle";
+export function getArchivedModuleState(): DynamicChunkLoadState {
+    return _archivedModule ? "ready" : _archivedModuleState;
+}
 export async function loadArchivedModule(): Promise<typeof import("./render/archived") | null> {
-    _archivedModulePromise ??= import(/* webpackChunkName: "archived-view" */ "./render/archived").then((m) => {
-        _archivedModule = m;
-        return m;
-    }).catch((err) => {
-        console.error("[Checkin] Failed to load archived-view chunk (offline fallback):", err);
-        _archivedModulePromise = null;
-        return null;
-    });
+    if (_archivedModule) {
+        _archivedModuleState = "ready";
+        return _archivedModule;
+    }
+    if (!_archivedModulePromise) {
+        _archivedModuleState = "loading";
+        _archivedModulePromise = import(/* webpackChunkName: "archived-view" */ "./render/archived").then((m) => {
+            _archivedModule = m;
+            _archivedModuleState = "ready";
+            return m;
+        }).catch((err) => {
+            console.error("[Checkin] Failed to load archived-view chunk (offline fallback):", err);
+            _archivedModulePromise = null;
+            _archivedModuleState = "error";
+            return null;
+        });
+    }
     return await _archivedModulePromise;
 }
 
 let _reviewModulePromise: Promise<typeof import("./render/review") | null> | null = null;
 let _reviewModule: typeof import("./render/review") | null = null;
+let _reviewModuleState: DynamicChunkLoadState = "idle";
+export function getReviewModuleState(): DynamicChunkLoadState {
+    return _reviewModule ? "ready" : _reviewModuleState;
+}
 export async function loadReviewModule(): Promise<typeof import("./render/review") | null> {
-    _reviewModulePromise ??= import(/* webpackChunkName: "review-view" */ "./render/review").then((m) => {
-        _reviewModule = m;
-        return m;
-    }).catch((err) => {
-        console.error("[Checkin] Failed to load review-view chunk (offline fallback):", err);
-        _reviewModulePromise = null;
-        return null;
-    });
+    if (_reviewModule) {
+        _reviewModuleState = "ready";
+        return _reviewModule;
+    }
+    if (!_reviewModulePromise) {
+        _reviewModuleState = "loading";
+        _reviewModulePromise = import(/* webpackChunkName: "review-view" */ "./render/review").then((m) => {
+            _reviewModule = m;
+            _reviewModuleState = "ready";
+            return m;
+        }).catch((err) => {
+            console.error("[Checkin] Failed to load review-view chunk (offline fallback):", err);
+            _reviewModulePromise = null;
+            _reviewModuleState = "error";
+            return null;
+        });
+    }
     return await _reviewModulePromise;
 }
 
-const renderReviewView = (opts: any) => _reviewModule ? _reviewModule.renderReviewView(opts) : `<div class="lc-checkin lc-checkin--review lc-checkin--loading"><div class="lc-checkin__skeleton">${t("init.loading") || "加载中..."}</div></div>`;
-const renderArchivedView = (opts: any) => _archivedModule ? _archivedModule.renderArchivedView(opts) : `<div class="lc-checkin lc-checkin--history lc-checkin--archived"><div class="lc-checkin__skeleton">${t("init.loading") || "加载中..."}</div></div>`;
+const renderChunkFallbackView = (kind: "review" | "archived", state: DynamicChunkLoadState): string => {
+    const rootClass = kind === "review" ? "lc-checkin lc-checkin--review" : "lc-checkin lc-checkin--history lc-checkin--archived";
+    if (state === "error") {
+        return `<div class="${rootClass}" data-chunk-state="error"><div class="lc-checkin__empty" role="alert"><div class="lc-checkin__empty-mark">▱</div><div class="lc-checkin__empty-title">${t("chunk.failed")}</div><div class="lc-checkin__empty-description">${t("chunk.failedHint")}</div><div class="lc-checkin__empty-actions"><button class="lc-checkin__text-button" type="button" data-action="retry-chunk" data-chunk="${kind}">${t("init.retry")}</button></div></div></div>`;
+    }
+    return `<div class="${rootClass}" data-chunk-state="loading"><div class="lc-checkin__empty" role="status" aria-busy="true"><div class="lc-checkin__empty-mark">◌</div><div class="lc-checkin__empty-title">${t("init.loading")}</div></div></div>`;
+};
+
+const renderReviewView = (opts: any) => _reviewModule ? _reviewModule.renderReviewView(opts) : renderChunkFallbackView("review", getReviewModuleState());
+const renderArchivedView = (opts: any) => _archivedModule ? _archivedModule.renderArchivedView(opts) : renderChunkFallbackView("archived", getArchivedModuleState());
 const buildArchivedItemSummaries = (items: any, events: any, countFn?: any) => _archivedModule ? _archivedModule.buildArchivedItemSummaries(items, events, countFn) : new Map();
 const buildArchivedItemDetails = (items: any, occasionNames: any, events: any, today: any) => _archivedModule ? _archivedModule.buildArchivedItemDetails(items, occasionNames, events, today) : new Map();
 import {deserializeReminderUserActions, mergeReminderUserActions, normalizeReminderUserActions, projectReminderCenter, serializeReminderUserActions, type ReminderFilter, type ReminderUserAction} from "./reminders";
@@ -2737,19 +2793,19 @@ export default class CheckinPlugin extends Plugin {
            surface 保留 today 初始页，避免一个旧的无 root 调用污染后来打开的
            dock/tab。显式 root 仍只更新当前 surface。 */
         this.setPageForRoot(page, root);
-        if (page === "review") {
-            if (!_reviewModule) {
-                void loadReviewModule().then((m) => {
-                    if (m && (!root || root.isConnected)) this.render(root);
-                });
-            }
+        if (page === "review" && !_reviewModule) {
+            void loadReviewModule().then(() => {
+                if (root ? (root.isConnected && this.pageOfRoot(root) === "review") : this.currentPage === "review") {
+                    this.render(root);
+                }
+            });
         }
-        if (page === "archived") {
-            if (!_archivedModule) {
-                void loadArchivedModule().then((m) => {
-                    if (m && (!root || root.isConnected)) this.render(root);
-                });
-            }
+        if (page === "archived" && !_archivedModule) {
+            void loadArchivedModule().then(() => {
+                if (root ? (root.isConnected && this.pageOfRoot(root) === "archived") : this.currentPage === "archived") {
+                    this.render(root);
+                }
+            });
         }
         // 洞察年度网格默认定位到最右端（当月最新数据），免去每次手动滑到最右；
         // rAF 双保险：layout 完成后 scrollWidth 才真实，同步 scrollTo 在首帧会滚到 0
@@ -2905,7 +2961,15 @@ private reviewCompatibilitySnapshot?: {
     /** T-1523 样例试算：复用生产解析/映射函数，零 SQL、零网络、零事件写入、零映射修改。 */
     runSourceSandbox(source: SandboxSource, text: string, root?: HTMLElement): void {
         void (async () => {
-            const {sandboxYeguifSample, sandboxHealthSample, sandboxNoteQuerySample} = await import(/* webpackChunkName: "source-sandbox" */ "./features/source-sandbox");
+            let sandboxMod: typeof import("./features/source-sandbox");
+            try {
+                sandboxMod = await import(/* webpackChunkName: "source-sandbox" */ "./features/source-sandbox");
+            } catch (err) {
+                console.error("[Checkin] Failed to load source-sandbox chunk:", err);
+                showMessage(t("chunk.failed"));
+                return;
+            }
+            const {sandboxYeguifSample, sandboxHealthSample, sandboxNoteQuerySample} = sandboxMod;
             const settings = root ? this.settingsStateForRoot(root) : undefined;
             const outcomes = settings?.sourceSandboxOutcomes ?? this.sourceSandboxOutcomes;
             if (source === "yeguif") {
@@ -3133,6 +3197,7 @@ private reviewCompatibilitySnapshot?: {
     }
 
     onload() {
+        syncPluginChunkPublicPath(this.name || "siyuan-checkin");
         registerLockAdapters({
             docLock: withDocLock,
             syncRetry: lvWithSyncRetry,
@@ -6574,6 +6639,16 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         if (context.renderedPage === "editor" && context.renderedEditor) captureEditorDraft(root, context.renderedEditor);
         if (context.renderedPage === "occasions" && context.renderedOccasions) captureOccasionDraftFor(root, context.renderedOccasions);
         const restoreDraftFocus = page === "editor" && context.renderedPage === "editor" && context.renderedEditor === context.editor && root.contains(document.activeElement);
+        if (page === "review" && !_reviewModule && getReviewModuleState() === "idle") {
+            void loadReviewModule().then(() => {
+                if (root.isConnected && this.pageOfRoot(root) === "review") this.render(root);
+            });
+        }
+        if (page === "archived" && !_archivedModule && getArchivedModuleState() === "idle") {
+            void loadArchivedModule().then(() => {
+                if (root.isConnected && this.pageOfRoot(root) === "archived") this.render(root);
+            });
+        }
         root.innerHTML = page === "editor" ? this.renderEditor(root)
             : page === "review" ? this.renderReview(root, reviewAnalyticsSnapshot ?? buildAnalyticsSnapshot(this.store, currentCalendarDate()))
                 : page === "insights" ? this.renderInsights(root)
@@ -6675,6 +6750,24 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         }
         this.bindDialogClose(root);
         this.bindMobileNav(root);
+        root.querySelectorAll<HTMLButtonElement>("[data-action='retry-chunk']").forEach((button) => {
+            if (button.dataset.bound === "true") return;
+            button.dataset.bound = "true";
+            button.addEventListener("click", () => {
+                const chunk = button.dataset.chunk;
+                if (chunk === "review") {
+                    void loadReviewModule().then(() => {
+                        if (root.isConnected && this.pageOfRoot(root) === "review") this.render(root);
+                    });
+                    if (root.isConnected && this.pageOfRoot(root) === "review") this.render(root);
+                } else if (chunk === "archived") {
+                    void loadArchivedModule().then(() => {
+                        if (root.isConnected && this.pageOfRoot(root) === "archived") this.render(root);
+                    });
+                    if (root.isConnected && this.pageOfRoot(root) === "archived") this.render(root);
+                }
+            });
+        });
         this.normalizeUiIcons(root);
         if (this.quickDialog && this.quickDialogElement === root) this.bindQuickKeyboard(root);
         /* 桌面弹窗打开/重渲染后把焦点收进弹窗容器：键盘流（j/k/e）立即生效，
@@ -7270,9 +7363,6 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         root.querySelector<HTMLInputElement>("[data-setting-motion]")?.addEventListener("change", (event) => { this.applyPreference(() => { this.reducedMotion = (event.currentTarget as HTMLInputElement).checked; }); this.render(); });
         /* DL2 阶段0：生态「外观与动效」偏好分组（庆祝/吉祥物/光效统一开关）。 */
         root.querySelector<HTMLElement>("[data-lv-uipref-slot]")?.appendChild(createLvUiPrefsSection());
-        /* DL2 阶段1：组件样板间展示屏（打卡样板仓专属）。 */
-        const showcaseHost = root.querySelector<HTMLElement>("[data-lvx-showcase-slot]");
-        if (showcaseHost) mountDl2Showcase(showcaseHost);
         root.querySelector<HTMLInputElement>("[data-setting-haptic]")?.addEventListener("change", (event) => { this.applyPreference(() => { this.hapticFeedback = (event.currentTarget as HTMLInputElement).checked; }); });
         /* T-1421 提醒安静时段：开关与起止时间；非法时间输入由归一化回落默认值。 */
         root.querySelector<HTMLInputElement>("[data-setting-quiet]")?.addEventListener("change", (event) => {
