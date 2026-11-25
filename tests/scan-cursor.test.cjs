@@ -14,7 +14,7 @@ const root = path.join(__dirname, "..");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "siyuan-scan-cursor-"));
 const compilerOptions = {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS};
 fs.writeFileSync(path.join(dir, "scan-cursor.js"), ts.transpileModule(fs.readFileSync(path.join(root, "src", "features", "scan-cursor.ts"), "utf8"), {compilerOptions}).outputText);
-const {scanBoundedPages, blockIdCursorClause, SOURCE_SCAN_MAX_PAGES, BLOCK_ID_CURSOR_PATTERN} = require(path.join(dir, "scan-cursor.js"));
+const {scanBoundedPages, blockIdCursorClause, commitContinuousCursorPrefix, SOURCE_SCAN_MAX_PAGES, BLOCK_ID_CURSOR_PATTERN} = require(path.join(dir, "scan-cursor.js"));
 
 (async () => {
 
@@ -94,12 +94,58 @@ assert.match(pluginSource, /buildNoteQuerySql\(governance, cursor\)/, "notequery
 assert.match(pluginSource, /\.catch\(\(\) => undefined\)/, "notequery/yeguif keep the read-failed funnel");
 assert.match(pluginSource, /this\.healthScanCursor = scan\.cursor;/, "health persists the final cursor");
 assert.match(pluginSource, /this\.noteQueryScanCursor = scan\.cursor;/, "notequery persists the final cursor");
-assert.match(pluginSource, /this\.yeguifScanCursor = scan\.cursor;/, "yeguif persists the final cursor");
+assert.match(pluginSource, /this\.yeguifScanCursor = commitContinuousCursorPrefix\(/, "yeguif commits only the continuous-success prefix cursor");
 
 /* —— T-1851：预览只读，绝不推进正式游标 —— */
 assert.match(pluginSource, /if \(!preview\)\s*\{\s*this\.healthScanCursor = scan\.cursor;/, "health cursor advance is guarded by !preview");
 assert.match(pluginSource, /if \(!preview\)\s*\{\s*this\.noteQueryScanCursor = scan\.cursor;/, "notequery cursor advance is guarded by !preview");
-assert.match(pluginSource, /if \(!preview\)\s*\{\s*this\.yeguifScanCursor = scan\.cursor;/, "yeguif cursor advance is guarded by !preview");
+assert.match(pluginSource, /if \(!preview && isCurrent\(\)\)\s*\{\s*this\.yeguifScanCursor = commitContinuousCursorPrefix\(/, "yeguif cursor advance is guarded by !preview");
+
+/* —— 连续成功前缀游标回退测试 —— */
+{
+    const rows = [
+        {id: "20261125-blk0001", root_id: "doc-1"},
+        {id: "20261125-blk0002", root_id: "doc-1"},
+        {id: "20261125-blk0003", root_id: "doc-2"},
+        {id: "20261125-blk0004", root_id: "doc-2"},
+    ];
+    assert.equal(
+        commitContinuousCursorPrefix({
+            rows,
+            previousCursor: "20261125-blk0000",
+            scanCursor: "20261125-blk0004",
+            rowId: (r) => r.id,
+            rowGroupId: (r) => r.root_id,
+            failedRowIds: new Set(),
+        }),
+        "20261125-blk0004",
+        "all-success advances to scanCursor",
+    );
+    assert.equal(
+        commitContinuousCursorPrefix({
+            rows,
+            previousCursor: "20261125-blk0000",
+            scanCursor: "20261125-blk0004",
+            rowId: (r) => r.id,
+            rowGroupId: (r) => r.root_id,
+            failedRowIds: new Set(["20261125-blk0004"]),
+        }),
+        "20261125-blk0002",
+        "failure in doc-2 rolls cursor back before doc-2 so sequence stays intact",
+    );
+    assert.equal(
+        commitContinuousCursorPrefix({
+            rows,
+            previousCursor: "20261125-blk0000",
+            scanCursor: "20261125-blk0004",
+            rowId: (r) => r.id,
+            rowGroupId: (r) => r.root_id,
+            failedRowIds: new Set(["20261125-blk0001"]),
+        }),
+        "20261125-blk0000",
+        "failure on first row preserves previousCursor",
+    );
+}
 
 /* —— T-1852：配置代际指纹与扫描复位纯函数测试 —— */
 fs.mkdirSync(path.join(dir, "features"), {recursive: true});

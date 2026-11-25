@@ -104,6 +104,7 @@ import {
 import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, appendStoreSnapshotHistory, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, invalidateStoreIndex, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, removeEvents, updateEventDetails, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
 import {computeHabitResilience, applyStreakFreezePeriod, canApplyStreakFreeze, getMonthlyStreakFreezeCount, MONTHLY_STREAK_FREEZE_LIMIT} from "./features/habit-resilience";
 import {openMicroReflectionDialog} from "./render/micro-reflection-dialog";
+import {invokeUnifiedAiChat, sanitizeCheckinNoteForAi} from "./render/ai-assistant";
 import type {FocusAdapter, SummaryProvider} from "./integrations";
 import type {CheckinEvent, CheckinIntegrationEvent, CheckinItem, CheckinItemRevision, CheckinItemSortMode, CheckinKind, CheckinPriority, CheckinSchedule, CheckinStore, CheckinTimeSlot, CompletionSource, ScheduleType, TomatoValueMode, TodayRootContext, UserTemplate} from "./types";
 import type {CustomSummaryRange, SummaryRange, EventRangeSummary, EventRangeSummaryOptions} from "./analytics";
@@ -181,7 +182,7 @@ import {bindProjectChoices} from "./render/project-choice";
 import {buildLifelogTimeline} from "./features/lifelog-timeline";
 import {NOTE_QUERY_INTERVAL_MS, NOTE_QUERY_MAX_ROWS, buildNoteQuerySql, isNoteQueryPreferenceReady, normalizeNoteQueryPreference, noteQueryCursorFromRows, noteQueryIngestDecision, parseNoteQueryRows, getNoteQueryFingerprint, type NoteQueryPreference, type NoteQueryRow} from "./features/note-query";
 import {createSourceIngestReport, type DocumentSourceKey, type SourceIngestReport} from "./features/source-ingest-report";
-import {SOURCE_SCAN_MAX_PAGES, blockIdCursorClause, scanBoundedPages} from "./features/scan-cursor";
+import {BLOCK_ID_CURSOR_PATTERN, SOURCE_SCAN_MAX_PAGES, blockIdCursorClause, commitContinuousCursorPrefix, scanBoundedPages} from "./features/scan-cursor";
 import {normalizeSourceGovernance, settleSegmentsToDays, sourceDayMinutes} from "./features/source-framework";
 import {openTabPageFor, showArchivedFor, showEditorFor, showEditorReturnFor, showInsightsFor, showMoreFor, showOccasionsFor, showReviewFor, showSettingsFor, showTodayFor, setNavigationNotifier, type NavigationHost} from "./navigation";
 import {createRootPageStore, type CheckinPageId, type RootPageStore} from "./features/root-page-store";
@@ -302,7 +303,7 @@ import type {CheckinAppearance, FocusTimerProvider, PluginLanguageSetting, Today
 import {applyOccasionTemplate, cleanOccasionBlockRef, createDefaultOccasionStore, deleteOccasion, describeOccasionMilestone, describeRecurrence, findSimilarOccasions, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, markOccasionCompleted, mergeOccasionCompletions, nextOccasionMilestones, normalizeOccasion, normalizeOccasionStore, OCCASION_TEMPLATES, occasionTemplateName, parseQuickOccasionInput, resolveOccasionCategory, setOccasionOverride, upsertOccasion, weekdayName, type MonthlySubtype} from "./occasions";
 import type {Occasion, OccasionCategory, OccasionKind, OccasionRecurrence, OccasionStore, VisibleOccasion} from "./occasions";
 import {ensureOccasionBookDoc, reconcileOccasionsFromSiyuanBlocks, removeOccasionMirroredBlock, syncOccasionToSiyuanBlock} from "./features/occasion-siyuan-sync";
-import {createDurableJsonIO} from "./features/durable-json";
+import {createDurableJsonIO, JsonFileError} from "./features/durable-json";
 import {createOccasionMirrorCoordinator, withOccasionMirrorLock, readMirrorJournal, assertMirrorRestore, MIRROR_JOURNAL_NAME, formatOccasionMirrorDiagnosticDetail} from "./features/occasion-mirror-coordinator";
 import {CHECKIN_API_PROTOCOL, CHECKIN_API_VERSION, CHECKIN_CAPABILITIES, getCheckinApiDescriptor, getCheckinCapabilityInfo, hasCheckinCapability} from "./api-contract";
 import type {CheckinApiDescriptor, CheckinCapability, CheckinCapabilityInfo} from "./api-contract";
@@ -504,7 +505,10 @@ export default class CheckinPlugin extends Plugin {
     private omnisearchCleaner?: () => void;
     private aiCoachAdvice?: string;
     private aiCoachLoading = false;
+    private aiCoachGuide?: string;
     private todayAiPolishedSummary?: string;
+    private todayAiPolishLoading = false;
+    private todayAiPolishGuide?: string;
     private pollerRegistry: LvPollerRegistry = createPollerRegistry("siyuan-checkin");
     private hostThemeSignatures = new WeakMap<HTMLElement, string>();
     /* 设置页分类导航监听随宿主表面生命周期清理，避免重渲染后旧滚动回调
@@ -759,6 +763,7 @@ export default class CheckinPlugin extends Plugin {
     private noteQueryScanFingerprint = "";
     private yeguifScanCursor = "";
     private yeguifScanFingerprint = "";
+    private yeguifPendingBlockIds: string[] = [];
     /* T-1853：四类外部来源的在行请求（in-flight promise）与请求代际计数器。
        定时、启动与设置手动触发并发时复用在行 promise，防止重复发起 SQL 查询与并发写事实竞争；
        代际守卫确保旧请求的慢回执绝不覆盖更新的手动或定时报告。 */
@@ -2488,6 +2493,7 @@ export default class CheckinPlugin extends Plugin {
             }
             this.yeguifScanCursor = "";
         }
+        const previousCursor = this.yeguifScanCursor;
         /* T-1629 / T-1852：有界分页扫描——代际指纹变更复位游标，多页行累积后一次分组解析，跨页的同文档相邻 Marker
            前置段不因分页丢失（时长归属依赖文档内序列完整）。 */
         const scan = await scanBoundedPages({
@@ -2502,10 +2508,62 @@ export default class CheckinPlugin extends Plugin {
         }).catch(() => undefined);
         if (!scan) { report.outcome = "read-failed"; return; }
         if (!isCurrent()) return;
-        if (!preview) {
-            this.yeguifScanCursor = scan.cursor;
-            this.yeguifScanFingerprint = currentFingerprint;
+
+        /* 跨日待重试块补扫：即使跨过零点（createdFloor 前进到新日期），仍按 blockId 回溯所属文档并补记。 */
+        const validPendingIds = !preview
+            ? this.yeguifPendingBlockIds.filter((id) => BLOCK_ID_CURSOR_PATTERN.test(id))
+            : [];
+        const pendingExtraBuckets: Array<{localDate: string; markers: Array<NonNullable<ReturnType<typeof yeguifMod.parseYeguifMarker>>>}> = [];
+        let pendingLookupOk = validPendingIds.length === 0;
+        const foundPendingIds = new Set<string>();
+        if (validPendingIds.length > 0) {
+            const nbLiteral = String(notebookId).replace(/'/g, "''");
+            const idLiterals = validPendingIds.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+            const rootRes = await this.kernelPost("/api/query/sql", {
+                stmt: `SELECT DISTINCT root_id FROM blocks WHERE box = '${nbLiteral}' AND id IN (${idLiterals})`,
+            }).catch(() => undefined);
+            if (!isCurrent()) return;
+            if (rootRes && (rootRes as {code?: number}).code === 0 && Array.isArray((rootRes as {data?: unknown}).data)) {
+                const rootIds = [...new Set(
+                    (rootRes as {data: Array<{root_id?: string}>}).data
+                        .map((r) => (typeof r?.root_id === "string" ? r.root_id.trim() : ""))
+                        .filter((id) => BLOCK_ID_CURSOR_PATTERN.test(id)),
+                )];
+                if (rootIds.length === 0) {
+                    pendingLookupOk = true;
+                } else {
+                    const rootLiterals = rootIds.slice(0, 40).map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+                    const docRowsRes = await this.kernelPost("/api/query/sql", {
+                        stmt: `SELECT id, content, root_id, created FROM blocks WHERE type = 'p' AND box = '${nbLiteral}' AND root_id IN (${rootLiterals}) AND (content GLOB '[0-9]:[0-9][0-9]*' OR content GLOB '[0-9][0-9]:[0-9][0-9]*') ORDER BY id ASC LIMIT ${YEGUIF_MAX_BLOCKS}`,
+                    }).catch(() => undefined);
+                    if (!isCurrent()) return;
+                    if (docRowsRes && (docRowsRes as {code?: number}).code === 0 && Array.isArray((docRowsRes as {data?: unknown}).data)) {
+                        pendingLookupOk = true;
+                        const scanIds = new Set(scan.rows.map((r) => r?.id).filter(Boolean));
+                        const pendingDocMap = new Map<string, Array<NonNullable<ReturnType<typeof yeguifMod.parseYeguifMarker>>>>();
+                        for (const pRow of (docRowsRes as {data: Array<{id?: string; content?: string; root_id?: string; created?: string}>}).data) {
+                            if (!pRow?.id || typeof pRow.content !== "string" || !pRow.root_id) continue;
+                            if (validPendingIds.includes(pRow.id)) foundPendingIds.add(pRow.id);
+                            if (scanIds.has(pRow.id) && (!pRow.created || pRow.created >= createdFloor)) continue;
+                            const marker = yeguifMod.parseYeguifMarker(pRow.id, pRow.content);
+                            if (!marker) continue;
+                            const rowDate = typeof pRow.created === "string" && /^\d{8}/.test(pRow.created)
+                                ? `${pRow.created.slice(0, 4)}-${pRow.created.slice(4, 6)}-${pRow.created.slice(6, 8)}`
+                                : today;
+                            const key = `${pRow.root_id}|${rowDate}`;
+                            const list = pendingDocMap.get(key) || [];
+                            list.push(marker);
+                            pendingDocMap.set(key, list);
+                        }
+                        for (const [key, markers] of pendingDocMap.entries()) {
+                            const localDate = key.split("|")[1] || today;
+                            pendingExtraBuckets.push({localDate, markers});
+                        }
+                    }
+                }
+            }
         }
+
         const rows = scan.rows;
         report.scanned = rows.length;
         report.windowFull = scan.advanced;
@@ -2519,24 +2577,27 @@ export default class CheckinPlugin extends Plugin {
             bucket.push(marker);
             grouped.set(row.root_id, bucket);
         }
-        for (const markers of grouped.values()) {
-            const settled = yeguifMod.settleYeguifEntries(markers, today);
+        const failedBlockIds = new Set<string>();
+        const resolvedBlockIds = new Set<string>();
+        const processSettledBucket = async (markers: Array<NonNullable<ReturnType<typeof yeguifMod.parseYeguifMarker>>>, entryDate: string) => {
+            const settled = yeguifMod.settleYeguifEntries(markers, entryDate);
             report.matched += settled.length;
             for (const entry of settled) {
-                const itemId = yeguifMod.resolveYeguifItemId(entry.type, governance.mappings || [], this.store.items.filter((item) => !item.archived && this.hasMinuteTargetOnDate(item.id, today)));
+                const itemId = yeguifMod.resolveYeguifItemId(entry.type, governance.mappings || [], this.store.items.filter((item) => !item.archived && this.hasMinuteTargetOnDate(item.id, entryDate)));
                 const item = getActiveItemById(this.store, itemId);
                 /* 未配置映射的 LifeLog 项目只保留在叶归自身，不猜测归属。 */
-                if (!item || !this.hasMinuteTargetOnDate(itemId, today)) { report.blocked += 1; continue; }
-                const externalRef = yeguifMod.buildYeguifExternalRef(entry.blockId, today);
-                if (!externalRef) { report.invalid += 1; continue; }
-                if (this.store.events.some((event) => event.source === "yeguif" && event.externalRef === externalRef)) { report.duplicate += 1; continue; }
-                if (this.store.eventTombstones.some((tombstone) => tombstone.source === "yeguif" && tombstone.externalRef === externalRef)) { report.tombstoned += 1; continue; }
+                if (!item || !this.hasMinuteTargetOnDate(itemId, entryDate)) { report.blocked += 1; resolvedBlockIds.add(entry.blockId); continue; }
+                const externalRef = yeguifMod.buildYeguifExternalRef(entry.blockId, entryDate);
+                if (!externalRef) { report.invalid += 1; resolvedBlockIds.add(entry.blockId); continue; }
+                if (this.store.events.some((event) => event.source === "yeguif" && event.externalRef === externalRef)) { report.duplicate += 1; resolvedBlockIds.add(entry.blockId); continue; }
+                if (this.store.eventTombstones.some((tombstone) => tombstone.source === "yeguif" && tombstone.externalRef === externalRef)) { report.tombstoned += 1; resolvedBlockIds.add(entry.blockId); continue; }
                 report.planned += 1;
                 if (preview) continue;
-                const fingerprint = this.revisionFingerprint(item, calendarDateFromKey(today));
+                const fingerprint = this.revisionFingerprint(item, calendarDateFromKey(entryDate));
                 const moment = yeguifMod.buildYeguifActionMoment(entry.localDate, entry.startMinutes, entry.startSecond);
-                if (!moment) { report.invalid += 1; continue; }
+                if (!moment) { report.invalid += 1; resolvedBlockIds.add(entry.blockId); continue; }
                 const writeOutcome: ExternalWriteOutcome = {};
+                let writeThrew = false;
                 const recorded = await this.enqueueMutation(() => {
                     /* T-1684：写前动态复核叶归代际、启用态、目标笔记本、指纹与当前映射解析，迟到响应拒绝写入。 */
                     if (!isCurrent()) return Promise.resolve(undefined);
@@ -2544,17 +2605,55 @@ export default class CheckinPlugin extends Plugin {
                     if (!currentGov.enabled || (governance.notebookId && currentGov.notebookId !== governance.notebookId)) return Promise.resolve(undefined);
                     const currentFingerprintNow = yeguifMod.getYeguifFingerprint(currentGov);
                     if (currentFingerprintNow !== currentFingerprint) return Promise.resolve(undefined);
-                    const activeItemId = yeguifMod.resolveYeguifItemId(entry.type, currentGov.mappings || [], this.store.items.filter((item) => !item.archived && this.hasMinuteTargetOnDate(item.id, today)));
+                    const activeItemId = yeguifMod.resolveYeguifItemId(entry.type, currentGov.mappings || [], this.store.items.filter((item) => !item.archived && this.hasMinuteTargetOnDate(item.id, entryDate)));
                     if (!activeItemId || activeItemId !== itemId) return Promise.resolve(undefined);
                     return this.recordExternalEvent({itemId, value: entry.minutes, source: "yeguif", externalRef, note: yeguifMod.buildYeguifEventNote(entry.type, entry.text)}, moment, fingerprint, writeOutcome);
-                }).catch(() => { report.outcome = "write-failed"; return undefined; });
+                }).catch(() => { writeThrew = true; report.outcome = "write-failed"; return undefined; });
                 if (!isCurrent()) return;
                 if (recorded) {
                     report.written += 1;
+                    resolvedBlockIds.add(entry.blockId);
                     this.invalidateSummary();
                     this.renderBackgroundUpdate();
-                } else if (writeOutcome.reason === "storage-failed") report.storageRetryable += 1;
-                else report.blocked += 1;
+                } else if (writeOutcome.reason === "storage-failed" || writeThrew) {
+                    if (writeOutcome.reason === "storage-failed") report.storageRetryable += 1;
+                    failedBlockIds.add(entry.blockId);
+                } else {
+                    report.blocked += 1;
+                    resolvedBlockIds.add(entry.blockId);
+                }
+            }
+        };
+        for (const markers of grouped.values()) {
+            await processSettledBucket(markers, today);
+            if (!isCurrent()) return;
+        }
+        for (const extraBucket of pendingExtraBuckets) {
+            await processSettledBucket(extraBucket.markers, extraBucket.localDate);
+            if (!isCurrent()) return;
+        }
+        if (!preview && isCurrent()) {
+            this.yeguifScanCursor = commitContinuousCursorPrefix({
+                rows,
+                previousCursor,
+                scanCursor: scan.cursor,
+                rowId: (row) => (typeof row?.id === "string" ? row.id : undefined),
+                rowGroupId: (row) => (typeof row?.root_id === "string" ? row.root_id : undefined),
+                failedRowIds: failedBlockIds,
+            });
+            this.yeguifScanFingerprint = currentFingerprint;
+            const missingIds = pendingLookupOk
+                ? validPendingIds.filter((id) => !foundPendingIds.has(id))
+                : [];
+            const nextPending = [
+                ...new Set([
+                    ...this.yeguifPendingBlockIds.filter((id) => !resolvedBlockIds.has(id) && !missingIds.includes(id)),
+                    ...failedBlockIds,
+                ]),
+            ].filter((id) => BLOCK_ID_CURSOR_PATTERN.test(id)).slice(0, 100);
+            if (JSON.stringify(nextPending) !== JSON.stringify(this.yeguifPendingBlockIds)) {
+                this.yeguifPendingBlockIds = nextPending;
+                void this.persistViewPreferences().catch(() => undefined);
             }
         }
         report.unmatched = Math.max(0, report.scanned - report.invalid - report.matched);
@@ -4100,7 +4199,17 @@ private reviewCompatibilitySnapshot?: {
     async dumpData(): Promise<Record<string, unknown>> {
         await this.ensureTier2Loaded();
         return withOccasionMirrorLock(async () => {
-        const disk = await this.mirrorJsonIO.read(this.mirrorJournalPath);
+        let disk: {kind: "present"; value: unknown} | {kind: "missing"} = {kind: "missing"};
+        try {
+            disk = await this.mirrorJsonIO.read(this.mirrorJournalPath);
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            const kernelCode = err instanceof JsonFileError ? err.kernelCode : undefined;
+            const kernelMsg = err instanceof JsonFileError ? err.kernelMsg || "" : "";
+            const isMissingFileError = kernelCode === 404
+                || /\b(404|enoent|not\s*exist|no\s+such\s+file|file\s+not\s+found|cannot\s+find\s+the\s+(?:file|path))\b/i.test(`${msg} ${kernelMsg}`);
+            if (!isMissingFileError) throw err;
+        }
         return dumpCheckinData(this.store, {
             mirrorJournal: readMirrorJournal(disk.kind === "missing" ? null : disk.value),
             occasionStore: this.occasionStore,
@@ -4168,7 +4277,7 @@ private reviewCompatibilitySnapshot?: {
                 const dueCount = this.getDueCount();
                 return dueCount > 0 ? `${dueCount} 待办` : undefined;
             },
-            actions: ["立即打卡全部待办", "快速记录一条", "查看今日待办", "开启今日免打扰"],
+            actions: ["立即打卡全部待办", "快速记录一条", "查看年度热力图", "开启今日免打扰"],
             topBarElement: this.topBarElement || undefined,
             onClick: () => this.openMainTab(),
             onAction: (action) => void this.handleQuickAction(action),
@@ -4217,14 +4326,31 @@ private reviewCompatibilitySnapshot?: {
         this.render();
     }
 
-    openReviewEntry(): void {
+    openReviewEntry(workspace?: "overview" | "records" | "analysis" | "lifelog" | "lifeHeatmap"): void {
         void this.ensureTier2Loaded().catch((err) => {
             console.warn("[siyuan-checkin] Open review failed to load Tier 2:", err);
         });
+        if (workspace) {
+            this.reviewWorkspace = workspace;
+        }
         setNextQuickDialogPage("review");
         this.openDefaultEntry();
-        for (const root of this.roots()) {
+        const applyTarget = (root: HTMLElement) => {
             this.setPageForRoot("review", root);
+            if (workspace) {
+                this.setReviewStateForRoot(root, {reviewWorkspace: workspace});
+            }
+        };
+        for (const root of this.roots()) {
+            applyTarget(root);
+        }
+        if (this.tabOpenPromise) {
+            void this.tabOpenPromise.then(() => {
+                if (!this.disposed && !this.disposing && this.tabElement) {
+                    applyTarget(this.tabElement);
+                    this.render(this.tabElement);
+                }
+            });
         }
         this.render();
     }
@@ -4278,8 +4404,9 @@ private reviewCompatibilitySnapshot?: {
             case "追加写今日日记 (Daily Note)":
                 await this.syncTodayCheckinsToLifelogJournal();
                 break;
+            case "查看年度热力图":
             case "查看年度习惯热力图":
-                this.openReviewEntry();
+                this.openReviewEntry("lifeHeatmap");
                 break;
             case "导出打卡数据明细": {
                 const envelope = createBackupEnvelopeFromBuckets({
@@ -5823,6 +5950,13 @@ private reviewCompatibilitySnapshot?: {
                 panel.hidden = expanded;
                 button.setAttribute("aria-expanded", String(!expanded));
                 button.textContent = expanded ? t("today.viewRecord") : t("today.hideRecord");
+            });
+            next.querySelectorAll<HTMLElement>("[data-action='open-micro-reflection'], [data-action='micro-reflection']").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    const itemId = btn.dataset.reflectionItemId || btn.dataset.itemId || this.recentRecord?.itemId;
+                    const eventId = btn.dataset.eventId || this.recentRecord?.eventId;
+                    this.openMicroReflection(itemId, eventId, root);
+                });
             });
         }
     }
@@ -9465,6 +9599,8 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             todayLifelogFoldOpen: today?.todayLifelogFoldOpen,
             ecosystemActivityOpen: (today as unknown as {ecosystemActivityOpen?: boolean})?.ecosystemActivityOpen,
             todayAiPolishedSummary: this.todayAiPolishedSummary,
+            todayAiPolishLoading: this.todayAiPolishLoading,
+            todayAiPolishGuide: this.todayAiPolishGuide,
             taskHorizonTodayTasks: this.taskHorizonTodayTasks,
             taskHorizonAvailable: isTaskHorizonAvailable(),
         });
@@ -9627,6 +9763,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             agentCapability: {state: this.agentCapabilityState, count: this.agentCapabilityIds.length, error: this.agentCapabilityError},
             aiCoachAdvice: this.aiCoachAdvice,
             aiCoachLoading: this.aiCoachLoading,
+            aiCoachGuide: this.aiCoachGuide,
             summaryProviderNames: [...this.summaryProviders.values()].map(provider => typeof provider.name === "string" ? provider.name.slice(0, 200) : provider.id),
             reportSections: this.reportSections,
             reportSource: this.reportSource,
@@ -12591,9 +12728,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (root) this.render(root);
     }
 
+    public openLaunchpadAiSettings(): void {
+        try {
+            lvLaunchpad.openSettings("ai");
+        } catch {
+            showMessage("请点击思源顶栏「小驴罗盘」图标，进入「AI 调度中枢」完成配置。");
+        }
+    }
+
     /* ✨ AI 每日打卡日记润色：将今日打卡项目与备注提炼为优美的成长总结 */
     async aiPolishTodayJournal(button?: HTMLElement, root?: HTMLElement): Promise<void> {
-        if (this.disposed || this.disposing) return;
+        if (this.disposed || this.disposing || this.todayAiPolishLoading) return;
         const now = currentCalendarDate();
         const todayKey = dateKey(now);
         const tomorrowKey = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
@@ -12604,36 +12749,62 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }
         const itemMap = new Map(this.store.items.map((i) => [i.id, i.name]));
         const recordLines = todayEvents.map((e) => {
-            const name = itemMap.get(e.itemId) || "打卡项目";
-            const note = e.note ? `（备注：${e.note}）` : "";
-            return `- ${name} +${formatNumber(e.value)}${e.unit || "次"} ${note}`;
+            const safeName = sanitizeCheckinNoteForAi(itemMap.get(e.itemId) || "打卡项目", 80) || "打卡项目";
+            const safeNote = e.note ? sanitizeCheckinNoteForAi(e.note, 200) : "";
+            const note = safeNote ? `（备注：${safeNote}）` : "";
+            return `- ${safeName} +${formatNumber(e.value)}${e.unit || "次"} ${note}`;
         }).join("\n");
+
+        this.todayAiPolishLoading = true;
+        this.todayAiPolishGuide = undefined;
+        if (button instanceof HTMLButtonElement) {
+            button.disabled = true;
+            button.setAttribute("aria-busy", "true");
+        }
+        if (root) this.render(root);
+        else this.render();
 
         lvNotify.capsule({ source: "打卡", message: "AI 正在润色今日成长总结...", level: "info" });
         try {
-            const response = await lvAi.chat({
-                source: "打卡",
+            const response = await invokeUnifiedAiChat({
+                promptId: "checkin-today-polish",
+                taskType: "summary",
                 messages: [
                     { role: "system", content: "你是一位兼具同理心与文学温度的个人成长日记润色助理。请将用户的每日打卡记录提炼润色成一段真诚优美、充满生活热忱的今日小结（约 150 字），可直接置于日记之中。" },
                     { role: "user", content: `今日打卡记录清单：\n${recordLines}\n请提炼润色成今日生活与成长感悟总结。` }
                 ]
             });
-            this.todayAiPolishedSummary = response.content;
-            if (button) lvNotify.inline(button, "AI 润色完成");
-            lvNotify.capsule({ source: "打卡", message: "今日打卡日记已润色完成！", level: "success" });
+            if (response.ok && response.content) {
+                this.todayAiPolishedSummary = response.content;
+                this.todayAiPolishGuide = undefined;
+                if (button) lvNotify.inline(button, "AI 润色完成");
+                lvNotify.capsule({ source: "打卡", message: "今日打卡日记已润色完成！", level: "success" });
+            } else {
+                this.todayAiPolishGuide = response.guideMessage || "尚未配置可用的 AI 服务，请前往「小驴罗盘 → AI 调度中枢」完成配置。";
+                showMessage(this.todayAiPolishGuide);
+            }
         } catch (err) {
             console.error("[siyuan-checkin] AI polish error:", err);
-            showMessage("AI 润色失败，请检查网络或 AI 共享配置");
+            this.todayAiPolishGuide = "AI 润色调用失败，请检查网络或前往「小驴罗盘 → AI 调度中枢」核对配置。";
+            showMessage(this.todayAiPolishGuide);
         } finally {
+            this.todayAiPolishLoading = false;
             if (root) this.render(root);
+            else this.render();
         }
     }
 
     /* 🤖 AI 习惯韧性教练 (Habit Coach)：分析近 30 天打卡率与薄弱星期几，生成人性化优化指南 */
     async generateAiCoachAdvice(button?: HTMLElement, root?: HTMLElement): Promise<void> {
-        if (this.disposed || this.disposing) return;
+        if (this.disposed || this.disposing || this.aiCoachLoading) return;
         this.aiCoachLoading = true;
+        this.aiCoachGuide = undefined;
+        if (button instanceof HTMLButtonElement) {
+            button.disabled = true;
+            button.setAttribute("aria-busy", "true");
+        }
         if (root) this.render(root);
+        else this.render();
         try {
             const now = currentCalendarDate();
             const tomorrowKey = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
@@ -12643,8 +12814,6 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
             if (activeItems.length === 0 || events.length === 0) {
                 showMessage("暂无近 30 天打卡记录，坚持打卡几天后再来生成专属指南吧！");
-                this.aiCoachLoading = false;
-                if (root) this.render(root);
                 return;
             }
 
@@ -12655,7 +12824,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
             const itemStats = activeItems.map((item) => {
                 const itemEvents = events.filter((e) => e.itemId === item.id && e.kind !== "skip");
-                return { name: item.name, count: itemEvents.length };
+                const safeName = sanitizeCheckinNoteForAi(item.name, 80) || "习惯项目";
+                return { name: safeName, count: itemEvents.length };
             });
             itemStats.sort((a, b) => b.count - a.count);
 
@@ -12674,22 +12844,31 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
 请作为一位具有行为设计学和同理心的人格化习惯教练，给出 250-300 字的建设性分析与 2-3 个轻量防中断的微习惯策略。`;
 
-            const response = await lvAi.chat({
-                source: "打卡",
+            const response = await invokeUnifiedAiChat({
+                promptId: "checkin-habit-coach",
+                taskType: "summary",
                 messages: [
                     { role: "system", content: "你是一位温和、专业、富有同理心的习惯韧性教练。" },
                     { role: "user", content: prompt }
                 ]
             });
-            this.aiCoachAdvice = response.content;
-            if (button) lvNotify.inline(button, "AI 教练指南已生成");
-            lvNotify.capsule({ source: "打卡", message: "AI 习惯教练指南生成成功！", level: "success" });
+            if (response.ok && response.content) {
+                this.aiCoachAdvice = response.content;
+                this.aiCoachGuide = undefined;
+                if (button) lvNotify.inline(button, "AI 教练指南已生成");
+                lvNotify.capsule({ source: "打卡", message: "AI 习惯教练指南生成成功！", level: "success" });
+            } else {
+                this.aiCoachGuide = response.guideMessage || "尚未配置可用的 AI 服务，请前往「小驴罗盘 → AI 调度中枢」完成配置。";
+                showMessage(this.aiCoachGuide);
+            }
         } catch (err) {
             console.error("[siyuan-checkin] AI Coach generation error:", err);
-            showMessage("生成 AI 习惯指南失败，请检查网络或 AI 共享配置");
+            this.aiCoachGuide = "生成 AI 习惯指南失败，请检查网络或前往「小驴罗盘 → AI 调度中枢」核对配置。";
+            showMessage(this.aiCoachGuide);
         } finally {
             this.aiCoachLoading = false;
             if (root) this.render(root);
+            else this.render();
         }
     }
 
@@ -13818,6 +13997,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.wereadIntegration = {...preferences.wereadIntegration, enabled: preferences.wereadIntegration.enabled && this.hasMinuteTarget(preferences.wereadIntegration.itemId)};
         const yeguifTargetsReady = this.store.items.some((item) => !item.archived && this.hasMinuteTarget(item.id));
         this.yeguifIntegration = {...preferences.yeguifIntegration, enabled: preferences.yeguifIntegration.enabled && Boolean(yeguifTargetsReady)};
+        this.yeguifPendingBlockIds = [...(preferences.yeguifPendingBlockIds || [])];
         this.recentTemplates = [...preferences.recentTemplates];
         /* T-1684：偏好重载或失败回滚时自增外部代际，阻断前序未完成摄取的写回。 */
         this.sireaderGeneration += 1;
@@ -13963,6 +14143,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             noteQuery: {...this.noteQuery},
             wereadIntegration: {...this.wereadIntegration},
             yeguifIntegration: {...this.yeguifIntegration},
+            yeguifPendingBlockIds: [...this.yeguifPendingBlockIds],
             reminderQuietHours: this.reminderQuietHours,
             firstSuccess: this.firstSuccessState,
             savedViews: this.savedViews,

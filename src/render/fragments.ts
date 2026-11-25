@@ -78,6 +78,8 @@ export interface TodayViewContext extends TodayItemContext {
     todayLifelogFoldOpen?: boolean;
     ecosystemActivityOpen?: boolean;
     todayAiPolishedSummary?: string;
+    todayAiPolishLoading?: boolean;
+    todayAiPolishGuide?: string;
     /** 连击救赎候选习惯项 (Streak Repair Flow) */
     streakRepairs?: import("../features/streak-repair").StreakRepairOpportunity[];
     /** T-2022：Task Horizon 今日待办同屏速览条目（已在宿主侧或渲染侧与镜像事项去重）。 */
@@ -822,13 +824,17 @@ export function renderTodayView(ctx: TodayViewContext): string {
                 <button class="lc-checkin__text-button" type="button" data-action="bulk-exit">${t("today.bulkExit")}</button>
             </div>` : ""}
             ${ctx.celebration ? `<div class="lc-checkin__celebration" role="status"><span class="lc-checkin__celebration-icon" aria-hidden="true">🎉</span><span>${escapeHtml(t("today.focusCelebration", {message: ctx.celebration.message, name: ctx.celebration.itemName}))}</span></div>` : ""}
-            <main class="lc-checkin__list">${list}${renderOffScheduleSection(collectOffScheduleItems(ctx.store, now))}${occasionIsToday ? "" : occasionBanner}${renderTodayLifelogTimelineView(ctx.store, now, ctx.todayLifelogFoldOpen)}${renderTodayEcosystemActivityView(ctx.ecosystemActivityOpen, ctx.todayAiPolishedSummary)}${renderThisDayHistoryView(ctx.store, ctx.occasionStore, now)}${renderWeekLoadView(ctx.store, now)}</main>
+            <main class="lc-checkin__list">${list}${renderOffScheduleSection(collectOffScheduleItems(ctx.store, now))}${occasionIsToday ? "" : occasionBanner}${renderTodayLifelogTimelineView(ctx.store, now, ctx.todayLifelogFoldOpen)}${renderTodayEcosystemActivityView(ctx.ecosystemActivityOpen, ctx.todayAiPolishedSummary, {loading: ctx.todayAiPolishLoading, guide: ctx.todayAiPolishGuide})}${renderThisDayHistoryView(ctx.store, ctx.occasionStore, now)}${renderWeekLoadView(ctx.store, now)}</main>
 	            ${recentRecord}
 	        </div>`;
 }
 
 /** T-2060：Today 首页“全家桶生态活动流 (lvActivity)”折叠时间轴与一键日记编纂 */
-export function renderTodayEcosystemActivityView(open = false, todayAiPolishedSummary?: string): string {
+export function renderTodayEcosystemActivityView(
+    open = false,
+    todayAiPolishedSummary?: string,
+    options?: { loading?: boolean; guide?: string },
+): string {
     let records: LvActivityRecord[] = [];
     let stats: Record<string, number> = {};
     try {
@@ -873,19 +879,28 @@ export function renderTodayEcosystemActivityView(open = false, todayAiPolishedSu
             <p>${escapeHtml(todayAiPolishedSummary)}</p>
         </div>` : "";
 
+    const polishLoading = Boolean(options?.loading);
+    const polishGuideHtml = options?.guide ? `
+        <div class="lc-checkin__ai-coach-guide" data-today-ai-guide role="status">
+            <span>${escapeHtml(options.guide)}</span>
+            <button type="button" class="lc-checkin__text-button" data-action="open-ai-settings">⚙️ 前往罗盘 AI 调度设置</button>
+        </div>` : "";
+
     return `<details class="lc-checkin__today-lifelog-fold lc-checkin__today-activity-fold" data-today-activity-fold${open ? " open" : ""}>
         <summary><span>🐴 ${t("today.ecosystemActivityTitle")} (${records.length})</span><span class="lc-checkin__fold-chevron" aria-hidden="true">⌄</span></summary>
         <div class="lc-checkin__today-lifelog-content">
             ${statsBar}
             ${aiSummaryHtml}
+            ${polishGuideHtml}
             ${bodyContent}
             <div class="lc-checkin__today-lifelog-actions">
                 <button type="button" class="lc-checkin__primary-button" data-action="append-daily-achievement-card">🌅 ${t("today.appendAchievementCard")}</button>
                 <button type="button" class="lc-checkin__primary-button" data-action="append-bedtime-ecosystem-diary">🌙 ${t("today.appendBedtimeEcosystemDiary")}</button>
-                <button type="button" class="lc-checkin__text-button" data-action="ai-polish-today-journal">✨ ${t("today.aiPolishTodayJournal")}</button>
+                <button type="button" class="lc-checkin__text-button" data-action="ai-polish-today-journal" ${polishLoading ? 'disabled aria-busy="true"' : ""}>${polishLoading ? "⏳ 正在润色总结..." : `✨ ${t("today.aiPolishTodayJournal")}`}</button>
                 <button type="button" class="lc-checkin__text-button" data-action="append-ecosystem-activities-to-daily-note">📝 ${t("today.appendEcosystemActivities")}</button>
                 <button type="button" class="lc-checkin__text-button" data-action="open-daily-note">${t("today.openDailyNote")}</button>
             </div>
+            <p class="lc-checkin__ai-privacy-note" data-today-ai-privacy>🔒 AI 润色仅发送脱敏后的今日记录与备注（自动遮蔽手机号/邮箱/密钥/路径）</p>
         </div>
     </details>`;
 }

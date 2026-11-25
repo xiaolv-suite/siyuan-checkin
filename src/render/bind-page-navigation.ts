@@ -24,6 +24,7 @@ import {lvNotify} from "./lv-notice-kit";
 export interface BindPageNavigationHost {
     openReviewAgent(): boolean;
     generateAiCoachAdvice?(button?: HTMLElement, root?: HTMLElement): Promise<void>;
+    openLaunchpadAiSettings?(): void;
     store: import("../types").CheckinStore;
     currentPage: "today" | "editor" | "review" | "archived" | "insights" | "occasions" | "settings" | "more";
     insightsItemId?: string;
@@ -1902,6 +1903,11 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         if (host.generateAiCoachAdvice) {
             runReviewTool(button, () => host.generateAiCoachAdvice!(button, root));
         }
+    });
+    root.querySelectorAll<HTMLElement>("[data-action='open-ai-settings']").forEach((button) => {
+        button.addEventListener("click", () => {
+            host.openLaunchpadAiSettings?.();
+        });
     });
     root.querySelector<HTMLElement>("[data-action='export-report']")?.addEventListener("click", (event) => {
         const button = event.currentTarget as HTMLElement;

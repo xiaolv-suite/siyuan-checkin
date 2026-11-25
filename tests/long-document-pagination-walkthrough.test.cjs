@@ -221,7 +221,7 @@ console.log("Starting long-document-pagination-walkthrough tests (T-1658)...");
 
     // 验证 preview 状态绝对不推进游标
     assert.match(pluginSource, /if \(!preview\)\s*\{\s*this\.healthScanCursor = scan\.cursor;/, "health cursor not advanced in preview");
-    assert.match(pluginSource, /if \(!preview\)\s*\{\s*this\.yeguifScanCursor = scan\.cursor;/, "yeguif cursor not advanced in preview");
+    assert.match(pluginSource, /if \(!preview && isCurrent\(\)\)\s*\{\s*this\.yeguifScanCursor = commitContinuousCursorPrefix\(/, "yeguif cursor not advanced in preview");
     assert.match(pluginSource, /if \(!preview\)\s*\{\s*this\.noteQueryScanCursor = scan\.cursor;/, "notequery cursor not advanced in preview");
 }
 

@@ -116,6 +116,7 @@ export interface ReviewViewContext {
     analyticsSnapshot: AnalyticsSnapshot;
     aiCoachAdvice?: string;
     aiCoachLoading?: boolean;
+    aiCoachGuide?: string;
 }
 
 export function renderReviewView(ctx: ReviewViewContext): string {
@@ -676,11 +677,13 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 <div>
                     <strong>🤖 ${t("review.aiCoachTitle")}</strong>
                     <p>${t("review.aiCoachDesc")}</p>
+                    <p class="lc-checkin__ai-privacy-note" data-ai-coach-privacy>🔒 仅发送脱敏后的近 30 天习惯统计摘要（自动遮蔽隐私信息），不上传日记原文。</p>
                 </div>
                 <button type="button" class="lc-checkin__primary-button" data-action="generate-ai-coach" ${ctx.aiCoachLoading ? "disabled aria-busy=\"true\"" : ""}>
                     ${ctx.aiCoachLoading ? "⏳ 正在生成教练指南..." : t("review.generateAiCoach")}
                 </button>
             </div>
+            ${ctx.aiCoachGuide ? `<div class="lc-checkin__ai-coach-guide" data-ai-coach-guide role="status"><span>${escapeHtml(ctx.aiCoachGuide)}</span><button type="button" class="lc-checkin__text-button" data-action="open-ai-settings">⚙️ 前往罗盘 AI 调度设置</button></div>` : ""}
             ${ctx.aiCoachAdvice ? `<div class="lc-checkin__ai-coach-result" data-ai-coach-result>${escapeHtml(ctx.aiCoachAdvice)}</div>` : ""}
         </section>`;
         const hasGenerated = Boolean(ctx.summaryText) && ctx.summaryCacheState !== "stale";

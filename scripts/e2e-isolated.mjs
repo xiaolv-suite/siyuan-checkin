@@ -281,9 +281,46 @@ const outcome = await runInVerifiedHermeticSandbox(
       await page.locator(".lc-checkin--today").first().waitFor({ state: "visible", timeout: 20000 });
       record("3. 罗盘磁贴真点触发并挂载打卡中心主界面", true, "成功打开 .lc-checkin--today");
 
-      // Step 3: 新建习惯 -> 一键打卡 -> 刷新回读
+      // Step 2b: 验证空库 dumpData() 与罗盘二级菜单
+      const emptyDumpAndLaunchpad = await page.evaluate(async () => {
+        const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-checkin");
+        const dumped = await p?.dumpData?.();
+        const lpItems = window.__LV_LAUNCHPAD__?.getItems?.() || [];
+        const lpCheckin = lpItems.find((i) => i.id === "siyuan-checkin");
+        return {
+          dumpedOk: Boolean(dumped && typeof dumped === "object"),
+          actions: lpCheckin?.actions || [],
+        };
+      });
+      record(
+        "3b. 空库 dumpData() 零报错且罗盘二级菜单含「查看年度热力图」无重复「查看今日待办」",
+        emptyDumpAndLaunchpad.dumpedOk
+          && emptyDumpAndLaunchpad.actions.includes("查看年度热力图")
+          && !emptyDumpAndLaunchpad.actions.includes("查看今日待办"),
+        JSON.stringify(emptyDumpAndLaunchpad),
+      );
+
+      // Step 3: 新建习惯 -> 编辑器样式审计 -> 一键打卡 -> 回执条微反思写回 -> 刷新回读
       await page.locator(".lc-checkin--today [data-action='add']").first().click();
       await page.locator(".lc-checkin--editor").first().waitFor({ state: "visible", timeout: 15000 });
+      const editorAudit = await page.evaluate(() => {
+        const actionsEl = document.querySelector(".lc-checkin--editor .lc-checkin__editor-actions");
+        const cs = actionsEl ? getComputedStyle(actionsEl) : null;
+        const bgMatch = cs?.backgroundColor?.match(/rgba?\(\s*\d+,\s*\d+,\s*\d+(?:,\s*([0-9.]+))?\s*\)/);
+        const alpha = bgMatch?.[1] !== undefined ? parseFloat(bgMatch[1]) : 1;
+        const headingMatches = (document.querySelector(".lc-checkin--editor")?.textContent || "").match(/从常用打卡开始/g) || [];
+        return {
+          borderStyle: cs ? `${cs.borderTopStyle}/${cs.borderRightStyle}/${cs.borderBottomStyle}/${cs.borderLeftStyle}` : "missing",
+          hasDashedDanger: cs ? [cs.borderRightStyle, cs.borderBottomStyle, cs.borderLeftStyle].includes("dashed") : true,
+          bgAlpha: alpha,
+          headingCount: headingMatches.length,
+        };
+      });
+      record(
+        "3c. 新建打卡编辑器无红虚线框、底栏不透明且「从常用打卡开始」不重复",
+        !editorAudit.hasDashedDanger && editorAudit.bgAlpha >= 0.999 && editorAudit.headingCount === 1,
+        JSON.stringify(editorAudit),
+      );
       await page.locator(".lc-checkin--editor input[name='name']").fill("【真机E2E】每日晨跑");
       await page.locator(".lc-checkin--editor input[name='kind'][value='binary']").check();
       await page.locator(".lc-checkin--editor .lc-checkin__save-button").click();
@@ -294,8 +331,22 @@ const outcome = await runInVerifiedHermeticSandbox(
       record("4. 新建习惯保存落盘并在今日页呈现", true, "【真机E2E】每日晨跑");
 
       await habitCard.locator("[data-action='record'], [data-action='toggle']").first().click();
-      await sleep(800);
+      await page.locator(".lc-checkin__recent-record [data-action='open-micro-reflection']").first().waitFor({ state: "visible", timeout: 10000 });
       record("5. 今日一键打卡完成事件记账", true, "已完成一键打卡");
+
+      // Step 5b: 打卡后直点回执条「💭 记微反思」弹窗打开并写回
+      await page.locator(".lc-checkin__recent-record [data-action='open-micro-reflection']").first().click();
+      const reflectionHost = page.locator(".lc-reflection-dialog-host").first();
+      await reflectionHost.waitFor({ state: "visible", timeout: 10000 });
+      await reflectionHost.locator(".lc-reflection-textarea").fill("E2E 微反思写回验证");
+      await reflectionHost.locator("[data-action='submit']").click();
+      await reflectionHost.waitFor({ state: "detached", timeout: 10000 });
+      const reflectionSaved = await page.evaluate(() => {
+        const p = window.siyuan?.ws?.app?.plugins?.find((x) => x.name === "siyuan-checkin");
+        const events = p?.store?.events || [];
+        return events.some((e) => typeof e.note === "string" && e.note.includes("E2E 微反思写回验证"));
+      });
+      record("5b. 回执条「💭 记微反思」直点打开弹窗并写回事件成功", reflectionSaved, `reflectionSaved=${reflectionSaved}`);
 
       // 整页刷新权威读回
       await page.reload({ waitUntil: "domcontentloaded", timeout: 35000 });

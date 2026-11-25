@@ -2241,9 +2241,11 @@
         margin-top: 2px;
     }
 
-    /* 侧栏分类：当前项前置圆点指示，悬停微浮 */
+    /* 侧栏分类：当前项圆点指示，保留清晰字距 */
     .lc-checkin__settings-nav button {
         position: relative;
+        display: inline-flex;
+        align-items: center;
     }
 
     .lc-checkin__settings-nav button.is-active::after {
@@ -2251,8 +2253,8 @@
         flex: none;
         width: 5px;
         height: 5px;
-        margin-right: 7px;
-        margin-left: -2px;
+        margin-left: 7px;
+        margin-right: 0;
         border-radius: 50%;
         background: var(--lc-checkin-accent-text);
         align-self: center;
@@ -2602,9 +2604,14 @@ body:has(.lc-checkin__daily-reminder-notice:not([hidden])) .lc-checkin {
     /* 6. 编辑器、事项管理、归档、洞察与更多页面统一克制卡片节奏 */
     &.lc-checkin--editor {
         .lc-checkin__editor-actions {
+            border: 0;
             border-top: 1px solid var(--lc-checkin-border);
-            background: color-mix(in srgb, var(--lc-checkin-surface) 94%, transparent);
-            backdrop-filter: blur(8px);
+            border-radius: 0 0 var(--lc-checkin-radius-card, 16px) var(--lc-checkin-radius-card, 16px);
+            background: var(--lc-checkin-surface);
+            box-shadow: 0 -2px 8px color-mix(in srgb, var(--lc-checkin-text) 6%, transparent);
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            pointer-events: auto;
         }
     }
 

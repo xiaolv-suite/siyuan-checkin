@@ -4459,10 +4459,8 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         margin: 0;
         padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
         border-top: 1px solid var(--lc-checkin-border);
-        background: color-mix(in srgb, var(--lc-checkin-bg) 96%, transparent);
+        background: var(--lc-checkin-surface);
         box-shadow: 0 -4px 14px color-mix(in srgb, var(--lc-checkin-text) 8%, transparent);
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
         pointer-events: auto;
     }
     &[data-keyboard-open="true"] .lc-checkin--editor .lc-checkin__editor-actions {
@@ -5836,6 +5834,39 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     border: 1px solid var(--lc-checkin-border);
 }
 
+.lc-checkin__ai-coach-guide {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin: 8px 0;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid color-mix(in srgb, var(--lc-checkin-accent) 32%, var(--lc-checkin-border));
+    background: color-mix(in srgb, var(--lc-checkin-accent-soft) 65%, var(--lc-checkin-surface));
+    color: var(--lc-checkin-text);
+    font-size: 12px;
+    line-height: 1.5;
+
+    > span {
+        flex: 1 1 220px;
+        min-width: 0;
+    }
+
+    > .lc-checkin__text-button {
+        margin: 0;
+        flex: 0 0 auto;
+    }
+}
+
+.lc-checkin__ai-privacy-note {
+    margin: 4px 0 0;
+    color: var(--lc-checkin-muted);
+    font-size: 11px;
+    line-height: 1.45;
+}
+
 /* Epoch 6: Bento 软性美学与家族门面规范 */
 
 .lc-checkin :is(button:not(:disabled), .b3-button:not(:disabled)) {
@@ -5870,6 +5901,8 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 .lv-dialog-version-badge {
     display: inline-flex;
     align-items: center;
+    width: fit-content;
+    white-space: nowrap;
     padding: 1px 7px;
     border-radius: 9999px;
     background: var(--lv-brand-soft);
@@ -6030,6 +6063,12 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 
 .b3-dialog:has(> .b3-dialog__container.lc-checkin-dialog) {
     z-index: 60 !important; /* 内联 z-index(11) 由 SiYuan Dialog 运行时写入，必须 !important 压制 */
+}
+
+/* 从快速弹窗内部打开的微反思/二级子弹窗必须压在快速弹窗（60）之上，同时保持在宿主菜单（90+）之下 */
+.b3-dialog:has(.lc-reflection-dialog-host),
+.b3-dialog:has(.lc-checkin-modal-host--mobile) {
+    z-index: 70 !important;
 }
 
 /* ============================================================

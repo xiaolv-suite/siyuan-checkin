@@ -52,6 +52,7 @@ export interface BindTodayHost {
     appendDailyAchievementCard?(button?: HTMLElement, root?: HTMLElement): Promise<void>;
     appendBedtimeEcosystemDiary?(button?: HTMLElement, root?: HTMLElement): Promise<void>;
     aiPolishTodayJournal?(button?: HTMLElement, root?: HTMLElement): Promise<void>;
+    openLaunchpadAiSettings?(): void;
     openStreakRepairConfirm?(item: CheckinItem, card: HTMLElement, root: HTMLElement): void;
     bindDialogClose(root: HTMLElement): void;
     bindItemDrag(root: HTMLElement): void;
@@ -995,6 +996,11 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
             if (host.aiPolishTodayJournal) {
                 runExclusiveAction(button, () => host.aiPolishTodayJournal!(button, root), button, "button");
             }
+        });
+    });
+    root.querySelectorAll<HTMLElement>("[data-action='open-ai-settings']").forEach((button) => {
+        button.addEventListener("click", () => {
+            host.openLaunchpadAiSettings?.();
         });
     });
     root.querySelectorAll<HTMLElement>("[data-action='streak-repair']").forEach((btn) => {
