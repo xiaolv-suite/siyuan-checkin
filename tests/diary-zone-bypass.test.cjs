@@ -484,7 +484,102 @@ module.exports = { DiaryBypassTestHost };
             assert.equal(taggedReports[0][1]["custom-lv-lifelog"], "1");
         }
 
-        console.log("✓ diary-zone-bypass.test.cjs: 正向3入口、3大故障注入与 Delta 双边界回归全部通过！");
+        // 9. Delta2 回归① & ②：模糊提交故障（内核已写+连接异常；已获 ID+首次位置回读暂失败）均仅 1 次 insertBlock、1 条汇总、1 条带 LifeLog
+        for (const scenario of ["committed-then-transport-rejection", "committed-then-readback-unavailable"]) {
+            const {host, blocks, attrs, calls} = createFakeHost();
+            const original = host.kernelPost;
+            let insertAttempts = 0;
+            let hideReadback = false;
+            host.kernelPost = async (url, payload) => {
+                if (url === "/api/block/insertBlock") {
+                    const res = await original(url, payload);
+                    if (++insertAttempts === 1) {
+                        if (scenario === "committed-then-transport-rejection") {
+                            throw new Error("synthetic response lost after commit");
+                        }
+                        hideReadback = true;
+                    }
+                    return res;
+                }
+                if (url === "/api/block/getChildBlocks" && hideReadback) {
+                    hideReadback = false;
+                    return {code: -1};
+                }
+                return original(url, payload);
+            };
+
+            const result = await host.executeSummaryResidentWrite("2026-11-26");
+            const summaries = [...blocks.values()].filter((b) => String(b.data).includes("lv-checkin-summary"));
+            const tagged = summaries.filter((b) => attrs.get(b.id)?.["custom-lv-lifelog"] === "1").length;
+            const root = calls.filter((c) => c.url === "/api/block/appendBlock" && String(c.payload.data).includes("lv-checkin-summary")).length;
+
+            assert.equal(insertAttempts, 1, `${scenario}: must NEVER send a second insertBlock`);
+            assert.equal(summaries.length, 1, `${scenario}: must produce exactly 1 summary block`);
+            assert.equal(tagged, 1, `${scenario}: exactly 1 summary block must carry LifeLog attrs`);
+            assert.equal(root, 0, `${scenario}: must NOT fall back to root appendBlock`);
+            assert.equal(result.ok, true, `${scenario}: bounded retry must settle with ok: true`);
+            assert.equal(host.summaryResidentWritten.size, 1);
+        }
+
+        // 9b. Delta2 边界：连接异常且内核实际未写时，重试也不得盲发第二次 insertBlock，且不误认领区内手写同名块，显式返回 ok: false
+        {
+            const {host, blocks, attrs, calls} = createFakeHost();
+            const docId = "20261126000000-doctoday";
+            blocks.set("zone", {id: "zone", parentID: docId, type: "h", subType: "h4", data: "🐴 小驴记录"});
+            attrs.set("zone", {"custom-lv-diary-zone": "1", fold: "1"});
+            const manualSameText = "manual-summary-copy";
+            blocks.set(manualSameText, {id: manualSameText, parentID: docId, type: "p", data: "- 2026-11-26 · 1/1 · 记录 1 次 (lv-checkin-summary)"});
+
+            const original = host.kernelPost;
+            let insertAttempts = 0;
+            host.kernelPost = async (url, payload) => {
+                if (url === "/api/block/insertBlock") {
+                    insertAttempts += 1;
+                    calls.push({url, payload});
+                    throw new Error("connection reset before commit");
+                }
+                return original(url, payload);
+            };
+
+            const result = await host.executeSummaryResidentWrite("2026-11-26");
+            assert.equal(insertAttempts, 1, "uncommitted transport rejection must NOT trigger a second blind insertBlock on retry");
+            assert.equal(result.ok, false, "unconfirmed ambiguous commit must explicitly return ok: false");
+            assert.equal(host.summaryResidentWritten.size, 0);
+            assert.equal(attrs.get(manualSameText), undefined, "pre-existing handwritten block must NEVER be claimed on ambiguous-commit retry");
+        }
+
+        // 9c. Delta2 边界：已获合法 blockId 但两次位置回读均失败 → 全程仍仅 1 次 insertBlock、显式失败；第 3 次手动重试仅复核并补属性成功
+        {
+            const {host, blocks, attrs} = createFakeHost();
+            const original = host.kernelPost;
+            let insertAttempts = 0;
+            let failReadbacks = 2;
+            host.kernelPost = async (url, payload) => {
+                if (url === "/api/block/insertBlock") {
+                    insertAttempts += 1;
+                    return original(url, payload);
+                }
+                if (url === "/api/block/getChildBlocks" && insertAttempts > 0 && failReadbacks > 0) {
+                    failReadbacks -= 1;
+                    return {code: -1};
+                }
+                return original(url, payload);
+            };
+
+            const firstRes = await host.executeSummaryResidentWrite("2026-11-26");
+            assert.equal(firstRes.ok, false, "persistent readback failure must return ok: false");
+            assert.equal(insertAttempts, 1, "must NOT re-insert while blockId is pending verification");
+            assert.equal(host.summaryResidentWritten.size, 0);
+
+            const retryRes = await host.executeSummaryResidentWrite("2026-11-26");
+            assert.equal(retryRes.ok, true, "manual retry after readback recovery must verify & tag existing block");
+            assert.equal(insertAttempts, 1, "still only 1 insertBlock total");
+            const summaries = [...blocks.values()].filter((b) => String(b.data).includes("lv-checkin-summary"));
+            assert.equal(summaries.length, 1);
+            assert.equal(attrs.get(summaries[0].id)?.["custom-lv-lifelog"], "1");
+        }
+
+        console.log("✓ diary-zone-bypass.test.cjs: 正向3入口、3大故障注入与 Delta/Delta2 全边界回归全部通过！");
     })().catch((err) => {
         console.error(err);
         process.exit(1);

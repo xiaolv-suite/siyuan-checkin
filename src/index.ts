@@ -1272,7 +1272,9 @@ export default class CheckinPlugin extends Plugin {
         if (this.summaryResidentInFlight || this.summaryResidentWritten.has(writeKey)) return {ok: false, duplicate: false, reason: "busy"};
         this.summaryResidentInFlight = true;
         try {
-            const cacheHolder = this as unknown as {_diaryZonePendingBlocks?: Map<string, string>};
+            const cacheHolder = this as unknown as {
+                _diaryZonePendingBlocks?: Map<string, {blockId?: string; beforeIds?: Set<string>; ambiguousCommit: boolean; targetNorm: string}>;
+            };
             const hasPendingAttrs = Boolean(cacheHolder._diaryZonePendingBlocks?.has(`${docId}::summary-${localDate}`));
             const existing = await this.kernelPost("/api/query/sql", {stmt: buildSummaryDuplicateQuery(docId, localDate)});
             if (!hasPendingAttrs && extractSummaryRows(existing).length > 0) {
@@ -12661,20 +12663,25 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             return inZone;
         };
 
-        const cacheHolder = this as unknown as {_diaryZonePendingBlocks?: Map<string, string>};
-        const pendingBlocks = cacheHolder._diaryZonePendingBlocks || (cacheHolder._diaryZonePendingBlocks = new Map<string, string>());
+        const cacheHolder = this as unknown as {
+            _diaryZonePendingBlocks?: Map<string, {blockId?: string; beforeIds?: Set<string>; ambiguousCommit: boolean; targetNorm: string}>;
+        };
+        const pendingBlocks = cacheHolder._diaryZonePendingBlocks || (
+            cacheHolder._diaryZonePendingBlocks = new Map<string, {blockId?: string; beforeIds?: Set<string>; ambiguousCommit: boolean; targetNorm: string}>()
+        );
         const pendingKey = `${docId}::${lifeLog.eventId}`;
 
         const findExistingInZone = async (
             zone: {zoneHeadingId: string; headingLevel: number},
             beforeIds?: Set<string>,
+            expectedTargetNorm?: string,
         ): Promise<string | undefined> => {
             const zoneChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
             if (!zoneChildren) return undefined;
 
-            const cachedId = pendingBlocks.get(pendingKey);
-            if (cachedId && zoneChildren.some((c) => String(c.id || "") === cachedId)) {
-                return cachedId;
+            const cachedEntry = pendingBlocks.get(pendingKey);
+            if (cachedEntry?.blockId && zoneChildren.some((c) => String(c.id || "") === cachedEntry.blockId)) {
+                return cachedEntry.blockId;
             }
 
             // 1) 按本次事件的唯一 custom-lv-event-id 核对折叠区内已有块
@@ -12718,8 +12725,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 return undefined;
             }
 
-            // 3) 仅在本次 insertBlock 回执缺 ID 时，从 beforeIds 差集的唯一新增块中严格校验归属
-            const targetNorm = normalizeZoneText(safeMarkdown);
+            // 3) 仅在本次 insertBlock 回执缺 ID 或连接异常时，从 beforeIds 差集的唯一新增块中严格校验归属
+            const targetNorm = expectedTargetNorm ?? normalizeZoneText(safeMarkdown);
             const addedChildren = zoneChildren.filter((c) => {
                 const chId = String(c?.id || "");
                 return Boolean(chId) && !beforeIds.has(chId);
@@ -12758,45 +12765,126 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-ensure-failed"};
         }
 
-        // 先核对折叠区内是否已有本次事件块（如上次属性写入失败重试时，只补属性不重复插块）
-        let targetBlockId = await findExistingInZone(zone);
-        if (!targetBlockId) {
-            const beforeChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
-            if (beforeChildren === null) {
-                return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-read-failed"};
+        const pendingEntry = pendingBlocks.get(pendingKey);
+        let targetBlockId: string | undefined;
+
+        if (pendingEntry?.blockId) {
+            // 已有合法 blockId（上次位置回读暂失败或属性写入失败）：只复核位置与补属性，绝不再发 insertBlock
+            const verifyChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
+            if (verifyChildren === null || !verifyChildren.some((c) => String(c.id || "") === pendingEntry.blockId)) {
+                return {
+                    ok: false,
+                    blockId: pendingEntry.blockId,
+                    zoneWritten: false,
+                    attrsWritten: false,
+                    reason: "zone-location-unverified",
+                };
             }
-            const beforeIds = new Set(beforeChildren.map((c) => String(c.id || "")).filter(Boolean));
-
-            const inserted = await this.kernelPost("/api/block/insertBlock", {
-                data: safeMarkdown,
-                dataType: "markdown",
-                previousID: zone.anchorBlockId,
-                parentID: docId,
-            }).catch(() => undefined) as {code?: number; msg?: string; data?: unknown} | undefined;
-
-            // 故障①：区内插入拒绝 → 严禁回落根末尾 appendBlock，直接返回失败
-            if (!inserted || (typeof inserted.code === "number" && inserted.code !== 0)) {
-                return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-insert-rejected"};
+            targetBlockId = pendingEntry.blockId;
+        } else if (pendingEntry?.ambiguousCommit) {
+            // 上次 insertBlock 后遭遇网络/连接异常或回执缺 ID：绝不再盲发第二次 insertBlock，仅核对 beforeIds 差集唯一新增块或 eventId
+            const recoveredId = await findExistingInZone(zone, pendingEntry.beforeIds, pendingEntry.targetNorm);
+            if (!recoveredId) {
+                return {
+                    ok: false,
+                    zoneWritten: false,
+                    attrsWritten: false,
+                    reason: "insert-ambiguous-unconfirmed",
+                };
             }
-
-            const receiptId = extractBlockId(inserted);
-            if (receiptId) {
-                const afterChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
-                if (afterChildren === null || !afterChildren.some((c) => String(c.id || "") === String(receiptId))) {
-                    return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-location-unverified"};
+            pendingBlocks.set(pendingKey, {
+                blockId: String(recoveredId),
+                beforeIds: pendingEntry.beforeIds,
+                ambiguousCommit: false,
+                targetNorm: pendingEntry.targetNorm,
+            });
+            targetBlockId = String(recoveredId);
+        } else {
+            // 先核对折叠区内是否已有本次事件块（如上次带 eventId 块已落区但未完成属性写入时，只补属性不重复插块）
+            targetBlockId = await findExistingInZone(zone);
+            if (!targetBlockId) {
+                const beforeChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
+                if (beforeChildren === null) {
+                    return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-read-failed"};
                 }
-                targetBlockId = String(receiptId);
-            } else {
-                // 故障②：回执缺 ID → 先按事件/标记核对折叠区内是否已成块，避免重复双写；仍无法确认则失败退出
-                targetBlockId = await findExistingInZone(zone, beforeIds);
-                if (!targetBlockId) {
-                    return {ok: false, zoneWritten: false, attrsWritten: false, reason: "insert-receipt-missing-unconfirmed"};
+                const beforeIds = new Set(beforeChildren.map((c) => String(c.id || "")).filter(Boolean));
+                const targetNorm = normalizeZoneText(safeMarkdown);
+
+                let insertThrew = false;
+                const inserted = await this.kernelPost("/api/block/insertBlock", {
+                    data: safeMarkdown,
+                    dataType: "markdown",
+                    previousID: zone.anchorBlockId,
+                    parentID: docId,
+                }).catch(() => {
+                    insertThrew = true;
+                    return undefined;
+                }) as {code?: number; msg?: string; data?: unknown} | undefined;
+
+                // 故障①：区内插入明确被内核拒绝 → 严禁回落根末尾 appendBlock，直接返回失败
+                if (!insertThrew && inserted && typeof inserted.code === "number" && inserted.code !== 0) {
+                    return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-insert-rejected"};
+                }
+
+                // 网络/连接异常或空回执（回执不明）→ 立即记录 ambiguousCommit: true，重试时只核对差集绝不再插块
+                if (insertThrew || !inserted) {
+                    pendingBlocks.set(pendingKey, {
+                        beforeIds,
+                        ambiguousCommit: true,
+                        targetNorm,
+                    });
+                    return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-insert-ambiguous"};
+                }
+
+                const receiptId = extractBlockId(inserted);
+                if (receiptId) {
+                    // 一旦获得合法 blockId 立即登记，哪怕随后位置回读暂不可用/失败，重试也绝不再发 insertBlock
+                    pendingBlocks.set(pendingKey, {
+                        blockId: String(receiptId),
+                        beforeIds,
+                        ambiguousCommit: false,
+                        targetNorm,
+                    });
+                    const afterChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
+                    if (afterChildren === null || !afterChildren.some((c) => String(c.id || "") === String(receiptId))) {
+                        return {
+                            ok: false,
+                            blockId: String(receiptId),
+                            zoneWritten: false,
+                            attrsWritten: false,
+                            reason: "zone-location-unverified",
+                        };
+                    }
+                    targetBlockId = String(receiptId);
+                } else {
+                    // 故障②：回执缺 ID → 先登记 ambiguousCommit: true，再按 beforeIds 差集/eventId 核对，避免重复双写
+                    pendingBlocks.set(pendingKey, {
+                        beforeIds,
+                        ambiguousCommit: true,
+                        targetNorm,
+                    });
+                    targetBlockId = await findExistingInZone(zone, beforeIds, targetNorm);
+                    if (!targetBlockId) {
+                        return {ok: false, zoneWritten: false, attrsWritten: false, reason: "insert-receipt-missing-unconfirmed"};
+                    }
+                    pendingBlocks.set(pendingKey, {
+                        blockId: String(targetBlockId),
+                        beforeIds,
+                        ambiguousCommit: false,
+                        targetNorm,
+                    });
                 }
             }
         }
 
         // 故障③：分开确认「落区成功」与「LifeLog 属性写入成功」——登记已落区块待补写属性，属性失败时严禁返回 ok: true
-        pendingBlocks.set(pendingKey, String(targetBlockId));
+        const existingPending = pendingBlocks.get(pendingKey);
+        pendingBlocks.set(pendingKey, {
+            blockId: String(targetBlockId),
+            beforeIds: existingPending?.beforeIds,
+            ambiguousCommit: false,
+            targetNorm: existingPending?.targetNorm || normalizeZoneText(safeMarkdown),
+        });
 
         const localDate = lifeLog.date || dateKey(currentCalendarDate());
         const now = new Date();
