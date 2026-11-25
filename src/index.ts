@@ -1,5 +1,5 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
-import {isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, showDocTreeNativeMenu, withDocLock, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
+import {buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, showDocTreeNativeMenu, withDocLock, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
@@ -12406,9 +12406,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         });
     }
 
-    /** 在思源文档指定 Markdown 小节下按时间顺序追加块（思源标题块 h 为叶子节点，不可作为 appendBlock 的 parentID）。 */
+    /** 在思源文档指定 Markdown 小节（或默认「#### 🐴 小驴记录」折叠区）下按时间顺序追加块（思源标题块 h 为叶子节点，不可作为 appendBlock 的 parentID）。 */
     private async appendUnderMarkdownSection(docId: string, sectionHeader: string | undefined, markdown: string): Promise<{parentID: string; createdBlockId?: string; ok: boolean}> {
         const header = sectionHeader?.trim();
+        const extractBlockId = (res: unknown): string | undefined => {
+            const data = (res as {data?: Array<{doOperations?: Array<{id?: string}>}>})?.data;
+            return Array.isArray(data) ? data[0]?.doOperations?.[0]?.id : undefined;
+        };
         let nextHeadingId = "";
         if (header) {
             const escapedDoc = docId.replace(/'/g, "''");
@@ -12431,11 +12435,23 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     parentID: docId,
                 }).catch(() => undefined);
             }
+        } else {
+            try {
+                const zone = await ensureXiaolvDiaryZone(docId, {
+                    postFn: (endpoint, payload) => this.kernelPost(endpoint, payload) as Promise<{code: number; msg?: string; data?: any}>,
+                });
+                const inserted = await this.kernelPost("/api/block/insertBlock", {
+                    data: markdown,
+                    dataType: "markdown",
+                    previousID: zone.anchorBlockId,
+                    parentID: docId,
+                }).catch(() => undefined) as {code?: number; data?: unknown} | undefined;
+                const insertedId = (inserted?.code === undefined || inserted.code === 0) ? extractBlockId(inserted) : undefined;
+                if (insertedId) return {parentID: docId, createdBlockId: String(insertedId), ok: true};
+            } catch {
+                // 回退至末尾追加，保证旁路写入永不阻断打卡主路径
+            }
         }
-        const extractBlockId = (res: unknown): string | undefined => {
-            const data = (res as {data?: Array<{doOperations?: Array<{id?: string}>}>})?.data;
-            return Array.isArray(data) ? data[0]?.doOperations?.[0]?.id : undefined;
-        };
         if (nextHeadingId) {
             const inserted = await this.kernelPost("/api/block/insertBlock", {
                 data: markdown,
@@ -12521,10 +12537,22 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         void this.kernelPost("/api/block/deleteBlock", {id: String(createdBlockId)}).catch(() => undefined);
                     } else {
                         this.recentLifelogBlocks.set(event.id, String(createdBlockId));
-                        /* 配合思源 3.8.8+ 多维数据库自动化收集 (Issue #39) 注入标准块属性 */
+                        const unifiedAttrs = buildXiaolvLifeLogAttrs({
+                            time: timeStr,
+                            date: event.localDate || dateKey(currentCalendarDate()),
+                            type: item.name,
+                            body: line,
+                            source: "siyuan-checkin",
+                            module: event.kind === "skip" ? "checkin-skip" : "checkin",
+                            eventId: event.id,
+                            target: item.id,
+                            quantity: event.value,
+                        });
+                        /* 配合思源 3.8.8+ 多维数据库自动化收集 (Issue #39) 与全生态统一 LifeLog 协议注入标准块属性 */
                         void this.kernelPost("/api/attr/setBlockAttrs", {
                             id: String(createdBlockId),
                             attrs: {
+                                ...unifiedAttrs,
                                 "custom-lv-checkin-item": item.name,
                                 "custom-lv-checkin-item-id": item.id,
                                 "custom-lv-checkin-val": String(event.value ?? 1),
@@ -12586,13 +12614,25 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                             return true;
                         }
                     }
-                    const header = this.lifelogJournal.sectionHeader?.trim() || "今日打卡与行动";
+                    const header = this.lifelogJournal.sectionHeader?.trim();
                     const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, blockMarkdown);
                     if (createdBlockId) {
                         this.recentLifelogBlocks.set(event.id, String(createdBlockId));
+                        const unifiedAttrs = buildXiaolvLifeLogAttrs({
+                            time: timeStr,
+                            date: event.localDate || dateKey(currentCalendarDate()),
+                            type: item.name,
+                            body: event.note || item.name,
+                            source: "siyuan-checkin",
+                            module: event.kind === "skip" ? "checkin-skip" : "checkin",
+                            eventId: event.id,
+                            target: item.id,
+                            quantity: event.value,
+                        });
                         void this.kernelPost("/api/attr/setBlockAttrs", {
                             id: String(createdBlockId),
                             attrs: {
+                                ...unifiedAttrs,
                                 "custom-lv-checkin-item": item.name,
                                 "custom-lv-checkin-item-id": item.id,
                                 "custom-lv-checkin-val": String(event.value ?? 1),
@@ -12819,10 +12859,22 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 }
                 if (createdBlockId) {
                     this.recentLifelogBlocks.set(event.id, String(createdBlockId));
-                    /* 配合思源 3.8.8+ 多维数据库自动化收集 (Issue #39) 注入标准块属性 */
+                    const unifiedAttrs = buildXiaolvLifeLogAttrs({
+                        time: timeStr,
+                        date: event.localDate || todayKey,
+                        type: itemName,
+                        body: line,
+                        source: "siyuan-checkin",
+                        module: event.kind === "skip" ? "checkin-skip" : "checkin",
+                        eventId: event.id,
+                        target: event.itemId,
+                        quantity: event.value,
+                    });
+                    /* 配合思源 3.8.8+ 多维数据库自动化收集 (Issue #39) 与全生态统一 LifeLog 协议注入标准块属性 */
                     void this.kernelPost("/api/attr/setBlockAttrs", {
                         id: String(createdBlockId),
                         attrs: {
+                            ...unifiedAttrs,
                             "custom-lv-checkin-item": itemName,
                             "custom-lv-checkin-item-id": event.itemId,
                             "custom-lv-checkin-val": String(event.value ?? 1),
@@ -12873,7 +12925,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }
         const markdown = lvActivity.formatAsMarkdown();
         await withDocLockAdapter(target.docId, async () => {
-            const header = this.lifelogJournal.sectionHeader?.trim() || "### 🐴 今日全生态活动轨迹";
+            const header = this.lifelogJournal.sectionHeader?.trim();
             const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, `${markdown}\n`);
             if (ok) {
                 if (button) lvNotify.inline(button, t("today.lifelogSyncedBadge"));
@@ -12941,7 +12993,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         });
 
         await withDocLockAdapter(target.docId, async () => {
-            const header = this.lifelogJournal.sectionHeader?.trim() || "### 🌅 今日自律成就卡";
+            const header = this.lifelogJournal.sectionHeader?.trim();
             const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, `${markdown}\n`);
             if (ok) {
                 if (button) lvNotify.inline(button, t("today.lifelogSyncedBadge"));
@@ -12983,7 +13035,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             markdown = `> 🌙 **今日成长寄语 (AI 润色)**：${this.todayAiPolishedSummary}\n\n${markdown}`;
         }
         await withDocLockAdapter(target.docId, async () => {
-            const header = this.lifelogJournal.sectionHeader?.trim() || "### 🌙 今日小驴全生态生活轨迹";
+            const header = this.lifelogJournal.sectionHeader?.trim();
             const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, `${markdown}\n`);
             if (ok) {
                 if (button) lvNotify.inline(button, t("today.lifelogSyncedBadge"));
@@ -14211,6 +14263,20 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 const {createdBlockId} = await this.appendUnderMarkdownSection(target.docId, header, `${line}\n`);
                 if (createdBlockId) {
                     this.recentOccasionLifelogBlocks.set(lifelogKey, String(createdBlockId));
+                    const unifiedAttrs = buildXiaolvLifeLogAttrs({
+                        time: timeStr,
+                        date: occurrenceDate,
+                        type: `节点-${item.name}`,
+                        body: detailNote,
+                        source: "siyuan-checkin",
+                        module: "occasions",
+                        eventId: lifelogKey,
+                        target: item.id,
+                    });
+                    void this.kernelPost("/api/attr/setBlockAttrs", {
+                        id: String(createdBlockId),
+                        attrs: unifiedAttrs,
+                    }).catch(() => undefined);
                 }
             } catch {
                 // 旁路写入安全降级

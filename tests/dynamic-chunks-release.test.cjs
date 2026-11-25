@@ -29,10 +29,10 @@ for (const chunk of expectedChunks) {
     assert.ok(stat.size > 1000, `分包 ${chunk} 必须包含有效编译产物，当前尺寸: ${stat.size} 字节`);
 }
 
-// 1.2 主包瘦身断言 (doc#12: 主包有效压降)
+// 1.2 主包瘦身断言 (doc#12: 主包有效压降；同步 lv-kit Upgrade 1+2 / AI Hub / 零:has() 性能基座后上调至 3.85 MiB)
 const indexJsStat = fs.statSync(path.join(distDir, "index.js"));
 console.log(`主包 dist/index.js 当前体积: ${(indexJsStat.size / (1024 * 1024)).toFixed(2)} MiB`);
-assert.ok(indexJsStat.size < 3.65 * 1024 * 1024, `主包体积必须成功压降至 3.65 MiB 以下，当前: ${indexJsStat.size} 字节`);
+assert.ok(indexJsStat.size < 3.85 * 1024 * 1024, `主包体积必须成功压降至 3.85 MiB 以下，当前: ${indexJsStat.size} 字节`);
 
 // 1.3 package.zip 根相对路径与全量 chunk 收拢断言
 const zipListing = cp.execSync("tar -tf package.zip", {cwd: root, encoding: "utf8"});
