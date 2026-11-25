@@ -113,13 +113,13 @@
     /* The load preview is secondary evidence: keep grid auto-placement in
        document order so it can never be inserted into an empty side column
        beside the actionable Today queue. */
-    .lc-checkin--today .lc-checkin__list:has(> .lc-checkin__week-load) { grid-auto-flow: row; }
-    .lc-checkin--today .lc-checkin__list:has(> .lc-checkin__this-day) {
+    .lc-checkin--today .lc-checkin__list--has-week-load { grid-auto-flow: row; }
+    .lc-checkin--today .lc-checkin__list--has-this-day {
         grid-template-columns: minmax(0, 1.25fr) minmax(240px, .75fr);
         align-items: start;
         column-gap: 16px;
     }
-    .lc-checkin__list:has(> .lc-checkin__this-day) > :not(.lc-checkin__this-day):not(.lc-checkin__week-load) { grid-column: 1; }
+    .lc-checkin__list--has-this-day > :not(.lc-checkin__this-day):not(.lc-checkin__week-load) { grid-column: 1; }
     .lc-checkin__list > :is(.lc-checkin__this-day, .lc-checkin__week-load) {
         padding: 14px;
         border: 1px solid var(--lc-polish-line);
@@ -129,7 +129,7 @@
     }
     .lc-checkin__list > .lc-checkin__this-day { grid-column: 2; grid-row: 1; }
     .lc-checkin__list > .lc-checkin__week-load { grid-column: 1 / -1; }
-    .lc-checkin--today .lc-checkin__group-items:has(> :only-child) {
+    .lc-checkin--today .lc-checkin__group-items--single {
         grid-template-columns: minmax(0, min(520px, 100%));
     }
     .lc-checkin.lc-checkin--today[data-density="compact"] .lc-checkin__group-items:not([hidden]) {
@@ -148,7 +148,7 @@
 @container lc5 (min-width: 960px) {
         .lc-checkin--occasions {
             .lc-checkin__occasion-list-panel { max-height: none; overflow: visible; }
-            .lc-checkin__occasion-manager:not(:has(> .lc-checkin__occasion-form-drawer[open])) {
+            .lc-checkin__occasion-manager[data-form-open="false"] {
                 .lc-checkin__occasion-form-drawer { display: none; }
                 .lc-checkin__occasion-list-panel { grid-column: 1 / -1; grid-row: 1; }
             }
@@ -206,8 +206,8 @@
     .lc-checkin__daily-reminder-notice > p { font-size: 10px; }
     .lc-checkin__daily-reminder-notice .lc-checkin__daily-reminder-actions { gap: 4px; }
     .lc-checkin__daily-reminder-notice .lc-checkin__daily-reminder-actions > .lc-checkin__text-button { min-height: 44px; padding-inline: 8px; font-size: 11px; }
-    body:has(.lc-checkin__daily-reminder-notice) .lc-checkin .lc-checkin__layout { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
-    body:has(.lc-checkin__daily-reminder-notice) .lc-checkin--editor .lc-checkin__layout { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
+    body.lc-checkin-has-reminder-notice .lc-checkin .lc-checkin__layout { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+    body.lc-checkin-has-reminder-notice .lc-checkin--editor .lc-checkin__layout { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
 }
 
 /* On a visible plugin surface the notice participates in the host column so
@@ -860,7 +860,7 @@
             &:not([data-bulk="true"]) .lc-checkin__organize > [data-action="toggle-bulk"] {
                 display: none !important;
             }
-            &:has(.lc-checkin__all-done):not([data-bulk="true"]):not(:has([data-today-filters][open])):not(:has(.lc-checkin__today-search:focus-within)) .lc-checkin__organize:has(input[value=""]) {
+            &.lc-checkin--all-done:not([data-bulk="true"]):not(.is-filters-open) .lc-checkin__organize.is-query-empty:not(:focus-within) {
                 display: none !important;
             }
         }
@@ -939,8 +939,8 @@
                 }
             }
 
-            &:has([data-review-workspace-panel="overview"]:not([hidden])) > .review-scope-note,
-            &:has([data-review-workspace-panel="overview"]:not([hidden])) > .lc-checkin__layout > .review-scope-note {
+            &[data-review-workspace-active="overview"] > .review-scope-note,
+            &[data-review-workspace-active="overview"] > .lc-checkin__layout > .review-scope-note {
                 display: none !important;
             }
 
@@ -1945,12 +1945,12 @@
     animation: lc-dialog-pop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 
     :is([data-theme-mode="dark"], body.body--dark, html.dark) &,
-    &:has([data-appearance="dark"]) {
+    &.lc-checkin-dialog--dark {
         background: #1B1D27 !important;
         border-color: #2C2F3F !important;
     }
 
-    &:has(:is(.lc-checkin__topnav, .lc-checkin__mobile-topbar, .lc-checkin__mobile-modal-header)) > .b3-dialog__header {
+    &.lc-checkin-dialog--custom-header > .b3-dialog__header {
         display: none !important;
     }
 
@@ -2070,7 +2070,7 @@
             }
         }
 
-        &:has(.lc-checkin__settings-inline, input[type="text"], input[type="file"], .lc-checkin__file-button, .lc-checkin__text-button, .lc-checkin__snapshot-list, .lc-checkin__audit-list) {
+        &.lc-checkin__settings-row--stacked {
             grid-template-columns: 1fr !important;
 
             > :not(label):not(.lc-checkin__settings-label) {
@@ -2329,7 +2329,7 @@
 }
 
 /* ══════════ 移动端键盘弹起：粘底导航避让，输入焦点不被遮挡 ══════════ */
-:is(.lc-mobile, .lc-checkin-dialog-host--mobile) .lc-checkin:has(input:focus) .lc-checkin__mobile-nav {
+:is(.lc-mobile, .lc-checkin-dialog-host--mobile).lc-checkin-input-focused .lc-checkin__mobile-nav {
     visibility: hidden;
 }
 
@@ -2410,7 +2410,7 @@
 }
 
 /* ══════════ P0-2 提醒卡防遮挡：底部悬浮提醒卡出现时为正文追加安全底边距 ══════════ */
-body:has(.lc-checkin__daily-reminder-notice:not([hidden])) .lc-checkin {
+body.lc-checkin-has-visible-reminder-notice .lc-checkin {
     padding-bottom: 136px;
 }
 

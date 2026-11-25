@@ -243,9 +243,10 @@ function setupMockDom({ location, onScriptAppend }) {
         }
 
         const renderedSettings = p2.renderSettings(mockRoot);
-        for (const realControl of ["data-setting-appearance", "data-setting-language", "data-setting-motion", "data-lv-uipref-slot", "data-setting-haptic", "data-setting-palette"]) {
+        for (const realControl of ["data-setting-appearance", "data-setting-language", "data-setting-motion", "data-setting-haptic", "data-setting-palette"]) {
             assert.ok(renderedSettings.includes(realControl), `设置页「外观与操作」必须保留真实设置项: ${realControl}`);
         }
+        assert.ok(!renderedSettings.includes("data-lv-uipref-slot"), "单插件设置页不得重复挂载 data-lv-uipref-slot（已收归小驴罗盘生态设置）");
         assert.ok(!renderedSettings.includes("data-lvx-showcase-slot"), "渲染的设置页 HTML 不得包含展厅占位符");
         console.log("✓ 3. 设置页无 dl2-showcase 展厅泄露且保留真实设置项验证通过");
     } finally {

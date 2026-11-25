@@ -1,6 +1,6 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
 import {isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, showDocTreeNativeMenu, withDocLock, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
-import {createLvUiPrefsSection, installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
+import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
 import {watchSiYuanTheme} from "./render/lv-theme";
@@ -514,6 +514,7 @@ export default class CheckinPlugin extends Plugin {
     /* 设置页分类导航监听随宿主表面生命周期清理，避免重渲染后旧滚动回调
        继续引用已替换的 DOM。 */
     private settingsNavigationCleanups = new WeakMap<HTMLElement, () => void>();
+    private inputFocusWatcherRoots = new WeakSet<HTMLElement>();
     private quickDialogFullscreen = false;
     private tabOpenPromise?: Promise<void>;
     private tabInstance?: {close: () => void};
@@ -2844,6 +2845,12 @@ export default class CheckinPlugin extends Plugin {
     }
 
     private observeRenderBlocks(protyle: IProtyle) {
+        for (const [el, disconnect] of this.renderBlockObservers) {
+            if (el !== protyle.element && el.isConnected === false) {
+                disconnect();
+                this.renderBlockObservers.delete(el);
+            }
+        }
         const existing = this.renderBlockObservers.get(protyle.element);
         if (existing) return;
         this.renderBlockObservers.set(protyle.element, observeCheckinBlocks(protyle.element, this.renderBlockDeps()));
@@ -3514,6 +3521,11 @@ private reviewCompatibilitySnapshot?: {
                 plugin.dockElement.style.overflow = "hidden";
                 plugin.setPageForRoot("today", plugin.dockElement);
                 plugin.render(plugin.dockElement);
+                if (plugin.storageReady) {
+                    void plugin.ensureTier2Loaded().catch((err) => {
+                        console.warn("[siyuan-checkin] Dock init failed to load Tier 2:", err);
+                    });
+                }
             },
             update: function () {
                 plugin.renderBackgroundUpdate();
@@ -3543,6 +3555,11 @@ private reviewCompatibilitySnapshot?: {
                 plugin.tabInstance = this.tab;
                 plugin.setPageForRoot("today", element);
                 plugin.render(element);
+                if (plugin.storageReady) {
+                    void plugin.ensureTier2Loaded().catch((err) => {
+                        console.warn("[siyuan-checkin] Tab init failed to load Tier 2:", err);
+                    });
+                }
             },
             update: function (this: {element: Element}) {
                 if (plugin.tabElement === this.element) {
@@ -3611,7 +3628,9 @@ private reviewCompatibilitySnapshot?: {
             dockTomatoTombstonedIdentities: () => this.collectDockTomatoTombstonedIdentities(),
         });
         this.bindSireaderListeners();
+        this.healthInboxTickerUnsubscribe?.();
         this.healthInboxTickerUnsubscribe = lvTicker.subscribe("siyuan-checkin", HEALTH_INGEST_INTERVAL_MS, () => void this.ingestHealthInbox());
+        this.noteQueryTickerUnsubscribe?.();
         this.noteQueryTickerUnsubscribe = lvTicker.subscribe("siyuan-checkin", NOTE_QUERY_INTERVAL_MS, () => void this.ingestNoteQuery());
         this.startSiplayerSampler();
         /* T-1403 & 轨道 A：启动非紧急后台轮询推迟至 60 秒后，平息启动期定时器并发风暴；
@@ -3619,15 +3638,19 @@ private reviewCompatibilitySnapshot?: {
         this.healthInboxStartupTimers.push(window.setTimeout(() => void this.ingestHealthInbox(), 60_000));
         this.healthInboxStartupTimers.push(window.setTimeout(() => void this.ingestNoteQuery(), 64_000));
         /* T-1402 & 轨道 A 微信读书：就绪后推迟 60s 首拉 + 30 分钟有界轮询；失败静默（官方统计按日粒度，无需密集重试）。 */
+        this.wereadTickerUnsubscribe?.();
         this.wereadTickerUnsubscribe = lvTicker.subscribe("siyuan-checkin", WEREAD_INGEST_INTERVAL_MS, () => void this.ingestWeread());
         this.wereadStartupTimer = window.setTimeout(() => {
             this.wereadStartupTimer = undefined;
             void this.ingestWeread();
         }, 60_000);
         /* T-1457 叶归 LifeLog：5 分钟有界轮询 + 焦点补拉；收敛到 lvTicker 失焦自适应节电。 */
+        this.yeguifTickerUnsubscribe?.();
         this.yeguifTickerUnsubscribe = lvTicker.subscribe("siyuan-checkin", YEGUIF_INGEST_INTERVAL_MS, () => void this.ingestYeguif());
         /* T-1451：提醒槽位分钟级有界轮询 (maybeSendDailyReminder("slot"), 60_000)——收敛到 lvTicker.onMinute。 */
+        this.reminderSlotTickerUnsubscribe?.();
         this.reminderSlotTickerUnsubscribe = lvTicker.onMinute("siyuan-checkin", () => void this.maybeSendDailyReminder("slot"));
+        this.dateCrossUnsubscribe?.();
         this.dateCrossUnsubscribe = lvTicker.onDateCross("siyuan-checkin", (_today) => {
             this.refreshDateBoundary();
             void this.maybeSendDailyReminder("launch");
@@ -3659,7 +3682,6 @@ private reviewCompatibilitySnapshot?: {
                 return true;
             }
         });
-        this.registerPollingReserve();
         if (typeof performance !== "undefined" && typeof performance.mark === "function") {
             try {
                 performance.mark("siyuan-checkin-onload-end");
@@ -3883,6 +3905,8 @@ private reviewCompatibilitySnapshot?: {
     private scheduleTier2Load(): void {
         if (this.tier2Ready || this.tier2LoadingPromise) return;
         this.cancelTier2Schedule();
+        const COLD_START_DEFER_MS = 15_000;
+        const scheduledAt = Date.now();
         const trigger = () => {
             this.tier2ScheduledTimer = undefined;
             this.tier2IdleId = undefined;
@@ -3893,11 +3917,21 @@ private reviewCompatibilitySnapshot?: {
         };
         if (typeof window !== "undefined" && typeof (window as any).requestIdleCallback === "function") {
             try {
-                this.tier2IdleId = (window as any).requestIdleCallback(() => trigger(), {timeout: 2000});
+                const delayMs = this.hasMountedVisibleRoot() ? 2000 : COLD_START_DEFER_MS;
+                this.tier2IdleId = (window as any).requestIdleCallback(() => {
+                    this.tier2IdleId = undefined;
+                    if (this.disposed || this.disposing || this.tier2Ready) return;
+                    const remaining = Math.max(0, COLD_START_DEFER_MS - (Date.now() - scheduledAt));
+                    if (remaining > 0 && !this.hasMountedVisibleRoot()) {
+                        this.tier2ScheduledTimer = window.setTimeout(trigger, remaining);
+                        return;
+                    }
+                    trigger();
+                }, {timeout: delayMs});
                 return;
             } catch { /* ignore and fallback */ }
         }
-        this.tier2ScheduledTimer = window.setTimeout(trigger, 120);
+        this.tier2ScheduledTimer = window.setTimeout(trigger, this.hasMountedVisibleRoot() ? 120 : COLD_START_DEFER_MS);
     }
 
     public ensureTier2Loaded(): Promise<void> {
@@ -4198,6 +4232,15 @@ private reviewCompatibilitySnapshot?: {
         this.quickActionAdapters.clear();
         this.quickActionAdapterTargets.clear();
         this.closeQuickDialog(true);
+        if (typeof document !== "undefined") {
+            document.documentElement?.classList?.remove?.("lc-checkin-has-mobile-dialog", "lc-checkin-has-mobile-review");
+            document.body?.classList?.remove?.(
+                "lc-checkin-has-mobile-dialog",
+                "lc-checkin-has-mobile-review",
+                "lc-checkin-has-reminder-notice",
+                "lc-checkin-has-visible-reminder-notice",
+            );
+        }
         const openTabRequest = this.tabOpenPromise;
         if (openTabRequest) {
             await waitWithinDeadline(openTabRequest.catch(() => undefined), deadline);
@@ -5508,6 +5551,11 @@ private reviewCompatibilitySnapshot?: {
     }
 
     private showToday(root?: HTMLElement) {
+        if (this.storageReady) {
+            void this.ensureTier2Loaded().catch((err) => {
+                console.warn("[siyuan-checkin] Show today failed to load Tier 2:", err);
+            });
+        }
         showTodayFor(this as unknown as NavigationHost, root);
     }
 
@@ -5555,6 +5603,11 @@ private reviewCompatibilitySnapshot?: {
     }
 
     private showReview(root?: HTMLElement) {
+        if (this.storageReady) {
+            void this.ensureTier2Loaded().catch((err) => {
+                console.warn("[siyuan-checkin] Show review failed to load Tier 2:", err);
+            });
+        }
         this.advanceFirstSuccess("review-visited");
         showReviewFor(this as unknown as NavigationHost, root);
     }
@@ -5598,6 +5651,11 @@ private reviewCompatibilitySnapshot?: {
     }
 
     private showEditor(item?: CheckinItem, returnTo?: "today" | "review" | "insights" | "more", root?: HTMLElement) {
+        if (this.storageReady) {
+            void this.ensureTier2Loaded().catch((err) => {
+                console.warn("[siyuan-checkin] Show editor failed to load Tier 2:", err);
+            });
+        }
         /* 新建/编辑是一段新的表单会话，必须从标题和模板入口开始；表单内部
            的普通重渲染仍由所属 RootContext 保留当前位置。 */
         const roots = root ? [root] : [this.dockElement, this.tabElement, this.quickDialogElement];
@@ -5614,17 +5672,32 @@ private reviewCompatibilitySnapshot?: {
     }
 
     private openTabPage() {
+        if (this.storageReady) {
+            void this.ensureTier2Loaded().catch((err) => {
+                console.warn("[siyuan-checkin] Open tab failed to load Tier 2:", err);
+            });
+        }
         openTabPageFor(this as unknown as NavigationHost);
     }
 
     /* 方法体外置于 render/quick-dialog.ts（T-022）。 */
     private toggleQuickDialog() {
+        if (this.storageReady) {
+            void this.ensureTier2Loaded().catch((err) => {
+                console.warn("[siyuan-checkin] Toggle quick dialog failed to load Tier 2:", err);
+            });
+        }
         toggleQuickDialogFor(this as unknown as QuickDialogHost);
     }
 
     /* T-1502：默认打开入口——openCheckin 命令、全局热键与顶栏按钮共用；
         偏好 tab 且桌面时开页签（固定 id 复用聚焦），否则快捷弹窗。 */
     private openDefaultEntry(): void {
+        if (this.storageReady) {
+            void this.ensureTier2Loaded().catch((err) => {
+                console.warn("[siyuan-checkin] Open default entry failed to load Tier 2:", err);
+            });
+        }
         if (resolveQuickEntryTarget(this.defaultOpenMode, this.supportsCustomTab) === "tab") this.openTabPage();
         else this.toggleQuickDialog();
     }
@@ -5665,6 +5738,11 @@ private reviewCompatibilitySnapshot?: {
     }
 
     private openQuickDialog() {
+        if (this.storageReady) {
+            void this.ensureTier2Loaded().catch((err) => {
+                console.warn("[siyuan-checkin] Open quick dialog failed to load Tier 2:", err);
+            });
+        }
         openQuickDialogFor(this as unknown as QuickDialogHost);
     }
 
@@ -5811,54 +5889,7 @@ private reviewCompatibilitySnapshot?: {
         }
     }
 
-    /**
-     * T-2044：全生态统一定时器收敛储备——将后台 7 个独立轮询定时器（微信读书、思播、健康箱、笔记块、叶归、提醒槽位、午夜边界）
-     * 声明登记至 LvPollerRegistry，为无缝挂载至生态全局 Ticker (window.__LV_TICKER__) 做好解耦准备。
-     */
-    private registerPollingReserve(): void {
-        this.pollerRegistry.register({
-            id: "health-inbox",
-            name: "健康箱数据摄取",
-            intervalMs: HEALTH_INGEST_INTERVAL_MS,
-            tick: () => void this.ingestHealthInbox(),
-        });
-        this.pollerRegistry.register({
-            id: "note-query",
-            name: "思源笔记块查询摄取",
-            intervalMs: NOTE_QUERY_INTERVAL_MS,
-            tick: () => void this.ingestNoteQuery(),
-        });
-        this.pollerRegistry.register({
-            id: "weread",
-            name: "微信读书进度摄取",
-            intervalMs: WEREAD_INGEST_INTERVAL_MS,
-            tick: () => void this.ingestWeread(),
-        });
-        this.pollerRegistry.register({
-            id: "yeguif",
-            name: "叶归 LifeLog 记录同步",
-            intervalMs: YEGUIF_INGEST_INTERVAL_MS,
-            tick: () => void this.ingestYeguif(),
-        });
-        this.pollerRegistry.register({
-            id: "siplayer",
-            name: "思播音频播放采样",
-            intervalMs: 15_000,
-            tick: () => this.tickSiplayerSampler(),
-        });
-        this.pollerRegistry.register({
-            id: "reminder-slot",
-            name: "每日提醒槽位检查",
-            intervalMs: 60_000,
-            tick: () => void this.maybeSendDailyReminder("slot"),
-        });
-        this.pollerRegistry.register({
-            id: "midnight",
-            name: "午夜换日边界守护",
-            intervalMs: 86_400_000,
-            tick: () => this.refreshDateBoundary(),
-        });
-    }
+    /* registerPollingReserve 已移除：直接复用 onload 中单一 lvTicker 订阅，避免与 pollerRegistry 双重注册导致 7 个后台任务双倍回调。 */
 
     private getTabId(): string {
         return `${this.name || "siyuan-checkin"}${TAB_TYPE}`;
@@ -6965,10 +6996,45 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         }
         const layout = root.querySelector<HTMLElement>(".lc-checkin__layout");
         if (layout) {
-            /* 顶部导航只服务桌面宽容器；移动端顶栏自带导航 tabs（renderMobileTopbar），
-               窄 dock 面板由 CSS 隐藏 —— v9.5.1 曾在窄容器裸渲染出独立导航行（用户点名）。
-               桌面导航挂在宿主而不是滚动的 .lc-checkin__layout 上，切页/滚动时几何基线保持不变。 */
+            /* 桌面快速弹窗的 全屏/关闭 并入顶栏（renderTopNav）。页签和 dock
+               的生命周期由思源宿主管理，不在内容区伪造第二枚关闭按钮。 */
             if (!this.isMobileFrontend) root.insertAdjacentHTML("afterbegin", this.renderTopNav(root, page, context.moreActive));
+        }
+        const hasMobileTopbar = Boolean(root.querySelector(".lc-checkin__mobile-topbar"));
+        const hasTopnav = Boolean(root.querySelector(".lc-checkin__topnav"));
+        const appearanceNow = this.resolvedAppearance();
+        root.classList?.toggle?.("lc-checkin-has-review", page === "review");
+        root.classList?.toggle?.("lc-checkin-has-editor", page === "editor");
+        root.classList?.toggle?.("lc-checkin-has-mobile-topbar", hasMobileTopbar);
+        if (!this.inputFocusWatcherRoots.has(root) && typeof root.addEventListener === "function") {
+            this.inputFocusWatcherRoots.add(root);
+            const syncInputFocus = () => {
+                const active = typeof document !== "undefined" ? document.activeElement : null;
+                root.classList?.toggle?.("lc-checkin-input-focused", Boolean(active && active.tagName === "INPUT" && root.contains(active)));
+            };
+            root.addEventListener("focusin", syncInputFocus);
+            root.addEventListener("focusout", () => {
+                queueMicrotask(syncInputFocus);
+            });
+        }
+        const activeEl = typeof document !== "undefined" ? document.activeElement : null;
+        root.classList?.toggle?.("lc-checkin-input-focused", Boolean(activeEl && activeEl.tagName === "INPUT" && root.contains(activeEl)));
+        const dialogRoot = root.closest?.<HTMLElement>(".b3-dialog");
+        const dialogContainer = root.closest?.<HTMLElement>(".b3-dialog__container");
+        const dialogBody = root.closest?.<HTMLElement>(".b3-dialog__body");
+        dialogContainer?.classList?.toggle?.("lc-checkin-dialog--dark", appearanceNow === "dark");
+        dialogContainer?.classList?.toggle?.("lc-checkin-reduced-motion", Boolean(this.reducedMotion));
+        dialogContainer?.classList?.toggle?.("lc-checkin-dialog--custom-header", hasMobileTopbar || hasTopnav || Boolean(root.querySelector(".lc-checkin__mobile-modal-header")));
+        const isMobileReview = Boolean(this.isMobileFrontend && page === "review");
+        dialogRoot?.classList?.toggle?.("lc-checkin-has-mobile-review", isMobileReview);
+        dialogContainer?.classList?.toggle?.("lc-checkin-has-mobile-review", isMobileReview);
+        dialogBody?.classList?.toggle?.("lc-checkin-has-mobile-review", isMobileReview);
+        if (typeof document !== "undefined" && typeof document.querySelector === "function") {
+            const anyMobileReview = Boolean(document.querySelector(".lc-mobile.lc-checkin-has-review"));
+            document.documentElement?.classList?.toggle?.("lc-checkin-has-mobile-review", anyMobileReview);
+            document.body?.classList?.toggle?.("lc-checkin-has-mobile-review", anyMobileReview);
+        }
+        if (layout) {
             const connectedRoot = FocusSessionStateMachine.resolveConnectedSurface(
                 this.focusTimerRoot,
                 [root, this.quickDialogElement, this.tabElement, this.dockElement, this.activeRoot]
@@ -7631,8 +7697,6 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         root.querySelector<HTMLSelectElement>("[data-setting-open-mode]")?.addEventListener("change", (event) => { const value = (event.currentTarget as HTMLSelectElement).value; if (value === "quick" || value === "tab") { this.applyPreference(() => { this.defaultOpenMode = value; }); } });
         root.querySelector<HTMLInputElement>("[data-setting-quick-entry-nlp]")?.addEventListener("change", (event) => { this.applyPreference(() => { this.quickEntryNlp = (event.currentTarget as HTMLInputElement).checked; }); this.render(); });
         root.querySelector<HTMLInputElement>("[data-setting-motion]")?.addEventListener("change", (event) => { this.applyPreference(() => { this.reducedMotion = (event.currentTarget as HTMLInputElement).checked; }); this.render(); });
-        /* DL2 阶段0：生态「外观与动效」偏好分组（庆祝/吉祥物/光效统一开关）。 */
-        root.querySelector<HTMLElement>("[data-lv-uipref-slot]")?.appendChild(createLvUiPrefsSection());
         root.querySelector<HTMLInputElement>("[data-setting-haptic]")?.addEventListener("change", (event) => { this.applyPreference(() => { this.hapticFeedback = (event.currentTarget as HTMLInputElement).checked; }); });
         /* T-1421 提醒安静时段：开关与起止时间；非法时间输入由归一化回落默认值。 */
         root.querySelector<HTMLInputElement>("[data-setting-quiet]")?.addEventListener("change", (event) => {
@@ -8849,7 +8913,16 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     else (root.querySelector<HTMLElement>("[data-action='export-diagnostics'], [data-action='preview-diagnostics']") || root).focus?.();
                 },
             });
-            dialog.element.querySelector<HTMLElement>(".b3-dialog__container")?.classList.add("lc-checkin-dialog");
+            dialog.element.classList?.add?.("lc-checkin-dialog-root");
+            const diagContainer = dialog.element.querySelector<HTMLElement>(".b3-dialog__container");
+            diagContainer?.classList?.add?.("lc-checkin-dialog");
+            if (this.resolvedAppearance() === "dark") diagContainer?.classList?.add?.("lc-checkin-dialog--dark");
+            if (this.isMobileFrontend) {
+                dialog.element.classList?.add?.("lc-checkin-subdialog-root");
+                diagContainer?.classList?.add?.("lc-checkin-modal-container--mobile", "lc-checkin-dialog--custom-header");
+            } else {
+                dialog.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
+            }
             dialog.element.addEventListener("click", (event) => {
                 const target = event.target as HTMLElement | null;
                 if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {
@@ -9475,7 +9548,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         const weakestDayMarkup = weakestDayDiag?.hasWeakness
             ? `<p class="review-scope-note" data-insight-weakest-day="${weakestDayDiag.weakestDay.dayOfWeek}">💡 ${escapeHtml(t("insights.weakestDayBadge", {day: t(`date.wd${weakestDayDiag.weakestDay.dayOfWeek}`), rate: weakestDayDiag.weakestDay.rate, completed: weakestDayDiag.weakestDay.completed, scheduled: weakestDayDiag.weakestDay.scheduled}))} · ${escapeHtml(t(weakestDayDiag.weakestDay.dayOfWeek === 0 || weakestDayDiag.weakestDay.dayOfWeek === 6 ? "insights.weakestDayAdviceWeekend" : "insights.weakestDayAdviceWeekday"))}</p>`
             : "";
-        return `<div class="lc-checkin lc-checkin--history lc-checkin--insights" data-appearance="${this.resolvedAppearance()}">${renderPageShellHead({eyebrowHtml: `<span class="lc-checkin__insight-icon" aria-hidden="true">${renderIconMarkup(item.icon)}</span><span>${escapeHtml(item.group || t("insights.title"))}</span>`, title: item.name})}${rangeTabs}${itemPicker}<div class="lc-checkin__insight-stats"><div><strong>${rate}</strong><span>${t("insights.rate")}</span></div><div><strong>${report.currentStreak}</strong><span>${t("insights.currentStreak")}</span></div><div><strong>${report.longestStreak}</strong><span>${t("insights.bestStreak")}</span></div><div><strong>${longestEver}</strong><span>${t("insights.longestEver")}</span></div><div><strong>${report.maturity}%</strong><span>${t("insights.maturity")}</span></div></div>${saturationCard}${strengthBarMarkup}${weakestDayMarkup}<small class="lc-checkin__insight-denominator" role="note">${t("insights.denominatorNote")}${t("insights.scopeNotePrefix")}${escapeHtml(scopeLine)}</small><div class="lc-checkin__insight-actions">${item.archived ? "" : `<button class="lc-checkin__text-button" type="button" data-insight-records="${escapeHtml(item.id)}">${t("insights.viewRecords")}</button><button class="lc-checkin__text-button" type="button" data-insight-edit-rules="${escapeHtml(item.id)}">${t("insights.editRules")}</button>`}<button class="lc-checkin__text-button" type="button" data-insight-export-csv="${escapeHtml(item.id)}" aria-label="${escapeHtml(t("insights.exportCsvAria"))}">${t("insights.exportCsv")}</button>${item.archived ? `<button class="lc-checkin__text-button" type="button" data-insight-archived="${escapeHtml(item.id)}" aria-label="${escapeHtml(t("insights.archivedViewAria"))}">${t("insights.archivedView")}</button>` : ""}</div>${restartNote}<section class="lc-checkin__insight-section"><div class="lc-checkin__insight-heading"><h2>${t("insights.window")}</h2><small>${t("review.rhythmRange", {start: report.startDate, end: report.endDate})}${item.schedule?.type === "quota" ? ` · ${t("insights.quotaWindowNote")}` : ""}</small><div class="lc-checkin__insight-legend" role="list" aria-label="${t("insights.legendAria")}"><span role="listitem"><i class="is-complete" aria-hidden="true"></i>${t("insights.complete")}</span><span role="listitem"><i class="is-partial" aria-hidden="true"></i>${t("insights.partial")}</span><span role="listitem"><i class="is-missed" aria-hidden="true"></i>${t("insights.missed")}</span><span role="listitem"><i class="is-pending" aria-hidden="true"></i>${t("insights.noRecord")}</span><span role="listitem"><i class="is-off" aria-hidden="true"></i>${t("insights.off")}</span></div></div><div class="lc-checkin__insight-grid-scroll"><div class="lc-checkin__insight-grid" role="group" aria-label="${t("insights.window")}">${insightGrid}</div></div><div class="lc-checkin__insight-grid-range"><span>${report.startDate}</span><span>${report.endDate}</span></div></section><section class="lc-checkin__insight-section"><h2>${t("insights.weeklyTrend")}</h2>${weekRows || `<div class="lc-checkin__history-empty">${t("insights.notEnough")}</div>`}</section><section class="lc-checkin__insight-section"><div class="lc-checkin__insight-heading"><h2>${t("insights.maturityBarTitle")}</h2><small>${t("insights.maturityBarHint")}</small></div><div class="lc-checkin__maturity-bar" role="progressbar" aria-label="${escapeHtml(t("insights.maturityBarTitle"))}" aria-valuemin="0" aria-valuemax="66" aria-valuenow="${Math.min(maturityDays, 66)}" aria-valuetext="${escapeHtml(t("insights.maturityDays", {n: maturityDays}))}"><span style="width:${maturityPercent}%"></span></div><small class="lc-checkin__maturity-days">${t("insights.maturityDays", {n: maturityDays})}</small></section>${coaching}</div>`;
+        return `<div class="lc-checkin lc-checkin--history lc-checkin--insights" data-appearance="${this.resolvedAppearance()}">${renderPageShellHead({eyebrowHtml: `<span class="lc-checkin__insight-icon" aria-hidden="true">${renderIconMarkup(item.icon)}</span><span>${escapeHtml(item.group || t("insights.title"))}</span>`, title: item.name})}${rangeTabs}${itemPicker}<div class="lc-checkin__insight-stats${!rate ? " lc-checkin__insight-stats--empty" : ""}"><div><strong>${rate}</strong><span>${t("insights.rate")}</span></div><div><strong>${report.currentStreak}</strong><span>${t("insights.currentStreak")}</span></div><div><strong>${report.longestStreak}</strong><span>${t("insights.bestStreak")}</span></div><div><strong>${longestEver}</strong><span>${t("insights.longestEver")}</span></div><div><strong>${report.maturity}%</strong><span>${t("insights.maturity")}</span></div></div>${saturationCard}${strengthBarMarkup}${weakestDayMarkup}<small class="lc-checkin__insight-denominator" role="note">${t("insights.denominatorNote")}${t("insights.scopeNotePrefix")}${escapeHtml(scopeLine)}</small><div class="lc-checkin__insight-actions">${item.archived ? "" : `<button class="lc-checkin__text-button" type="button" data-insight-records="${escapeHtml(item.id)}">${t("insights.viewRecords")}</button><button class="lc-checkin__text-button" type="button" data-insight-edit-rules="${escapeHtml(item.id)}">${t("insights.editRules")}</button>`}<button class="lc-checkin__text-button" type="button" data-insight-export-csv="${escapeHtml(item.id)}" aria-label="${escapeHtml(t("insights.exportCsvAria"))}">${t("insights.exportCsv")}</button>${item.archived ? `<button class="lc-checkin__text-button" type="button" data-insight-archived="${escapeHtml(item.id)}" aria-label="${escapeHtml(t("insights.archivedViewAria"))}">${t("insights.archivedView")}</button>` : ""}</div>${restartNote}<section class="lc-checkin__insight-section"><div class="lc-checkin__insight-heading"><h2>${t("insights.window")}</h2><small>${t("review.rhythmRange", {start: report.startDate, end: report.endDate})}${item.schedule?.type === "quota" ? ` · ${t("insights.quotaWindowNote")}` : ""}</small><div class="lc-checkin__insight-legend" role="list" aria-label="${t("insights.legendAria")}"><span role="listitem"><i class="is-complete" aria-hidden="true"></i>${t("insights.complete")}</span><span role="listitem"><i class="is-partial" aria-hidden="true"></i>${t("insights.partial")}</span><span role="listitem"><i class="is-missed" aria-hidden="true"></i>${t("insights.missed")}</span><span role="listitem"><i class="is-pending" aria-hidden="true"></i>${t("insights.noRecord")}</span><span role="listitem"><i class="is-off" aria-hidden="true"></i>${t("insights.off")}</span></div></div><div class="lc-checkin__insight-grid-scroll"><div class="lc-checkin__insight-grid" role="group" aria-label="${t("insights.window")}">${insightGrid}</div></div><div class="lc-checkin__insight-grid-range"><span>${report.startDate}</span><span>${report.endDate}</span></div></section><section class="lc-checkin__insight-section"><h2>${t("insights.weeklyTrend")}</h2>${weekRows || `<div class="lc-checkin__history-empty">${t("insights.notEnough")}</div>`}</section><section class="lc-checkin__insight-section"><div class="lc-checkin__insight-heading"><h2>${t("insights.maturityBarTitle")}</h2><small>${t("insights.maturityBarHint")}</small></div><div class="lc-checkin__maturity-bar" role="progressbar" aria-label="${escapeHtml(t("insights.maturityBarTitle"))}" aria-valuemin="0" aria-valuemax="66" aria-valuenow="${Math.min(maturityDays, 66)}" aria-valuetext="${escapeHtml(t("insights.maturityDays", {n: maturityDays}))}"><span style="width:${maturityPercent}%"></span></div><small class="lc-checkin__maturity-days">${t("insights.maturityDays", {n: maturityDays})}</small></section>${coaching}</div>`;
     }
 
     /* 手机端顶栏（T-118 用户反馈）：导航全部归底栏（顶栏页签与底栏完全重复），
@@ -9516,7 +9589,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 ["insights", t("nav.insights"), "insight"],
                 ["settings", t("nav.settings"), "settings"],
             ];
-            return `<nav class="lc-checkin__mobile-nav" aria-label="${t("app.navAria")}">${entries.map(([navPage, label, icon]) => `<button type="button" data-mobile-nav="${navPage}" class="${navPage === "record" ? "lc-checkin__mobile-nav-add " : ""}${isSelected(navPage) ? "is-selected" : ""}" aria-current="${isSelected(navPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}</span><small>${label}</small></button>`).join("")}</nav>`;
+            return `<nav class="lc-checkin__mobile-nav lc-checkin__mobile-nav--compact" aria-label="${t("app.navAria")}">${entries.map(([navPage, label, icon]) => `<button type="button" data-mobile-nav="${navPage}" class="${navPage === "record" ? "lc-checkin__mobile-nav-add " : ""}${isSelected(navPage) ? "is-selected" : ""}" aria-current="${isSelected(navPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}</span><small>${label}</small></button>`).join("")}</nav>`;
         }
         const isSelected = (navPage: string) => navPage === "record" ? page === "editor"
             : navPage === "more" ? page === "more" || moreActive
@@ -9773,7 +9846,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 <button class="lc-checkin__group-header" type="button" data-group-toggle="${escapeHtml(stateKey)}" aria-expanded="${!collapsed}">
                     <span>${escapeHtml(this.getTodayGroupLabel(key))}</span><em>${groupItems.length}</em><i>${collapsed ? "⌄" : "⌃"}</i>
                 </button>
-                <div class="lc-checkin__group-items" ${collapsed ? "hidden" : ""}>${groupItems.map((item) => this.renderItem(item, date)).join("")}</div>
+                <div class="lc-checkin__group-items${groupItems.length === 1 ? " lc-checkin__group-items--single" : groupItems.length === 2 ? " lc-checkin__group-items--pair" : ""}" ${collapsed ? "hidden" : ""}>${groupItems.map((item) => this.renderItem(item, date)).join("")}</div>
             </section>`;
         }).join("");
     }
@@ -11948,7 +12021,16 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             </div>`,
             width: this.isMobileFrontend ? "92vw" : "min(420px, 94vw)",
         });
-        dialog.element.querySelector<HTMLElement>(".b3-dialog__container")?.classList.add("lc-checkin-dialog");
+        dialog.element.classList?.add?.("lc-checkin-dialog-root");
+        const repairContainer = dialog.element.querySelector<HTMLElement>(".b3-dialog__container");
+        repairContainer?.classList?.add?.("lc-checkin-dialog");
+        if (this.resolvedAppearance() === "dark") repairContainer?.classList?.add?.("lc-checkin-dialog--dark");
+        if (this.isMobileFrontend) {
+            dialog.element.classList?.add?.("lc-checkin-subdialog-root");
+            repairContainer?.classList?.add?.("lc-checkin-modal-container--mobile", "lc-checkin-dialog--custom-header");
+        } else {
+            dialog.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
+        }
         dialog.element.addEventListener("click", (event) => {
             const target = event.target as HTMLElement | null;
             if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {
@@ -12040,7 +12122,16 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             </div>`,
             width: this.isMobileFrontend ? "92vw" : "min(440px, 94vw)",
         });
-        dialog.element.querySelector<HTMLElement>(".b3-dialog__container")?.classList.add("lc-checkin-dialog");
+        dialog.element.classList?.add?.("lc-checkin-dialog-root");
+        const freezeContainer = dialog.element.querySelector<HTMLElement>(".b3-dialog__container");
+        freezeContainer?.classList?.add?.("lc-checkin-dialog");
+        if (this.resolvedAppearance() === "dark") freezeContainer?.classList?.add?.("lc-checkin-dialog--dark");
+        if (this.isMobileFrontend) {
+            dialog.element.classList?.add?.("lc-checkin-subdialog-root");
+            freezeContainer?.classList?.add?.("lc-checkin-modal-container--mobile", "lc-checkin-dialog--custom-header");
+        } else {
+            dialog.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
+        }
         dialog.element.addEventListener("click", (event) => {
             const target = event.target as HTMLElement | null;
             if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {

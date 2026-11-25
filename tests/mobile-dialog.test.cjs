@@ -73,9 +73,9 @@ assert.match(source, /progress: getProgress\(this\.store, current, actionDate\)/
 
 assert.match(v5Components, /\.lc-checkin-dialog-host--mobile[\s\S]*overscroll-behavior: contain;/,
     "mobile dialog scrolling must stay inside the dialog");
-assert.match(contentResponsive, /:is\(html, body\):has\([\s\S]*\.lc-checkin--review\)[\s\S]*overscroll-behavior-y:\s*none;/,
+assert.match(contentResponsive, /html\.lc-checkin-has-mobile-review,[\s\S]*body\.lc-checkin-has-mobile-review,[\s\S]*overscroll-behavior-y:\s*none;/,
     "mobile review must lock overscroll through the document/dialog stack");
-assert.match(contentResponsive, /\.lc-mobile:has\(\.lc-checkin--review\)[\s\S]*overscroll-behavior-y:\s*none;/,
+assert.match(contentResponsive, /\.lc-mobile\.lc-checkin-has-review,[\s\S]*overscroll-behavior-y:\s*none;/,
     "mobile review host must use none rather than contain so the edge has no rubber-band affordance");
 assert.match(v5Components, /@supports \(height: 100dvh\)[\s\S]*height: calc\(100dvh - 16px\)/,
     "mobile dialog must follow the visual viewport when the keyboard opens");

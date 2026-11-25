@@ -65,7 +65,7 @@
        aria-busy 加载 pulse 为加载指示白名单，永不关）。 */
     .lc-checkin[data-lv-glow="off"] .lc-checkin__streak-badge { animation: none !important; }
     .lc-checkin[data-lv-celebration="off"] .lc-tile-celebrate { animation: none !important; }
-    .lc-checkin--settings :is([data-appearance-section="shortcuts"], [data-appearance-section="window-size"], .lc-checkin__settings-row:has(.lc-checkin__kbd-group, [data-setting-dialog-size])) { display: none !important; }
+    .lc-checkin--settings :is([data-appearance-section="shortcuts"], [data-appearance-section="window-size"], .lc-checkin__settings-row--kbd) { display: none !important; }
 }
 
 /* T-1465 问卷日记弹窗：问题表单 + 写入目标配置（复用主题 token，双主题自动生效）。 */
@@ -721,7 +721,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 /* 10.0 foundation pass: cross-surface mobile density and resilient content rails. */
 
 @supports (height: 100dvh) {
-    .b3-dialog__container:has(.lc-checkin-dialog-host--mobile) {
+    .b3-dialog__container.lc-checkin-dialog--mobile {
         height: calc(100dvh - 16px) !important;
         max-height: calc(100dvh - 16px);
     }
@@ -1129,16 +1129,16 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   .lc-checkin__reminder-row .lc-checkin__reminder-actions { grid-column: 3; grid-row: 1 / span 2; }
   .lc-checkin { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transparent; color: var(--lc-checkin-text); }
   .lc-checkin__month-nav button { min-width: 36px; min-height: 36px; }
-  .b3-dialog__container:has(.lc-checkin-dialog-host--mobile) { background: color-mix(in srgb, #000 32%, transparent); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
-  .b3-dialog__container:has(.lc-checkin-dialog-host--mobile) .b3-dialog__content { overflow: hidden; border-radius: 18px 18px 0 0; }
+  .b3-dialog__container.lc-checkin-dialog--mobile { background: color-mix(in srgb, #000 32%, transparent); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+  .b3-dialog__container.lc-checkin-dialog--mobile .b3-dialog__content { overflow: hidden; border-radius: 18px 18px 0 0; }
   .lc-checkin-dialog-host--mobile { isolation: isolate; }
   .lc-checkin-dialog-host--mobile .lc-checkin { position: relative; z-index: 1; box-shadow: 0 -4px 24px color-mix(in srgb, var(--lc-checkin-text) 12%, transparent); }
   /* Second narrow-surface pass: calendar states, grouping and safe-area layout. */
   .lc-checkin > * + * { margin-top: 10px; }
   .lc-checkin__section-heading { min-height: 30px; }
   .lc-checkin__section-heading strong { line-height: 1.3; }
-  html:has(.lc-checkin-dialog-host--mobile),
-    body:has(.lc-checkin-dialog-host--mobile) { overflow-x: hidden; }
+  html.lc-checkin-has-mobile-dialog,
+    body.lc-checkin-has-mobile-dialog { overflow-x: hidden; }
   .lc-checkin-dialog-host--mobile,
     .lc-checkin-dialog-host--mobile .lc-checkin { width: 100%; max-width: 100vw; min-width: 0; overflow-x: hidden; }
   .lc-checkin-dialog-host--mobile .lc-checkin { min-height: 100%; padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
@@ -1152,7 +1152,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   .lc-checkin__back-button { -webkit-tap-highlight-color: transparent; }
   .lc-checkin__back-button:active { transform: scale(.96); }
   /* Fourth narrow-surface pass: dialog polish, compact records and motion. */
-  .b3-dialog__container:has(.lc-checkin-dialog-host--mobile .lc-checkin[data-reduced-motion="true"]) { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .b3-dialog__container.lc-checkin-dialog--mobile.lc-checkin-reduced-motion { backdrop-filter: none; -webkit-backdrop-filter: none; }
   .lc-checkin__save-status,
     .lc-checkin__sync-notice { min-height: 20px; max-width: 100%; box-sizing: border-box; }
   .lc-checkin__save-status { justify-content: flex-start; text-align: left; }
@@ -1364,7 +1364,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     justify-content: center;
 }
 
-.lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) > .lc-checkin__mobile-nav,
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar > .lc-checkin__mobile-nav,
 .lc-checkin-dock-host > .lc-checkin__mobile-nav {
     grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
     justify-content: center;
@@ -3056,7 +3056,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 /* 弹窗容器铺满整个视口 */
 
 .lc-checkin-dialog-host--mobile,
-.b3-dialog__container:has(.lc-checkin-dialog-host--mobile) {
+.b3-dialog__container.lc-checkin-dialog--mobile {
     position: fixed !important;
     inset: 0 !important;
     width: 100vw !important;
@@ -3071,13 +3071,13 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 /* 隐藏思源自带的弹窗关闭按钮与原生标题栏 */
 
-.b3-dialog__container:has(:is(.lc-checkin__mobile-topbar, .lc-checkin__mobile-modal-header, .lc-checkin__topnav)) :is(.b3-dialog__close, .b3-dialog__header) {
+.b3-dialog__container.lc-checkin-dialog--custom-header :is(.b3-dialog__close, .b3-dialog__header) {
     display: none !important;
 }
 
 /* body 铺满容器 */
 
-.b3-dialog__container:has(.lc-checkin-dialog-host--mobile) .b3-dialog__body {
+.b3-dialog__container.lc-checkin-dialog--mobile .b3-dialog__body {
     height: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
@@ -3231,7 +3231,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin-dialog-host--mobile,
 .lc-checkin-dialog-host--mobile .lc-checkin-dialog-host,
-.lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) {
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar {
     display: flex !important;
     flex-direction: column !important;
     position: relative;
@@ -3251,7 +3251,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin-dialog-host--mobile > .lc-checkin,
 .lc-checkin-dialog-host--mobile .lc-checkin-dialog-host > .lc-checkin,
-.lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) > .lc-checkin {
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar > .lc-checkin {
     flex: 1 1 auto !important;
     min-height: 0 !important;
     height: auto;
@@ -3362,8 +3362,8 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         gap: 0;
         padding: 2px 2px calc(2px + env(safe-area-inset-bottom)); }
   .lc-checkin-dock-host .lc-checkin__mobile-nav { transition: min-height 120ms ease, padding 120ms ease; }
-  .lc-checkin-dock-host:has(.lc-checkin[data-reduced-motion="true"]) > .lc-checkin,
-    .lc-checkin-dock-host:has(.lc-checkin[data-reduced-motion="true"]) .lc-checkin__mobile-nav { transition: none; }
+  .lc-checkin-dock-host[data-reduced-motion="true"] > .lc-checkin,
+    .lc-checkin-dock-host[data-reduced-motion="true"] .lc-checkin__mobile-nav { transition: none; }
   .lc-checkin-dock-host .lc-checkin__group-header button { min-width: 32px; min-height: 30px; }
   .lc-checkin-dock-host .lc-checkin__empty,
     .lc-checkin-dock-host .lc-checkin__error { margin: 10px 0; padding: 12px 10px; border-radius: 10px; font-size: 12px; line-height: 1.45; text-align: center; }
@@ -3788,14 +3788,14 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
    始终属于同一画布，不会因思源全局主题变量而出现突兀色带。 */
 
 .lc-checkin-dialog-host--mobile,
-.lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) {
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar {
     color: var(--lc-checkin-text, #2A2B35);
     background: var(--lc-checkin-bg, #EEF0FB);
     color-scheme: light;
 }
 
 .lc-checkin-dialog-host--mobile[data-appearance="dark"],
-.lc-checkin-tab-host[data-appearance="dark"]:has(.lc-checkin__mobile-topbar) {
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar[data-appearance="dark"] {
     color-scheme: dark;
 }
 
@@ -3914,7 +3914,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 :is(
     .lc-checkin-host--mobile,
     .lc-checkin-dialog-host--mobile,
-    .lc-checkin-tab-host:has(.lc-checkin__mobile-topbar)
+    .lc-checkin-tab-host.lc-checkin-has-mobile-topbar
 ) {
     .lc-checkin__mobile-topbar {
         min-height: calc(44px + env(safe-area-inset-top, 0px));
@@ -3934,7 +3934,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         gap: 2px;
         padding: 4px 5px env(safe-area-inset-bottom);
     }
-    .lc-checkin__mobile-nav:not(:has([data-mobile-nav="record"])) {
+    .lc-checkin__mobile-nav.lc-checkin__mobile-nav--compact {
         grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     }
     .lc-checkin__mobile-nav button {
@@ -4435,7 +4435,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         margin: 0 0 8px;
         padding-bottom: 5px;
     }
-    &:has(.lc-checkin--editor) > .lc-checkin__mobile-nav,
+    &.lc-checkin-has-editor > .lc-checkin__mobile-nav,
     &[data-keyboard-open="true"] > .lc-checkin__mobile-nav,
     .lc-checkin--today .lc-checkin__next-hero { display: none !important; }
     .lc-checkin--today .lc-checkin__overview { gap: 6px !important; margin-bottom: 6px !important; }
@@ -4832,7 +4832,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     display: none !important;
 }
 
-.lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) > .lc-checkin__mobile-nav {
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar > .lc-checkin__mobile-nav {
     display: grid !important;
 }
 
@@ -4884,7 +4884,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
    template cards use a two-column grid, so long names no longer push the form
    below an unexplained blank area. */
 
-:is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host:has(.lc-checkin__mobile-topbar)) {
+:is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host.lc-checkin-has-mobile-topbar) {
     .lc-checkin--occasions .lc-checkin__occasion-form-hint { display: none; }
     .lc-checkin--occasions .lc-checkin__occasion-template-browser-head { font-size: 9px; }
     .lc-checkin--occasions .lc-checkin__occasion-template-categories button { min-height: 28px; padding-inline: 8px; touch-action: manipulation; }
@@ -5032,7 +5032,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
    给快速弹窗遮罩加一层半透明暗色底，圆角缺口与悬浮窗口层次同时解决；
    移动端全屏宿主不受影响。 */
 
-.b3-dialog__scroller:has(.lc-checkin-dialog-host:not(.lc-checkin-dialog-host--mobile)) {
+.b3-dialog__scroller.lc-checkin-dialog-scroller {
     background: rgba(16, 18, 43, 0.38);
 }
 
@@ -5920,7 +5920,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 
 /* 次级小弹窗移动端模态框样式 */
 
-.b3-dialog__container:has(.lc-checkin-modal-host--mobile) {
+.b3-dialog__container.lc-checkin-modal-container--mobile {
     width: min(94vw, 480px) !important;
     max-width: min(94vw, 480px) !important;
     max-height: min(88dvh, 680px) !important;
@@ -5985,7 +5985,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 
 /* Mobile safe-area single-point consumption & compact metrics override */
 
-:is(.lc-checkin-dialog-host--mobile, .lc-checkin-tab-host:has(.lc-checkin__mobile-topbar)) {
+:is(.lc-checkin-dialog-host--mobile, .lc-checkin-tab-host.lc-checkin-has-mobile-topbar) {
     .lc-checkin {
         padding-top: 4px !important;
     }
@@ -6063,13 +6063,12 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
    造成弹窗顶部导航（回顾/事项）点击死区。此规则把所有携带 lc-checkin-dialog 的弹窗根
    统一抬到宿主 chrome（50）之上、SiYuan 原生菜单（≈90+）之下。 */
 
-.b3-dialog:has(> .b3-dialog__container.lc-checkin-dialog) {
+.b3-dialog.lc-checkin-dialog-root {
     z-index: 60 !important; /* 内联 z-index(11) 由 SiYuan Dialog 运行时写入，必须 !important 压制 */
 }
 
 /* 从快速弹窗内部打开的微反思/二级子弹窗必须压在快速弹窗（60）之上，同时保持在宿主菜单（90+）之下 */
-.b3-dialog:has(.lc-reflection-dialog-host),
-.b3-dialog:has(.lc-checkin-modal-host--mobile) {
+.b3-dialog.lc-checkin-subdialog-root {
     z-index: 70 !important;
 }
 

@@ -257,7 +257,13 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
         revealPriorityTarget(action.dataset.priorityId || "", action);
     }));
     root.querySelector<HTMLDetailsElement>(".lc-checkin__priority-reminder-more")?.addEventListener("toggle", (event) => {
-        setPriorityReminderExpanded((event.currentTarget as HTMLDetailsElement).open);
+        const el = event.currentTarget as HTMLDetailsElement;
+        setPriorityReminderExpanded(el.open);
+        el.closest(".lc-checkin__priority-reminder")?.classList.toggle("is-more-open", el.open);
+    });
+    root.querySelector<HTMLDetailsElement>("[data-today-filters]")?.addEventListener("toggle", (event) => {
+        const el = event.currentTarget as HTMLDetailsElement;
+        root.querySelector(".lc-checkin--today")?.classList.toggle("is-filters-open", el.open);
     });
     host.bindMobileNav(root);
     const search = root.querySelector<HTMLInputElement>("[data-today-search]");
@@ -294,6 +300,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
     search?.addEventListener("compositionend", () => { composing = false; applySearch(); });
     search?.addEventListener("input", (event) => {
         quickEntryCancelled.clear();
+        root.querySelector(".lc-checkin__organize")?.classList.toggle("is-query-empty", search.value === "");
         if (composing || (event as InputEvent).isComposing) cancelSearch();
         else applySearch();
     });

@@ -134,6 +134,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     });
 
     const el = dialog.element;
+    el.classList?.add?.("lc-checkin-subdialog-root");
     const form = el.querySelector<HTMLFormElement>(".lc-reflection-form");
     const textarea = el.querySelector<HTMLTextAreaElement>(".lc-reflection-textarea");
     const wordCountEl = el.querySelector<HTMLElement>(".lc-reflection-word-count");

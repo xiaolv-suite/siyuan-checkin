@@ -27,7 +27,7 @@ assert.match(liveStyles, /\.lc-checkin\[data-reduced-motion="true"\][\s\S]*trans
     "reduced motion must disable root transitions and transforms");
 assert.doesNotMatch(liveStyles, /\[data-reduced-motion="true"\]\s+\.lc-checkin--today/,
     "reduced-motion selectors must not assume the data attribute lives on an ancestor");
-assert.match(liveStyles, /\.lc-checkin-dialog-host--mobile \.lc-checkin\[data-reduced-motion="true"\][\s\S]*backdrop-filter:\s*none/,
+assert.match(liveStyles, /\.b3-dialog__container\.lc-checkin-dialog--mobile\.lc-checkin-reduced-motion[\s\S]*backdrop-filter:\s*none/,
     "mobile dialog backdrop must honor the root reduced-motion state");
 assert.match(liveStyles, /\.lc-checkin-dialog-host--mobile, \.lc-checkin-tab-host\)\[data-reduced-motion="true"\][\s\S]*\.lc-checkin__mobile-nav[\s\S]*transition:\s*none !important/,
     "sibling mobile navigation must honor the owning root reduced-motion state");

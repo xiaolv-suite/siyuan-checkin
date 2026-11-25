@@ -61,8 +61,13 @@ function loadTs(relPath, extraDeps = {}) {
     );
     assert.match(
         baseScss,
-        /\.b3-dialog:has\(\.lc-reflection-dialog-host\)[\s\S]*z-index:\s*70\s*!important/,
+        /\.b3-dialog\.lc-checkin-subdialog-root[\s\S]*z-index:\s*70\s*!important/,
         "micro-reflection sub-dialog must stack above quickDialog (z-index 60)",
+    );
+    assert.match(
+        read("src", "render", "micro-reflection-dialog.ts"),
+        /lc-checkin-subdialog-root/,
+        "micro-reflection-dialog.ts must add lc-checkin-subdialog-root to dialog.element",
     );
 
     // 2. P1-2: 新建打卡项去红虚线框、不透明底栏、去重「从常用打卡开始」

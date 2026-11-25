@@ -1529,6 +1529,9 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
     const syncArchivedSelection = () => {
         const inputs = [...root.querySelectorAll<HTMLInputElement>("[data-archived-select]")];
         const selected = inputs.filter((input) => input.checked).length;
+        inputs.forEach((input) => {
+            input.closest<HTMLElement>(".lc-checkin__history-row")?.classList.toggle("is-selected", input.checked);
+        });
         if (selectedCount) selectedCount.textContent = String(selected);
         if (bulkToolbar) bulkToolbar.hidden = selected === 0;
         const dangerZone = root.querySelector<HTMLElement>("[data-archived-danger]");
@@ -1538,6 +1541,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             selectAll.indeterminate = selected > 0 && selected < inputs.length;
         }
     };
+    syncArchivedSelection();
     root.querySelectorAll<HTMLInputElement>("[data-archived-select]").forEach((input) => input.addEventListener("change", syncArchivedSelection));
     selectAll?.addEventListener("change", () => {
         root.querySelectorAll<HTMLInputElement>("[data-archived-select]").forEach((input) => input.checked = selectAll.checked);
@@ -1660,7 +1664,11 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                     else (root.querySelector<HTMLElement>("[data-action='view-analysis-history'], [data-action='open-analysis-history']") || root).focus?.();
                 },
         });
-        dialog.element.querySelector<HTMLElement>(".b3-dialog__container")?.classList.add("lc-checkin-dialog");
+        dialog.element.classList?.add?.("lc-checkin-dialog-root");
+        const historyContainer = dialog.element.querySelector<HTMLElement>(".b3-dialog__container");
+        historyContainer?.classList?.add?.("lc-checkin-dialog");
+        if (appearanceAttr === "dark") historyContainer?.classList?.add?.("lc-checkin-dialog--dark");
+        dialog.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
         dialog.element.addEventListener("click", (event) => {
             const target = event.target as HTMLElement | null;
             if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {
@@ -1727,7 +1735,11 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                 else root.focus?.();
             },
         });
-        preview.element.querySelector<HTMLElement>(".b3-dialog__container")?.classList.add("lc-checkin-dialog");
+        preview.element.classList?.add?.("lc-checkin-dialog-root");
+        const previewContainer = preview.element.querySelector<HTMLElement>(".b3-dialog__container");
+        previewContainer?.classList?.add?.("lc-checkin-dialog");
+        if (appearanceAttr === "dark") previewContainer?.classList?.add?.("lc-checkin-dialog--dark");
+        preview.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
         preview.element.addEventListener("click", (event) => {
             const target = event.target as HTMLElement | null;
             if (target === preview.element || target?.classList?.contains("b3-dialog__scrim")) {

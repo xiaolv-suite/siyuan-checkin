@@ -125,7 +125,7 @@
   .lc-checkin__insight-grid span { min-height: 12px; }
   .lc-checkin--insights .lc-checkin__empty,
     .lc-checkin--insights .lc-checkin__history-empty { margin-top: 8px; }
-  .lc-checkin--insights .lc-checkin__insight-stats:has(strong:first-child:empty) { display: none; }
+  .lc-checkin--insights .lc-checkin__insight-stats--empty { display: none; }
 }
 
 @media (max-width: 600px) and (orientation: landscape) {

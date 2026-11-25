@@ -261,7 +261,7 @@
         max-width: 100%;
         box-sizing: border-box;
 
-        &:has(> .lc-checkin__switch) {
+        &.lc-checkin__settings-row--switch {
             grid-template-columns: minmax(0, 1fr) 44px !important;
         }
 

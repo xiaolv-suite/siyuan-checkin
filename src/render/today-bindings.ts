@@ -522,19 +522,45 @@ export function bindItemDragFor(host: TodayBindingsHost, root: HTMLElement): voi
             item.classList.add("is-dragging");
             const originalNextSibling = item.nextElementSibling;
             let dragFinished = false;
+            const cachedSiblings = [...container.querySelectorAll<HTMLElement>(".lc-checkin__item")]
+                .filter((el) => el !== item)
+                .map((el) => {
+                    const box = el.getBoundingClientRect();
+                    return {el, midY: box.top + box.height / 2};
+                });
+            let latestClientY = event.clientY;
+            let rafId = 0;
+
+            const applyDragOrder = (clientY: number) => {
+                const targetEntry = cachedSiblings.find((entry) => clientY < entry.midY);
+                const target = targetEntry?.el ?? null;
+                if (target) {
+                    if (item.nextElementSibling !== target) container.insertBefore(item, target);
+                } else if (item.nextElementSibling !== null) {
+                    container.appendChild(item);
+                }
+            };
 
             const onMove = (moveEvent: PointerEvent) => {
-                const siblings = [...container.querySelectorAll<HTMLElement>(".lc-checkin__item")].filter((el) => el !== item);
-                const target = siblings.find((sibling) => {
-                    const box = sibling.getBoundingClientRect();
-                    return moveEvent.clientY < box.top + box.height / 2;
+                latestClientY = moveEvent.clientY;
+                if (typeof window.requestAnimationFrame !== "function") {
+                    applyDragOrder(latestClientY);
+                    return;
+                }
+                if (rafId !== 0) return;
+                rafId = window.requestAnimationFrame(() => {
+                    rafId = 0;
+                    if (dragFinished) return;
+                    applyDragOrder(latestClientY);
                 });
-                if (target) container.insertBefore(item, target);
-                else container.appendChild(item);
             };
 
             const cleanup = () => {
                 dragFinished = true;
+                if (rafId !== 0 && typeof window.cancelAnimationFrame === "function") {
+                    window.cancelAnimationFrame(rafId);
+                }
+                rafId = 0;
                 item.classList.remove("is-dragging");
                 try { if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId); } catch { /* ignore */ }
                 window.removeEventListener("pointermove", onMove);
@@ -563,6 +589,7 @@ export function bindItemDragFor(host: TodayBindingsHost, root: HTMLElement): voi
 
             const onUp = () => {
                 if (dragFinished) return;
+                if (rafId !== 0) applyDragOrder(latestClientY);
                 cleanup();
                 const orderedIds = [...container.querySelectorAll<HTMLElement>(".lc-checkin__item")]
                     .map((el) => el.dataset.itemId || "")

@@ -476,34 +476,34 @@
 }
 
 @container lc5 (max-width: 719px) {
-  :is(.lc-checkin-dialog-host--mobile, .lc-checkin-tab-host:has(.lc-checkin__mobile-topbar)) .lc-checkin--today .lc-checkin__group-header { position: static !important; top: auto; background: transparent; backdrop-filter: none; }
+  :is(.lc-checkin-dialog-host--mobile, .lc-checkin-tab-host.lc-checkin-has-mobile-topbar) .lc-checkin--today .lc-checkin__group-header { position: static !important; top: auto; background: transparent; backdrop-filter: none; }
   .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__item { min-height: 56px !important; grid-template-columns: 44px minmax(0, 1fr) auto !important; padding: 8px 10px; border-radius: 12px; touch-action: manipulation; min-width: 0; }
   .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__item-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-overflow: ellipsis; white-space: normal; line-height: 1.3; }
   .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__item-action { flex-shrink: 0; min-width: max-content; }
   .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__item-action :is(.lc-checkin__record-button, .lc-checkin__quick-button) { min-height: 44px !important; min-width: 44px !important; flex-shrink: 0; }
-  .lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) .lc-checkin--today .lc-checkin__item { min-height: 46px; padding-block: 5px; }
+  .lc-checkin-tab-host.lc-checkin-has-mobile-topbar .lc-checkin--today .lc-checkin__item { min-height: 46px; padding-block: 5px; }
   .lc-checkin--today .lc-checkin__list { padding-bottom: 8px; }
 }
 
 .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__group-items,
-.lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) .lc-checkin--today .lc-checkin__group-items {
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar .lc-checkin--today .lc-checkin__group-items {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
     gap: 8px;
 }
 
 .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__group-items[hidden],
-.lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) .lc-checkin--today .lc-checkin__group-items[hidden] {
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar .lc-checkin--today .lc-checkin__group-items[hidden] {
     display: none !important;
 }
 
-.lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) .lc-checkin--today .lc-checkin__item {
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar .lc-checkin--today .lc-checkin__item {
     grid-template-columns: 40px minmax(0, 1fr) auto;
     min-width: 0;
 }
 
 .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__item-body,
-.lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) .lc-checkin--today .lc-checkin__item-body,
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar .lc-checkin--today .lc-checkin__item-body,
 .lc-checkin--today .lc-checkin__priority-reminder-row-text {
     min-width: 0;
 }
@@ -750,7 +750,7 @@
     border: 0;
 }
 
-.lc-checkin--today .lc-checkin__item:has(.lc-checkin__drag-handle) .lc-checkin__item-action {
+.lc-checkin--today .lc-checkin__item--draggable .lc-checkin__item-action {
     grid-template-columns: var(--lc-action-slot) minmax(64px, var(--lc-action-primary)) var(--lc-action-slot) var(--lc-action-slot);
 }
 
@@ -914,7 +914,7 @@
 
 .lc-checkin-dialog-host--mobile > .lc-checkin__recent-record,
 .lc-checkin-dialog-host--mobile .lc-checkin-dialog-host > .lc-checkin__recent-record,
-.lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) > .lc-checkin__recent-record,
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar > .lc-checkin__recent-record,
 .lc-checkin-dock-host > .lc-checkin__recent-record {
     bottom: calc(var(--lc-checkin-nav-height) + env(safe-area-inset-bottom) + 10px);
 }
@@ -1057,7 +1057,7 @@
     align-items: stretch;
 }
 
-.lc-checkin--today .lc-checkin__group-items:has(> :nth-child(2)):not(:has(> :nth-child(3))) {
+.lc-checkin--today .lc-checkin__group-items--pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -1321,8 +1321,8 @@
 
 .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__header,
 .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__progress,
-.lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) .lc-checkin--today .lc-checkin__header,
-.lc-checkin-tab-host:has(.lc-checkin__mobile-topbar) .lc-checkin--today .lc-checkin__progress {
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar .lc-checkin--today .lc-checkin__header,
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar .lc-checkin--today .lc-checkin__progress {
     display: none;
 }
 
@@ -1331,7 +1331,7 @@
   .lc-checkin-dock-host .lc-checkin__item { transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; }
   .lc-checkin-dock-host .lc-checkin__item:hover { transform: none; }
   .lc-checkin-dock-host .lc-checkin__item:active { transform: none; box-shadow: 0 1px 5px color-mix(in srgb, var(--lc-checkin-accent) 12%, transparent); }
-  .lc-checkin-dock-host:has(.lc-checkin[data-reduced-motion="true"]) .lc-checkin__item { transition: none; }
+  .lc-checkin-dock-host[data-reduced-motion="true"] .lc-checkin__item { transition: none; }
   .lc-checkin-dock-host .lc-checkin__item:focus-within { outline: 2px solid color-mix(in srgb, var(--lc-checkin-accent) 58%, transparent); outline-offset: 2px; }
   .lc-checkin-dock-host .lc-checkin__item button:focus-visible,
     .lc-checkin-dock-host .lc-checkin__mobile-nav button:focus-visible { outline: 2px solid var(--lc-checkin-accent-text); outline-offset: 1px; }
@@ -1379,7 +1379,7 @@
   .lc-checkin-dock-host .lc-checkin__item.is-complete { box-shadow: 0 1px 4px color-mix(in srgb, var(--lc-checkin-success) 10%, transparent); }
 }
 
-:is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host:has(.lc-checkin__mobile-topbar)) .lc-checkin--today {
+:is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host.lc-checkin-has-mobile-topbar) .lc-checkin--today {
     /* Today filters: closed state is one short row; opening filters deliberately
        expands below it instead of reserving a second blank row all the time. */
     .lc-checkin__organize {

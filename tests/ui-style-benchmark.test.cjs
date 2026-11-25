@@ -17,12 +17,14 @@ console.log("Starting ui-style-benchmark tests...");
 
 // 1. SCSS 复杂度与安全规范审计
 {
-    // :has 选择器使用约束：必须限定在顶层卡片与拖拽容器，不得出现于高频叶子节点
-    const hasMatches = componentsScss.match(/:has\([^)]+\)/g) || [];
-    assert.ok(hasMatches.length > 0, "has() selectors exist for parent state awareness");
-    // 确保没有跨 3 层嵌套的深层 :has
-    for (const sel of hasMatches) {
-        assert.ok(!sel.includes(":has(:has("), `nested :has() is strictly forbidden: ${sel}`);
+    // :has() 选择器必须全仓清零，彻底杜绝 Chromium Blink 全树样式失效风暴
+    const hasMatches = componentsScss.match(/:has\(/g) || [];
+    assert.equal(hasMatches.length, 0, `components SCSS must contain 0 :has() selectors, found ${hasMatches.length}`);
+    const distCssPath = path.join(root, "dist", "index.css");
+    if (fs.existsSync(distCssPath)) {
+        const distCss = fs.readFileSync(distCssPath, "utf8");
+        const distHasMatches = distCss.match(/:has\(/g) || [];
+        assert.equal(distHasMatches.length, 0, `dist/index.css must contain 0 :has() selectors, found ${distHasMatches.length}`);
     }
 
     // 容器查询与隔离约束
