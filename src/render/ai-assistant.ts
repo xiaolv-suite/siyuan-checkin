@@ -6,6 +6,7 @@ export interface UnifiedAiChatOptions {
     promptId: string;
     taskType?: AiChatPayload["taskType"];
     messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
+    signal?: AbortSignal;
 }
 
 export interface UnifiedAiChatResult {
@@ -13,6 +14,7 @@ export interface UnifiedAiChatResult {
     content: string;
     provider?: string;
     unconfigured?: boolean;
+    aborted?: boolean;
     guideMessage?: string;
 }
 
@@ -21,6 +23,9 @@ export function sanitizeCheckinNoteForAi(note: unknown, maxLength = 200): string
 }
 
 export async function invokeUnifiedAiChat(options: UnifiedAiChatOptions): Promise<UnifiedAiChatResult> {
+    if (options.signal?.aborted) {
+        return { ok: false, content: "", aborted: true, guideMessage: "已取消 AI 生成" };
+    }
     const safeMessages = sanitizeMessages(options.messages);
     const systemMsg = safeMessages.find((m) => m.role === "system")?.content || "";
     const userMsg = safeMessages.filter((m) => m.role !== "system").map((m) => m.content).join("\n\n");
@@ -34,19 +39,27 @@ export async function invokeUnifiedAiChat(options: UnifiedAiChatOptions): Promis
                 source: "打卡",
                 taskType: options.taskType || "summary",
                 messages: safeMessages,
+                signal: options.signal,
             });
+            if (options.signal?.aborted) {
+                return { ok: false, content: "", aborted: true, guideMessage: "已取消 AI 生成" };
+            }
             const text = typeof hubRes?.content === "string" ? hubRes.content.trim() : "";
             if (hubRes?.ok !== false && text && hubRes?.provider !== "rule_fallback") {
                 return { ok: true, content: text, provider: String(hubRes.provider || "ai_hub") };
             }
         } catch {
+            if (options.signal?.aborted) {
+                return { ok: false, content: "", aborted: true, guideMessage: "已取消 AI 生成" };
+            }
             // 降级到 LvAiRouter
         }
     }
 
     if (aiHub && typeof aiHub.runTask === "function") {
         try {
-            const controller = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+            const fallbackCtrl = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+            const taskSignal = options.signal ?? fallbackCtrl?.signal;
             const card = await aiHub.runTask({
                 requestId: `checkin-${options.promptId}-${Date.now()}`,
                 generationNonce: 1,
@@ -60,16 +73,26 @@ export async function invokeUnifiedAiChat(options: UnifiedAiChatOptions): Promis
                 },
                 piiPolicy: "standard",
                 allowFreePool: false,
-                signal: controller?.signal,
+                signal: taskSignal,
             });
+            if (options.signal?.aborted) {
+                return { ok: false, content: "", aborted: true, guideMessage: "已取消 AI 生成" };
+            }
             const mdBlock = Array.isArray(card?.blocks) ? card.blocks.find((b: any) => b?.type === "markdown" && typeof b.text === "string") : null;
             const text = typeof mdBlock?.text === "string" ? mdBlock.text.trim() : "";
             if (card?.state === "done" && text && card?.meta?.provider !== "rule_fallback") {
                 return { ok: true, content: text, provider: String(card.meta?.provider || "ai_hub") };
             }
         } catch {
+            if (options.signal?.aborted) {
+                return { ok: false, content: "", aborted: true, guideMessage: "已取消 AI 生成" };
+            }
             // 降级到 LvAiRouter
         }
+    }
+
+    if (options.signal?.aborted) {
+        return { ok: false, content: "", aborted: true, guideMessage: "已取消 AI 生成" };
     }
 
     const routerConfig = loadAiRouterConfig();
@@ -82,13 +105,24 @@ export async function invokeUnifiedAiChat(options: UnifiedAiChatOptions): Promis
             messages: safeMessages,
             taskType: options.taskType || "summary",
             temperature: 0.65,
+            signal: options.signal,
         });
+        if (options.signal?.aborted || res?.error === "aborted") {
+            return { ok: false, content: "", aborted: true, guideMessage: "已取消 AI 生成" };
+        }
         const text = typeof res?.content === "string" ? res.content.trim() : "";
         if (res?.ok && text && res.provider !== "rule_fallback") {
             return { ok: true, content: text, provider: res.provider };
         }
     } catch {
+        if (options.signal?.aborted) {
+            return { ok: false, content: "", aborted: true, guideMessage: "已取消 AI 生成" };
+        }
         // 继续检查旧通道兼容
+    }
+
+    if (options.signal?.aborted) {
+        return { ok: false, content: "", aborted: true, guideMessage: "已取消 AI 生成" };
     }
 
     const legacyCfg = lvAi.getConfig();
@@ -106,12 +140,19 @@ export async function invokeUnifiedAiChat(options: UnifiedAiChatOptions): Promis
             const legacyRes = await lvAi.chat({
                 source: "打卡",
                 messages: safeMessages,
+                signal: options.signal,
             });
+            if (options.signal?.aborted) {
+                return { ok: false, content: "", aborted: true, guideMessage: "已取消 AI 生成" };
+            }
             const text = typeof legacyRes?.content === "string" ? legacyRes.content.trim() : "";
             if (text) {
                 return { ok: true, content: text, provider: "lv_ai_legacy" };
             }
         } catch {
+            if (options.signal?.aborted) {
+                return { ok: false, content: "", aborted: true, guideMessage: "已取消 AI 生成" };
+            }
             // ignore
         }
     }

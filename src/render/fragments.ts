@@ -917,16 +917,20 @@ export function renderTodayEcosystemActivityView(
         </div>` : "";
 
     const polishLoading = Boolean(options?.loading);
+    const polishThinkingHostHtml = polishLoading
+        ? `<div class="lc-checkin__ai-thinking-host" data-today-ai-thinking-host></div>`
+        : "";
     const polishGuideHtml = options?.guide ? `
         <div class="lc-checkin__ai-coach-guide" data-today-ai-guide role="status">
             <span>${escapeHtml(options.guide)}</span>
             <button type="button" class="lc-checkin__text-button" data-action="open-ai-settings">⚙️ 前往罗盘 AI 调度设置</button>
         </div>` : "";
 
-    return `<details class="lc-checkin__today-lifelog-fold lc-checkin__today-activity-fold" data-today-activity-fold${open ? " open" : ""}>
+    return `<details class="lc-checkin__today-lifelog-fold lc-checkin__today-activity-fold" data-today-activity-fold${open || polishLoading ? " open" : ""}>
         <summary><span>🐴 ${t("today.ecosystemActivityTitle")} (${records.length})</span><span class="lc-checkin__fold-chevron" aria-hidden="true">⌄</span></summary>
         <div class="lc-checkin__today-lifelog-content">
             ${statsBar}
+            ${polishThinkingHostHtml}
             ${aiSummaryHtml}
             ${polishGuideHtml}
             ${bodyContent}

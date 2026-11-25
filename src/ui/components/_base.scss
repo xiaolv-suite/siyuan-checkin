@@ -5862,6 +5862,14 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     }
 }
 
+.lc-checkin__ai-thinking-host {
+    margin: 10px 0;
+    border-radius: 10px;
+    background: var(--lc-checkin-surface);
+    border: 1px solid var(--lc-checkin-border);
+    overflow: hidden;
+}
+
 .lc-checkin__ai-privacy-note {
     margin: 4px 0 0;
     color: var(--lc-checkin-muted);

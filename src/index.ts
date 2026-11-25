@@ -1,5 +1,5 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
-import {buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, showDocTreeNativeMenu, withDocLock, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
+import {buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDocLock, type LvAiThinkingCardHandle, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
@@ -506,9 +506,12 @@ export default class CheckinPlugin extends Plugin {
     private aiCoachAdvice?: string;
     private aiCoachLoading = false;
     private aiCoachGuide?: string;
+    private aiCoachAbortController?: AbortController;
     private todayAiPolishedSummary?: string;
     private todayAiPolishLoading = false;
     private todayAiPolishGuide?: string;
+    private todayAiPolishAbortController?: AbortController;
+    private rootAiThinkingHandles = new WeakMap<HTMLElement, Map<string, LvAiThinkingCardHandle>>();
     private pollerRegistry: LvPollerRegistry = createPollerRegistry("siyuan-checkin");
     private hostThemeSignatures = new WeakMap<HTMLElement, string>();
     /* 设置页分类导航监听随宿主表面生命周期清理，避免重渲染后旧滚动回调
@@ -4236,6 +4239,11 @@ private reviewCompatibilitySnapshot?: {
         this.sourceStates.sireader = advanceSourceGeneration(this.sourceStates.sireader);
         this.journalDrafts.clear();
         this.settingsDrafts.clear();
+        this.aiCoachAbortController?.abort();
+        this.aiCoachAbortController = undefined;
+        this.todayAiPolishAbortController?.abort();
+        this.todayAiPolishAbortController = undefined;
+        this.cancelReviewSummary();
         this.closeAvatarEditor?.();
         this.disposing = true;
         this.notifyApiStateChanged("unavailable");
@@ -4264,6 +4272,10 @@ private reviewCompatibilitySnapshot?: {
         clearAnchorResolveCache();
         [this.dockElement, this.tabElement, this.quickDialogElement].forEach((root) => {
             if (!root) return;
+            const thinkingMap = this.rootAiThinkingHandles.get(root);
+            thinkingMap?.forEach((handle) => handle.destroy());
+            thinkingMap?.clear();
+            this.rootAiThinkingHandles.delete(root);
             disposeResponsiveCharts(root);
             cleanupEditorFor(root);
             const cleanup = this.settingsNavigationCleanups.get(root);
@@ -7128,6 +7140,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         this.bindDialogClose(root);
         this.bindMobileNav(root);
         this.normalizeUiIcons(root);
+        this.syncActiveAiThinkingCards(root);
         root.querySelectorAll<HTMLButtonElement>("[data-action='retry-chunk']").forEach((button) => {
             if (button.dataset.bound === "true") return;
             button.dataset.bound = "true";
@@ -7264,6 +7277,90 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             }
             setDirectIcon(node, "calendar");
         });
+    }
+
+    private syncActiveAiThinkingCards(root: HTMLElement): void {
+        if (typeof document === "undefined") return;
+        let handles = this.rootAiThinkingHandles.get(root);
+        if (!handles) {
+            handles = new Map();
+            this.rootAiThinkingHandles.set(root, handles);
+        }
+        const destroySlot = (slot: string) => {
+            const prev = handles!.get(slot);
+            if (prev) {
+                prev.destroy();
+                handles!.delete(slot);
+            }
+        };
+
+        const todayHost = root.querySelector<HTMLElement>("[data-today-ai-thinking-host]");
+        if (this.todayAiPolishLoading && todayHost) {
+            destroySlot("today-polish");
+            handles.set("today-polish", mountLvAiThinkingCard(todayHost, {
+                scenario: "transform",
+                title: "AI 润色今日打卡日记",
+                stages: [
+                    { afterSec: 0, text: "正在梳理今日打卡项目与脱敏备注…", icon: "✨" },
+                    { afterSec: 3, text: "正在润色成长感悟与生活叙事…", icon: "✍️" },
+                    { afterSec: 8, text: "正在打磨文字节奏与日记排版…", icon: "📝" },
+                    { afterSec: 16, text: "响应较慢，可取消后稍候再试…", icon: "⏳" },
+                ],
+                compact: true,
+                cancelLabel: "⏹ 取消润色",
+                signal: this.todayAiPolishAbortController?.signal,
+                onCancel: () => this.cancelTodayAiPolish(root),
+            }));
+        } else {
+            destroySlot("today-polish");
+        }
+
+        const coachHost = root.querySelector<HTMLElement>("[data-ai-coach-thinking-host]");
+        if (this.aiCoachLoading && coachHost) {
+            destroySlot("ai-coach");
+            handles.set("ai-coach", mountLvAiThinkingCard(coachHost, {
+                scenario: "general",
+                title: "AI 习惯韧性教练",
+                stages: [
+                    { afterSec: 0, text: "正在汇总近 30 天打卡频率与薄弱星期…", icon: "🤖" },
+                    { afterSec: 3, text: "正在分析习惯韧性波动与中断诱因…", icon: "📊" },
+                    { afterSec: 8, text: "正在制定轻量防中断微习惯策略…", icon: "💡" },
+                    { afterSec: 16, text: "仍在深度分析中，可随时取消…", icon: "⏳" },
+                ],
+                compact: true,
+                cancelLabel: "⏹ 取消分析",
+                signal: this.aiCoachAbortController?.signal,
+                onCancel: () => this.cancelAiCoachAdvice(root),
+            }));
+        } else {
+            destroySlot("ai-coach");
+        }
+
+        const review = this.reviewStateForRoot(root);
+        const summaryRefreshing = review.summarySession?.refreshing ?? this.summaryRefreshing;
+        const summaryHost = root.querySelector<HTMLElement>("[data-review-summary-thinking-host]");
+        if (summaryRefreshing && summaryHost) {
+            destroySlot("review-summary");
+            handles.set("review-summary", mountLvAiThinkingCard(summaryHost, {
+                scenario: "doc-judge",
+                title: "回顾助手 AI 深度总结",
+                stages: [
+                    { afterSec: 0, text: "正在整理选定周期打卡事实与行为上下文…", icon: "📋" },
+                    { afterSec: 3, text: "正在调用外部扩展总结适配器生成洞见…", icon: "🔍" },
+                    { afterSec: 8, text: "正在提炼周期规律与可采纳建议…", icon: "✨" },
+                    { afterSec: 16, text: "适配器仍在生成，可随时取消…", icon: "⏳" },
+                ],
+                compact: true,
+                cancelLabel: "⏹ 取消生成",
+                signal: review.summarySession?.abortController?.signal ?? (this as unknown as { _summaryAbortController?: AbortController })._summaryAbortController?.signal,
+                onCancel: () => {
+                    this.cancelReviewSummary(root);
+                    this.render(root);
+                },
+            }));
+        } else {
+            destroySlot("review-summary");
+        }
     }
 
     private iconNode(name: UiIconName): SVGElement {
@@ -10799,12 +10896,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         for (const context of contexts) {
             const session = context?.review.summarySession;
             if (!session) continue;
+            session.abortController?.abort();
+            session.abortController = undefined;
             session.requestId += 1;
             session.refreshing = false;
             session.error = undefined;
             session.errorScope = undefined;
         }
         if (!root) {
+            const self = this as unknown as { _summaryAbortController?: AbortController };
+            self._summaryAbortController?.abort();
+            self._summaryAbortController = undefined;
             this.summaryRequestId += 1;
             this.summaryRefreshing = false;
             this.summaryError = undefined;
@@ -10821,10 +10923,19 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const range = review?.summaryRange ?? this.summaryRange;
         const customRange = review ? review.summaryCustomRange : this.summaryCustomRange;
         const requestId = session ? ++session.requestId : ++this.summaryRequestId;
+        const abortCtrl = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+        const self = this as unknown as { _summaryAbortController?: AbortController };
+        if (session) {
+            session.abortController?.abort();
+            session.abortController = abortCtrl;
+        } else {
+            self._summaryAbortController?.abort();
+            self._summaryAbortController = abortCtrl;
+        }
         const requestMatches = () => root
             ? root.isConnected && this.rootContexts.get(root)?.review.summarySession === session && session?.requestId === requestId
             : this.summaryRequestId === requestId;
-        const stillCurrent = () => !this.disposed && !this.disposing && requestMatches()
+        const stillCurrent = () => !this.disposed && !this.disposing && !abortCtrl?.signal.aborted && requestMatches()
             && (root ? this.pageForRoot(root) : this.currentPage) === "review"
             && (review ? review.summaryRange : this.summaryRange) === range
             && (review ? review.summaryCustomRange : this.summaryCustomRange) === customRange;
@@ -10848,13 +10959,26 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         updateSession({error: undefined, errorScope: scope, refreshing: true});
         this.render(root);
         try {
-            const summaryText = await withTimeout(provider.summarize({
+            const summaryInput = {
                 range,
                 ...(customRange ? {customRange: {...customRange}} : {}),
                 items: this.store.items.filter((item) => summaryItemIds.has(item.id)).map((item) => this.cloneItem(item)),
                 events: requestEvents,
                 context: structuredClone(context),
-            }), SUMMARY_TIMEOUT_MS, "总结适配器响应超时");
+            };
+            const summaryPromise = withTimeout(provider.summarize(summaryInput, abortCtrl ? { signal: abortCtrl.signal } : undefined), SUMMARY_TIMEOUT_MS, "总结适配器响应超时");
+            const summaryText = abortCtrl
+                ? await Promise.race([
+                    summaryPromise,
+                    new Promise<never>((_, reject) => {
+                        if (abortCtrl.signal.aborted) {
+                            reject(new Error("aborted"));
+                            return;
+                        }
+                        abortCtrl.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+                    }),
+                ])
+                : await summaryPromise;
             if (!stillCurrent() || this.summaryProviders.get(provider.id) !== provider) return;
             const currentAsOf = currentCalendarDate();
             const currentContext = customRange ? buildCustomSummaryContext(this.store, customRange, currentAsOf) : buildSummaryContext(this.store, range, currentAsOf);
@@ -10900,6 +11024,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             });
             this.render(root);
         } catch (error) {
+            if (abortCtrl?.signal.aborted) return;
             if (requestMatches()) {
                 updateSession({refreshing: false});
             }
@@ -10909,6 +11034,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 showMessage(t("msg.summaryFail", {error: safeUserErrorDetail(error)}));
             }
         } finally {
+            if (session && session.abortController === abortCtrl) {
+                session.abortController = undefined;
+            } else if (!session && self._summaryAbortController === abortCtrl) {
+                self._summaryAbortController = undefined;
+            }
             // An invalidated request must not leave the generate action stuck
             // loading; never clear a newer request's independent busy state.
             if (requestMatches() && (session?.refreshing ?? this.summaryRefreshing)) {
@@ -13514,6 +13644,15 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }
     }
 
+    public cancelTodayAiPolish(root?: HTMLElement): void {
+        this.todayAiPolishAbortController?.abort();
+        this.todayAiPolishAbortController = undefined;
+        if (!this.todayAiPolishLoading) return;
+        this.todayAiPolishLoading = false;
+        if (root) this.render(root);
+        else this.render();
+    }
+
     /* ✨ AI 每日打卡日记润色：将今日打卡项目与备注提炼为优美的成长总结 */
     async aiPolishTodayJournal(button?: HTMLElement, root?: HTMLElement): Promise<void> {
         if (this.disposed || this.disposing || this.todayAiPolishLoading) return;
@@ -13533,6 +13672,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             return `- ${safeName} +${formatNumber(e.value)}${e.unit || "次"} ${note}`;
         }).join("\n");
 
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+        this.todayAiPolishAbortController?.abort();
+        this.todayAiPolishAbortController = ctrl;
         this.todayAiPolishLoading = true;
         this.todayAiPolishGuide = undefined;
         if (button instanceof HTMLButtonElement) {
@@ -13542,16 +13684,19 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (root) this.render(root);
         else this.render();
 
-        lvNotify.capsule({ source: "打卡", message: "AI 正在润色今日成长总结...", level: "info" });
         try {
             const response = await invokeUnifiedAiChat({
                 promptId: "checkin-today-polish",
                 taskType: "summary",
+                signal: ctrl?.signal,
                 messages: [
                     { role: "system", content: "你是一位兼具同理心与文学温度的个人成长日记润色助理。请将用户的每日打卡记录提炼润色成一段真诚优美、充满生活热忱的今日小结（约 150 字），可直接置于日记之中。" },
                     { role: "user", content: `今日打卡记录清单：\n${recordLines}\n请提炼润色成今日生活与成长感悟总结。` }
                 ]
             });
+            if (ctrl?.signal.aborted || this.todayAiPolishAbortController !== ctrl || response.aborted) {
+                return;
+            }
             if (response.ok && response.content) {
                 this.todayAiPolishedSummary = response.content;
                 this.todayAiPolishGuide = undefined;
@@ -13562,19 +13707,48 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 showMessage(this.todayAiPolishGuide);
             }
         } catch (err) {
+            if (ctrl?.signal.aborted || this.todayAiPolishAbortController !== ctrl) {
+                return;
+            }
             console.error("[siyuan-checkin] AI polish error:", err);
             this.todayAiPolishGuide = "AI 润色调用失败，请检查网络或前往「小驴罗盘 → AI 调度中枢」核对配置。";
             showMessage(this.todayAiPolishGuide);
         } finally {
-            this.todayAiPolishLoading = false;
-            if (root) this.render(root);
-            else this.render();
+            if (this.todayAiPolishAbortController === ctrl) {
+                this.todayAiPolishAbortController = undefined;
+                this.todayAiPolishLoading = false;
+                if (root) this.render(root);
+                else this.render();
+            }
         }
+    }
+
+    public cancelAiCoachAdvice(root?: HTMLElement): void {
+        this.aiCoachAbortController?.abort();
+        this.aiCoachAbortController = undefined;
+        if (!this.aiCoachLoading) return;
+        this.aiCoachLoading = false;
+        if (root) this.render(root);
+        else this.render();
     }
 
     /* 🤖 AI 习惯韧性教练 (Habit Coach)：分析近 30 天打卡率与薄弱星期几，生成人性化优化指南 */
     async generateAiCoachAdvice(button?: HTMLElement, root?: HTMLElement): Promise<void> {
         if (this.disposed || this.disposing || this.aiCoachLoading) return;
+        const now = currentCalendarDate();
+        const tomorrowKey = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+        const startDate = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30));
+        const events = getEventsInDateRange(this.store, startDate, tomorrowKey);
+        const activeItems = (this.store?.items || []).filter((i) => !i.archived);
+
+        if (activeItems.length === 0 || events.length === 0) {
+            showMessage("暂无近 30 天打卡记录，坚持打卡几天后再来生成专属指南吧！");
+            return;
+        }
+
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+        this.aiCoachAbortController?.abort();
+        this.aiCoachAbortController = ctrl;
         this.aiCoachLoading = true;
         this.aiCoachGuide = undefined;
         if (button instanceof HTMLButtonElement) {
@@ -13584,17 +13758,6 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (root) this.render(root);
         else this.render();
         try {
-            const now = currentCalendarDate();
-            const tomorrowKey = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
-            const startDate = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30));
-            const events = getEventsInDateRange(this.store, startDate, tomorrowKey);
-            const activeItems = (this.store?.items || []).filter((i) => !i.archived);
-
-            if (activeItems.length === 0 || events.length === 0) {
-                showMessage("暂无近 30 天打卡记录，坚持打卡几天后再来生成专属指南吧！");
-                return;
-            }
-
             const diagnosis = diagnoseWeakestDayOfWeek(this.store, {days: 30, asOf: now});
             const weakestDayName = diagnosis?.hasWeakness && diagnosis.weakestDay
                 ? `${diagnosis.weakestDay.name} (完成率 ${diagnosis.weakestDay.rate.toFixed(0)}%)`
@@ -13613,8 +13776,6 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const lowCandidates = [...itemStats].reverse().filter((s) => !topNames.has(s.name));
             const lowHabits = lowCandidates.slice(0, 3).map((s) => `${s.name}(${s.count}次)`);
 
-            lvNotify.capsule({ source: "打卡", message: "AI 习惯教练正在深度分析您的 30 天表现...", level: "info" });
-
             const prompt = `用户近 30 天打卡数据如下：
 - 坚持较好的习惯：${topHabits.join("、") || "暂无"}
 - 完成率偏低的习惯：${lowHabits.join("、") || "暂无"}
@@ -13625,11 +13786,15 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const response = await invokeUnifiedAiChat({
                 promptId: "checkin-habit-coach",
                 taskType: "summary",
+                signal: ctrl?.signal,
                 messages: [
                     { role: "system", content: "你是一位温和、专业、富有同理心的习惯韧性教练。" },
                     { role: "user", content: prompt }
                 ]
             });
+            if (ctrl?.signal.aborted || this.aiCoachAbortController !== ctrl || response.aborted) {
+                return;
+            }
             if (response.ok && response.content) {
                 this.aiCoachAdvice = response.content;
                 this.aiCoachGuide = undefined;
@@ -13640,13 +13805,19 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 showMessage(this.aiCoachGuide);
             }
         } catch (err) {
+            if (ctrl?.signal.aborted || this.aiCoachAbortController !== ctrl) {
+                return;
+            }
             console.error("[siyuan-checkin] AI Coach generation error:", err);
             this.aiCoachGuide = "生成 AI 习惯指南失败，请检查网络或前往「小驴罗盘 → AI 调度中枢」核对配置。";
             showMessage(this.aiCoachGuide);
         } finally {
-            this.aiCoachLoading = false;
-            if (root) this.render(root);
-            else this.render();
+            if (this.aiCoachAbortController === ctrl) {
+                this.aiCoachAbortController = undefined;
+                this.aiCoachLoading = false;
+                if (root) this.render(root);
+                else this.render();
+            }
         }
     }
 

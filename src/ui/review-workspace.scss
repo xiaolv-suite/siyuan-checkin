@@ -517,7 +517,7 @@
         gap: 8px;
     }
 
-    .review-assistant button,
+    .review-assistant button:not(.lv-ai-thinking__cancel),
     .review-assistant-actions a,
     button[data-action="review-assistant"] {
         display: inline-flex;
@@ -547,9 +547,9 @@
     button[data-action="review-assistant"] { justify-self: start; }
 
     .review-assistant-status button { justify-self: start; margin: 4px 0 0; }
-    .review-assistant button:disabled { opacity: .6; cursor: default; }
+    .review-assistant button:not(.lv-ai-thinking__cancel):disabled { opacity: .6; cursor: default; }
 
-    .review-assistant button:focus-visible,
+    .review-assistant button:not(.lv-ai-thinking__cancel):focus-visible,
     .review-assistant-actions a:focus-visible,
     button[data-action="review-assistant"]:focus-visible {
         outline: 2px solid var(--lc-checkin-accent);
