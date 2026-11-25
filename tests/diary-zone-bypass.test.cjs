@@ -258,7 +258,123 @@ module.exports = { DiaryBypassTestHost };
             assert.equal(calls.filter((c) => c.url === "/api/block/appendBlock").length, 1);
         }
 
-        console.log("✓ diary-zone-bypass.test.cjs: 3 处今日日记写入旁路修复回归全部通过！");
+        // 4. 故障①（区内插入拒绝）：严禁回落根末尾 appendBlock；返回 ok: false 且不标记今日汇总已写
+        {
+            const {host, blocks, calls} = createFakeHost();
+            const original = host.kernelPost;
+            host.kernelPost = async (url, payload) => {
+                if (url === "/api/block/insertBlock") {
+                    calls.push({url, payload});
+                    return {code: -1, msg: "synthetic insert rejection"};
+                }
+                return original(url, payload);
+            };
+            const res = await host.executeSummaryResidentWrite("2026-11-26");
+            assert.equal(res.ok, false, "insert rejection must return ok: false");
+            assert.equal(host.summaryResidentWritten.size, 0, "must NOT mark summaryResidentWritten when insert fails");
+            const rootAppends = calls.filter((c) => c.url === "/api/block/appendBlock" && !String(c.payload.data).includes("小驴记录"));
+            assert.equal(rootAppends.length, 0, "must NOT fall back to root appendBlock on insert rejection");
+            const summaries = [...blocks.values()].filter((b) => String(b.data).includes("lv-checkin-summary"));
+            assert.equal(summaries.length, 0, "no summary block should be created");
+
+            // writeJournalEntry daily mode 同样不得在 insertBlock 抛错时落根
+            host.kernelPost = async (url, payload) => {
+                if (url === "/api/block/insertBlock") {
+                    calls.push({url, payload});
+                    throw new Error("insert threw");
+                }
+                return original(url, payload);
+            };
+            const jRes = await host.writeJournalEntry(
+                {id: "gratitude3", name: "感恩三件事"},
+                "2026-11-26",
+                "- 今日感恩：拒绝不落根",
+                {mode: "daily", notebookId: "nb1", docId: ""},
+            );
+            assert.equal(jRes.ok, false);
+            const jRootAppends = calls.filter((c) => c.url === "/api/block/appendBlock" && String(c.payload.data).includes("拒绝不落根"));
+            assert.equal(jRootAppends.length, 0, "writeJournalEntry must NOT fall back to root appendBlock");
+        }
+
+        // 5a. 故障②（区内已写但回执缺 ID）：先按事件/内容核对折叠区内已有块并复用补属性，严禁再插块或落根双写
+        {
+            const {host, blocks, attrs, calls} = createFakeHost();
+            const original = host.kernelPost;
+            let insertCount = 0;
+            host.kernelPost = async (url, payload) => {
+                if (url === "/api/block/insertBlock") {
+                    insertCount++;
+                    await original(url, payload);
+                    return {code: 0, data: []};
+                }
+                return original(url, payload);
+            };
+            const res = await host.executeSummaryResidentWrite("2026-11-26");
+            assert.equal(res.ok, true, "committed block recovered from zone should succeed");
+            assert.equal(insertCount, 1, "must NOT retry insertBlock when block is already confirmed in zone");
+            assert.equal(host.summaryResidentWritten.size, 1);
+            const rootAppends = calls.filter((c) => c.url === "/api/block/appendBlock" && !String(c.payload.data).includes("小驴记录"));
+            assert.equal(rootAppends.length, 0, "must NOT fall back to root appendBlock on missing receipt ID");
+            const summaries = [...blocks.values()].filter((b) => String(b.data).includes("lv-checkin-summary"));
+            assert.equal(summaries.length, 1, "must NOT double-write summary block");
+            assert.equal(attrs.get(summaries[0].id)?.["custom-lv-lifelog"], "1");
+            assert.equal(attrs.get(summaries[0].id)?.["custom-lv-event-id"], "summary-2026-11-26");
+        }
+
+        // 5b. 故障②边界（回执缺 ID 且区内确实无块）：必须失败退出，绝不落根
+        {
+            const {host, blocks, calls} = createFakeHost();
+            const original = host.kernelPost;
+            host.kernelPost = async (url, payload) => {
+                if (url === "/api/block/insertBlock") {
+                    calls.push({url, payload});
+                    return {code: 0, data: []};
+                }
+                return original(url, payload);
+            };
+            const res = await host.executeSummaryResidentWrite("2026-11-26");
+            assert.equal(res.ok, false, "unconfirmed missing receipt must fail");
+            assert.equal(host.summaryResidentWritten.size, 0);
+            const rootAppends = calls.filter((c) => c.url === "/api/block/appendBlock" && !String(c.payload.data).includes("小驴记录"));
+            assert.equal(rootAppends.length, 0, "must NOT fall back to root appendBlock");
+            assert.equal([...blocks.values()].filter((b) => String(b.data).includes("lv-checkin-summary")).length, 0);
+        }
+
+        // 6. 故障③（区内写成但 setBlockAttrs 返回 code: -1）：不得返回 ok: true 或标记已写；恢复后重试仅补属性不重复插块
+        {
+            const {host, blocks, attrs, calls} = createFakeHost();
+            const original = host.kernelPost;
+            let failAttrs = true;
+            host.kernelPost = async (url, payload) => {
+                if (url === "/api/attr/setBlockAttrs" && failAttrs && payload.attrs?.["custom-lv-lifelog"] === "1") {
+                    calls.push({url, payload});
+                    return {code: -1, msg: "attrs write failed"};
+                }
+                return original(url, payload);
+            };
+            const firstRes = await host.executeSummaryResidentWrite("2026-11-26");
+            assert.equal(firstRes.ok, false, "must NOT return ok: true when LifeLog attrs failed");
+            assert.equal(host.summaryResidentWritten.size, 0, "must NOT mark summaryResidentWritten when LifeLog attrs failed");
+            let insertCalls = calls.filter((c) => c.url === "/api/block/insertBlock");
+            assert.equal(insertCalls.length, 1, "bounded retry must NOT insert a duplicate block");
+            let summaries = [...blocks.values()].filter((b) => String(b.data).includes("lv-checkin-summary"));
+            assert.equal(summaries.length, 1);
+            assert.equal(attrs.get(summaries[0].id)?.["custom-lv-lifelog"], undefined);
+
+            // 恢复 setBlockAttrs 后重试：复用已有块只补属性，不重复插块
+            failAttrs = false;
+            const retryRes = await host.executeSummaryResidentWrite("2026-11-26");
+            assert.equal(retryRes.ok, true);
+            assert.equal(host.summaryResidentWritten.size, 1);
+            insertCalls = calls.filter((c) => c.url === "/api/block/insertBlock");
+            assert.equal(insertCalls.length, 1, "retry must reuse existing zone block and ONLY patch attrs without second insertBlock");
+            summaries = [...blocks.values()].filter((b) => String(b.data).includes("lv-checkin-summary"));
+            assert.equal(summaries.length, 1);
+            assert.equal(attrs.get(summaries[0].id)?.["custom-lv-lifelog"], "1");
+            assert.equal(attrs.get(summaries[0].id)?.["custom-lv-event-id"], "summary-2026-11-26");
+        }
+
+        console.log("✓ diary-zone-bypass.test.cjs: 正向3入口与3大故障注入负测回归全部通过！");
     })().catch((err) => {
         console.error(err);
         process.exit(1);

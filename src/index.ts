@@ -1269,8 +1269,10 @@ export default class CheckinPlugin extends Plugin {
         if (this.summaryResidentInFlight || this.summaryResidentWritten.has(writeKey)) return {ok: false, duplicate: false, reason: "busy"};
         this.summaryResidentInFlight = true;
         try {
+            const cacheHolder = this as unknown as {_diaryZonePendingBlocks?: Map<string, string>};
+            const hasPendingAttrs = Boolean(cacheHolder._diaryZonePendingBlocks?.has(`${docId}::summary-${localDate}`));
             const existing = await this.kernelPost("/api/query/sql", {stmt: buildSummaryDuplicateQuery(docId, localDate)});
-            if (extractSummaryRows(existing).length > 0) {
+            if (!hasPendingAttrs && extractSummaryRows(existing).length > 0) {
                 this.summaryResidentWritten.add(writeKey);
                 return {ok: true, duplicate: true};
             }
@@ -12447,6 +12449,32 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const data = (res as {data?: Array<{doOperations?: Array<{id?: string}>}>})?.data;
             return Array.isArray(data) ? data[0]?.doOperations?.[0]?.id : undefined;
         };
+        const normalizeSectionText = (raw: string): string =>
+            String(raw || "")
+                .replace(/^\s*(?:#{1,6}\s+|[-*+]\s+|>\s+)+/gm, "")
+                .replace(/\s+/g, " ")
+                .trim();
+        const listZoneChildren = async (zoneHeadingId: string, headingLevel: number): Promise<Array<{id?: string; type?: string; subType?: string; subtype?: string; content?: string; markdown?: string; ial?: string}> | null> => {
+            const res = await this.kernelPost("/api/block/getChildBlocks", {id: docId}).catch(() => undefined) as {code?: number; data?: unknown} | undefined;
+            if (!res || (typeof res.code === "number" && res.code !== 0) || !Array.isArray(res.data)) return null;
+            const children = res.data as Array<{id?: string; type?: string; subType?: string; subtype?: string; content?: string; markdown?: string; ial?: string}>;
+            const zoneIdx = children.findIndex((c) => c?.id === zoneHeadingId);
+            if (zoneIdx < 0) return [];
+            const inZone: Array<{id?: string; type?: string; subType?: string; subtype?: string; content?: string; markdown?: string; ial?: string}> = [];
+            for (let i = zoneIdx + 1; i < children.length; i += 1) {
+                const ch = children[i];
+                if (!ch) continue;
+                const sub = String(ch.subType || ch.subtype || "");
+                if (ch.type === "h" || /^h[1-6]$/i.test(sub)) {
+                    const m = sub.match(/^h([1-6])$/i);
+                    const lvl = m ? Number(m[1]) : 6;
+                    if (lvl <= headingLevel) break;
+                }
+                inZone.push(ch);
+            }
+            return inZone;
+        };
+
         let nextHeadingId = "";
         if (header) {
             const escapedDoc = docId.replace(/'/g, "''");
@@ -12470,20 +12498,52 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 }).catch(() => undefined);
             }
         } else {
+            // 默认折叠区路径：定位/创建失败、insertBlock 被拒绝或位置不可确认时，严禁静默回退根末尾 appendBlock
             try {
                 const zone = await ensureXiaolvDiaryZone(docId, {
                     postFn: (endpoint, payload) => this.kernelPost(endpoint, payload) as Promise<{code: number; msg?: string; data?: any}>,
                 });
+                if (!zone?.ok || !zone.zoneHeadingId || !zone.anchorBlockId) {
+                    return {parentID: docId, ok: false};
+                }
+                const beforeChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
+                if (beforeChildren === null) {
+                    return {parentID: docId, ok: false};
+                }
+                const beforeIds = new Set(beforeChildren.map((c) => String(c.id || "")).filter(Boolean));
                 const inserted = await this.kernelPost("/api/block/insertBlock", {
                     data: markdown,
                     dataType: "markdown",
                     previousID: zone.anchorBlockId,
                     parentID: docId,
                 }).catch(() => undefined) as {code?: number; data?: unknown} | undefined;
-                const insertedId = (inserted?.code === undefined || inserted.code === 0) ? extractBlockId(inserted) : undefined;
-                if (insertedId) return {parentID: docId, createdBlockId: String(insertedId), ok: true};
+                if (!inserted || (typeof inserted.code === "number" && inserted.code !== 0)) {
+                    return {parentID: docId, ok: false};
+                }
+                const insertedId = extractBlockId(inserted);
+                const afterChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
+                if (afterChildren === null) {
+                    return {parentID: docId, ok: false};
+                }
+                if (insertedId) {
+                    const inZone = afterChildren.some((c) => String(c.id || "") === String(insertedId));
+                    return inZone
+                        ? {parentID: docId, createdBlockId: String(insertedId), ok: true}
+                        : {parentID: docId, ok: false};
+                }
+                const targetNorm = normalizeSectionText(markdown);
+                for (let i = afterChildren.length - 1; i >= 0; i -= 1) {
+                    const ch = afterChildren[i];
+                    const chId = String(ch?.id || "");
+                    if (!chId || beforeIds.has(chId)) continue;
+                    const chNorm = normalizeSectionText(String(ch.content || ch.markdown || ""));
+                    if (targetNorm && chNorm === targetNorm) {
+                        return {parentID: docId, createdBlockId: chId, ok: true};
+                    }
+                }
+                return {parentID: docId, ok: false};
             } catch {
-                // 回退至末尾追加，保证旁路写入永不阻断打卡主路径
+                return {parentID: docId, ok: false};
             }
         }
         if (nextHeadingId) {
@@ -12510,33 +12570,202 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         docId: string,
         markdown: string,
         lifeLog: {type: string; module: string; eventId: string; target?: string; body?: string; date?: string},
-    ): Promise<{ok: boolean; blockId?: string; reason?: string}> {
-        const {createdBlockId, ok} = await this.appendUnderMarkdownSection(docId, undefined, markdown);
-        if (!ok) return {ok: false, reason: "append-failed"};
-        if (createdBlockId) {
-            const localDate = lifeLog.date || dateKey(currentCalendarDate());
-            const now = new Date();
-            const pad = (n: number) => String(n).padStart(2, "0");
-            const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-            const unifiedAttrs = buildXiaolvLifeLogAttrs({
-                time: timeStr,
-                date: localDate,
-                type: lifeLog.type,
-                body: lifeLog.body || markdown.replace(/[\r\n]+/g, " ").trim(),
-                source: "siyuan-checkin",
-                module: lifeLog.module,
-                eventId: lifeLog.eventId,
-                target: lifeLog.target,
+    ): Promise<{ok: boolean; blockId?: string; zoneWritten?: boolean; attrsWritten?: boolean; reason?: string}> {
+        const extractBlockId = (res: unknown): string | undefined => {
+            const data = (res as {data?: Array<{doOperations?: Array<{id?: string}>}>})?.data;
+            return Array.isArray(data) ? data[0]?.doOperations?.[0]?.id : undefined;
+        };
+        const normalizeZoneText = (raw: string): string =>
+            String(raw || "")
+                .replace(/^\s*(?:#{1,6}\s+|[-*+]\s+|>\s+)+/gm, "")
+                .replace(/\s+/g, " ")
+                .trim();
+        const extractIalValue = (ial: unknown, key: string): string => {
+            const m = String(ial || "").match(new RegExp(`${key}="([^"]*)"`));
+            return m ? m[1] : "";
+        };
+        const listZoneChildren = async (zoneHeadingId: string, headingLevel: number): Promise<Array<{id?: string; type?: string; subType?: string; subtype?: string; content?: string; markdown?: string; ial?: string}> | null> => {
+            const res = await this.kernelPost("/api/block/getChildBlocks", {id: docId}).catch(() => undefined) as {code?: number; data?: unknown} | undefined;
+            if (!res || (typeof res.code === "number" && res.code !== 0) || !Array.isArray(res.data)) return null;
+            const children = res.data as Array<{id?: string; type?: string; subType?: string; subtype?: string; content?: string; markdown?: string; ial?: string}>;
+            const zoneIdx = children.findIndex((c) => c?.id === zoneHeadingId);
+            if (zoneIdx < 0) return [];
+            const inZone: Array<{id?: string; type?: string; subType?: string; subtype?: string; content?: string; markdown?: string; ial?: string}> = [];
+            for (let i = zoneIdx + 1; i < children.length; i += 1) {
+                const ch = children[i];
+                if (!ch) continue;
+                const sub = String(ch.subType || ch.subtype || "");
+                if (ch.type === "h" || /^h[1-6]$/i.test(sub)) {
+                    const m = sub.match(/^h([1-6])$/i);
+                    const lvl = m ? Number(m[1]) : 6;
+                    if (lvl <= headingLevel) break;
+                }
+                inZone.push(ch);
+            }
+            return inZone;
+        };
+
+        const cacheHolder = this as unknown as {_diaryZonePendingBlocks?: Map<string, string>};
+        const pendingBlocks = cacheHolder._diaryZonePendingBlocks || (cacheHolder._diaryZonePendingBlocks = new Map<string, string>());
+        const pendingKey = `${docId}::${lifeLog.eventId}`;
+
+        const findExistingInZone = async (
+            zone: {zoneHeadingId: string; headingLevel: number},
+            beforeIds?: Set<string>,
+        ): Promise<string | undefined> => {
+            const zoneChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
+            if (!zoneChildren) return undefined;
+
+            const cachedId = pendingBlocks.get(pendingKey);
+            if (cachedId && zoneChildren.some((c) => String(c.id || "") === cachedId)) {
+                return cachedId;
+            }
+
+            // 1) 按本次事件的唯一 custom-lv-event-id 核对折叠区内已有块
+            for (let i = zoneChildren.length - 1; i >= 0; i -= 1) {
+                const ch = zoneChildren[i];
+                const chId = String(ch?.id || "");
+                if (!chId) continue;
+                const evAttr = extractIalValue(ch.ial, "custom-lv-event-id");
+                if (evAttr === lifeLog.eventId) {
+                    const hasLifeLog = extractIalValue(ch.ial, "custom-lv-lifelog") === "1";
+                    if (beforeIds || !hasLifeLog || lifeLog.module !== "checkin-report") {
+                        return chId;
+                    }
+                }
+            }
+
+            if (lifeLog.eventId) {
+                const escDoc = docId.replace(/'/g, "''");
+                const escEvent = lifeLog.eventId.replace(/'/g, "''");
+                const sqlRes = await this.kernelPost("/api/query/sql", {
+                    stmt: `SELECT b.id FROM attributes a JOIN blocks b ON a.block_id = b.id WHERE b.root_id = '${escDoc}' AND a.name = 'custom-lv-event-id' AND a.value = '${escEvent}' LIMIT 5`,
+                }).catch(() => undefined) as {code?: number; data?: Array<{id?: string}>} | undefined;
+                if (sqlRes && (sqlRes.code === undefined || sqlRes.code === 0) && Array.isArray(sqlRes.data)) {
+                    for (const row of sqlRes.data) {
+                        const rid = String(row?.id || "");
+                        if (rid && zoneChildren.some((c) => String(c.id || "") === rid)) {
+                            return rid;
+                        }
+                    }
+                }
+            }
+
+            // 2) 若回执缺失或属性尚未写入成功（无 custom-lv-lifelog），按规范化文本核对折叠区内对应块（防双写）
+            const targetNorm = normalizeZoneText(markdown);
+            const targetFirstLine = normalizeZoneText(String(markdown || "").split(/\r?\n/).find((l) => l.trim()) || "");
+            for (let i = zoneChildren.length - 1; i >= 0; i -= 1) {
+                const ch = zoneChildren[i];
+                const chId = String(ch?.id || "");
+                if (!chId) continue;
+                if (beforeIds && beforeIds.has(chId)) continue;
+                const existingEvent = extractIalValue(ch.ial, "custom-lv-event-id");
+                if (existingEvent && existingEvent !== lifeLog.eventId) continue;
+                const chNorm = normalizeZoneText(String(ch.content || ch.markdown || ""));
+                const matchedText = Boolean(targetNorm) && (
+                    chNorm === targetNorm ||
+                    (Boolean(targetFirstLine) && chNorm.includes(targetFirstLine))
+                );
+                if (!matchedText) continue;
+                if (beforeIds) {
+                    return chId;
+                }
+                const liveAttrs = await this.kernelPost("/api/attr/getBlockAttrs", {id: chId}).catch(() => undefined) as {code?: number; data?: Record<string, string>} | undefined;
+                const attrsData = liveAttrs?.data || {};
+                if (attrsData["custom-lv-lifelog"] !== "1" && (!attrsData["custom-lv-event-id"] || attrsData["custom-lv-event-id"] === lifeLog.eventId)) {
+                    return chId;
+                }
+            }
+
+            return undefined;
+        };
+
+        let zone: {ok: boolean; zoneHeadingId: string; anchorBlockId: string; headingLevel: number};
+        try {
+            zone = await ensureXiaolvDiaryZone(docId, {
+                postFn: (endpoint, payload) => this.kernelPost(endpoint, payload) as Promise<{code: number; msg?: string; data?: any}>,
             });
-            await this.kernelPost("/api/attr/setBlockAttrs", {
-                id: String(createdBlockId),
-                attrs: {
-                    ...unifiedAttrs,
-                    "custom-lv-checkin-date": localDate,
-                },
-            }).catch(() => undefined);
+        } catch {
+            return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-ensure-failed"};
         }
-        return {ok: true, blockId: createdBlockId ? String(createdBlockId) : undefined};
+        if (!zone?.ok || !zone.zoneHeadingId || !zone.anchorBlockId) {
+            return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-ensure-failed"};
+        }
+
+        // 先核对折叠区内是否已有本次事件块（如上次属性写入失败重试时，只补属性不重复插块）
+        let targetBlockId = await findExistingInZone(zone);
+        if (!targetBlockId) {
+            const beforeChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
+            if (beforeChildren === null) {
+                return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-read-failed"};
+            }
+            const beforeIds = new Set(beforeChildren.map((c) => String(c.id || "")).filter(Boolean));
+
+            const inserted = await this.kernelPost("/api/block/insertBlock", {
+                data: markdown,
+                dataType: "markdown",
+                previousID: zone.anchorBlockId,
+                parentID: docId,
+            }).catch(() => undefined) as {code?: number; msg?: string; data?: unknown} | undefined;
+
+            // 故障①：区内插入拒绝 → 严禁回落根末尾 appendBlock，直接返回失败
+            if (!inserted || (typeof inserted.code === "number" && inserted.code !== 0)) {
+                return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-insert-rejected"};
+            }
+
+            const receiptId = extractBlockId(inserted);
+            if (receiptId) {
+                const afterChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
+                if (afterChildren === null || !afterChildren.some((c) => String(c.id || "") === String(receiptId))) {
+                    return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-location-unverified"};
+                }
+                targetBlockId = String(receiptId);
+            } else {
+                // 故障②：回执缺 ID → 先按事件/标记核对折叠区内是否已成块，避免重复双写；仍无法确认则失败退出
+                targetBlockId = await findExistingInZone(zone, beforeIds);
+                if (!targetBlockId) {
+                    return {ok: false, zoneWritten: false, attrsWritten: false, reason: "insert-receipt-missing-unconfirmed"};
+                }
+            }
+        }
+
+        // 故障③：分开确认「落区成功」与「LifeLog 属性写入成功」——登记已落区块待补写属性，属性失败时严禁返回 ok: true
+        pendingBlocks.set(pendingKey, String(targetBlockId));
+
+        const localDate = lifeLog.date || dateKey(currentCalendarDate());
+        const now = new Date();
+        const pad = (n: number) => String(n).padStart(2, "0");
+        const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        const unifiedAttrs = buildXiaolvLifeLogAttrs({
+            time: timeStr,
+            date: localDate,
+            type: lifeLog.type,
+            body: lifeLog.body || markdown.replace(/[\r\n]+/g, " ").trim(),
+            source: "siyuan-checkin",
+            module: lifeLog.module,
+            eventId: lifeLog.eventId,
+            target: lifeLog.target,
+        });
+        const attrRes = await this.kernelPost("/api/attr/setBlockAttrs", {
+            id: String(targetBlockId),
+            attrs: {
+                ...unifiedAttrs,
+                "custom-lv-checkin-date": localDate,
+            },
+        }).catch((err) => ({code: -1, msg: err instanceof Error ? err.message : String(err)})) as {code?: number; msg?: string} | undefined;
+
+        if (!attrRes || (typeof attrRes.code === "number" && attrRes.code !== 0)) {
+            return {
+                ok: false,
+                blockId: String(targetBlockId),
+                zoneWritten: true,
+                attrsWritten: false,
+                reason: "lifelog-attrs-failed",
+            };
+        }
+
+        pendingBlocks.delete(pendingKey);
+        return {ok: true, blockId: String(targetBlockId), zoneWritten: true, attrsWritten: true};
     }
 
     /* T-1884：打卡/跳过事件实时以 LifeLog 格式追加至日记文档（opt-in）。 */
