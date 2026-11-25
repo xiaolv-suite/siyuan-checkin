@@ -62,7 +62,7 @@ import "./ui/interaction-states.scss";
 import "./ui/review-detail.scss";
 import "./ui/review-workspace.scss";
 import {buildCustomSummaryContext, buildSummaryContext, diagnoseWeakestDayOfWeek} from "./analytics";
-import {buildWeeklyReportMarkdown} from "./features/report";
+import {buildWeeklyReportMarkdown, formatReportForDiaryZone} from "./features/report";
 import {appendDiagnostic, CHECKIN_DIAGNOSTIC_INFO, normalizeDiagnostics, sanitizeDiagnosticDetail, serializeDiagnostics, summarizeDiagnosticsPreview, type CheckinDiagnostic, type CheckinDiagnosticCode} from "./features/diagnostics";
 import {buildReviewComparison, getPreviousReviewRange} from "./features/review-comparison";
 import {summarizeProjectDraft, type ProjectDraft} from "./features/project-draft";import {isEditorFormDirty} from "./features/editor-draft";
@@ -1213,7 +1213,10 @@ export default class CheckinPlugin extends Plugin {
 
     /* T-1548：输出内容预览——写入前零写入地生成将追加的 Markdown（与写入同一构建路径）。 */
     private previewOutputMarkdown(channel: "diary" | "summary" | "lifelog"): string | undefined {
-        if (channel === "diary") return `${this.buildCurrentReportMarkdown()}\n`;
+        if (channel === "diary") {
+            const raw = `${this.buildCurrentReportMarkdown()}\n`;
+            return !this.diaryReport.docId ? formatReportForDiaryZone(raw) : raw;
+        }
         if (channel === "summary") return this.buildSummaryResidentMarkdown(dateKey(currentCalendarDate()));
         const nowDate = currentCalendarDate();
         const todayKey = dateKey(nowDate);
@@ -12449,9 +12452,33 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const data = (res as {data?: Array<{doOperations?: Array<{id?: string}>}>})?.data;
             return Array.isArray(data) ? data[0]?.doOperations?.[0]?.id : undefined;
         };
+        const sanitizeDiaryZoneMarkdown = (raw: string): string => {
+            const text = String(raw || "");
+            if (!/^\s*#{1,4}(?:\s|$)/m.test(text)) return text;
+            const lines = text.split(/\r?\n/);
+            const firstNonEmptyIdx = lines.findIndex((line) => line.trim().length > 0);
+            if (firstNonEmptyIdx >= 0 && /^\s*#{1,4}\s+(.+)$/.test(lines[firstNonEmptyIdx])) {
+                const title = lines[firstNonEmptyIdx].replace(/^\s*#{1,4}\s+/, "").trim();
+                const rest = lines.slice(firstNonEmptyIdx + 1);
+                while (rest.length > 0 && !rest[0].trim()) rest.shift();
+                while (rest.length > 0 && !rest[rest.length - 1].trim()) rest.pop();
+                const bodyLines = rest.map((line) => {
+                    const trimmed = line.trimEnd();
+                    if (!trimmed) return ">";
+                    const headingMatch = trimmed.match(/^\s*#{1,6}\s+(.+)$/);
+                    return headingMatch ? `> **${headingMatch[1].trim()}**` : `> ${trimmed}`;
+                });
+                const packed = [`> [!TIP] ${title}`, ...(bodyLines.length ? [">", ...bodyLines] : [])].join("\n");
+                return text.endsWith("\n") ? `${packed}\n` : packed;
+            }
+            return lines
+                .map((line) => line.replace(/^(\s*)#{1,4}(\s+.*)$/, "$1#####$2"))
+                .join("\n");
+        };
         const normalizeSectionText = (raw: string): string =>
             String(raw || "")
-                .replace(/^\s*(?:#{1,6}\s+|[-*+]\s+|>\s+)+/gm, "")
+                .replace(/^\s*(?:#{1,6}\s+|[-*+]\s+|>\s*)+/gm, "")
+                .replace(/\[!(?:TIP|NOTE|INFO|WARNING|CAUTION)\]\s*/gi, "")
                 .replace(/\s+/g, " ")
                 .trim();
         const listZoneChildren = async (zoneHeadingId: string, headingLevel: number): Promise<Array<{id?: string; type?: string; subType?: string; subtype?: string; content?: string; markdown?: string; ial?: string}> | null> => {
@@ -12511,8 +12538,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     return {parentID: docId, ok: false};
                 }
                 const beforeIds = new Set(beforeChildren.map((c) => String(c.id || "")).filter(Boolean));
+                const safeSectionMarkdown = sanitizeDiaryZoneMarkdown(markdown);
                 const inserted = await this.kernelPost("/api/block/insertBlock", {
-                    data: markdown,
+                    data: safeSectionMarkdown,
                     dataType: "markdown",
                     previousID: zone.anchorBlockId,
                     parentID: docId,
@@ -12531,13 +12559,16 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         ? {parentID: docId, createdBlockId: String(insertedId), ok: true}
                         : {parentID: docId, ok: false};
                 }
-                const targetNorm = normalizeSectionText(markdown);
-                for (let i = afterChildren.length - 1; i >= 0; i -= 1) {
-                    const ch = afterChildren[i];
+                const targetNorm = normalizeSectionText(safeSectionMarkdown);
+                const addedChildren = afterChildren.filter((c) => {
+                    const chId = String(c?.id || "");
+                    return Boolean(chId) && !beforeIds.has(chId);
+                });
+                if (addedChildren.length === 1) {
+                    const ch = addedChildren[0];
                     const chId = String(ch?.id || "");
-                    if (!chId || beforeIds.has(chId)) continue;
                     const chNorm = normalizeSectionText(String(ch.content || ch.markdown || ""));
-                    if (targetNorm && chNorm === targetNorm) {
+                    if (chId && targetNorm && chNorm === targetNorm) {
                         return {parentID: docId, createdBlockId: chId, ok: true};
                     }
                 }
@@ -12575,9 +12606,34 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const data = (res as {data?: Array<{doOperations?: Array<{id?: string}>}>})?.data;
             return Array.isArray(data) ? data[0]?.doOperations?.[0]?.id : undefined;
         };
+        const sanitizeDiaryZoneMarkdown = (raw: string): string => {
+            const text = String(raw || "");
+            if (!/^\s*#{1,4}(?:\s|$)/m.test(text)) return text;
+            const lines = text.split(/\r?\n/);
+            const firstNonEmptyIdx = lines.findIndex((line) => line.trim().length > 0);
+            if (firstNonEmptyIdx >= 0 && /^\s*#{1,4}\s+(.+)$/.test(lines[firstNonEmptyIdx])) {
+                const title = lines[firstNonEmptyIdx].replace(/^\s*#{1,4}\s+/, "").trim();
+                const rest = lines.slice(firstNonEmptyIdx + 1);
+                while (rest.length > 0 && !rest[0].trim()) rest.shift();
+                while (rest.length > 0 && !rest[rest.length - 1].trim()) rest.pop();
+                const bodyLines = rest.map((line) => {
+                    const trimmed = line.trimEnd();
+                    if (!trimmed) return ">";
+                    const headingMatch = trimmed.match(/^\s*#{1,6}\s+(.+)$/);
+                    return headingMatch ? `> **${headingMatch[1].trim()}**` : `> ${trimmed}`;
+                });
+                const packed = [`> [!TIP] ${title}`, ...(bodyLines.length ? [">", ...bodyLines] : [])].join("\n");
+                return text.endsWith("\n") ? `${packed}\n` : packed;
+            }
+            return lines
+                .map((line) => line.replace(/^(\s*)#{1,4}(\s+.*)$/, "$1#####$2"))
+                .join("\n");
+        };
+        const safeMarkdown = sanitizeDiaryZoneMarkdown(markdown);
         const normalizeZoneText = (raw: string): string =>
             String(raw || "")
-                .replace(/^\s*(?:#{1,6}\s+|[-*+]\s+|>\s+)+/gm, "")
+                .replace(/^\s*(?:#{1,6}\s+|[-*+]\s+|>\s*)+/gm, "")
+                .replace(/\[!(?:TIP|NOTE|INFO|WARNING|CAUTION)\]\s*/gi, "")
                 .replace(/\s+/g, " ")
                 .trim();
         const extractIalValue = (ial: unknown, key: string): string => {
@@ -12626,6 +12682,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 const ch = zoneChildren[i];
                 const chId = String(ch?.id || "");
                 if (!chId) continue;
+                if (beforeIds && beforeIds.has(chId)) continue;
                 const evAttr = extractIalValue(ch.ial, "custom-lv-event-id");
                 if (evAttr === lifeLog.eventId) {
                     const hasLifeLog = extractIalValue(ch.ial, "custom-lv-lifelog") === "1";
@@ -12644,37 +12701,46 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 if (sqlRes && (sqlRes.code === undefined || sqlRes.code === 0) && Array.isArray(sqlRes.data)) {
                     for (const row of sqlRes.data) {
                         const rid = String(row?.id || "");
-                        if (rid && zoneChildren.some((c) => String(c.id || "") === rid)) {
-                            return rid;
+                        if (!rid || (beforeIds && beforeIds.has(rid))) continue;
+                        const matchedChild = zoneChildren.find((c) => String(c.id || "") === rid);
+                        if (matchedChild) {
+                            const hasLifeLog = extractIalValue(matchedChild.ial, "custom-lv-lifelog") === "1";
+                            if (beforeIds || !hasLifeLog || lifeLog.module !== "checkin-report") {
+                                return rid;
+                            }
                         }
                     }
                 }
             }
 
-            // 2) 若回执缺失或属性尚未写入成功（无 custom-lv-lifelog），按规范化文本核对折叠区内对应块（防双写）
-            const targetNorm = normalizeZoneText(markdown);
-            const targetFirstLine = normalizeZoneText(String(markdown || "").split(/\r?\n/).find((l) => l.trim()) || "");
-            for (let i = zoneChildren.length - 1; i >= 0; i -= 1) {
-                const ch = zoneChildren[i];
-                const chId = String(ch?.id || "");
-                if (!chId) continue;
-                if (beforeIds && beforeIds.has(chId)) continue;
-                const existingEvent = extractIalValue(ch.ial, "custom-lv-event-id");
-                if (existingEvent && existingEvent !== lifeLog.eventId) continue;
-                const chNorm = normalizeZoneText(String(ch.content || ch.markdown || ""));
-                const matchedText = Boolean(targetNorm) && (
-                    chNorm === targetNorm ||
-                    (Boolean(targetFirstLine) && chNorm.includes(targetFirstLine))
-                );
-                if (!matchedText) continue;
-                if (beforeIds) {
-                    return chId;
-                }
-                const liveAttrs = await this.kernelPost("/api/attr/getBlockAttrs", {id: chId}).catch(() => undefined) as {code?: number; data?: Record<string, string>} | undefined;
-                const attrsData = liveAttrs?.data || {};
-                if (attrsData["custom-lv-lifelog"] !== "1" && (!attrsData["custom-lv-event-id"] || attrsData["custom-lv-event-id"] === lifeLog.eventId)) {
-                    return chId;
-                }
+            // 2) 首次插入前绝不凭文本相似认领任何未带本次 eventId 标记的已有块（防误认领/贴标手写备忘块）
+            if (!beforeIds) {
+                return undefined;
+            }
+
+            // 3) 仅在本次 insertBlock 回执缺 ID 时，从 beforeIds 差集的唯一新增块中严格校验归属
+            const targetNorm = normalizeZoneText(safeMarkdown);
+            const addedChildren = zoneChildren.filter((c) => {
+                const chId = String(c?.id || "");
+                return Boolean(chId) && !beforeIds.has(chId);
+            });
+            if (addedChildren.length !== 1) {
+                return undefined;
+            }
+            const ch = addedChildren[0];
+            const chId = String(ch?.id || "");
+            const existingEvent = extractIalValue(ch.ial, "custom-lv-event-id");
+            if (existingEvent && existingEvent !== lifeLog.eventId) {
+                return undefined;
+            }
+            const chNorm = normalizeZoneText(String(ch.content || ch.markdown || ""));
+            if (!targetNorm || chNorm !== targetNorm) {
+                return undefined;
+            }
+            const liveAttrs = await this.kernelPost("/api/attr/getBlockAttrs", {id: chId}).catch(() => undefined) as {code?: number; data?: Record<string, string>} | undefined;
+            const attrsData = liveAttrs?.data || {};
+            if (attrsData["custom-lv-lifelog"] !== "1" && (!attrsData["custom-lv-event-id"] || attrsData["custom-lv-event-id"] === lifeLog.eventId)) {
+                return chId;
             }
 
             return undefined;
@@ -12702,7 +12768,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const beforeIds = new Set(beforeChildren.map((c) => String(c.id || "")).filter(Boolean));
 
             const inserted = await this.kernelPost("/api/block/insertBlock", {
-                data: markdown,
+                data: safeMarkdown,
                 dataType: "markdown",
                 previousID: zone.anchorBlockId,
                 parentID: docId,

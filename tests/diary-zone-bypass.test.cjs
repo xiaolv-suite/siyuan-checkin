@@ -374,7 +374,117 @@ module.exports = { DiaryBypassTestHost };
             assert.equal(attrs.get(summaries[0].id)?.["custom-lv-event-id"], "summary-2026-11-26");
         }
 
-        console.log("✓ diary-zone-bypass.test.cjs: 正向3入口与3大故障注入负测回归全部通过！");
+        // 7. Delta 回归①：真实 ##/### 报告写入默认四级折叠区时必须转换为不结束 H4 折叠区的单块结构（0 h2 越界、不双插、带完整 LifeLog）
+        {
+            for (const filename of [
+                "date-keys.ts", "i18n.ts", "lunar.ts", "occasions.ts",
+                "features/weekly-review.ts", "features/adapter-constants.ts", "view-preferences.ts", "features/note-query.ts",
+                "features/reminder-preferences.ts", "features/view-scope.ts", "features/first-success.ts",
+                "features/note-anchor.ts", "features/summary-resident.ts", "features/health-inbox.ts",
+                "features/weread-adapter.ts", "features/yeguif-adapter.ts", "features/review-comparison.ts",
+                "features/report.ts",
+            ]) {
+                transpile(`src/${filename}`);
+            }
+            const {DEFAULT_REPORT_SECTIONS} = require(path.join(outDir, "src/view-preferences.js"));
+            const {buildWeeklyReportMarkdown, formatReportForDiaryZone} = require(path.join(outDir, "src/features/report.js"));
+
+            const prodMarkdown = buildWeeklyReportMarkdown(
+                {
+                    range: "week",
+                    startDate: "2026-11-20",
+                    endDate: "2026-11-26",
+                    totalEvents: 12,
+                    completedItems: 5,
+                    scheduledItems: 6,
+                    items: [
+                        {itemId: "a", name: "晨跑", eventCount: 5, totalsByUnit: [], scheduledDays: 5, completedDays: 5, completionRate: 100},
+                        {itemId: "b", name: "阅读", eventCount: 4, totalsByUnit: [], scheduledDays: 6, completedDays: 4, completionRate: 67},
+                    ],
+                },
+                "本期打卡报告（2026-11-20 ~ 2026-11-26）",
+                {...DEFAULT_REPORT_SECTIONS},
+                {
+                    current: {range: "week", startDate: "2026-11-20", endDate: "2026-11-26", totalEvents: 12, completedItems: 5, scheduledItems: 6},
+                    baseline: {range: "week", startDate: "2026-11-13", endDate: "2026-11-19", totalEvents: 8, completedItems: 3, scheduledItems: 6},
+                    delta: {totalEvents: 4, completedItems: 2, scheduledItems: 0},
+                    items: [],
+                },
+            );
+            assert.match(prodMarkdown, /^## 本期打卡报告/m);
+            assert.match(prodMarkdown, /^### /m);
+
+            const tipSafe = formatReportForDiaryZone(prodMarkdown);
+            assert.ok(tipSafe.startsWith("> [!TIP] 本期打卡报告"), "formatReportForDiaryZone must pack report into single Tip blockquote");
+            assert.doesNotMatch(tipSafe, /^\s*#{1,4}(?:\s|$)/m, "formatReportForDiaryZone must not leave any top-level H1~H4 heading");
+
+            const tipOpt = buildWeeklyReportMarkdown(
+                {range: "week", startDate: "2026-11-20", endDate: "2026-11-26", totalEvents: 4, completedItems: 2, scheduledItems: 3, items: []},
+                "周报标题",
+                {...DEFAULT_REPORT_SECTIONS},
+                undefined,
+                {wrapTipBlock: true},
+            );
+            assert.doesNotMatch(tipOpt, /^\s*#{1,6}(?:\s|$)/m, "wrapTipBlock must flatten inner headings too");
+
+            for (const reportSample of ["## 本期打卡报告\n- 晨跑 5/5", prodMarkdown]) {
+                const {host, blocks, attrs, calls} = createFakeHost();
+                host.buildCurrentReportMarkdown = () => reportSample;
+                const original = host.kernelPost;
+                host.kernelPost = async (url, payload) => {
+                    if (url === "/api/block/insertBlock" && /^\s*#{1,4}\s+/m.test(String(payload.data || ""))) {
+                        calls.push({url, payload});
+                        const titleId = "synthetic-h-escape-" + calls.filter((c) => c.url === url).length;
+                        const [heading, ...body] = String(payload.data || "").trim().split("\n");
+                        blocks.set(titleId, {id: titleId, parentID: payload.parentID, type: "h", subType: "h2", data: heading.replace(/^#{1,4}\s+/, "")});
+                        blocks.set(titleId + "-body", {id: titleId + "-body", parentID: payload.parentID, type: "l", subType: "u", data: body.join("\n")});
+                        return {code: 0, data: [{doOperations: [{id: titleId}, {id: titleId + "-body"}]}]};
+                    }
+                    return original(url, payload);
+                };
+
+                await host.writeDiaryReport();
+                const insertCalls = calls.filter((c) => c.url === "/api/block/insertBlock");
+                assert.equal(insertCalls.length, 1, "report must succeed on first insert without retry double-insert");
+                assert.doesNotMatch(String(insertCalls[0].payload.data || ""), /^\s*#{1,4}(?:\s|$)/m, "inserted report markdown must NOT contain H1~H4 headings");
+                const escapedHeadings = [...blocks.values()].filter((b) => b.type === "h" && ["h1", "h2", "h3", "h4"].includes(String(b.subType)) && !String(b.data).includes("小驴记录"));
+                assert.equal(escapedHeadings.length, 0, "must NOT create any H1~H4 heading block escaping diary zone");
+                const latest = host.auditEntries.at(-1);
+                assert.equal(latest?.details?.ok, true, "diary report audit must record ok: true");
+                const taggedReports = [...attrs.values()].filter((a) => a["custom-lv-module"] === "checkin-report" && a["custom-lv-lifelog"] === "1");
+                assert.equal(taggedReports.length, 1, "exactly one report block must carry full LifeLog attrs");
+                assert.equal(taggedReports[0]["custom-lv-source"], "siyuan-checkin");
+                assert.equal(taggedReports[0]["custom-lv-event-id"], "report-2026-11-26");
+            }
+        }
+
+        // 8. Delta 回归②：折叠区内预放同名/含首行手写备忘块时，绝不误认领或贴标，报告必须正常新插
+        {
+            const {host, blocks, attrs, calls} = createFakeHost();
+            const docId = "20261126000000-doctoday";
+            blocks.set("zone", {id: "zone", parentID: docId, type: "h", subType: "h4", data: "🐴 小驴记录"});
+            attrs.set("zone", {"custom-lv-diary-zone": "1", fold: "1"});
+            const manualMemoId = "manual-user-block";
+            blocks.set(manualMemoId, {id: manualMemoId, parentID: docId, type: "p", data: "手写摘录：本期打卡报告（仅备忘，不是报告）"});
+            const manualExactId = "manual-exact-text-block";
+            blocks.set(manualExactId, {id: manualExactId, parentID: docId, type: "p", data: "[!TIP] 本期打卡报告 - 晨跑 5/5"});
+
+            await host.writeDiaryReport();
+
+            const insertCalls = calls.filter((c) => c.url === "/api/block/insertBlock");
+            assert.equal(insertCalls.length, 1, "must NOT mis-claim handwritten memo block; must insert a new report block");
+            assert.equal(attrs.get(manualMemoId), undefined, "handwritten memo block must NEVER be tagged with LifeLog attrs");
+            assert.equal(attrs.get(manualExactId), undefined, "untagged exact-text user block before insert must NEVER be claimed or tagged");
+            const latest = host.auditEntries.at(-1);
+            assert.equal(latest?.details?.ok, true);
+            const taggedReports = [...attrs.entries()].filter(([, a]) => a["custom-lv-module"] === "checkin-report");
+            assert.equal(taggedReports.length, 1);
+            assert.notEqual(taggedReports[0][0], manualMemoId);
+            assert.notEqual(taggedReports[0][0], manualExactId);
+            assert.equal(taggedReports[0][1]["custom-lv-lifelog"], "1");
+        }
+
+        console.log("✓ diary-zone-bypass.test.cjs: 正向3入口、3大故障注入与 Delta 双边界回归全部通过！");
     })().catch((err) => {
         console.error(err);
         process.exit(1);
