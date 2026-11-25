@@ -588,6 +588,10 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                         showMessage(t("today.invalidDateFormat"));
                         return;
                     }
+                    if (cleanDate > todayKey) {
+                        showMessage(t("today.futureDateBlocked"));
+                        return;
+                    }
                     const targetDate = calendarDateFromKey(cleanDate);
                     const revision = getItemRevisionForDate(targetItem, targetDate);
                     const val = revision.kind === "binary" ? 1 : getRecordStep(revision.kind, revision.unit, revision.recordStep);
@@ -596,7 +600,8 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                         occurredAt: `${cleanDate}T12:00:00.000Z`,
                     };
                     const fingerprint = host.revisionFingerprint(targetItem, targetDate);
-                    await host.enqueueMutation(() => host.recordEvent(targetItem, val, moment, fingerprint));
+                    const recorded = await host.enqueueMutation(() => host.recordEvent(targetItem, val, moment, fingerprint));
+                    if (!recorded) return;
                     lvLaunchpad.haptic(10);
                     lvNotify.capsule({ source: t("dock.title"), message: t("today.backfilledCapsule", {name: targetItem.name, date: cleanDate}), level: "success" });
                     host.render(root);
@@ -1030,7 +1035,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
     root.querySelectorAll<HTMLElement>("[data-action='open-micro-reflection'], [data-action='micro-reflection']").forEach((btn) => {
         btn.addEventListener("click", () => {
             const itemId = btn.dataset.reflectionItemId || btn.dataset.itemId || btn.closest<HTMLElement>("[data-item-id]")?.dataset.itemId;
-            const eventId = btn.dataset.eventId;
+            const eventId = btn.dataset.eventId || undefined;
             if (host.openMicroReflection) {
                 host.openMicroReflection(itemId, eventId, root);
             }

@@ -92,7 +92,16 @@ export async function invokeUnifiedAiChat(options: UnifiedAiChatOptions): Promis
     }
 
     const legacyCfg = lvAi.getConfig();
-    if (legacyCfg && typeof legacyCfg.apiKey === "string" && legacyCfg.apiKey.trim()) {
+    const hasTier2Secret = typeof window !== "undefined" && Boolean((window as any).hasTier2SecretConfigured?.());
+    const hasLegacyChannel = Boolean(
+        legacyCfg && (
+            legacyCfg.hasSecret === true
+            || (typeof legacyCfg.secretSlot === "string" && legacyCfg.secretSlot.trim())
+            || (typeof legacyCfg.endpoint === "string" && legacyCfg.endpoint.trim())
+            || hasTier2Secret
+        )
+    );
+    if (hasLegacyChannel) {
         try {
             const legacyRes = await lvAi.chat({
                 source: "打卡",
@@ -108,9 +117,12 @@ export async function invokeUnifiedAiChat(options: UnifiedAiChatOptions): Promis
     }
 
     const hasExplicitChannel = Boolean(
-        (routerConfig.userCustom?.apiKey && routerConfig.userCustom.apiKey.trim())
+        routerConfig.userCustom?.hasSecret === true
+        || (routerConfig.userCustom?.apiKey && routerConfig.userCustom.apiKey.trim())
         || routerConfig.publicFree?.enabled === true
-        || (legacyCfg?.apiKey && legacyCfg.apiKey.trim())
+        || routerConfig.enableSiyuan === true
+        || routerConfig.ollama?.enabled === true
+        || hasLegacyChannel
     );
 
     return {

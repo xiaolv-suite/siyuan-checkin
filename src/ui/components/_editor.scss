@@ -283,7 +283,26 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
 }
 
 @media print {
-  .lc-checkin__mobile-nav,.lc-checkin__header-actions,.lc-checkin__text-button,.lc-checkin__history-event-actions,.lc-checkin__editor-actions{display:none!important}
+  .lc-checkin__mobile-nav,
+  .lc-checkin__topnav,
+  .lc-checkin__rail,
+  .lc-checkin__mobile-topbar,
+  .lc-checkin__header-actions,
+  .lc-checkin__text-button,
+  .lc-checkin__history-event-actions,
+  .lc-checkin__editor-actions,
+  .lc-checkin__bulk-bar,
+  .lc-checkin-dialog,
+  .lc-checkin-dialog-host,
+  .lc-reflection-dialog-host,
+  .lc-checkin__recent-record,
+  .lc-checkin__catchup-toast,
+  .lc-checkin__celebration,
+  .lc-checkin__focus-timer,
+  .lc-checkin__popup-body,
+  .lc-checkin__daily-reminder-notice {
+    display: none !important;
+  }
 }
 
 @container lc5 (max-width: 719px) {

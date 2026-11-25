@@ -282,7 +282,9 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
     /* T-1222：当日已跳过（未完成）的卡片显示中性徽章；仍可打卡，完成优先于跳过。 */
     const skipToday = getSkipDatesForItem(ctx.store, item.id).has(dateKey(date)) && !complete;
     /* T-1239：at-most 戒除卡——破戒状态决定按钮语义；无破戒即完成（进已完成区）。 */
-    const lapseExists = atMost ? getEventsForDay(ctx.store, item.id, date).some((ev) => !isSkipEvent(ev)) : false;
+    const dayEvents = getEventsForDay(ctx.store, item.id, date);
+    const lapseExists = atMost ? dayEvents.some((ev) => !isSkipEvent(ev)) : false;
+    const reflectionEvent = [...dayEvents].reverse().find((ev) => !isSkipEvent(ev));
     /* T-1415 戒断里程碑：at-most 卡展示当前戒断天数与最近达成级（口径=现有连续无破戒）。 */
     const abstinence = atMost ? abstinenceMilestones(ctx.currentStreaks.get(item.id) || 0) : undefined;
     const tieredSpec = revision.tieredSpec || item.tieredSpec;
@@ -351,7 +353,7 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
             <div class="lc-checkin__item-action">
                 ${ctx.bulkMode ? `<button class="lc-checkin__bulk-check${ctx.bulkSelected.has(item.id) ? " is-selected" : ""}" type="button" data-bulk-check="${escapeHtml(item.id)}" aria-pressed="${ctx.bulkSelected.has(item.id)}" aria-label="${escapeHtml(t("item.select", {name: item.name}))}">${ctx.bulkSelected.has(item.id) ? "✓" : ""}</button>` : `
                 <button class="lc-checkin__small-button lc-checkin__item-secondary-action" type="button" data-action="insights" aria-label="${escapeHtml(t("item.insightsAria", {name: item.name}))}" title="${t("item.insightsTitle")}">${uiIcon("insight")}</button>
-                <button class="lc-checkin__small-button lc-checkin__item-secondary-action lc-checkin__reflection-action" type="button" data-action="micro-reflection" data-reflection-item-id="${escapeHtml(item.id)}" aria-label="${escapeHtml(t("today.microReflectionTitle"))}" title="${escapeHtml(t("today.microReflectionTitle"))}">💭</button>
+                <button class="lc-checkin__small-button lc-checkin__item-secondary-action lc-checkin__reflection-action" type="button" data-action="micro-reflection" data-reflection-item-id="${escapeHtml(item.id)}"${reflectionEvent ? ` data-event-id="${escapeHtml(reflectionEvent.id)}"` : ""} aria-label="${escapeHtml(t("today.microReflectionTitle"))}" title="${escapeHtml(t("today.microReflectionTitle"))}">💭</button>
                 ${item.journal?.templateId ? `<button class="lc-checkin__small-button lc-checkin__item-secondary-action" type="button" data-action="journal" data-journal-template="${escapeHtml(item.journal.templateId)}" aria-label="${t("journal.recordLabel")} · ${escapeHtml(item.name)}" title="${t("journal.recordLabel")}">${uiIcon("edit")}</button>` : ""}
                 <button class="lc-checkin__small-button lc-checkin__item-secondary-action" type="button" data-action="edit" aria-label="${escapeHtml(t("item.editAria", {name: item.name}))}" title="${escapeHtml(t("item.editAria", {name: item.name}))}">${uiIcon("edit")}</button>
                 ${canFocus

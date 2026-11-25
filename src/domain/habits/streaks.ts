@@ -156,7 +156,6 @@ export function computeLongestStreaks(store: CheckinStore, asOf = new Date(), fr
         }
         const skipDays = filterSkipDatesForItem(store, item.id);
         const days = filterEventDatesForItem(store, item.id);
-        const realDays = new Set([...days].filter((key) => !skipDays.has(key)));
         const autoCache = new Map<string, boolean>();
         const isAuto = (key: string): boolean => {
             if (autoCache.has(key)) return autoCache.get(key) as boolean;
@@ -202,7 +201,7 @@ export function computeLongestStreaks(store: CheckinStore, asOf = new Date(), fr
                     run += 1;
                     max = Math.max(max, run);
                 }
-            } else if (realDays.has(key)) {
+            } else if (hasReal) {
                 run += 1;
                 gap = 0;
                 max = Math.max(max, run);

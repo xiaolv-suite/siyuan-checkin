@@ -74,10 +74,11 @@ export function commitContinuousCursorPrefix<Row>(options: {
     const prev = typeof options.previousCursor === "string" && BLOCK_ID_CURSOR_PATTERN.test(options.previousCursor.trim())
         ? options.previousCursor.trim()
         : "";
+    const normalizedScanCursor = typeof options.scanCursor === "string" && BLOCK_ID_CURSOR_PATTERN.test(options.scanCursor.trim())
+        ? options.scanCursor.trim()
+        : "";
     if (!options.failedRowIds.size) {
-        return typeof options.scanCursor === "string" && BLOCK_ID_CURSOR_PATTERN.test(options.scanCursor.trim())
-            ? options.scanCursor.trim()
-            : "";
+        return normalizedScanCursor;
     }
     const failedGroups = new Set<string>();
     if (options.rowGroupId) {
@@ -100,5 +101,5 @@ export function commitContinuousCursorPrefix<Row>(options: {
             prefixCursor = id;
         }
     }
-    return prefixCursor;
+    return normalizedScanCursor;
 }

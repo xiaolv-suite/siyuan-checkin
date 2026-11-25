@@ -5673,6 +5673,8 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 
 .lc-checkin__matrix-body { display: grid; gap: 8px; padding: 0 10px 10px; }
 
+.lc-checkin__matrix-blocked { margin: 4px 0 0; color: var(--lc-checkin-muted); font-size: 12px; line-height: 1.5; }
+
 .lc-checkin__matrix-head { display: flex; align-items: center; justify-content: space-between; color: var(--lc-checkin-muted); font-size: 11px; }
 
 .lc-checkin__matrix-dirty { color: var(--lc-checkin-accent-text); font-weight: 600; }
@@ -6196,6 +6198,13 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
         background: var(--lc-checkin-accent-soft);
         border-radius: 12px;
         flex-shrink: 0;
+
+        img {
+            width: 24px;
+            height: 24px;
+            object-fit: contain;
+            border-radius: 6px;
+        }
     }
 
     .lc-reflection-name {

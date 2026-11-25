@@ -340,8 +340,14 @@ export function renderReviewView(ctx: ReviewViewContext): string {
     const nextDisabled = ctx.historyMonth >= currentMonth;
     /* T-1875：历史排期日历轻量点选补卡与矩阵批量回填（对标 Loop Habit Tracker） */
     const renderMatrixBackfill = (): string => {
-        const targetItem = ctx.store.items.find((item) => item.id === ctx.historyItemId) ?? (ctx.historyItemId ? undefined : ctx.store.items.find(i => !i.archived));
+        const targetItem = ctx.store.items.find((item) => item.id === ctx.historyItemId)
+            ?? (ctx.historyItemId ? undefined : ctx.store.items.find((i) => !i.archived && i.direction !== "atMost"));
         if (!targetItem) return "";
+        const open = Boolean(ctx.matrixPanelOpen);
+        if (targetItem.archived || targetItem.direction === "atMost") {
+            const blockedText = targetItem.archived ? t("review.matrixArchivedBlocked") : t("review.matrixAtMostBlocked");
+            return `<details class="lc-checkin__matrix-backfill" data-matrix-backfill ${open ? "open" : ""}><summary><span>${t("review.matrixTitle")}</span><small>${escapeHtml(targetItem.name)}</small></summary><div class="lc-checkin__matrix-body"><p class="lc-checkin__matrix-blocked" role="status">${escapeHtml(blockedText)}</p></div></details>`;
+        }
         const asOfKey = dateKey(asOf);
         const year = ctx.historyMonth.getFullYear();
         const month = ctx.historyMonth.getMonth();
@@ -351,11 +357,10 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         const leading = days[0]?.weekday ?? 0;
         const padCells = Array.from({length: leading}, () => `<span class="lc-checkin__matrix-pad" aria-hidden="true"></span>`).join("");
         const cells = days.map((day) => {
-            const disabled = day.isFuture || !day.scheduled;
+            const disabled = day.isFuture || !day.scheduled || day.atMost;
             const label = t("review.matrixCellAria", {date: day.date, state: t(`review.matrixState.${day.currentState}`)});
             return `<button class="lc-checkin__matrix-cell is-${day.currentState}${day.scheduled ? " is-scheduled" : ""}" type="button" data-matrix-date="${escapeHtml(day.date)}" data-matrix-original="${day.originalState}" aria-label="${escapeHtml(label)}" aria-pressed="${day.currentState !== "empty"}" ${disabled ? `disabled aria-disabled="true"` : ""}><span>${day.dayNumber}</span></button>`;
         }).join("");
-        const open = Boolean(ctx.matrixPanelOpen);
         return `<details class="lc-checkin__matrix-backfill" data-matrix-backfill ${open ? "open" : ""}><summary><span>${t("review.matrixTitle")}</span><small>${escapeHtml(targetItem.name)}</small></summary><div class="lc-checkin__matrix-body"><div class="lc-checkin__matrix-head"><span>${t("date.monthYear", {year, month: month + 1})}</span><span class="lc-checkin__matrix-dirty">${t("review.matrixDirty", {n: plan.changedCount})}</span></div><div class="lc-checkin__matrix-weekdays" aria-hidden="true">${calendarWeekdays().map(day => `<span>${day}</span>`).join("")}</div><div class="lc-checkin__matrix-grid" role="group" aria-label="${t("review.matrixTitle")}">${padCells}${cells}</div><div class="lc-checkin__matrix-legend"><span><i class="is-done"></i>${t("review.matrixState.done")}</span><span><i class="is-skip"></i>${t("review.matrixState.skip")}</span><span><i class="is-empty"></i>${t("review.matrixState.empty")}</span></div><div class="lc-checkin__matrix-actions"><button type="button" class="lc-checkin__primary-button" data-matrix-commit ${plan.changedCount ? "" : "disabled"}>${t("review.matrixCommit", {n: plan.changedCount})}</button><button type="button" class="lc-checkin__text-button" data-matrix-cancel ${plan.changedCount ? "" : "disabled"}>${t("review.matrixCancel")}</button></div></div></details>`;
     };
     /* T-1512 渠道细筛与计量方式筛选：选项带命中数（其余条件不变时）；
@@ -982,7 +987,10 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         const selectedDate = ctx.selectedHistoryDate || "";
         let dayInsightHtml = "";
         if (selectedDate && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
-            const dayEvents = ctx.store.events.filter((e) => e.localDate === selectedDate);
+            const scopedEvents = focusedItem
+                ? ctx.store.events.filter((e) => e.itemId === focusedItem.id)
+                : scopedStore.events;
+            const dayEvents = scopedEvents.filter((e) => e.localDate === selectedDate);
             const eventsSummaryList = dayEvents.length > 0
                 ? dayEvents.slice(0, 8).map((e) => {
                     const it = getItemById(ctx.store, e.itemId);

@@ -269,15 +269,32 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         const button = event.currentTarget as HTMLButtonElement;
         const drafts = reviewValue("matrixDraftStates", undefined);
         if (!drafts || !drafts.size) return;
+        const targetItemId = reviewValue("historyItemId", host.historyItemId);
+        const selectedItem = targetItemId
+            ? getItemById(host.store, targetItemId)
+            : host.store.items.find((entry) => !entry.archived && entry.direction !== "atMost");
+        if (selectedItem?.archived) {
+            showMessage(t("review.matrixArchivedBlocked"));
+            return;
+        }
+        if (selectedItem?.direction === "atMost") {
+            showMessage(t("review.matrixAtMostBlocked"));
+            return;
+        }
         button.disabled = true;
         button.setAttribute("aria-busy", "true");
         const runner = async () => {
             try {
-                const count = await host.recordMatrixBackfill?.(reviewValue("historyItemId", host.historyItemId), drafts);
+                const count = await host.recordMatrixBackfill?.(targetItemId, drafts);
                 if (!isCurrentSurface()) return;
-                writeReviewValue("matrixDraftStates", new Map());
-                renderReviewPage("[data-matrix-backfill]");
-                showMessage(t("review.matrixSaved", {n: count ?? drafts.size}));
+                if (typeof count === "number" && count > 0) {
+                    writeReviewValue("matrixDraftStates", new Map());
+                    renderReviewPage("[data-matrix-backfill]");
+                    showMessage(t("review.matrixSaved", {n: count}));
+                } else {
+                    button.disabled = false;
+                    button.removeAttribute("aria-busy");
+                }
             } catch {
                 if (!isCurrentSurface()) return;
                 button.disabled = false;
@@ -285,11 +302,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                 showMessage(t("review.matrixFailed"));
             }
         };
-        if (host.enqueueMutation) {
-            void host.enqueueMutation(runner);
-        } else {
-            void runner();
-        }
+        void runner();
     });
     const rhythm = root.querySelector<HTMLElement>(".review-rhythm-days");
     if (rhythm && !initializedRhythmScrollers.has(rhythm)) {
@@ -1021,11 +1034,22 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         writeReviewValue("selectedHistoryDate", "");
         renderReviewPreservingView();
     });
+    const syncDrilldownState = (date: string) => {
+        const parts = date.split("-").map(Number);
+        if (parts.length === 3 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
+            writeReviewValue("historyMonth", new Date(parts[0], parts[1] - 1, 1));
+        }
+        const focusedItemId = reviewValue("analysisFilterItemId", undefined);
+        if (focusedItemId !== undefined) {
+            writeReviewValue("historyItemId", focusedItemId || "");
+        }
+    };
     root.querySelectorAll<HTMLElement>("[data-action='drill-to-records']").forEach((btn) => btn.addEventListener("click", (event) => {
         event.stopPropagation();
         const date = btn.dataset.date || reviewValue("selectedHistoryDate", host.selectedHistoryDate);
         if (!date) return;
         writeReviewValue("selectedHistoryDate", date);
+        syncDrilldownState(date);
         writeReviewValue("reviewWorkspace", "records");
         writeReviewValue("historyScope", "day");
         writeReviewValue("historyPage", 0);
@@ -1054,6 +1078,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                 const prev = reviewValue("selectedHistoryDate", host.selectedHistoryDate);
                 if (prev === date) {
                     // 再次点击同一天色块：直接穿透至流水记录
+                    syncDrilldownState(date);
                     writeReviewValue("reviewWorkspace", "records");
                     writeReviewValue("historyScope", "day");
                     writeReviewValue("historyPage", 0);
@@ -1064,6 +1089,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                 renderReviewPreservingView(`[data-heatmap-date="${CSS.escape(date)}"]`);
             } else {
                 writeReviewValue("selectedHistoryDate", date);
+                syncDrilldownState(date);
                 writeReviewValue("reviewWorkspace", "records");
                 writeReviewValue("historyScope", "day");
                 writeReviewValue("historyPage", 0);

@@ -24,6 +24,10 @@ function signed(value: number): string {
     return "±0";
 }
 
+function escapeMarkdownTableCell(value: string): string {
+    return String(value).replace(/\|/g, "\\|").replace(/\r?\n+/g, " ").trim();
+}
+
 function highlightLines(summary: SummaryContext): string[] {
     if (summary.totalEvents <= 0 && summary.items.length === 0) {
         return [`> ${t("report.insufficientNote")}`];
@@ -157,10 +161,10 @@ export function buildWeeklyReportMarkdown(
     }
     if (sections.items && summary.items.length) {
         lines.push("");
-        lines.push(`| ${t("report.colItem")} | ${t("report.colCompleted")} | ${t("report.colRate")} |`);
+        lines.push(`| ${escapeMarkdownTableCell(t("report.colItem"))} | ${escapeMarkdownTableCell(t("report.colCompleted"))} | ${escapeMarkdownTableCell(t("report.colRate"))} |`);
         lines.push("| --- | --- | --- |");
         for (const item of summary.items) {
-            lines.push(`| ${item.name} | ${item.completedDays}/${item.scheduledDays} ${t("report.dayUnit")} | ${item.completionRate}% |`);
+            lines.push(`| ${escapeMarkdownTableCell(item.name)} | ${item.completedDays}/${item.scheduledDays} ${escapeMarkdownTableCell(t("report.dayUnit"))} | ${item.completionRate}% |`);
         }
     }
     if (sections.highlights) {

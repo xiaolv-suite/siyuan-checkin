@@ -97,11 +97,12 @@ function buildPreviewHtml(config: CheckinBlockConfig, deps: BlockRendererDeps, a
 /* T-1292 / T-1856: 已发起过解析的锚点登记——不可解析锚点(如块被删除)不得反复触发解析+重渲染循环；
    失败或超时从 requested 集合移出，允许后续重试，卸载时支持代际清理。 */
 const anchorResolveRequested = new Set<string>();
-const lastRenderedConfig = new WeakMap<HTMLElement, string>();
+let lastRenderedConfig = new WeakMap<HTMLElement, string>();
 const ANCHOR_RESOLVE_TIMEOUT_MS = 8000;
 
 export function clearAnchorResolveCache(): void {
     anchorResolveRequested.clear();
+    lastRenderedConfig = new WeakMap<HTMLElement, string>();
 }
 
 interface RenderCheckinBlocksOptions {

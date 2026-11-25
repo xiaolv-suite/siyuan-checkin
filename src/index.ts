@@ -2510,55 +2510,32 @@ export default class CheckinPlugin extends Plugin {
         if (!isCurrent()) return;
 
         /* 跨日待重试块补扫：即使跨过零点（createdFloor 前进到新日期），仍按 blockId 回溯所属文档并补记。 */
+        const existingPending = Array.isArray(this.yeguifPendingBlockIds) ? this.yeguifPendingBlockIds : [];
         const validPendingIds = !preview
-            ? this.yeguifPendingBlockIds.filter((id) => BLOCK_ID_CURSOR_PATTERN.test(id))
+            ? existingPending.filter((id) => BLOCK_ID_CURSOR_PATTERN.test(id))
             : [];
+        const validPendingSet = new Set(validPendingIds);
         const pendingExtraBuckets: Array<{localDate: string; markers: Array<NonNullable<ReturnType<typeof yeguifMod.parseYeguifMarker>>>}> = [];
         let pendingLookupOk = validPendingIds.length === 0;
         const foundPendingIds = new Set<string>();
+        const pendingRootIds: string[] = [];
         if (validPendingIds.length > 0) {
             const nbLiteral = String(notebookId).replace(/'/g, "''");
             const idLiterals = validPendingIds.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
             const rootRes = await this.kernelPost("/api/query/sql", {
-                stmt: `SELECT DISTINCT root_id FROM blocks WHERE box = '${nbLiteral}' AND id IN (${idLiterals})`,
+                stmt: `SELECT id, root_id FROM blocks WHERE box = '${nbLiteral}' AND id IN (${idLiterals})`,
             }).catch(() => undefined);
             if (!isCurrent()) return;
             if (rootRes && (rootRes as {code?: number}).code === 0 && Array.isArray((rootRes as {data?: unknown}).data)) {
-                const rootIds = [...new Set(
-                    (rootRes as {data: Array<{root_id?: string}>}).data
-                        .map((r) => (typeof r?.root_id === "string" ? r.root_id.trim() : ""))
-                        .filter((id) => BLOCK_ID_CURSOR_PATTERN.test(id)),
-                )];
-                if (rootIds.length === 0) {
-                    pendingLookupOk = true;
-                } else {
-                    const rootLiterals = rootIds.slice(0, 40).map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
-                    const docRowsRes = await this.kernelPost("/api/query/sql", {
-                        stmt: `SELECT id, content, root_id, created FROM blocks WHERE type = 'p' AND box = '${nbLiteral}' AND root_id IN (${rootLiterals}) AND (content GLOB '[0-9]:[0-9][0-9]*' OR content GLOB '[0-9][0-9]:[0-9][0-9]*') ORDER BY id ASC LIMIT ${YEGUIF_MAX_BLOCKS}`,
-                    }).catch(() => undefined);
-                    if (!isCurrent()) return;
-                    if (docRowsRes && (docRowsRes as {code?: number}).code === 0 && Array.isArray((docRowsRes as {data?: unknown}).data)) {
-                        pendingLookupOk = true;
-                        const scanIds = new Set(scan.rows.map((r) => r?.id).filter(Boolean));
-                        const pendingDocMap = new Map<string, Array<NonNullable<ReturnType<typeof yeguifMod.parseYeguifMarker>>>>();
-                        for (const pRow of (docRowsRes as {data: Array<{id?: string; content?: string; root_id?: string; created?: string}>}).data) {
-                            if (!pRow?.id || typeof pRow.content !== "string" || !pRow.root_id) continue;
-                            if (validPendingIds.includes(pRow.id)) foundPendingIds.add(pRow.id);
-                            if (scanIds.has(pRow.id) && (!pRow.created || pRow.created >= createdFloor)) continue;
-                            const marker = yeguifMod.parseYeguifMarker(pRow.id, pRow.content);
-                            if (!marker) continue;
-                            const rowDate = typeof pRow.created === "string" && /^\d{8}/.test(pRow.created)
-                                ? `${pRow.created.slice(0, 4)}-${pRow.created.slice(4, 6)}-${pRow.created.slice(6, 8)}`
-                                : today;
-                            const key = `${pRow.root_id}|${rowDate}`;
-                            const list = pendingDocMap.get(key) || [];
-                            list.push(marker);
-                            pendingDocMap.set(key, list);
-                        }
-                        for (const [key, markers] of pendingDocMap.entries()) {
-                            const localDate = key.split("|")[1] || today;
-                            pendingExtraBuckets.push({localDate, markers});
-                        }
+                pendingLookupOk = true;
+                const seenRoots = new Set<string>();
+                for (const r of (rootRes as {data: Array<{id?: string; root_id?: string}>}).data) {
+                    const rowId = typeof r?.id === "string" ? r.id.trim() : "";
+                    if (rowId && validPendingSet.has(rowId)) foundPendingIds.add(rowId);
+                    const rootId = typeof r?.root_id === "string" ? r.root_id.trim() : "";
+                    if (BLOCK_ID_CURSOR_PATTERN.test(rootId) && !seenRoots.has(rootId)) {
+                        seenRoots.add(rootId);
+                        pendingRootIds.push(rootId);
                     }
                 }
             }
@@ -2567,30 +2544,121 @@ export default class CheckinPlugin extends Plugin {
         const rows = scan.rows;
         report.scanned = rows.length;
         report.windowFull = scan.advanced;
+        const scanRowIds = new Set(rows.map((r) => (typeof r?.id === "string" ? r.id.trim() : "")).filter(Boolean));
+        const contextOnlyIds = new Set<string>();
         /* 按文档分组解析 → 当前记录吸收上一条到当前的时长 → 过滤已写/墓碑 → 写入。 */
         const grouped = new Map<string, Array<NonNullable<ReturnType<typeof yeguifMod.parseYeguifMarker>>>>();
+        const groupedSeenIds = new Map<string, Set<string>>();
+        const pushGroupedMarker = (rootId: string, marker: NonNullable<ReturnType<typeof yeguifMod.parseYeguifMarker>>, isContextOnly = false) => {
+            let seen = groupedSeenIds.get(rootId);
+            if (!seen) {
+                seen = new Set<string>();
+                groupedSeenIds.set(rootId, seen);
+            }
+            if (seen.has(marker.blockId)) return;
+            seen.add(marker.blockId);
+            if (isContextOnly) contextOnlyIds.add(marker.blockId);
+            const bucket = grouped.get(rootId) || [];
+            bucket.push(marker);
+            grouped.set(rootId, bucket);
+        };
         for (const row of rows) {
             if (!row?.id || typeof row.content !== "string" || !row.root_id) { report.invalid += 1; continue; }
             const marker = yeguifMod.parseYeguifMarker(row.id, row.content);
             if (!marker) { report.invalid += 1; continue; }
-            const bucket = grouped.get(row.root_id) || [];
-            bucket.push(marker);
-            grouped.set(row.root_id, bucket);
+            pushGroupedMarker(row.root_id, marker, false);
         }
+
+        const scanDocBatch = <T extends {id?: string}>(buildSql: (cursorClause: string) => string) => {
+            const scanOptions = {
+                cursor: "",
+                windowSize: YEGUIF_MAX_BLOCKS,
+                maxPages: SOURCE_SCAN_MAX_PAGES,
+                fetchPage: (pageCursor: string) => this.kernelPost("/api/query/sql", {
+                    stmt: buildSql(blockIdCursorClause(pageCursor)),
+                }).then((response) => {
+                    if (!response || (response as {code?: number}).code !== 0 || !Array.isArray((response as {data?: unknown}).data)) throw new Error("yeguif-batch-read-failed");
+                    return (response as {data: T[]}).data;
+                }),
+                rowId: (row: T) => (typeof row?.id === "string" ? row.id : undefined),
+            };
+            return scanBoundedPages(scanOptions);
+        };
+
+        /* 多文档交错游标续读时，为本次涉及的文档补齐游标之前的当日 Marker 上下文，防止前置记录被游标截断导致漏记。 */
+        if (previousCursor && BLOCK_ID_CURSOR_PATTERN.test(previousCursor) && grouped.size > 0) {
+            const nbLiteral = String(notebookId).replace(/'/g, "''");
+            const cursorLiteral = previousCursor.replace(/'/g, "''");
+            const activeRoots = [...grouped.keys()].filter((id) => BLOCK_ID_CURSOR_PATTERN.test(id));
+            for (let i = 0; i < activeRoots.length; i += 40) {
+                const rootLiterals = activeRoots.slice(i, i + 40).map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+                const prefixScan = await scanDocBatch<{id?: string; content?: string; root_id?: string}>((cursorClause) =>
+                    `SELECT id, content, root_id FROM blocks WHERE type = 'p' AND box = '${nbLiteral}' AND root_id IN (${rootLiterals}) AND created >= '${createdFloor}' AND id <= '${cursorLiteral}' AND (content GLOB '[0-9]:[0-9][0-9]*' OR content GLOB '[0-9][0-9]:[0-9][0-9]*')${cursorClause} ORDER BY id ASC LIMIT ${YEGUIF_MAX_BLOCKS}`
+                ).catch(() => undefined);
+                if (!isCurrent()) return;
+                if (!prefixScan) continue;
+                for (const pRow of prefixScan.rows) {
+                    if (!pRow?.id || typeof pRow.content !== "string" || !pRow.root_id) continue;
+                    const marker = yeguifMod.parseYeguifMarker(pRow.id, pRow.content);
+                    if (!marker) continue;
+                    pushGroupedMarker(pRow.root_id, marker, !validPendingSet.has(marker.blockId));
+                }
+            }
+        }
+
+        if (pendingRootIds.length > 0) {
+            const nbLiteral = String(notebookId).replace(/'/g, "''");
+            const pendingDocMap = new Map<string, Map<string, NonNullable<ReturnType<typeof yeguifMod.parseYeguifMarker>>>>();
+            for (let i = 0; i < pendingRootIds.length; i += 40) {
+                const rootLiterals = pendingRootIds.slice(i, i + 40).map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+                const docScan = await scanDocBatch<{id?: string; content?: string; root_id?: string; created?: string}>((cursorClause) =>
+                    `SELECT id, content, root_id, created FROM blocks WHERE type = 'p' AND box = '${nbLiteral}' AND root_id IN (${rootLiterals}) AND (content GLOB '[0-9]:[0-9][0-9]*' OR content GLOB '[0-9][0-9]:[0-9][0-9]*')${cursorClause} ORDER BY id ASC LIMIT ${YEGUIF_MAX_BLOCKS}`
+                ).catch(() => undefined);
+                if (!isCurrent()) return;
+                if (!docScan) continue;
+                for (const pRow of docScan.rows) {
+                    if (!pRow?.id || typeof pRow.content !== "string" || !pRow.root_id) continue;
+                    const marker = yeguifMod.parseYeguifMarker(pRow.id, pRow.content);
+                    if (!marker) continue;
+                    const rowDate = typeof pRow.created === "string" && /^\d{8}/.test(pRow.created)
+                        ? `${pRow.created.slice(0, 4)}-${pRow.created.slice(4, 6)}-${pRow.created.slice(6, 8)}`
+                        : today;
+                    if (rowDate === today && (!pRow.created || pRow.created >= createdFloor)) {
+                        pushGroupedMarker(pRow.root_id, marker, !scanRowIds.has(marker.blockId) && !validPendingSet.has(marker.blockId));
+                        continue;
+                    }
+                    const key = `${pRow.root_id}|${rowDate}`;
+                    let byId = pendingDocMap.get(key);
+                    if (!byId) {
+                        byId = new Map();
+                        pendingDocMap.set(key, byId);
+                    }
+                    if (!byId.has(marker.blockId)) byId.set(marker.blockId, marker);
+                }
+            }
+            for (const [key, byId] of pendingDocMap.entries()) {
+                const localDate = key.split("|")[1] || today;
+                pendingExtraBuckets.push({localDate, markers: [...byId.values()]});
+            }
+        }
+        const scanFailedBlockIds = new Set<string>();
         const failedBlockIds = new Set<string>();
         const resolvedBlockIds = new Set<string>();
-        const processSettledBucket = async (markers: Array<NonNullable<ReturnType<typeof yeguifMod.parseYeguifMarker>>>, entryDate: string) => {
+        const processSettledBucket = async (markers: Array<NonNullable<ReturnType<typeof yeguifMod.parseYeguifMarker>>>, entryDate: string, fromScanWindow: boolean) => {
             const settled = yeguifMod.settleYeguifEntries(markers, entryDate);
-            report.matched += settled.length;
+            if (fromScanWindow) report.matched += settled.filter((e) => !contextOnlyIds.has(e.blockId)).length;
             for (const entry of settled) {
+                const isContextOnly = fromScanWindow && contextOnlyIds.has(entry.blockId);
+                if (!fromScanWindow && !validPendingSet.has(entry.blockId)) continue;
                 const itemId = yeguifMod.resolveYeguifItemId(entry.type, governance.mappings || [], this.store.items.filter((item) => !item.archived && this.hasMinuteTargetOnDate(item.id, entryDate)));
                 const item = getActiveItemById(this.store, itemId);
                 /* 未配置映射的 LifeLog 项目只保留在叶归自身，不猜测归属。 */
-                if (!item || !this.hasMinuteTargetOnDate(itemId, entryDate)) { report.blocked += 1; resolvedBlockIds.add(entry.blockId); continue; }
+                if (!item || !this.hasMinuteTargetOnDate(itemId, entryDate)) { if (!isContextOnly) report.blocked += 1; resolvedBlockIds.add(entry.blockId); continue; }
                 const externalRef = yeguifMod.buildYeguifExternalRef(entry.blockId, entryDate);
-                if (!externalRef) { report.invalid += 1; resolvedBlockIds.add(entry.blockId); continue; }
-                if (this.store.events.some((event) => event.source === "yeguif" && event.externalRef === externalRef)) { report.duplicate += 1; resolvedBlockIds.add(entry.blockId); continue; }
-                if (this.store.eventTombstones.some((tombstone) => tombstone.source === "yeguif" && tombstone.externalRef === externalRef)) { report.tombstoned += 1; resolvedBlockIds.add(entry.blockId); continue; }
+                if (!externalRef) { if (!isContextOnly) report.invalid += 1; resolvedBlockIds.add(entry.blockId); continue; }
+                if (this.store.events.some((event) => event.source === "yeguif" && event.externalRef === externalRef)) { if (!isContextOnly) report.duplicate += 1; resolvedBlockIds.add(entry.blockId); continue; }
+                if (this.store.eventTombstones.some((tombstone) => tombstone.source === "yeguif" && tombstone.externalRef === externalRef)) { if (!isContextOnly) report.tombstoned += 1; resolvedBlockIds.add(entry.blockId); continue; }
+                if (!fromScanWindow) report.matched += 1;
                 report.planned += 1;
                 if (preview) continue;
                 const fingerprint = this.revisionFingerprint(item, calendarDateFromKey(entryDate));
@@ -2618,6 +2686,9 @@ export default class CheckinPlugin extends Plugin {
                 } else if (writeOutcome.reason === "storage-failed" || writeThrew) {
                     if (writeOutcome.reason === "storage-failed") report.storageRetryable += 1;
                     failedBlockIds.add(entry.blockId);
+                    if (fromScanWindow && scanRowIds.has(entry.blockId)) {
+                        scanFailedBlockIds.add(entry.blockId);
+                    }
                 } else {
                     report.blocked += 1;
                     resolvedBlockIds.add(entry.blockId);
@@ -2625,11 +2696,11 @@ export default class CheckinPlugin extends Plugin {
             }
         };
         for (const markers of grouped.values()) {
-            await processSettledBucket(markers, today);
+            await processSettledBucket(markers, today, true);
             if (!isCurrent()) return;
         }
         for (const extraBucket of pendingExtraBuckets) {
-            await processSettledBucket(extraBucket.markers, extraBucket.localDate);
+            await processSettledBucket(extraBucket.markers, extraBucket.localDate, false);
             if (!isCurrent()) return;
         }
         if (!preview && isCurrent()) {
@@ -2639,7 +2710,7 @@ export default class CheckinPlugin extends Plugin {
                 scanCursor: scan.cursor,
                 rowId: (row) => (typeof row?.id === "string" ? row.id : undefined),
                 rowGroupId: (row) => (typeof row?.root_id === "string" ? row.root_id : undefined),
-                failedRowIds: failedBlockIds,
+                failedRowIds: scanFailedBlockIds,
             });
             this.yeguifScanFingerprint = currentFingerprint;
             const missingIds = pendingLookupOk
@@ -2647,13 +2718,13 @@ export default class CheckinPlugin extends Plugin {
                 : [];
             const nextPending = [
                 ...new Set([
-                    ...this.yeguifPendingBlockIds.filter((id) => !resolvedBlockIds.has(id) && !missingIds.includes(id)),
+                    ...existingPending.filter((id) => !resolvedBlockIds.has(id) && !missingIds.includes(id)),
                     ...failedBlockIds,
                 ]),
             ].filter((id) => BLOCK_ID_CURSOR_PATTERN.test(id)).slice(0, 100);
-            if (JSON.stringify(nextPending) !== JSON.stringify(this.yeguifPendingBlockIds)) {
+            if (JSON.stringify(nextPending) !== JSON.stringify(existingPending)) {
                 this.yeguifPendingBlockIds = nextPending;
-                void this.persistViewPreferences().catch(() => undefined);
+                void this.persistViewPreferences?.().catch(() => undefined);
             }
         }
         report.unmatched = Math.max(0, report.scanned - report.invalid - report.matched);
@@ -2829,7 +2900,7 @@ export default class CheckinPlugin extends Plugin {
     private focusCelebrationTimer?: number;
     private focusTimerRoot?: HTMLElement;
     public readonly focusStateMachine = new FocusSessionStateMachine();
-    public readonly disposer = new CompositeDisposer();
+    public disposer = new CompositeDisposer();
     private focusTimerMinutes = 25;
     private heatmapYearOffset = 0;
     private heatmapGranularity: "year" | "month" | "week" = "year";
@@ -3308,6 +3379,9 @@ private reviewCompatibilitySnapshot?: {
             try { performance.mark("siyuan-checkin-onload-start"); } catch { /* ignore */ }
         }
         this.rootContexts.clear();
+        if (this.disposer.isDisposed) {
+            this.disposer = new CompositeDisposer();
+        }
         this.activeRoot = undefined;
         this.pendingFocusItemId = undefined;
         this.currentPage = "today";
@@ -4222,25 +4296,77 @@ private reviewCompatibilitySnapshot?: {
     async restoreData(data: Record<string, unknown>): Promise<boolean> {
         await this.ensureTier2Loaded();
         return withOccasionMirrorLock(async () => {
+        if (!data || typeof data !== "object") return false;
+        const candidateStore = this.cloneStore(this.store);
+        if (!restoreCheckinData(candidateStore, data)) return false;
+
+        let incomingMirror: ReturnType<typeof readMirrorJournal> | undefined;
+        let previousMirror: ReturnType<typeof readMirrorJournal> | undefined;
+        let mirrorCheckPassed = true;
         try {
             const disk = await this.mirrorJsonIO.read(this.mirrorJournalPath);
-            const current = readMirrorJournal(disk.kind === "missing" ? null : disk.value);
-            const incoming = readMirrorJournal(data.mirrorJournal);
-            assertMirrorRestore(current, incoming);
-            if (data.mirrorJournal !== undefined) await this.mirrorJsonIO.write(this.mirrorJournalPath, incoming);
-        } catch { return false; }
-        const ok = restoreCheckinData(this.store, data);
-        if (ok) {
-            invalidateStoreIndex(this.store);
-            try {
-                if (data.occasionStore && typeof data.occasionStore === "object") {
-                    this.occasionStore = data.occasionStore as any;
-                    await this.persistOccasions(this.occasionStore);
-                }
-                await this.persist();
-            } catch { return false; }
+            previousMirror = readMirrorJournal(disk.kind === "missing" ? null : disk.value);
+            incomingMirror = readMirrorJournal(data.mirrorJournal);
+            assertMirrorRestore(previousMirror, incomingMirror);
+        } catch {
+            mirrorCheckPassed = false;
         }
-        return ok;
+        if (!mirrorCheckPassed) return false;
+
+        const previousStore = this.store;
+        const previousOccasions = this.occasionStore;
+        const previousTemplates = this.userTemplates;
+        const previousIcons = this.customIconLibrary;
+        const nextOccasions = data.occasionStore && typeof data.occasionStore === "object"
+            ? normalizeOccasionStore(data.occasionStore)
+            : undefined;
+        const nextTemplates = Array.isArray(data.userTemplates)
+            ? data.userTemplates.map((item) => normalizeUserTemplate(item)).filter((item): item is UserTemplate => Boolean(item))
+            : undefined;
+        const nextIcons = Array.isArray(data.customIconLibrary)
+            ? normalizeCustomIconLibrary(data.customIconLibrary)
+            : undefined;
+
+        this.store = candidateStore;
+        invalidateStoreIndex(this.store);
+        try {
+            await this.persist();
+            if (nextOccasions !== undefined) {
+                await this.persistOccasions(nextOccasions);
+                this.occasionStore = nextOccasions;
+            }
+            if (nextTemplates !== undefined) {
+                await this.saveData(USER_TEMPLATES_NAME, nextTemplates);
+                this.userTemplates = nextTemplates;
+            }
+            if (nextIcons !== undefined) {
+                await this.saveData(CUSTOM_ICON_LIBRARY_NAME, nextIcons);
+                this.customIconLibrary = nextIcons;
+            }
+            if (data.mirrorJournal !== undefined && incomingMirror !== undefined) {
+                await this.mirrorJsonIO.write(this.mirrorJournalPath, incomingMirror);
+            }
+            clearAnchorResolveCache();
+            this.invalidateSummary();
+            return true;
+        } catch {
+            this.store = previousStore;
+            invalidateStoreIndex(this.store);
+            this.occasionStore = previousOccasions;
+            this.userTemplates = previousTemplates;
+            this.customIconLibrary = previousIcons;
+            try { await this.persist(); } catch { /* rollback best effort */ }
+            if (nextOccasions !== undefined) {
+                try { await this.persistOccasions(previousOccasions); } catch { /* rollback best effort */ }
+            }
+            if (nextTemplates !== undefined) {
+                try { await this.saveData(USER_TEMPLATES_NAME, previousTemplates); } catch { /* rollback best effort */ }
+            }
+            if (nextIcons !== undefined) {
+                try { await this.saveData(CUSTOM_ICON_LIBRARY_NAME, previousIcons); } catch { /* rollback best effort */ }
+            }
+            return false;
+        }
         });
     }
 
@@ -5421,7 +5547,11 @@ private reviewCompatibilitySnapshot?: {
         });
         const dataUrl = canvas.toDataURL("image/png");
         const binary = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
-        await saveGeneratedFile({fileName: `siyuan-checkin-share-${year}.png`, content: binary, mime: "image/png"});
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        await saveGeneratedFile({fileName: `siyuan-checkin-share-${year}.png`, content: bytes, mime: "image/png"});
     }
 
     private showReview(root?: HTMLElement) {
@@ -10443,49 +10573,81 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
      */
     async recordMatrixBackfill(itemId: string, drafts: ReadonlyMap<string, import("./features/batch-backfill").MatrixTriState>, _root?: HTMLElement): Promise<number> {
         if (!drafts.size || this.disposed || this.disposing || !this.acceptingOperations) return 0;
-        const resolvedId = itemId || this.store.items.find((entry) => !entry.archived)?.id || "";
-        const item = getActiveItemById(this.store, resolvedId);
-        if (!item) return 0;
-        const todayKey = dateKey(new Date());
+        const resolvedId = itemId || this.store.items.find((entry) => !entry.archived && entry.direction !== "atMost")?.id || "";
+        const initialItem = resolvedId ? getItemById(this.store, resolvedId) : undefined;
+        if (!initialItem) return 0;
+        if (initialItem.archived) {
+            showMessage(t("review.matrixArchivedBlocked"));
+            return 0;
+        }
+        if (initialItem.direction === "atMost") {
+            showMessage(t("review.matrixAtMostBlocked"));
+            return 0;
+        }
+        const todayKey = dateKey(currentCalendarDate());
         return this.enqueueMutation(async () => {
             const previous = this.store;
-            const removals = new Set<string>();
+            const currentItem = getItemById(previous, initialItem.id);
+            if (!currentItem) return 0;
+            if (currentItem.archived) {
+                showMessage(t("review.matrixArchivedBlocked"));
+                return 0;
+            }
+            if (currentItem.direction === "atMost") {
+                showMessage(t("review.matrixAtMostBlocked"));
+                return 0;
+            }
+            const removalEvents: CheckinEvent[] = [];
+            const removalIds = new Set<string>();
             const additions: CheckinEvent[] = [];
+            let changedDays = 0;
             for (const [localDate, state] of drafts) {
                 if (!isValidLocalDateInput(localDate) || localDate > todayKey) continue;
-                for (const event of previous.events) {
-                    if (event.itemId === item.id && event.localDate === localDate) removals.add(event.id);
-                }
                 const day = calendarDateFromKey(localDate);
                 if (!day) continue;
-                const revision = getItemRevisionForDate(item, day);
+                if (getItemDirectionForDate(currentItem, day) === "atMost") continue;
+                let dayHadEvents = false;
+                for (const event of previous.events) {
+                    if (event.itemId === currentItem.id && event.localDate === localDate) {
+                        dayHadEvents = true;
+                        if (!removalIds.has(event.id)) {
+                            removalIds.add(event.id);
+                            removalEvents.push(event);
+                        }
+                    }
+                }
+                const revision = getItemRevisionForDate(currentItem, day);
                 const moment = {occurredAt: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12).toISOString(), localDate};
                 if (state === "done") {
-                    const value = revision.kind === "binary" ? 1 : Math.max(1, revision.recordStep || revision.target || 1);
-                    additions.push(this.makeEvent(item, value, "manual", revision.unit || "次", undefined, undefined, moment));
+                    const value = revision.kind === "binary" ? 1 : Math.max(1, revision.target || revision.recordStep || 1);
+                    additions.push(this.makeEvent(currentItem, value, "manual", revision.unit || "次", undefined, undefined, moment));
+                    changedDays += 1;
                 } else if (state === "skip") {
-                    additions.push({...this.makeEvent(item, 0, "manual", revision.unit || "次", undefined, undefined, moment), kind: "skip"});
+                    additions.push({...this.makeEvent(currentItem, 0, "manual", revision.unit || "次", undefined, undefined, moment), kind: "skip"});
+                    changedDays += 1;
+                } else if (state === "empty" && dayHadEvents) {
+                    changedDays += 1;
                 }
             }
-            if (!removals.size && !additions.length) return 0;
+            if (!removalEvents.length && !additions.length) return 0;
             let next = previous;
-            if (removals.size) {
-                next = {...next, events: next.events.filter((event) => !removals.has(event.id))};
+            if (removalEvents.length) {
+                next = removeEvents(next, removalEvents, new Date().toISOString());
             }
             if (additions.length) {
                 next = appendEvents(next, additions);
             }
-            const changed = additions.length;
-            if (!changed) return 0;
+            if (next === previous) return 0;
             this.store = next;
             try { await this.persist(); }
             catch { this.store = previous; showMessage(t("msg.saveFail")); throw new Error("matrix-persist-failed"); }
             this.invalidateSummary();
-            for (const event of additions) this.broadcast({type: "event-recorded", item, event});
+            if (removalEvents.length) this.broadcast({type: "event-deleted", item: currentItem, deletedEvents: removalEvents});
+            for (const event of additions) this.broadcast({type: "event-recorded", item: currentItem, event});
             const latestDate = [...drafts.keys()].sort().pop() || todayKey;
             this.broadcast({type: "analytics-updated", analyticsAsOf: latestDate});
             this.renderBackgroundUpdate();
-            return changed;
+            return changedDays || removalEvents.length + additions.length;
         });
     }
 
@@ -11445,7 +11607,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         await this.recordEvent(item, remaining, moment, expectedRevisionFingerprint);
     }
 
-    private async recordEvent(item: CheckinItem, value: number, moment: ActionMoment, expectedRevisionFingerprint?: string, note?: string, attachment?: string, externalRef?: string, energy?: 1 | 2 | 3 | 4 | 5): Promise<CheckinEvent | undefined> {
+    private async recordEvent(item: CheckinItem, value: number, moment: ActionMoment, expectedRevisionFingerprint?: string, note?: string, attachment?: string, externalRef?: string, energy?: 1 | 2 | 3 | 4 | 5, options?: {skipLifelogAppend?: boolean}): Promise<CheckinEvent | undefined> {
+        if (!isValidLocalDateInput(moment.localDate) || moment.localDate > dateKey(currentCalendarDate())) {
+            return undefined;
+        }
         const current = getActiveItemById(this.store, item.id);
         const actionDate = calendarDateFromKey(moment.localDate);
         const revision = current ? getItemRevisionForDate(current, actionDate) : undefined;
@@ -11500,7 +11665,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.broadcast({type: "event-recorded", item: current, event});
         this.broadcast({type: "analytics-updated", analyticsAsOf: event.localDate});
         void this.writebackNoteAnchor(current, {state: "done", value, unit: revision.unit});
-        void this.appendLifelogToJournal(current, event);
+        if (!options?.skipLifelogAppend) {
+            void this.appendLifelogToJournal(current, event);
+        }
         void this.writeSummaryResidentForDate(event.localDate);
         if (current.noteAnchor?.appendNotes && event.note) {
             void this.appendNoteToAnchor(current, buildAnchorNoteMarkdown({date: event.localDate, itemName: current.name, stateText: t("anchor.stateDone"), note: event.note}));
@@ -11735,14 +11902,15 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 yesterdayDate.setTime(new Date(y, m - 1, d, 12).getTime());
             }
         }
-        const monthPrefix = yesterdayKey.slice(0, 7);
+        const monthPrefix = dateKey(now).slice(0, 7);
         const used = getMonthlyStreakRepairCount(this.store, item.id, monthPrefix);
         if (used >= MONTHLY_STREAK_REPAIR_LIMIT) {
             showMessage(t("today.streakRepairExhausted"));
             return false;
         }
         const revision = getItemRevisionForDate(item, yesterdayDate);
-        const val = revision.kind === "binary" ? 1 : getRecordStep(revision.kind, revision.unit, revision.recordStep);
+        const targetVal = revision.kind === "binary" ? 1 : Math.max(1, revision.target || getRecordStep(revision.kind, revision.unit, revision.recordStep));
+        const val = revision.kind === "binary" ? 1 : Math.max(0.1, targetVal - getProgress(this.store, item, yesterdayDate));
         const moment: ActionMoment = {
             localDate: yesterdayKey,
             // 2026-11-21 走查修复：改用仓内既定的正午 UTC 锚定（bind-today.ts 同款）。原 23:59Z 在 UTC+8
@@ -11760,15 +11928,15 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     }
 
     public openStreakRepairConfirm(item: CheckinItem, card: HTMLElement, root: HTMLElement): void {
-        const yesterdayDate = new Date();
-        yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+        const now = currentCalendarDate();
+        const yesterdayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
         const yesterdayKey = dateKey(yesterdayDate);
         const repairHostClass = this.isMobileFrontend ? "lc-checkin lc-checkin-dialog-host lc-checkin-modal-host--mobile" : "lc-checkin lc-checkin-dialog-host";
         const dialog = new Dialog({
-            title: t("today.streakRepairTitle", {name: item.name}),
+            title: escapeHtml(t("today.streakRepairTitle", {name: item.name})),
             content: `<div class="${repairHostClass}" style="min-height:0;height:auto;padding:16px;">
                 ${this.isMobileFrontend ? `<div class="lc-checkin__mobile-modal-header"><strong class="lc-checkin__mobile-modal-title">${escapeHtml(t("today.streakRepairTitle", {name: item.name}))}</strong><button type="button" class="lc-checkin__mobile-modal-close" data-repair-close aria-label="${t("common.close")}">✕</button></div>` : ""}
-                <p style="margin:0 0 12px;font-size:13px;line-height:1.5;">${t("today.streakRepairDesc", {date: yesterdayKey})}</p>
+                <p style="margin:0 0 12px;font-size:13px;line-height:1.5;">${escapeHtml(t("today.streakRepairDesc", {date: yesterdayKey}))}</p>
                 <label class="lc-checkin__field" style="display:block;margin-bottom:16px;">
                     <span style="font-size:12px;display:block;margin-bottom:4px;">${t("today.streakRepairNote")}</span>
                     <input type="text" data-repair-note class="lc-checkin__streak-repair-note" placeholder="${t("today.streakRepairNotePlaceholder")}" style="width:100%;box-sizing:border-box;min-height:36px;padding:6px 10px;" />
@@ -12291,63 +12459,69 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     /** P0: 增量回写或更新微反思至当日日记文档 */
     public async writeMicroReflectionToDailyNote(item: CheckinItem, event: CheckinEvent): Promise<boolean> {
         if (this.disposed || this.disposing || !this.acceptingOperations) return false;
-        try {
-            const target = await this.resolveJournalTarget();
-            if (!target.docId) return false;
-            return await withDocLockAdapter(target.docId, async () => {
-                const timeStr = formatTimeOnly(event.occurredAt);
-                const blockMarkdown = formatLifelogMarkdownBlock({
-                    timeStr,
-                    itemName: item.name,
-                    value: event.value,
-                    unit: event.unit,
-                    kind: event.kind,
-                    note: event.note,
-                    energy: event.energy,
-                    attachment: event.attachment,
-                });
-                const existingBlockId = this.recentLifelogBlocks.get(event.id);
-                if (existingBlockId) {
-                    const updateRes = await this.kernelPost("/api/block/updateBlock", {
-                        id: existingBlockId,
-                        data: blockMarkdown,
-                        dataType: "markdown",
-                    }).catch(() => undefined) as {code?: number} | undefined;
-                    if (updateRes && updateRes.code === 0) {
-                        void this.kernelPost("/api/attr/setBlockAttrs", {
+        const executeWriteback = async (): Promise<boolean> => {
+            if (this.disposed || this.disposing || !this.acceptingOperations) return false;
+            try {
+                const target = await this.resolveJournalTarget();
+                if (!target.docId) return false;
+                return await withDocLockAdapter(target.docId, async () => {
+                    const timeStr = formatTimeOnly(event.occurredAt);
+                    const blockMarkdown = formatLifelogMarkdownBlock({
+                        timeStr,
+                        itemName: item.name,
+                        value: event.value,
+                        unit: event.unit,
+                        kind: event.kind,
+                        note: event.note,
+                        energy: event.energy,
+                        attachment: event.attachment,
+                    });
+                    const existingBlockId = this.recentLifelogBlocks.get(event.id);
+                    if (existingBlockId) {
+                        const updateRes = await this.kernelPost("/api/block/updateBlock", {
                             id: existingBlockId,
+                            data: blockMarkdown,
+                            dataType: "markdown",
+                        }).catch(() => undefined) as {code?: number} | undefined;
+                        if (updateRes && updateRes.code === 0) {
+                            void this.kernelPost("/api/attr/setBlockAttrs", {
+                                id: existingBlockId,
+                                attrs: {
+                                    "custom-lv-checkin-reflection": "true",
+                                    ...(event.note ? {"custom-lv-checkin-note": event.note} : {}),
+                                    ...(event.energy ? {"custom-lv-checkin-energy": String(event.energy)} : {}),
+                                },
+                            }).catch(() => undefined);
+                            return true;
+                        }
+                    }
+                    const header = this.lifelogJournal.sectionHeader?.trim() || "今日打卡与行动";
+                    const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, blockMarkdown);
+                    if (createdBlockId) {
+                        this.recentLifelogBlocks.set(event.id, String(createdBlockId));
+                        void this.kernelPost("/api/attr/setBlockAttrs", {
+                            id: String(createdBlockId),
                             attrs: {
+                                "custom-lv-checkin-item": item.name,
+                                "custom-lv-checkin-item-id": item.id,
+                                "custom-lv-checkin-val": String(event.value ?? 1),
+                                "custom-lv-checkin-date": event.localDate || dateKey(currentCalendarDate()),
                                 "custom-lv-checkin-reflection": "true",
+                                ...(event.unit ? {"custom-lv-checkin-unit": event.unit} : {}),
                                 ...(event.note ? {"custom-lv-checkin-note": event.note} : {}),
                                 ...(event.energy ? {"custom-lv-checkin-energy": String(event.energy)} : {}),
                             },
                         }).catch(() => undefined);
-                        return true;
                     }
-                }
-                const header = this.lifelogJournal.sectionHeader?.trim() || "今日打卡与行动";
-                const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, blockMarkdown);
-                if (createdBlockId) {
-                    this.recentLifelogBlocks.set(event.id, String(createdBlockId));
-                    void this.kernelPost("/api/attr/setBlockAttrs", {
-                        id: String(createdBlockId),
-                        attrs: {
-                            "custom-lv-checkin-item": item.name,
-                            "custom-lv-checkin-item-id": item.id,
-                            "custom-lv-checkin-val": String(event.value ?? 1),
-                            "custom-lv-checkin-date": event.localDate || dateKey(currentCalendarDate()),
-                            "custom-lv-checkin-reflection": "true",
-                            ...(event.unit ? {"custom-lv-checkin-unit": event.unit} : {}),
-                            ...(event.note ? {"custom-lv-checkin-note": event.note} : {}),
-                            ...(event.energy ? {"custom-lv-checkin-energy": String(event.energy)} : {}),
-                        },
-                    }).catch(() => undefined);
-                }
-                return ok;
-            });
-        } catch {
-            return false;
-        }
+                    return ok;
+                });
+            } catch {
+                return false;
+            }
+        };
+        const run = this.lifelogQueue.then(executeWriteback, executeWriteback);
+        this.lifelogQueue = run.then(() => undefined, () => undefined);
+        return run;
     }
 
     /** P0: 更新事件的微反思与精力状态，并根据参数增量回写至当日 Daily Note */
@@ -12398,17 +12572,26 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     /** P0: 呼出打卡微反思回写对话框 */
     public openMicroReflection(itemId?: string, eventId?: string, root?: HTMLElement): void {
-        const event = eventId ? getEventById(this.store, eventId) : undefined;
+        const nowDate = currentCalendarDate();
+        let event = eventId ? getEventById(this.store, eventId) : undefined;
         const targetItemId = itemId || event?.itemId;
         if (!targetItemId) return;
         const item = getItemById(this.store, targetItemId);
         if (!item) return;
 
-        const nowDate = currentCalendarDate();
+        const provisionalDate = event ? calendarDateFromKey(event.localDate) : nowDate;
+        const revision = getItemRevisionForDate(item, provisionalDate);
+        if (!event && revision.kind === "binary") {
+            const binaryCompletedToday = getItemDirectionForDate(item, nowDate) === "atMost"
+                ? getEventsForDay(this.store, item.id, nowDate).some((ev) => !isSkipEvent(ev))
+                : isComplete(this.store, item, nowDate);
+            if (binaryCompletedToday) {
+                event = getEventsForDay(this.store, item.id, nowDate).filter((ev) => !isSkipEvent(ev)).slice(-1)[0];
+            }
+        }
         const actionDate = event ? calendarDateFromKey(event.localDate) : nowDate;
         const currentStreak = computeStreaksValue(this.store, this.streakFreezePeriods).get(item.id) || 0;
         const resilience = computeHabitResilience(this.store, item, actionDate, this.streakFreezePeriods);
-        const revision = getItemRevisionForDate(item, actionDate);
         const remaining = evaluateItemRule(this.store, item, actionDate).remaining ?? 0;
         const suggestedValue = revision.kind === "binary" ? 1 : Math.max(0.1, remaining || revision.recordStep || 1);
 
@@ -12427,7 +12610,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 } else {
                     const moment = captureActionMoment();
                     const fingerprint = this.revisionFingerprint(item, actionDate);
-                    const recorded = await this.recordEvent(
+                    const recorded = await this.enqueueMutation(() => this.recordEvent(
                         item,
                         value || 1,
                         moment,
@@ -12435,8 +12618,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         note,
                         undefined,
                         undefined,
-                        energy
-                    );
+                        energy,
+                        {skipLifelogAppend: writebackToDailyNote},
+                    ));
                     if (recorded && writebackToDailyNote) {
                         await this.writeMicroReflectionToDailyNote(item, recorded);
                         showMessage("✨ 打卡成功并已回写微反思至今日 Daily Note！");
