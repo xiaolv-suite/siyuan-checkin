@@ -236,6 +236,7 @@ function setupMockDom({ location, onScriptAppend }) {
         const indexSrc = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
         const distJs = fs.readFileSync(distIndexPath, "utf8");
 
+        assert.ok(!fs.existsSync(path.join(root, "src/render/dl2-showcase.ts")), "dl2-showcase.ts 退役样板文件必须已删除");
         assert.ok(!settingsSrc.includes("data-lvx-showcase-slot"), "settings.ts 不得再保留 data-lvx-showcase-slot 挂载槽");
         assert.ok(!indexSrc.includes("mountDl2Showcase"), "index.ts 不得再导入或挂载 mountDl2Showcase");
         for (const forbidden of ["DL2 样板", "lvx-input 演示", "演示：数据加载失败", "保存打卡（默认居中）", "导航演示", "打卡周期圆满达成", "lc-dl2-showcase"]) {

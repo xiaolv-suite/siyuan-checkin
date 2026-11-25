@@ -10,7 +10,7 @@
 
 **当前版本：18.46.5** ｜ [English Documentation](README_en.md)
 
-> **内测说明**：小驴考试、小驴管家、小驴闪卡和小驴常用目前仍处于内测阶段，部分功能和思源宿主兼容性正在验证中。欢迎通过交流 QQ 群 **871707735** 反馈问题、提交需求；对稳定性有较高要求时，请等待对应插件发布正式版。
+> **小驴全生态矩阵**：与小驴管家、小驴人脉、小驴拾遗、小驴闪卡、小驴考试、小驴常用、小驴雷切共用统一通知中枢、AI 路由与无感灾备底座。欢迎通过交流 QQ 群 **871707735** 反馈问题或提交建议。
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)

@@ -1180,6 +1180,7 @@ export default class CheckinPlugin extends Plugin {
     async writeDiaryReport(): Promise<void> {
         /* T-1552：日记报告是纯手动动作——启用开关是假门槛（不存在自动路径），已移除；
            写入仅由目标 docId 闸。存储字段 diaryReport.enabled 原样保留不迁移（旧值无害）。 */
+        const isDailyFallback = !this.diaryReport.docId;
         let docId = this.diaryReport.docId;
         if (!docId) {
             const fallback = await this.resolveJournalTarget();
@@ -1190,10 +1191,21 @@ export default class CheckinPlugin extends Plugin {
             }
         }
         const markdown = `${this.buildCurrentReportMarkdown()}\n`;
-        const result = await withBoundedRetry(
-            () => appendAnchorNote((url, payload) => this.kernelPost(url, payload), docId, markdown),
-            {attempts: 2, retryDelayMs: 1500, onRetryWait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))},
-        );
+        const todayKey = dateKey(currentCalendarDate());
+        const result = isDailyFallback
+            ? await withBoundedRetry(
+                () => this.appendToDailyDiaryZone(docId, markdown, {
+                    type: "打卡报告",
+                    module: "checkin-report",
+                    eventId: `report-${todayKey}`,
+                    date: todayKey,
+                }),
+                {attempts: 2, retryDelayMs: 1500, onRetryWait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))},
+            )
+            : await withBoundedRetry(
+                () => appendAnchorNote((url, payload) => this.kernelPost(url, payload), docId, markdown),
+                {attempts: 2, retryDelayMs: 1500, onRetryWait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))},
+            );
         this.auditEntries = appendStoreAudit(this.auditEntries, {type: "anchor", at: new Date().toISOString(), details: {channel: "diary-report", docId, ok: result.ok, reason: result.reason || ""}});
         this.scheduleAuditPersist();
         showMessage(result.ok ? t("msg.diaryWritten") : t("msg.diaryWriteFailed", {reason: safeUserErrorDetail(result.reason) || t("common.unknownError")}));
@@ -1246,6 +1258,7 @@ export default class CheckinPlugin extends Plugin {
 
     private async executeSummaryResidentWrite(localDate: string): Promise<{ok: boolean; duplicate: boolean; reason?: string}> {
         if (!this.summaryResident.enabled || this.disposed || this.disposing || !this.acceptingOperations) return {ok: false, duplicate: false};
+        const isDailyFallback = !this.summaryResident.docId;
         let docId = this.summaryResident.docId;
         if (!docId) {
             const fallback = await this.resolveJournalTarget();
@@ -1263,7 +1276,14 @@ export default class CheckinPlugin extends Plugin {
             }
             const markdown = this.buildSummaryResidentMarkdown(localDate);
             const result = await withBoundedRetry(
-                () => appendAnchorNote((url, payload) => this.kernelPost(url, payload), docId, markdown),
+                isDailyFallback
+                    ? () => this.appendToDailyDiaryZone(docId, markdown, {
+                        type: "打卡汇总",
+                        module: "checkin-summary",
+                        eventId: `summary-${localDate}`,
+                        date: localDate,
+                    })
+                    : () => appendAnchorNote((url, payload) => this.kernelPost(url, payload), docId, markdown),
                 {attempts: 2, retryDelayMs: 1500, onRetryWait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))},
             );
             this.auditEntries = appendStoreAudit(this.auditEntries, {type: "anchor", at: new Date().toISOString(), details: {channel: "summary-resident", docId, date: localDate, ok: result.ok, reason: result.reason || ""}});
@@ -1543,9 +1563,23 @@ export default class CheckinPlugin extends Plugin {
                 if (response.code !== 0) throw new Error("update-failed");
                 return {ok: true, updated: true, docId: target.docId, docName: target.docName};
             }
-            const response = await this.kernelPost("/api/block/appendBlock", {data: markdown, dataType: "markdown", parentID: target.docId});
-            if (response.code !== 0) throw new Error("append-failed");
-            const appendedId = String((response as {data?: Array<{doOperations?: Array<{id?: string}>}>})?.data?.[0]?.doOperations?.[0]?.id || "");
+            const customHeader = this.lifelogJournal?.sectionHeader?.trim();
+            let appendedId = "";
+            if (integration.mode === "daily" && !customHeader && typeof this.appendToDailyDiaryZone === "function") {
+                const zoneWrite = await this.appendToDailyDiaryZone(target.docId, markdown, {
+                    type: `问卷-${template.name || template.id}`,
+                    module: "checkin-journal",
+                    eventId: `journal-${template.id}-${localDate}`,
+                    target: template.id,
+                    date: localDate,
+                });
+                if (!zoneWrite.ok) throw new Error("append-failed");
+                appendedId = zoneWrite.blockId || "";
+            } else {
+                const response = await this.kernelPost("/api/block/appendBlock", {data: markdown, dataType: "markdown", parentID: target.docId});
+                if (response.code !== 0) throw new Error("append-failed");
+                appendedId = String((response as {data?: Array<{doOperations?: Array<{id?: string}>}>})?.data?.[0]?.doOperations?.[0]?.id || "");
+            }
             if (appendedId) cache.set(cacheKey, appendedId);
             return {ok: true, updated: false, docId: target.docId, docName: target.docName};
         } catch (error) {
@@ -12469,6 +12503,40 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const createdBlockId = (appendRes?.code === undefined || appendRes.code === 0) ? extractBlockId(appendRes) : undefined;
         const ok = Boolean(createdBlockId) || (appendRes?.code === 0 && Array.isArray(appendRes?.data));
         return {parentID: docId, createdBlockId: createdBlockId ? String(createdBlockId) : undefined, ok};
+    }
+
+    /** 统一经 ensureXiaolvDiaryZone + insertBlock 写入今日日记「#### 🐴 小驴记录」四级折叠区，并注入标准 LifeLog 属性。 */
+    private async appendToDailyDiaryZone(
+        docId: string,
+        markdown: string,
+        lifeLog: {type: string; module: string; eventId: string; target?: string; body?: string; date?: string},
+    ): Promise<{ok: boolean; blockId?: string; reason?: string}> {
+        const {createdBlockId, ok} = await this.appendUnderMarkdownSection(docId, undefined, markdown);
+        if (!ok) return {ok: false, reason: "append-failed"};
+        if (createdBlockId) {
+            const localDate = lifeLog.date || dateKey(currentCalendarDate());
+            const now = new Date();
+            const pad = (n: number) => String(n).padStart(2, "0");
+            const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+            const unifiedAttrs = buildXiaolvLifeLogAttrs({
+                time: timeStr,
+                date: localDate,
+                type: lifeLog.type,
+                body: lifeLog.body || markdown.replace(/[\r\n]+/g, " ").trim(),
+                source: "siyuan-checkin",
+                module: lifeLog.module,
+                eventId: lifeLog.eventId,
+                target: lifeLog.target,
+            });
+            await this.kernelPost("/api/attr/setBlockAttrs", {
+                id: String(createdBlockId),
+                attrs: {
+                    ...unifiedAttrs,
+                    "custom-lv-checkin-date": localDate,
+                },
+            }).catch(() => undefined);
+        }
+        return {ok: true, blockId: createdBlockId ? String(createdBlockId) : undefined};
     }
 
     /* T-1884：打卡/跳过事件实时以 LifeLog 格式追加至日记文档（opt-in）。 */
