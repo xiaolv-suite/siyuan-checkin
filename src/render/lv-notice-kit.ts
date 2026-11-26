@@ -19260,7 +19260,7 @@ export async function findOrCreateTodayDailyNoteDocId(
                 const cRes = await post("/api/filetree/createDailyNote", createPayload);
                 const createdId = cRes && cRes.code === 0 && cRes.data?.id ? String(cRes.data.id).trim() : "";
                 if (createdId) {
-                    if (getLocalYmd(getNow()) !== lockYmd || !doesDocIdMatchYmdIfDated(createdId, lockYmd)) {
+                    if (!doesDocIdMatchYmdIfDated(createdId, lockYmd)) {
                         clearDailyNoteCacheUnlessDifferentValidDay(lockYmd, createdId, {
                             cacheScope: opts?.cacheScope,
                             now: getNow(),
