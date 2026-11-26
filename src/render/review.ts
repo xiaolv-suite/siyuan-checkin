@@ -67,6 +67,8 @@ export interface ReviewViewContext {
     heatmapSelectedMonth?: number;
     /** 热力图活跃度/强度筛选 */
     heatmapFilterIntensity?: "all" | "active" | "high" | "skip";
+    /** 人生热力图当日透视卡已展开的日期（空表示未展开） */
+    heatmapInsightDate?: string;
     reviewFoldSections: Set<string>;
     reviewFoldTouched: boolean;
     summaryRange: SummaryRange;
@@ -240,19 +242,24 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             hasJournal: Boolean(item.journal?.templateId),
         };
     });
-    const batchPreview = buildBatchBackfillPreview(batchSnapshots, ctx.historyBatchValues);
+    const selectedBatchSnapshots = batchSnapshots.filter((item) => ctx.historyBatchSelected?.has(item.id));
+    const batchPreview = buildBatchBackfillPreview(selectedBatchSnapshots, ctx.historyBatchValues);
     const selectedCount = ctx.historyBatchSelected?.size ?? 0;
     const batchTools = batchCandidates.length ? `<section class="review-batch-tools" aria-label="${t("review.batchTitle")}"><strong>${t("review.batchTitle")}</strong><div class="review-batch-items">${batchCandidates.map((item) => `<label><input type="checkbox" data-history-batch-item="${escapeHtml(item.id)}" ${ctx.historyBatchSelected?.has(item.id) ? "checked" : ""} /><span>${escapeHtml(item.name)}</span></label>`).join("")}</div><div class="review-batch-actions"><button type="button" data-history-batch-action="record" ${selectedCount ? "" : "disabled"}>${t("review.batchRecord")}</button><button type="button" data-history-batch-action="skip" ${selectedCount ? "" : "disabled"}>${t("review.batchSkip")}</button></div>${(() => {
         if (!ctx.historyBatchPreviewOpen) return "";
-        const rows = batchPreview.entries.filter((entry) => ctx.historyBatchSelected?.has(entry.itemId)).map((entry) => {
+        const rows = batchPreview.entries.map((entry) => {
             let control = "";
             if (entry.inputMode === "number" && entry.state === "ready") {
                 control = `<input type="number" data-batch-value="${escapeHtml(entry.itemId)}" inputmode="decimal" min="0" step="${entry.recordStep || 1}" value="${escapeHtml(ctx.historyBatchValues?.[entry.itemId] || "")}" placeholder="${escapeHtml(t("review.batchValuePlaceholder", {unit: entry.unit}))}" aria-label="${escapeHtml(t("review.batchValueAria", {name: entry.name}))}" />`;
             }
-            const state = entry.state !== "ready" ? `<span class="review-batch-state">${escapeHtml(entry.reasonKey ? t(entry.reasonKey) : "")}</span>` : entry.errorKey ? `<span class="review-batch-state is-error">${escapeHtml(t(entry.errorKey))}</span>` : entry.inputMode === "none" ? `<span class="review-batch-state">${escapeHtml(t("review.batchBinaryFixed"))}</span>` : "";
+            const state = entry.state !== "ready"
+                ? `<span class="review-batch-state">${escapeHtml(entry.reasonKey ? t(entry.reasonKey) : "")}</span>`
+                : entry.inputMode === "number"
+                    ? `<span class="review-batch-state${entry.errorKey ? " is-error" : ""}" data-batch-entry-state${entry.errorKey ? "" : " hidden"}>${entry.errorKey ? escapeHtml(t(entry.errorKey)) : ""}</span>`
+                    : `<span class="review-batch-state" data-batch-entry-fixed>${escapeHtml(t("review.batchBinaryFixed"))}</span>`;
             return `<div class="review-batch-entry" data-batch-entry="${escapeHtml(entry.itemId)}"><strong>${escapeHtml(entry.name)}</strong>${control}${state}</div>`;
         }).join("");
-        return `<div class="review-batch-preview" data-batch-preview role="group" aria-label="${t("review.batchPreviewAria")}"><p class="review-scope-note">${escapeHtml(t("review.batchPreviewHint", {n: batchPreview.readyCount}))}</p>${rows}<div class="review-batch-actions"><button type="button" data-batch-submit data-ready-count="${batchPreview.readyCount}" ${batchPreview.readyCount ? "" : "disabled"}>${t("review.batchSubmit", {n: batchPreview.readyCount})}</button><button type="button" data-batch-cancel>${t("review.batchCancel")}</button></div></div>`;
+        return `<div class="review-batch-preview" data-batch-preview role="group" aria-label="${t("review.batchPreviewAria")}"><p class="review-scope-note" data-batch-preview-hint>${escapeHtml(t("review.batchPreviewHint", {n: batchPreview.readyCount}))}</p>${rows}<div class="review-batch-actions"><button type="button" data-batch-submit data-ready-count="${batchPreview.readyCount}" ${batchPreview.readyCount ? "" : "disabled"}>${t("review.batchSubmit", {n: batchPreview.readyCount})}</button><button type="button" data-batch-cancel>${t("review.batchCancel")}</button></div></div>`;
     })()}</section>` : "";
     const dimensionBase = selectedRecords.filter(record => !ctx.historyItemId || record.event.itemId === ctx.historyItemId);
     const filteredRecords = filterHistoryRecords(dimensionBase, {
@@ -985,8 +992,8 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             return `<button type="button" class="lc-checkin__year-pill ${isCur ? "is-active" : ""}" data-heatmap-year-set="${y}" aria-pressed="${isCur}">${y}</button>`;
         }).join("");
 
-        // 3. Day Insight Drill-Down Card
-        const selectedDate = ctx.selectedHistoryDate || "";
+        // 3. Day Insight Drill-Down Card（仅当用户主动点击色块展开时渲染，避免「今天」初始态误判为已展开）
+        const selectedDate = ctx.heatmapInsightDate || "";
         let dayInsightHtml = "";
         if (selectedDate && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
             const scopedEvents = focusedItem
@@ -1042,7 +1049,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 cell: 13.5,
                 gap: 3.5,
                 theme,
-                selectedDate: ctx.selectedHistoryDate,
+                selectedDate,
                 intensityFilter,
                 ariaLabel: t("review.quantHeatmapAria", {year: heatmapYear, name: focusedItem.name, completed: quant.completedDays, total: formatNumber(quant.totalValue), unit: unitLabel}),
                 monthLabel: (month) => t("review.heatmapMonth", {n: month}),
@@ -1054,7 +1061,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 cell: 13.5,
                 gap: 3.5,
                 theme,
-                selectedDate: ctx.selectedHistoryDate,
+                selectedDate,
                 intensityFilter,
                 ariaLabel: t("review.heatmapAria", {year: heatmapYear, n: heatmap.total}),
                 monthLabel: (month) => t("review.heatmapMonth", {n: month}),

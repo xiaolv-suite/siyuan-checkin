@@ -473,6 +473,40 @@
         .lc-checkin__item-action--no-focus.lc-checkin__item-action--has-more > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { flex-basis: 44px; width: 44px; padding-inline: 2px; }
         .lc-checkin__quick-button > span, .lc-checkin__item-action > .lc-checkin__drag-handle, .lc-checkin__overview-caption, .lc-checkin__priority-reminder-more:not([open]) .lc-checkin__reminder-more-label, .lc-checkin__focus-label { display: none; }
         .lc-checkin__item-action > :is(.lc-checkin__focus-button, .lc-checkin__more-button, .lc-checkin__bulk-check, .lc-checkin__drag-handle) { flex: 0 0 44px; width: 44px; min-width: 44px; min-height: 44px; }
+        .lc-checkin__item.lc-checkin__item--multi-action {
+            grid-template-rows: auto auto auto;
+            grid-template-areas: "icon body" "action action" "exact exact";
+            grid-template-columns: 44px minmax(0, 1fr) !important;
+            align-items: start;
+            row-gap: 8px;
+            padding: 10px 8px;
+        }
+        .lc-checkin__item.lc-checkin__item--multi-action > .lc-checkin__item-action {
+            width: 100%;
+            min-width: 0 !important;
+            max-width: 100%;
+            margin-top: 2px;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .lc-checkin__item.lc-checkin__item--multi-action > .lc-checkin__item-action > :is(.lc-checkin__quick-button, .lc-checkin__record-button) {
+            order: 0;
+            flex: 0 1 auto;
+            width: auto;
+            min-width: 64px;
+            max-width: 100%;
+            min-height: 44px;
+            padding-inline: 12px;
+        }
+        .lc-checkin__item.lc-checkin__item--multi-action > .lc-checkin__item-action > .lc-checkin__quick-button > span { display: inline; }
+        .lc-checkin__item.lc-checkin__item--multi-action > .lc-checkin__item-action > .lc-checkin__chip-button,
+        .lc-checkin__item-action--has-chips > .lc-checkin__chip-button {
+            flex: 0 0 auto;
+            min-width: 44px;
+            min-height: 44px;
+            padding-inline: 10px;
+        }
         .lc-checkin__overview--has-streak { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) !important; }
         .lc-checkin__overview { gap: 8px; margin-bottom: 10px; }
         .lc-checkin__overview > div { padding: 8px 10px; }

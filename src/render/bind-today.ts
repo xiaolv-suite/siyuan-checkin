@@ -548,35 +548,63 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
         if (typeof element.addEventListener === "function") {
             let touchStartX = 0;
             let touchStartY = 0;
+            let touchActive = false;
             let isSwiping = false;
 
+            const resetSwipe = () => {
+                touchActive = false;
+                isSwiping = false;
+                if (element.style) {
+                    element.style.transform = "";
+                    element.style.transition = "";
+                }
+            };
+
             element.addEventListener("touchstart", (e: TouchEvent) => {
-                if (!e.touches || e.touches.length !== 1) return;
+                if (!e.touches || e.touches.length !== 1) {
+                    resetSwipe();
+                    return;
+                }
                 const target = e.target as HTMLElement | null;
-                if (target?.closest("button, input, textarea, select, a, [data-drag-handle]")) return;
+                if (target?.closest("button, input, textarea, select, a, label, [data-drag-handle]")) {
+                    resetSwipe();
+                    return;
+                }
+                touchActive = true;
                 touchStartX = e.touches[0].clientX;
                 touchStartY = e.touches[0].clientY;
                 isSwiping = false;
             }, {passive: true});
 
             element.addEventListener("touchmove", (e: TouchEvent) => {
-                if (!e.touches || e.touches.length !== 1) return;
+                if (!touchActive || !e.touches || e.touches.length !== 1) return;
                 const dx = e.touches[0].clientX - touchStartX;
                 const dy = e.touches[0].clientY - touchStartY;
                 if (!isSwiping && Math.abs(dx) > 15 && Math.abs(dx) > Math.abs(dy) * 1.2) {
                     isSwiping = true;
                 }
-                if (isSwiping) {
+                if (isSwiping && element.style) {
                     element.style.transform = `translateX(${Math.max(-60, Math.min(60, dx))}px)`;
                     element.style.transition = "none";
                 }
             }, {passive: true});
 
+            element.addEventListener("touchcancel", () => {
+                resetSwipe();
+            }, {passive: true});
+
             element.addEventListener("touchend", async (e: TouchEvent) => {
+                if (!touchActive) {
+                    isSwiping = false;
+                    return;
+                }
+                touchActive = false;
                 if (!isSwiping) return;
                 isSwiping = false;
-                element.style.transform = "";
-                element.style.transition = "";
+                if (element.style) {
+                    element.style.transform = "";
+                    element.style.transition = "";
+                }
                 const touch = e.changedTouches?.[0];
                 if (!touch) return;
                 const dx = touch.clientX - touchStartX;
@@ -584,7 +612,8 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                 if (!targetItem) return;
 
                 if (dx <= -48) {
-                    // 左滑 = 补打卡（弹日期选择）
+                    // 左滑 = 补打卡（弹日期选择），排除 atMost 戒除项
+                    if (targetItem.direction === "atMost") return;
                     lvLaunchpad.haptic(10);
                     const todayKey = dateKey(currentCalendarDate());
                     const yesterdayKey = addDays(todayKey, -1) || todayKey;

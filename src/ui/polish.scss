@@ -2662,12 +2662,26 @@ body.lc-checkin-has-visible-reminder-notice .lc-checkin {
 .lc-checkin-dialog {
     border: 1px solid var(--lc-checkin-border-strong, rgba(15, 23, 42, 0.14)) !important;
     box-shadow: var(--lc-checkin-shadow-lg, 0 12px 32px rgba(15, 23, 42, 0.12)) !important;
+
+    &.lc-checkin-dialog--dark {
+        --b3-theme-background: #14161B;
+        --b3-theme-surface: #1C1F26;
+        --b3-theme-surface-light: #252934;
+        --b3-border-color: #3A3F4F;
+        --b3-theme-on-background: #ECEFF4;
+        --b3-theme-on-surface: #ECEFF4;
+        --b3-theme-on-surface-light: #9FA6B5;
+        --b3-theme-primary: #9B9EF0;
+        color: #ECEFF4;
+    }
 }
 
 .lc-reflection-dialog-host {
     background: var(--lc-checkin-surface, #ffffff);
     color: var(--lc-checkin-text, #181a22);
     border-radius: 12px;
+    min-height: 0;
+    height: auto;
 
     .lc-reflection-textarea {
         border-radius: 10px;

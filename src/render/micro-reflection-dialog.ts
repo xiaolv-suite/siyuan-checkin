@@ -23,6 +23,8 @@ export interface MicroReflectionDialogDeps {
     resilience: HabitResilienceResult;
     targetSectionHeader?: string;
     suggestedValue?: number;
+    appearance?: "light" | "dark";
+    palette?: string;
     onSave: (params: {
         value?: number;
         note: string;
@@ -33,6 +35,17 @@ export interface MicroReflectionDialogDeps {
 
 export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dialog {
     const isMobile = deps.isMobileFrontend || (typeof window !== "undefined" && window.innerWidth <= 600);
+    const appearance: "light" | "dark" = deps.appearance ?? (
+        typeof document !== "undefined" && (
+            document.querySelector?.(".lc-checkin[data-appearance]")?.getAttribute?.("data-appearance") === "dark"
+            || document.documentElement?.getAttribute?.("data-theme-mode") === "dark"
+        ) ? "dark" : "light"
+    );
+    const palette = deps.palette ?? (
+        typeof document !== "undefined"
+            ? (document.querySelector?.(".lc-checkin[data-palette]")?.getAttribute?.("data-palette") || "")
+            : ""
+    );
     const existingNote = deps.event?.note || "";
     let selectedEnergy: 1 | 2 | 3 | 4 | 5 = (deps.event?.energy && deps.event.energy >= 1 && deps.event.energy <= 5)
         ? (deps.event.energy as 1 | 2 | 3 | 4 | 5)
@@ -74,7 +87,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         : `<div class="lc-reflection-input-row"><label class="lc-reflection-val-label"><span>${t("microReflection.increment")}</span><input type="number" step="any" min="0.01" class="b3-text-field lc-reflection-val-input" value="${deps.suggestedValue || 1}" /></label><span class="lc-reflection-unit">${escapeHtml(deps.item.unit || defaultUnit)}</span></div>`;
 
     const contentHtml = `
-        <div class="lc-reflection-dialog-host ${isMobile ? "is-mobile" : ""}">
+        <div class="lc-checkin lc-reflection-dialog-host ${isMobile ? "is-mobile" : ""}" data-appearance="${escapeHtml(appearance)}"${palette ? ` data-palette="${escapeHtml(palette)}"` : ""}>
             <div class="lc-reflection-header">
                 <div class="lc-reflection-title-wrap">
                     <span class="lc-reflection-icon">${renderIconMarkup(deps.item.icon || "✨")}</span>
@@ -134,7 +147,14 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     });
 
     const el = dialog.element;
-    el.classList?.add?.("lc-checkin-subdialog-root");
+    el.classList?.add?.("lc-checkin-dialog-root", "lc-checkin-subdialog-root");
+    el.setAttribute?.("data-appearance", appearance);
+    const dialogContainer = el.querySelector?.(".b3-dialog__container") as HTMLElement | null | undefined;
+    dialogContainer?.classList?.add?.("lc-checkin-dialog");
+    dialogContainer?.setAttribute?.("data-appearance", appearance);
+    if (appearance === "dark") {
+        dialogContainer?.classList?.add?.("lc-checkin-dialog--dark");
+    }
     const form = el.querySelector<HTMLFormElement>(".lc-reflection-form");
     const textarea = el.querySelector<HTMLTextAreaElement>(".lc-reflection-textarea");
     const wordCountEl = el.querySelector<HTMLElement>(".lc-reflection-word-count");
@@ -219,14 +239,39 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         }
     });
 
-    // 键盘防护与 IME 合成期让路
+    // 键盘防护与 IME 合成期让路（Tab 焦点闭环 + Esc 关闭）
+    const focusableSelector = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     el.addEventListener("keydown", (evt: KeyboardEvent) => {
-        if (evt.isComposing || evt.keyCode === 229) return;
-        if (evt.key === "Escape") {
-            dialog.destroy();
+        if (evt.isComposing || evt.keyCode === 229) {
             evt.stopPropagation();
+            return;
         }
-    });
+        const focusable = Array.from(el.querySelectorAll<HTMLElement>(focusableSelector));
+        const first = focusable[0] || null;
+        const last = focusable[focusable.length - 1] || null;
+        const current = (document.activeElement as HTMLElement | null) || null;
+        if (evt.key === "Tab" && first && typeof el.contains === "function" && (!current || !el.contains(current))) {
+            evt.preventDefault();
+            first.focus();
+            return;
+        }
+        const action = evaluateModalKeydown(evt, {first, last, current});
+        if (action === "close") {
+            evt.preventDefault();
+            evt.stopPropagation();
+            dialog.destroy();
+            return;
+        }
+        if (action === "trap-first") {
+            evt.preventDefault();
+            first?.focus();
+            return;
+        }
+        if (action === "trap-last") {
+            evt.preventDefault();
+            last?.focus();
+        }
+    }, true);
 
     setTimeout(() => textarea?.focus(), 80);
     return dialog;

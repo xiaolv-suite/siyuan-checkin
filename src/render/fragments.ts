@@ -327,18 +327,25 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
     const icon = isBinary && !ctx.bulkMode
         ? `<button class="lc-checkin__item-icon" type="button" data-action="toggle" aria-label="${atMost ? escapeHtml(recordLabel + " · " + item.name) : complete ? t("item.undoAria", {name: item.name}) : t("item.completeAria", {name: item.name})}">${renderIconMarkup(item.icon)}</button>`
         : `<span class="lc-checkin__item-icon" aria-hidden="true">${renderIconMarkup(item.icon)}</span>`;
+    const quickStepChips = !ctx.bulkMode && !isBinary && !canFocus
+        ? (item.quickSteps ?? []).filter((value) => Math.abs(value - recordStep) > 1e-9)
+        : [];
+    const hasQuickChips = quickStepChips.length > 0;
+    const hasMultiActionNumeric = !ctx.bulkMode && !isBinary && !canFocus && (hasQuickChips || canRecordDetails);
     const hasDragHandle = ctx.todaySortMode === "manual" && !complete;
     const itemClasses = [
         "lc-checkin__item",
         complete ? "is-complete" : "",
         skipToday ? "is-skip" : "",
         canFocus ? "lc-checkin__item--focus-primary" : "",
+        hasMultiActionNumeric ? "lc-checkin__item--multi-action" : "",
         hasDragHandle ? "lc-checkin__item--draggable" : "",
     ].filter(Boolean).join(" ");
     const actionClasses = [
         "lc-checkin__item-action",
         canFocus ? "lc-checkin__item-action--focus-primary" : (!ctx.bulkMode ? "lc-checkin__item-action--no-focus" : ""),
         !ctx.bulkMode && canRecordDetails ? "lc-checkin__item-action--has-more" : "",
+        hasQuickChips ? "lc-checkin__item-action--has-chips" : "",
     ].filter(Boolean).join(" ");
     return `<article class="${itemClasses}" data-item-id="${escapeHtml(item.id)}" data-kind="${revision.kind}" data-direction="${atMost ? "atMost" : "atLeast"}" style="--item-progress: ${percent}%">
             ${icon}
@@ -376,7 +383,7 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
                         ? `<button class="lc-checkin__record-button" type="button" data-action="journal" data-journal-template="${escapeHtml(item.journal.templateId)}" aria-label="${t(complete ? "journal.refillLabel" : "journal.recordLabel")} · ${escapeHtml(item.name)}" title="${t(complete ? "journal.refillLabel" : "journal.recordLabel")}">${t(complete ? "journal.refillLabel" : "journal.recordLabel")}</button>`
                         : `<button class="lc-checkin__record-button" type="button" data-action="record">${atMost ? recordLabel : complete ? t("item.cancel") : t("item.checkin")}</button>`)
                     : `<button class="lc-checkin__quick-button" type="button" data-action="quick-record" data-amount="${stepText}" aria-label="${t("item.recordStep", {value: stepText, unit})}" title="${escapeHtml(t("item.recordStep", {value: stepText, unit}))}">${longStep ? t("item.record") : `+${stepText} <span>${escapeHtml(unit)}</span>`}</button>
-                    ${(item.quickSteps ?? []).filter((value) => Math.abs(value - recordStep) > 1e-9).map((value) => `<button class="lc-checkin__chip-button" type="button" data-action="quick-record" data-amount="${formatNumber(value)}" aria-label="${t("item.recordStep", {value: formatNumber(value), unit})}" title="${escapeHtml(t("item.recordStep", {value: formatNumber(value), unit}))}">+${escapeHtml(formatNumber(value))}</button>`).join("")}`}
+                    ${quickStepChips.map((value) => `<button class="lc-checkin__chip-button" type="button" data-action="quick-record" data-amount="${formatNumber(value)}" aria-label="${t("item.recordStep", {value: formatNumber(value), unit})}" title="${escapeHtml(t("item.recordStep", {value: formatNumber(value), unit}))}">+${escapeHtml(formatNumber(value))}</button>`).join("")}`}
                 ${canRecordDetails ? `<button class="lc-checkin__more-button lc-checkin__entry-trigger" type="button" data-action="toggle-exact" aria-label="${exactLabel}" title="${exactLabel}" aria-expanded="${exactExpanded}" aria-controls="lc-exact-entry-${escapeHtml(item.id)}">${t(canFocus ? "item.manualShort" : isBinary ? "item.noteShort" : "item.exactShort")}</button>` : ""}
                 ${ctx.todaySortMode === "manual" && !complete ? `<button class="lc-checkin__drag-handle" type="button" data-drag-handle aria-label="${escapeHtml(t("item.dragSort", {name: item.name}))}" title="${escapeHtml(t("item.dragSort", {name: item.name}))}">${uiIcon("more")}</button>` : ""}
                 `}

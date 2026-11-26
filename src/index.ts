@@ -2987,6 +2987,7 @@ export default class CheckinPlugin extends Plugin {
     private heatmapGranularity: "year" | "month" | "week" = "year";
     private heatmapSelectedMonth = new Date().getMonth() + 1;
     private heatmapFilterIntensity: "all" | "active" | "high" | "skip" = "all";
+    private heatmapInsightDate = "";
     private renderRafId = 0;
     /* T-1621 compatibility mirrors; TodayRootContext is the root-local source of truth. */
     private bulkMode = false;
@@ -3141,6 +3142,7 @@ private reviewCompatibilitySnapshot?: {
         heatmapGranularity?: ReviewRootContext["heatmapGranularity"];
         heatmapSelectedMonth?: ReviewRootContext["heatmapSelectedMonth"];
         heatmapFilterIntensity?: ReviewRootContext["heatmapFilterIntensity"];
+        heatmapInsightDate?: ReviewRootContext["heatmapInsightDate"];
         reviewFoldSections: ReviewRootContext["reviewFoldSections"];
         reviewFoldTouched: ReviewRootContext["reviewFoldTouched"];
         editingHistoryNoteId: ReviewRootContext["editingHistoryNoteId"];
@@ -4692,7 +4694,12 @@ private reviewCompatibilitySnapshot?: {
                     auditEntries: this.auditEntries,
                     includeSensitive: false,
                 });
-                await downloadBackupEnvelopeFor(envelope);
+                const outcome = await downloadBackupEnvelopeFor(envelope);
+                if (outcome === "failed") {
+                    this.recordDiagnostic("save-failed", "envelope-export-save-failed");
+                    lvNotify.capsule({ source: "打卡", message: "打卡数据明细导出失败", level: "error" });
+                    break;
+                }
                 lvNotify.capsule({ source: "打卡", message: "打卡数据明细导出已完成", level: "success" });
                 break;
             }
@@ -6309,7 +6316,7 @@ private reviewCompatibilitySnapshot?: {
             historyBatchSelected: new Set(), historyBatchPreviewOpen: false, historyBatchValues: {},
             itemCompareSelection: new Set(), itemCompareQuery: "", reviewProjectOrder: "attention", reviewTrend: "weekly",
             reviewStrengthItemId: "", reviewAssistantGoal: "summary", heatmapYearOffset: 0, heatmapTheme: this.heatmapTheme,
-            heatmapGranularity: "year", heatmapSelectedMonth: now.getMonth() + 1, heatmapFilterIntensity: "all",
+            heatmapGranularity: "year", heatmapSelectedMonth: now.getMonth() + 1, heatmapFilterIntensity: "all", heatmapInsightDate: "",
             analysisFilterGroupId: "", analysisFilterItemId: "",
             reviewFoldSections: new Set(this.initialSurfacePreferences.reviewFold), reviewFoldTouched: this.initialSurfacePreferences.reviewFoldTouched,
             editingHistoryNoteId: undefined, recordDetailsExpanded: new Set(), reminderFilter: "all",
@@ -6435,6 +6442,7 @@ private reviewCompatibilitySnapshotOf(review: ReviewRootContext) {
             heatmapGranularity: review.heatmapGranularity ?? this.heatmapGranularity,
             heatmapSelectedMonth: review.heatmapSelectedMonth ?? this.heatmapSelectedMonth,
             heatmapFilterIntensity: review.heatmapFilterIntensity ?? this.heatmapFilterIntensity,
+            heatmapInsightDate: review.heatmapInsightDate ?? this.heatmapInsightDate,
             analysisFilterGroupId: review.analysisFilterGroupId,
             analysisFilterItemId: review.analysisFilterItemId,
             matrixDraftStates: review.matrixDraftStates,
@@ -6526,6 +6534,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         if (review.heatmapGranularity) this.heatmapGranularity = review.heatmapGranularity;
         if (review.heatmapSelectedMonth) this.heatmapSelectedMonth = review.heatmapSelectedMonth;
         if (review.heatmapFilterIntensity) this.heatmapFilterIntensity = review.heatmapFilterIntensity;
+        if (review.heatmapInsightDate !== undefined) this.heatmapInsightDate = review.heatmapInsightDate;
         this.reviewFoldSections = review.reviewFoldSections;
         this.reviewFoldTouched = review.reviewFoldTouched;
         this.editingHistoryNoteId = review.editingHistoryNoteId;
@@ -9212,7 +9221,12 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 auditEntries: this.auditEntries,
                 includeSensitive: false,
             });
-            await downloadBackupEnvelopeFor(envelope);
+            const outcome = await downloadBackupEnvelopeFor(envelope);
+            if (outcome === "failed") {
+                this.recordDiagnostic("save-failed", "envelope-export-save-failed");
+                settingsFeedback(t("msg.exportSaveFail", {error: t("msg.saveFailedShort")}));
+                return;
+            }
             const activeItems = this.store.items.filter((item) => !item.archived).length;
             const eventCount = this.store.events.length;
             const occasionCount = (this.occasionStore?.occasions || []).filter((occ) => occ.enabled).length;
@@ -9221,11 +9235,21 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         root.querySelector<HTMLElement>("[data-action='export-ecosystem-full']")?.addEventListener("click", (event) => runSettingsAction(event.currentTarget as HTMLElement, async () => {
             try {
                 const fullBackup = await lvBackup.exportFull();
-                await saveGeneratedFile({
+                const outcome = await saveGeneratedFile({
                     fileName: `xiaolv-ecosystem-full-backup-${dateKey(new Date())}.json`,
                     content: JSON.stringify(fullBackup, null, 2),
                     mime: "application/json;charset=utf-8",
                 });
+                if (outcome === "failed") {
+                    this.recordDiagnostic("save-failed", "ecosystem-backup-save-failed");
+                    lvNotify.capsule({
+                        source: "打卡",
+                        message: "小驴全生态总备份导出失败",
+                        level: "error",
+                    });
+                    settingsFeedback("小驴全生态总备份导出失败");
+                    return;
+                }
                 const count = Object.keys(fullBackup.plugins || {}).length;
                 lvNotify.capsule({
                     source: "打卡",
@@ -9432,11 +9456,16 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             }
         });
         root.querySelector<HTMLElement>("[data-action='download-csv-template']")?.addEventListener("click", (event) => runSettingsAction(event.currentTarget as HTMLElement, async () => {
-            await saveGeneratedFile({
+            const outcome = await saveGeneratedFile({
                 fileName: "checkin-template.csv",
                 content: buildCheckinCsvTemplate(),
                 mime: "text/csv;charset=utf-8",
             });
+            if (outcome === "failed") {
+                this.recordDiagnostic("save-failed", "csv-template-save-failed");
+                settingsFeedback(t("msg.exportSaveFail", {error: t("msg.saveFailedShort")}));
+                return;
+            }
             showMessage(t("msg.csvTemplateDownloaded"));
         }));
         root.querySelector<HTMLInputElement>("[data-import-csv]")?.addEventListener("change", async (event) => {
@@ -10137,6 +10166,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 heatmapGranularity: this.heatmapGranularity,
                 heatmapSelectedMonth: this.heatmapSelectedMonth,
                 heatmapFilterIntensity: this.heatmapFilterIntensity,
+                heatmapInsightDate: this.heatmapInsightDate,
                 analysisFilterGroupId: "",
                 analysisFilterItemId: "",
                 matrixDraftStates: new Map(),
@@ -10188,6 +10218,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             heatmapGranularity: review.heatmapGranularity ?? this.heatmapGranularity,
             heatmapSelectedMonth: review.heatmapSelectedMonth ?? this.heatmapSelectedMonth,
             heatmapFilterIntensity: review.heatmapFilterIntensity ?? this.heatmapFilterIntensity,
+            heatmapInsightDate: review.heatmapInsightDate ?? this.heatmapInsightDate,
             analysisFilterGroupId: review.analysisFilterGroupId,
             analysisFilterItemId: review.analysisFilterItemId,
             matrixDraftStates: review.matrixDraftStates,
@@ -13373,7 +13404,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 if (synced) {
                     showMessage("✨ 微反思已保存并成功回写今日 Daily Note！");
                 } else {
-                    showMessage(t("msg.savedToast"));
+                    showMessage("⚠️ 微反思已保存，但回写 Daily Note 失败，请检查日记配置", 5000);
                 }
             } else {
                 showMessage(t("msg.savedToast"));
@@ -13417,6 +13448,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             resilience,
             targetSectionHeader: this.lifelogJournal.sectionHeader?.trim() || "今日打卡与行动",
             suggestedValue,
+            appearance: this.resolvedAppearance(),
+            palette: this.palette,
             onSave: async ({value, note, energy, writebackToDailyNote}) => {
                 if (event) {
                     return await this.updateEventReflection(event.id, note, energy, writebackToDailyNote);
@@ -13435,8 +13468,14 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         {skipLifelogAppend: writebackToDailyNote},
                     ));
                     if (recorded && writebackToDailyNote) {
-                        await this.writeMicroReflectionToDailyNote(item, recorded);
-                        showMessage("✨ 打卡成功并已回写微反思至今日 Daily Note！");
+                        const synced = await this.writeMicroReflectionToDailyNote(item, recorded);
+                        if (synced) {
+                            showMessage("✨ 打卡成功并已回写微反思至今日 Daily Note！");
+                        } else {
+                            showMessage("⚠️ 打卡已保存，但回写 Daily Note 失败，请检查日记配置", 5000);
+                        }
+                    } else if (recorded) {
+                        showMessage(t("msg.savedToast"));
                     }
                     return Boolean(recorded);
                 }

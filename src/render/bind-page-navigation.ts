@@ -56,6 +56,8 @@ export interface BindPageNavigationHost {
     heatmapSelectedMonth?: number;
     /** 热力图活跃度/强度筛选 */
     heatmapFilterIntensity?: "all" | "active" | "high" | "skip";
+    /** 人生热力图当日透视卡已展开的日期（空表示未展开） */
+    heatmapInsightDate?: string;
     selectedHistoryDate: string;
     historyBatchSelected: Set<string>;
     recordHistoryBatch(date: string, itemIds: string[], action: "record" | "skip", root?: HTMLElement): Promise<number>;
@@ -1031,7 +1033,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
     /* 透视卡关闭与直接下钻明细 */
     root.querySelector<HTMLElement>("[data-action='close-day-insight']")?.addEventListener("click", (event) => {
         event.stopPropagation();
-        writeReviewValue("selectedHistoryDate", "");
+        writeReviewValue("heatmapInsightDate", "");
         renderReviewPreservingView();
     });
     const syncDrilldownState = (date: string) => {
@@ -1075,18 +1077,29 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             if (!date) return;
             const currentWorkspace = reviewValue("reviewWorkspace", host.reviewWorkspace);
             if (currentWorkspace === "lifeHeatmap") {
-                const prev = reviewValue("selectedHistoryDate", host.selectedHistoryDate);
-                if (prev === date) {
-                    // 再次点击同一天色块：直接穿透至流水记录
+                const escapedDate = CSS.escape(date);
+                const insightOpen = Boolean(root.querySelector(`.lc-checkin__day-insight-card[data-selected-date="${escapedDate}"]`));
+                const prevInsight = reviewValue("heatmapInsightDate", host.heatmapInsightDate);
+                if (insightOpen && prevInsight === date) {
+                    // 透视卡已展开且再次点击同一天色块：直接穿透至流水记录
+                    writeReviewValue("selectedHistoryDate", date);
                     syncDrilldownState(date);
                     writeReviewValue("reviewWorkspace", "records");
                     writeReviewValue("historyScope", "day");
                     writeReviewValue("historyPage", 0);
+                    renderReviewPreservingView(`[data-heatmap-date="${escapedDate}"]`);
                 } else {
-                    // 首次点击：点亮该日色块并在下方呼出当日透视卡
+                    // 首次点击（包括今天）或透视卡未展开：点亮该日色块并在下方展开当日透视卡
                     writeReviewValue("selectedHistoryDate", date);
+                    writeReviewValue("heatmapInsightDate", date);
+                    renderReviewPreservingView(`[data-heatmap-date="${escapedDate}"]`);
+                    const card = root.querySelector<HTMLElement>(`.lc-checkin__day-insight-card[data-selected-date="${escapedDate}"]`);
+                    const isNarrow = (root.clientWidth > 0 && root.clientWidth < 720) || (typeof window !== "undefined" && window.innerWidth < 720);
+                    if (card && isNarrow && typeof card.scrollIntoView === "function") {
+                        const reduced = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+                        try { card.scrollIntoView({behavior: reduced ? "auto" : "smooth", block: "nearest"}); } catch {}
+                    }
                 }
-                renderReviewPreservingView(`[data-heatmap-date="${CSS.escape(date)}"]`);
             } else {
                 writeReviewValue("selectedHistoryDate", date);
                 syncDrilldownState(date);
@@ -1284,19 +1297,54 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             renderReviewPreservingView("[data-history-batch-action='skip']");
         }
     }));
-    /* T-1511 预览面板：实际值输入（input 只更新草稿不重渲染防打断输入；
-       change 时重渲染刷新可提交计数）、提交重校验、取消清草稿。 */
+    /* T-1511 预览面板：实际值输入（input/change 均就地同步提交态、数量统计与行提示，
+       不整块重建 DOM，避免首击提交被 change 重建吞掉）、提交重校验、取消清草稿。 */
+    const syncBatchPreviewInPlace = (values: Readonly<Record<string, string>>): void => {
+        const preview = root.querySelector<HTMLElement>("[data-batch-preview]");
+        if (!preview) return;
+        let readyCount = preview.querySelectorAll("[data-batch-entry-fixed]").length;
+        preview.querySelectorAll<HTMLInputElement>("[data-batch-value]").forEach((field) => {
+            const id = field.dataset.batchValue || "";
+            const raw = (id ? (values[id] ?? field.value) : field.value).trim();
+            let errorKey = "";
+            if (!raw) {
+                errorKey = "review.batchValueMissing";
+            } else {
+                const parsed = Number(raw);
+                if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 1000000) {
+                    errorKey = "review.batchValueInvalid";
+                } else {
+                    readyCount += 1;
+                }
+            }
+            const entryRow = field.closest?.("[data-batch-entry]")
+                || (id ? preview.querySelector<HTMLElement>(`[data-batch-entry="${CSS.escape(id)}"]`) : null);
+            const stateEl = entryRow?.querySelector<HTMLElement>("[data-batch-entry-state]");
+            if (stateEl) {
+                stateEl.textContent = errorKey ? t(errorKey) : "";
+                stateEl.classList?.toggle?.("is-error", Boolean(errorKey));
+                stateEl.hidden = !errorKey;
+            }
+        });
+        const hintEl = preview.querySelector<HTMLElement>("[data-batch-preview-hint]");
+        if (hintEl) hintEl.textContent = t("review.batchPreviewHint", {n: readyCount});
+        const submitBtn = preview.querySelector<HTMLButtonElement>("[data-batch-submit]");
+        if (submitBtn) {
+            submitBtn.dataset.readyCount = String(readyCount);
+            submitBtn.disabled = readyCount === 0 || submitBtn.dataset.busy === "true";
+            submitBtn.textContent = t("review.batchSubmit", {n: readyCount});
+        }
+    };
     root.querySelectorAll<HTMLInputElement>("[data-batch-value]").forEach((input) => {
         const itemId = input.dataset.batchValue || "";
-        input.addEventListener("input", () => {
+        const updateDraftAndPreview = () => {
             if (!itemId) return;
-            writeReviewValue("historyBatchValues", {...reviewValue("historyBatchValues", host.historyBatchValues ?? {}), [itemId]: input.value});
-        });
-        input.addEventListener("change", () => {
-            if (!itemId) return;
-            writeReviewValue("historyBatchValues", {...reviewValue("historyBatchValues", host.historyBatchValues ?? {}), [itemId]: input.value});
-            renderReviewPreservingView(`[data-batch-value="${CSS.escape(itemId)}"]`);
-        });
+            const nextValues = {...reviewValue("historyBatchValues", host.historyBatchValues ?? {}), [itemId]: input.value};
+            writeReviewValue("historyBatchValues", nextValues);
+            syncBatchPreviewInPlace(nextValues);
+        };
+        input.addEventListener("input", updateDraftAndPreview);
+        input.addEventListener("change", updateDraftAndPreview);
     });
     root.querySelector<HTMLButtonElement>("[data-batch-submit]")?.addEventListener("click", async (event) => {
         const button = event.currentTarget as HTMLButtonElement;

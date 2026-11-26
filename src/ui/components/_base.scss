@@ -6177,6 +6177,8 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 .lc-reflection-dialog-host {
     padding: 18px 22px;
     box-sizing: border-box;
+    min-height: 0;
+    height: auto;
 
     &.is-mobile {
         padding: 12px 14px;
