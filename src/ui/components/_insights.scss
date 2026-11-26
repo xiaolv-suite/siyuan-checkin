@@ -258,15 +258,15 @@
 
 .lc-checkin__yearheatmap-legend em { margin: 0 3px; font-size: 9px; font-style: normal; }
 
-.lc-checkin__yearheatmap-legend i { width: 10px; height: 10px; border: 1px solid var(--lc-checkin-border); border-radius: 3px; background: var(--lc-checkin-muted-surface); }
+.lc-checkin__yearheatmap-legend i { width: 10px; height: 10px; border: 1px solid var(--lc-checkin-heat-empty-border, rgba(100, 116, 139, 0.10)); border-radius: 3px; background: var(--lc-checkin-heat-empty, #F5F6FA); }
 
-.lc-checkin__yearheatmap-legend .is-level-1 { background: var(--lc-checkin-heat-step-1); }
+.lc-checkin__yearheatmap-legend .is-level-1 { background: var(--lc-checkin-heat-step-1); border-color: transparent; }
 
-.lc-checkin__yearheatmap-legend .is-level-2 { background: var(--lc-checkin-heat-step-2); }
+.lc-checkin__yearheatmap-legend .is-level-2 { background: var(--lc-checkin-heat-step-2); border-color: transparent; }
 
-.lc-checkin__yearheatmap-legend .is-level-3 { background: var(--lc-checkin-heat-step-3); }
+.lc-checkin__yearheatmap-legend .is-level-3 { background: var(--lc-checkin-heat-step-3); border-color: transparent; }
 
-.lc-checkin__yearheatmap-legend .is-level-4 { background: var(--lc-checkin-heat-step-4); }
+.lc-checkin__yearheatmap-legend .is-level-4 { background: var(--lc-checkin-heat-step-4); border-color: transparent; }
 
 @container lc-dock (min-width: 720px) and (max-width: 900px) {
   .lc-checkin-dock-host :is(.lc-checkin__reminder-list, .lc-checkin__occasion-manager-list, .lc-checkin__agent-preview, .lc-checkin__insight-section) { max-height: 52vh; overflow: auto; overscroll-behavior: contain; }

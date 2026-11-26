@@ -2895,7 +2895,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__heatmap-weekly small { display: block; margin-top: 5px; }
 
-.lc-yearheatmap .is-empty { fill: var(--lc-checkin-muted-surface); stroke: var(--lc-checkin-border); stroke-width: .5; }
+.lc-yearheatmap .is-empty { fill: var(--lc-checkin-heat-empty, #F5F6FA); stroke: var(--lc-checkin-heat-empty-border, rgba(100, 116, 139, 0.10)); stroke-width: 1; }
 
 .lc-yearheatmap .is-level-1 { fill: var(--lc-checkin-heat-step-1); }
 
@@ -2923,15 +2923,6 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 }
 
 .lc-yearheatmap__label { fill: var(--lc-checkin-muted); font-size: 8px; }
-
-.lc-checkin__heatmap-theme-select {
-    padding: 2px 6px;
-    border: 1px solid var(--lc-checkin-border);
-    border-radius: var(--lc-checkin-radius-sm);
-    background: var(--lc-checkin-surface);
-    color: var(--lc-checkin-text);
-    font-size: 11px;
-}
 
 /* ============================================================
    8.2b 回顾页折叠区块（趋势/日志/近期事项/成就）

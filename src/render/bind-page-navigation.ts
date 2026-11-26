@@ -1057,20 +1057,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         writeReviewValue("historyPage", 0);
         renderReviewPreservingView();
     }));
-    /* T-1874：年度热力图色板切换与日格键盘/点击快速钻取 */
-    root.querySelector<HTMLSelectElement>("[data-action='change-heatmap-theme']")?.addEventListener("change", (event) => {
-        const val = (event.currentTarget as HTMLSelectElement).value as import("../view-preferences").HeatmapTheme;
-        if (["violet-glow", "classic-green", "autumn-warm", "monochrome"].includes(val)) {
-            if (host.applyPreferenceMutation) {
-                host.applyPreferenceMutation(() => {
-                    host.heatmapTheme = val;
-                });
-            } else {
-                host.heatmapTheme = val;
-            }
-            renderReviewPreservingView("[data-action='change-heatmap-theme']");
-        }
-    });
+    /* 年度热力图日格键盘/点击快速钻取 */
     root.querySelectorAll<SVGElement>("[data-heatmap-date]").forEach((cell) => {
         const handleDateSelect = () => {
             const date = cell.getAttribute("data-heatmap-date");

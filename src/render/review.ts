@@ -550,33 +550,24 @@ export function renderReviewView(ctx: ReviewViewContext): string {
     };
     const renderHeatmap = (): string => {
         const heatmapYear = Number(ctx.analyticsSnapshot.asOf.slice(0, 4)) + ctx.heatmapYearOffset;
-        const theme = ctx.heatmapTheme || "violet-glow";
-        const themeOptions: Array<[import("../view-preferences").HeatmapTheme, string]> = [
-            ["violet-glow", t("set.themeVioletGlow")],
-            ["classic-green", t("set.themeClassicGreen")],
-            ["autumn-warm", t("set.themeAutumnWarm")],
-            ["monochrome", t("set.themeMonochrome")],
-        ];
-        const themeSelect = `<select class="lc-checkin__heatmap-theme-select" data-action="change-heatmap-theme" aria-label="${t("review.heatmapThemeLabel")}">${themeOptions.map(([val, label]) => `<option value="${val}" ${val === theme ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}</select>`;
         if (focusedItem) {
             const rev = getItemRevisionForDate(focusedItem, asOf);
             const targetVal = rev.kind === "binary" ? 1 : rev.target;
             const unitLabel = rev.unit || t("heat.unit");
             const quant = buildQuantitativeHeatmap(ctx.store.events, targetVal, heatmapYear, {unit: unitLabel, itemId: focusedItem.id, direction: focusedItem.direction});
             const quantSvg = renderQuantitativeHeatmap(quant, {
-                theme,
                 ariaLabel: t("review.quantHeatmapAria", {year: heatmapYear, name: focusedItem.name, completed: quant.completedDays, total: formatNumber(quant.totalValue), unit: unitLabel}),
                 monthLabel: month => t("review.heatmapMonth", {n: month}),
                 weekdayLabel: offset => t(`date.wd${(offset + 1) % 7}`),
                 dayLabel: day => day.skip ? t("review.heatmapDaySkip", {date: day.date}) : `${t("review.quantHeatmapDay", {date: day.date, value: formatNumber(day.value), target: formatNumber(day.target), unit: unitLabel, pct: Math.round(day.ratio * 100)})}${day.note ? ` · ${day.note}` : ""}`,
             });
-            return `<section class="lc-checkin__year-heatmap" data-heatmap-theme="${theme}"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button>${themeSelect}</div><div class="lc-checkin__yearheatmap-scroll">${quantSvg}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${escapeHtml(t("review.quantHeatmapTotal", {year: heatmapYear, completed: quant.completedDays, total: formatNumber(quant.totalValue), unit: unitLabel}))}</small></div></section>`;
+            return `<section class="lc-checkin__year-heatmap"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button></div><div class="lc-checkin__yearheatmap-scroll">${quantSvg}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${escapeHtml(t("review.quantHeatmapTotal", {year: heatmapYear, completed: quant.completedDays, total: formatNumber(quant.totalValue), unit: unitLabel}))}</small></div></section>`;
         }
         const scopedStore = filterGroupId
             ? {...ctx.store, items: candidateGroupItems, events: ctx.store.events.filter(e => candidateGroupItemIds.has(e.itemId))}
             : ctx.store;
         const heatmap = buildYearHeatmap(scopedStore, heatmapYear);
-        return `<section class="lc-checkin__year-heatmap" data-heatmap-theme="${theme}"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button>${themeSelect}</div><div class="lc-checkin__yearheatmap-scroll">${renderYearHeatmap(heatmap, {theme, ariaLabel: t("review.heatmapAria", {year: heatmapYear, n: heatmap.total}), monthLabel: month => t("review.heatmapMonth", {n: month}), weekdayLabel: offset => t(`date.wd${(offset + 1) % 7}`), dayLabel: day => day.skip ? t("review.heatmapDaySkip", {date: day.date}) : t("review.heatmapDayRecords", {date: day.date, n: day.count})})}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${t("review.heatmapTotal", {year: heatmapYear, n: heatmap.total})}</small></div><details class="lc-checkin__heatmap-weekly"><summary>${t("review.heatmapWeeklyTitle")}</summary><div class="lc-checkin__yearheatmap-scroll">${renderWeeklyHeatmap(heatmap, {ariaLabel: t("review.heatmapWeeklyLabel"), weekLabel: week => t("review.heatmapWeekAria", {start: week.start, end: week.end, records: week.records, days: week.active})})}</div><small>${t("review.heatmapWeeklyHint")}</small></details></section>`;
+        return `<section class="lc-checkin__year-heatmap"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button></div><div class="lc-checkin__yearheatmap-scroll">${renderYearHeatmap(heatmap, {ariaLabel: t("review.heatmapAria", {year: heatmapYear, n: heatmap.total}), monthLabel: month => t("review.heatmapMonth", {n: month}), weekdayLabel: offset => t(`date.wd${(offset + 1) % 7}`), dayLabel: day => day.skip ? t("review.heatmapDaySkip", {date: day.date}) : t("review.heatmapDayRecords", {date: day.date, n: day.count})})}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${t("review.heatmapTotal", {year: heatmapYear, n: heatmap.total})}</small></div><details class="lc-checkin__heatmap-weekly"><summary>${t("review.heatmapWeeklyTitle")}</summary><div class="lc-checkin__yearheatmap-scroll">${renderWeeklyHeatmap(heatmap, {ariaLabel: t("review.heatmapWeeklyLabel"), weekLabel: week => t("review.heatmapWeekAria", {start: week.start, end: week.end, records: week.records, days: week.active})})}</div><small>${t("review.heatmapWeeklyHint")}</small></details></section>`;
     };
     const renderTrends = (): string => {
     /* T-1623：趋势标题/单位是持久化快照数据（写入时的语言），呈现层按系列键本地化；
@@ -1033,22 +1024,12 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             `;
         }
 
-        // 4. Heatmap ToolBar & Visual Panel
-        const theme = ctx.heatmapTheme || "violet-glow";
-        const themeOptions: Array<[import("../view-preferences").HeatmapTheme, string]> = [
-            ["violet-glow", t("set.themeVioletGlow")],
-            ["classic-green", t("set.themeClassicGreen")],
-            ["autumn-warm", t("set.themeAutumnWarm")],
-            ["monochrome", t("set.themeMonochrome")],
-        ];
-        const themeSelect = `<select class="lc-checkin__heatmap-theme-select" data-action="change-heatmap-theme" aria-label="${t("review.heatmapThemeLabel")}">${themeOptions.map(([val, label]) => `<option value="${val}" ${val === theme ? "selected" : ""}>🎨 ${escapeHtml(label)}</option>`).join("")}</select>`;
-
+        // 4. Heatmap Visual Panel (unified airy single palette)
         let heatmapVisualSvg = "";
         if (focusedItem && quant) {
             heatmapVisualSvg = renderQuantitativeHeatmap(quant, {
                 cell: 13.5,
                 gap: 3.5,
-                theme,
                 selectedDate,
                 intensityFilter,
                 ariaLabel: t("review.quantHeatmapAria", {year: heatmapYear, name: focusedItem.name, completed: quant.completedDays, total: formatNumber(quant.totalValue), unit: unitLabel}),
@@ -1060,7 +1041,6 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             heatmapVisualSvg = renderYearHeatmap(heatmap, {
                 cell: 13.5,
                 gap: 3.5,
-                theme,
                 selectedDate,
                 intensityFilter,
                 ariaLabel: t("review.heatmapAria", {year: heatmapYear, n: heatmap.total}),
@@ -1101,13 +1081,9 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                     title = `${d.date}：${d.value}/${d.target}${unitLabel} (${pct}%)${d.note ? ` · ${d.note}` : ""}`;
                     if (d.value > 0) {
                         badgeHtml = `<span class="lc-checkin__month-badge is-quant"><b>${pct}%</b></span>`;
-                    } else {
-                        badgeHtml = `<span class="lc-checkin__month-dot">·</span>`;
                     }
                 } else if (count > 0) {
                     badgeHtml = `<span class="lc-checkin__month-badge is-count"><b>${count}</b> ${t("heat.unit")}</span>`;
-                } else {
-                    badgeHtml = `<span class="lc-checkin__month-dot">·</span>`;
                 }
 
                 return `<div class="lc-checkin__month-cell ${levelClass}${isSelected ? " is-selected" : ""}${isDimmed ? " is-dimmed" : ""}${isToday ? " is-today" : ""}"
@@ -1159,7 +1135,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 }
             }
             const weekdayNames = calendarWeekdays();
-            const maxWdCount = Math.max(1, ...weekdayCounts);
+            const maxWdCount = Math.max(0, ...weekdayCounts);
             const weekdayProfileHtml = `
                 <div class="lc-checkin__week-profile-card">
                     <div class="lc-checkin__week-profile-title">${t("heat.weekProfileTitle", {year: heatmapYear})}</div>
@@ -1168,12 +1144,14 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                             const cnt = weekdayCounts[idx];
                             const act = weekdayActive[idx];
                             const tot = weekdayTotals[idx];
-                            const pct = Math.round(cnt / maxWdCount * 100);
+                            const pct = maxWdCount > 0 ? Math.round(cnt / maxWdCount * 100) : 0;
                             const actPct = tot > 0 ? Math.round(act / tot * 100) : 0;
+                            const isPeak = maxWdCount > 0 && cnt === maxWdCount;
+                            const fillClass = `lc-checkin__week-profile-fill${isPeak ? " is-peak" : ""}${cnt === 0 ? " is-empty" : ""}`;
                             return `<div class="lc-checkin__week-profile-bar-item">
                                 <div class="lc-checkin__week-profile-val">${cnt}</div>
                                 <div class="lc-checkin__week-profile-track">
-                                    <div class="lc-checkin__week-profile-fill" style="height: ${Math.max(6, pct)}%"></div>
+                                    <div class="${fillClass}" style="height: ${cnt > 0 ? Math.max(8, pct) : 4}%"></div>
                                 </div>
                                 <div class="lc-checkin__week-profile-label">${name}</div>
                                 <small class="lc-checkin__week-profile-rate">${actPct}%</small>
@@ -1339,7 +1317,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 <p class="lc-checkin__life-desc">${t("heat.lifeDesc")}</p>
             </div>
             ${bentoStatsHtml}
-            <div class="lc-checkin__heatmap-dashboard-card" data-heatmap-theme="${theme}">
+            <div class="lc-checkin__heatmap-dashboard-card">
                 <div class="lc-checkin__heatmap-toolbar">
                     <div class="lc-checkin__heatmap-toolbar-left" data-prevent-swipe="true">
                         ${granularityPills}
@@ -1348,7 +1326,6 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                     <div class="lc-checkin__heatmap-filter-group">
                         ${analysisFilterBar}
                         ${intensitySelect}
-                        ${themeSelect}
                         ${resetFilterBtn}
                     </div>
                 </div>
