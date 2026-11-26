@@ -1,5 +1,5 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
-import {buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDocLock, type LvAiThinkingCardHandle, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
+import {buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDocLock, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
@@ -507,11 +507,14 @@ export default class CheckinPlugin extends Plugin {
     private aiCoachLoading = false;
     private aiCoachGuide?: string;
     private aiCoachAbortController?: AbortController;
+    private aiCoachRequestId = 0;
     private todayAiPolishedSummary?: string;
     private todayAiPolishLoading = false;
     private todayAiPolishGuide?: string;
     private todayAiPolishAbortController?: AbortController;
+    private todayAiPolishRequestId = 0;
     private rootAiThinkingHandles = new WeakMap<HTMLElement, Map<string, LvAiThinkingCardHandle>>();
+    private rootAiThinkingMeta = new WeakMap<HTMLElement, Map<string, { host: HTMLElement; controller?: AbortController; requestId?: number }>>();
     private pollerRegistry: LvPollerRegistry = createPollerRegistry("siyuan-checkin");
     private hostThemeSignatures = new WeakMap<HTMLElement, string>();
     /* 设置页分类导航监听随宿主表面生命周期清理，避免重渲染后旧滚动回调
@@ -3041,7 +3044,22 @@ export default class CheckinPlugin extends Plugin {
         return true;
     }
     public pageOfRoot(root: HTMLElement): CheckinPageId { return this.surfaceRegistry.get(root)?.page ?? this.rootContexts.get(root)?.page ?? this.rootPages.pageOf(root); }
+    private destroyRootAiThinkingCards(root: HTMLElement): void {
+        const thinkingMap = this.rootAiThinkingHandles.get(root);
+        if (thinkingMap) {
+            thinkingMap.forEach((handle) => handle.destroy());
+            thinkingMap.clear();
+            this.rootAiThinkingHandles.delete(root);
+        }
+        const metaMap = this.rootAiThinkingMeta.get(root);
+        if (metaMap) {
+            metaMap.clear();
+            this.rootAiThinkingMeta.delete(root);
+        }
+    }
     public releaseRootContext(root: HTMLElement): void {
+        this.cancelReviewSummary(root);
+        this.destroyRootAiThinkingCards(root);
         this.rootPages.release(root);
         this.pendingFocusByRoot.delete(root);
         this.surfaceRegistry.release(root);
@@ -3576,7 +3594,11 @@ private reviewCompatibilitySnapshot?: {
             },
             destroy: function () {
                 const root = plugin.dockElement;
-                if (root) disposeResponsiveCharts(root);
+                if (root) {
+                    plugin.cancelReviewSummary(root);
+                    plugin.destroyRootAiThinkingCards(root);
+                    disposeResponsiveCharts(root);
+                }
                 if (plugin.dockElement) {
                     disposeResponsiveCharts(plugin.dockElement);
                     plugin.releaseRootContext(plugin.dockElement);
@@ -3611,11 +3633,14 @@ private reviewCompatibilitySnapshot?: {
                 }
             },
             destroy: function (this: {element: Element; tab: {close: () => void}}) {
-                disposeResponsiveCharts(this.element as HTMLElement);
+                const element = this.element as HTMLElement;
+                disposeResponsiveCharts(element);
                 if (plugin.tabElement === this.element) {
+                    plugin.cancelReviewSummary(element);
+                    plugin.destroyRootAiThinkingCards(element);
                     plugin.releaseRootContext(plugin.tabElement);
                     plugin.tabElement = undefined;
-                    plugin.forgetSurfaceRoot(this.element as HTMLElement);
+                    plugin.forgetSurfaceRoot(element);
                     if (plugin.tabInstance === this.tab) {
                         plugin.tabInstance = undefined;
                     }
@@ -4272,10 +4297,8 @@ private reviewCompatibilitySnapshot?: {
         clearAnchorResolveCache();
         [this.dockElement, this.tabElement, this.quickDialogElement].forEach((root) => {
             if (!root) return;
-            const thinkingMap = this.rootAiThinkingHandles.get(root);
-            thinkingMap?.forEach((handle) => handle.destroy());
-            thinkingMap?.clear();
-            this.rootAiThinkingHandles.delete(root);
+            this.cancelReviewSummary(root);
+            this.destroyRootAiThinkingCards(root);
             disposeResponsiveCharts(root);
             cleanupEditorFor(root);
             const cleanup = this.settingsNavigationCleanups.get(root);
@@ -6830,6 +6853,8 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
 
     public forgetSurfaceRoot(root: HTMLElement): void {
         if (this.rootContexts.get(root)?.page === "review") this.cancelReviewSummary(root);
+        this.cancelReviewSummary(root);
+        this.destroyRootAiThinkingCards(root);
         this.surfaceRegistry.release(root);
         this.rootContexts.delete(root);
         this.pendingFocusByRoot.delete(root);
@@ -7286,18 +7311,56 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             handles = new Map();
             this.rootAiThinkingHandles.set(root, handles);
         }
+        let metas = this.rootAiThinkingMeta.get(root);
+        if (!metas) {
+            metas = new Map();
+            this.rootAiThinkingMeta.set(root, metas);
+        }
         const destroySlot = (slot: string) => {
             const prev = handles!.get(slot);
             if (prev) {
                 prev.destroy();
                 handles!.delete(slot);
             }
+            metas!.delete(slot);
+        };
+        const isCardMountedInHost = (el: HTMLElement | null | undefined, host: HTMLElement): boolean => {
+            if (!el || el.parentNode !== host) return false;
+            if (typeof host.contains === "function") return host.contains(el);
+            const children = (host as unknown as { children?: unknown[] }).children;
+            if (Array.isArray(children)) return children.includes(el);
+            return true;
+        };
+        const mountOrReuseSlot = (
+            slot: string,
+            host: HTMLElement,
+            token: { controller?: AbortController; requestId?: number },
+            options: LvAiThinkingMountOptions,
+        ) => {
+            const prevHandle = handles!.get(slot);
+            const prevMeta = metas!.get(slot);
+            if (
+                prevHandle
+                && prevMeta
+                && !prevHandle.aborted
+                && prevMeta.host === host
+                && prevMeta.controller === token.controller
+                && prevMeta.requestId === token.requestId
+                && isCardMountedInHost(prevHandle.element, host)
+            ) {
+                return;
+            }
+            destroySlot(slot);
+            handles!.set(slot, mountLvAiThinkingCard(host, options));
+            metas!.set(slot, { host, controller: token.controller, requestId: token.requestId });
         };
 
         const todayHost = root.querySelector<HTMLElement>("[data-today-ai-thinking-host]");
         if (this.todayAiPolishLoading && todayHost) {
-            destroySlot("today-polish");
-            handles.set("today-polish", mountLvAiThinkingCard(todayHost, {
+            mountOrReuseSlot("today-polish", todayHost, {
+                controller: this.todayAiPolishAbortController,
+                requestId: this.todayAiPolishRequestId,
+            }, {
                 scenario: "transform",
                 title: "AI 润色今日打卡日记",
                 stages: [
@@ -7310,15 +7373,17 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 cancelLabel: "⏹ 取消润色",
                 signal: this.todayAiPolishAbortController?.signal,
                 onCancel: () => this.cancelTodayAiPolish(root),
-            }));
+            });
         } else {
             destroySlot("today-polish");
         }
 
         const coachHost = root.querySelector<HTMLElement>("[data-ai-coach-thinking-host]");
         if (this.aiCoachLoading && coachHost) {
-            destroySlot("ai-coach");
-            handles.set("ai-coach", mountLvAiThinkingCard(coachHost, {
+            mountOrReuseSlot("ai-coach", coachHost, {
+                controller: this.aiCoachAbortController,
+                requestId: this.aiCoachRequestId,
+            }, {
                 scenario: "general",
                 title: "AI 习惯韧性教练",
                 stages: [
@@ -7331,7 +7396,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 cancelLabel: "⏹ 取消分析",
                 signal: this.aiCoachAbortController?.signal,
                 onCancel: () => this.cancelAiCoachAdvice(root),
-            }));
+            });
         } else {
             destroySlot("ai-coach");
         }
@@ -7340,8 +7405,12 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         const summaryRefreshing = review.summarySession?.refreshing ?? this.summaryRefreshing;
         const summaryHost = root.querySelector<HTMLElement>("[data-review-summary-thinking-host]");
         if (summaryRefreshing && summaryHost) {
-            destroySlot("review-summary");
-            handles.set("review-summary", mountLvAiThinkingCard(summaryHost, {
+            const summaryCtrl = review.summarySession?.abortController ?? (this as unknown as { _summaryAbortController?: AbortController })._summaryAbortController;
+            const summaryReqId = review.summarySession?.requestId ?? this.summaryRequestId;
+            mountOrReuseSlot("review-summary", summaryHost, {
+                controller: summaryCtrl,
+                requestId: summaryReqId,
+            }, {
                 scenario: "doc-judge",
                 title: "回顾助手 AI 深度总结",
                 stages: [
@@ -7352,14 +7421,19 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 ],
                 compact: true,
                 cancelLabel: "⏹ 取消生成",
-                signal: review.summarySession?.abortController?.signal ?? (this as unknown as { _summaryAbortController?: AbortController })._summaryAbortController?.signal,
+                signal: summaryCtrl?.signal,
                 onCancel: () => {
                     this.cancelReviewSummary(root);
                     this.render(root);
                 },
-            }));
+            });
         } else {
             destroySlot("review-summary");
+        }
+
+        if (handles.size === 0) {
+            this.rootAiThinkingHandles.delete(root);
+            this.rootAiThinkingMeta.delete(root);
         }
     }
 
@@ -13675,6 +13749,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const ctrl = typeof AbortController !== "undefined" ? new AbortController() : undefined;
         this.todayAiPolishAbortController?.abort();
         this.todayAiPolishAbortController = ctrl;
+        this.todayAiPolishRequestId += 1;
         this.todayAiPolishLoading = true;
         this.todayAiPolishGuide = undefined;
         if (button instanceof HTMLButtonElement) {
@@ -13749,6 +13824,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const ctrl = typeof AbortController !== "undefined" ? new AbortController() : undefined;
         this.aiCoachAbortController?.abort();
         this.aiCoachAbortController = ctrl;
+        this.aiCoachRequestId += 1;
         this.aiCoachLoading = true;
         this.aiCoachGuide = undefined;
         if (button instanceof HTMLButtonElement) {
