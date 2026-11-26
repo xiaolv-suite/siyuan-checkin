@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 18.46.5**
+**Current version: 18.46.6**
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -18,7 +18,7 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v18.46.5 (Cumulative Updates)
+## 🚀 What's New in v18.46.6 (2026-11-26 Milestone Release)
 
 - **Micro-Reflection & Review Matrix**: Record instant micro-reflections and energy ratings right from the Today receipt bar; backfill or clear draft schedules in the Review monthly matrix calendar;
 - **Unified Non-Blocking AI Waiting Experience**: Today Journal AI Polish, AI Habit Resilience Coach, and Review Extended Summary now share `.lv-ai-thinking` cards with live timers, `AbortSignal` cancellation, stable host reuse, and Dock/Tab teardown cleanup;
@@ -192,15 +192,21 @@ Lv Check-in adheres strictly to local-first privacy:
 
 ## 📝 Recent Updates
 
-### v18.46.5 (Latest)
+### v18.46.6 (Latest)
 
+- **Milestone Release & Marketplace Sync**: Bumped release version to `v18.46.6` with synchronized bilingual READMEs, release digest, and SHA-256 verification.
+- **Shared Ecosystem Hubs & Block Assistant**: Integrated Launchpad, unified AI router, Block Assistant 1–8 native base + custom double-click, Activity Stream, and Backup/Restore.
 - **Micro-Reflection & Review Matrix**: Receipt bar micro-reflection modal writing back to Daily Notes; monthly review matrix backfill and one-click draft reset.
 - **Unified `.lv-ai-thinking` AI Waiting & Lifecycle Cleanup**: Today Journal AI Polish, AI Habit Resilience Coach, and Review Extended Summary support `AbortSignal` cancellation, stable host reuse, and Dock/Tab teardown cleanup.
 - **Duplicate Daily Note Fix**: Fixed silent background daily-note creation in `ingestHealthInbox` when disabled (`create=false` for background/preview), prioritized `local-dailynoteid`, removed parameterless `createDailyNote({})` fallback, and added SQL + `getIDsByHPath` tri-state fail-closed verification with single-flight mutex.
-- **4-Level Diary Zone & Zero `:has()` Performance**: Enforced `#### 🐴 小驴记录` zone-only writes and eliminated CSS `:has()` selector storms.
+- **4-Level Diary Zone & 60fps Performance**: Enforced `#### 🐴 小驴记录` zone-only writes and eliminated CSS `:has()` and heavy `blur(>=15px)` overhead.
 
 <details>
-<summary>View Previous Release Highlights (18.46.1 and earlier)</summary>
+<summary>View Previous Release Highlights (18.46.5 and earlier)</summary>
+
+### v18.46.5
+
+- Micro-reflection modal, review matrix backfill, unified `.lv-ai-thinking` cards, duplicate daily-note tri-state fail-closed guard, and startup slot compaction.
 
 ### v18.46.1
 
