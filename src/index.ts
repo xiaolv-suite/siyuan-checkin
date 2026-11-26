@@ -1449,8 +1449,8 @@ export default class CheckinPlugin extends Plugin {
         return this.journalNotebooks;
     }
 
-    /** 目标定位栈（D-273）：显式文档 > 当日日记（dailyNoteSavePath 经 sprig 渲染 + hpath 定位 +
-        createDocWithMd 同路径幂等创建）；不硬编码 /diary/。 */
+    /** 目标定位栈（D-273）：显式文档 > 当日日记（local-dailynoteid + dailyNoteSavePath 经 sprig 渲染 +
+        SQL 与 /api/filetree/getIDsByHPath 三态 fail-closed 复核 + 单飞互斥锁）。 */
     private async resolveJournalTarget(integration = this.journalIntegrationPref, create = true): Promise<{docId: string; docName: string; reason?: string}> {
         const todayKey = dateKey(currentCalendarDate());
         const cacheKey = `${integration.mode}:${integration.docId || ""}:${integration.notebookId || ""}:${todayKey}:${create}`;
@@ -1461,6 +1461,15 @@ export default class CheckinPlugin extends Plugin {
             Date.now() - this.journalTargetCache.resolvedAt < 60000
         ) {
             return this.journalTargetCache.result;
+        }
+
+        const flightHolder = this as unknown as {
+            _resolveJournalInFlight?: Map<string, Promise<{docId: string; docName: string; reason?: string}>>;
+        };
+        const inFlightMap = flightHolder._resolveJournalInFlight || (flightHolder._resolveJournalInFlight = new Map());
+        const existingFlight = inFlightMap.get(cacheKey);
+        if (existingFlight) {
+            return existingFlight;
         }
 
         const cacheAndReturn = (res: {docId: string; docName: string; reason?: string}) => {
@@ -1474,83 +1483,129 @@ export default class CheckinPlugin extends Plugin {
             return res;
         };
 
-        if (integration.mode === "doc") {
-            const docId = integration.docId;
-            if (!docId) return {docId: "", docName: "", reason: "missing-doc-id"};
-            const found = await this.kernelPost("/api/query/sql", {stmt: `SELECT id, root_id FROM blocks WHERE id = '${docId.replace(/'/g, "''")}' LIMIT 1`});
-            if (found.code !== 0 || !Array.isArray((found as {data?: unknown}).data)) throw new Error("target-check-failed");
-            const rows = (found as {data: Array<{id: string; root_id?: string}>}).data;
-            if (!rows.length) return {docId: "", docName: "", reason: "doc-not-found"};
-            return cacheAndReturn({docId: rows[0].root_id || rows[0].id, docName: t("journal.targetDoc")});
-        }
-        const notebooks = await this.listNotebooksForJournal(integration.notebookId);
-        if (!notebooks.length) return {docId: "", docName: "", reason: "no-notebook"};
-
-        // 优先通过数据库查找用户已有日记正身所在笔记本（杜绝误创插件分立日记）
-        let candidateBox = "";
-        try {
-            const sqlRes = await this.kernelPost("/api/query/sql", {
-                stmt: "SELECT box FROM blocks WHERE type='d' AND (ial LIKE '%custom-dailynote-%' OR hpath LIKE '%/daily note/%') AND box != '' ORDER BY updated DESC LIMIT 1",
-            }) as { code?: number; data?: Array<{ box?: string }> };
-            if (sqlRes?.code === 0 && Array.isArray(sqlRes.data) && sqlRes.data[0]?.box) {
-                const b = String(sqlRes.data[0].box).trim();
-                const match = notebooks.find((nb) => nb.id === b && !/管家|人脉|题库|闪卡|exam|contacts|home|checkin/i.test(nb.name || ""));
-                if (match?.id) candidateBox = match.id;
+        const run = async (): Promise<{docId: string; docName: string; reason?: string}> => {
+            if (integration.mode === "doc") {
+                const docId = integration.docId;
+                if (!docId) return {docId: "", docName: "", reason: "missing-doc-id"};
+                const found = await this.kernelPost("/api/query/sql", {stmt: `SELECT id, root_id FROM blocks WHERE id = '${docId.replace(/'/g, "''")}' LIMIT 1`});
+                if (found.code !== 0 || !Array.isArray((found as {data?: unknown}).data)) throw new Error("target-check-failed");
+                const rows = (found as {data: Array<{id: string; root_id?: string}>}).data;
+                if (!rows.length) return {docId: "", docName: "", reason: "doc-not-found"};
+                return cacheAndReturn({docId: rows[0].root_id || rows[0].id, docName: t("journal.targetDoc")});
             }
-        } catch { /* ignore */ }
+            const notebooks = await this.listNotebooksForJournal(integration.notebookId);
+            if (!notebooks.length) return {docId: "", docName: "", reason: "no-notebook"};
 
-        // 严格排除插件专属账本（如“🏠 小驴管家”、“人脉”、“题库”），优先锁定主日记本或默认主笔记本
-        const defaultEntry =
-            (candidateBox ? notebooks.find((nb) => nb.id === candidateBox) : undefined) ||
-            notebooks.find((entry) => /^(日记|Daily|Journal|我的笔记|默认)/i.test(entry.name || "")) ||
-            notebooks.find((entry) => /日记|daily\s*note|journal/i.test(entry.name || "") && !/管家|人脉|题库|闪卡|exam|contacts|home|checkin/i.test(entry.name || "")) ||
-            notebooks.find((entry) => !/管家|人脉|题库|闪卡|exam|contacts|home|checkin/i.test(entry.name || "")) ||
-            notebooks[0];
-        const notebook = notebooks.find((entry) => entry.id === integration.notebookId)?.id || (!integration.notebookId ? defaultEntry.id : "");
-        if (!notebook) return {docId: "", docName: "", reason: "notebook-not-found"};
-        const conf = await this.kernelPost("/api/notebook/getNotebookConf", {notebook}).catch(() => undefined);
-        const confPayload = (((conf ?? {}) as {data?: unknown}).data ?? {}) as {conf?: {dailyNoteSavePath?: string}; dailyNoteSavePath?: string};
-        const pathTemplate = confPayload.conf?.dailyNoteSavePath || confPayload.dailyNoteSavePath || "";
-        if (!pathTemplate) return {docId: "", docName: "", reason: "no-daily-path"};
-        const rendered = await this.kernelPost("/api/template/renderSprig", {template: pathTemplate}).catch(() => undefined);
-        const hpath = typeof (rendered as {data?: unknown})?.data === "string" ? String((rendered as {data: string}).data).trim() : "";
-        if (!hpath.startsWith("/")) return {docId: "", docName: "", reason: "render-failed"};
-        const escaped = hpath.replace(/'/g, "''");
-        const bare = escaped.replace(/^\//, "");
-        const notConflict = "AND content NOT LIKE '%(冲突%' AND content NOT LIKE '%conflict%' AND content NOT LIKE '%(Conflicted%' AND hpath NOT LIKE '%(冲突%' AND hpath NOT LIKE '%conflict%' AND hpath NOT LIKE '%(Conflicted%'";
-        const found = await this.kernelPost("/api/query/sql", {stmt: `SELECT id, hpath FROM blocks WHERE type = 'd' AND box = '${notebook.replace(/'/g, "''")}' AND (hpath = '${escaped}' OR hpath = '${bare}') ${notConflict} ORDER BY id ASC LIMIT 1`}).catch(() => undefined);
-        if (found?.code !== 0 || !Array.isArray((found as {data?: unknown}).data)) throw new Error("daily-lookup-failed");
-        const rows = Array.isArray((found as {data?: unknown[]})?.data) ? (found as {data: Array<{id?: string; hpath?: string}>}).data : [];
-        if (rows.length && rows[0].id) {
-            return cacheAndReturn({docId: String(rows[0].id), docName: String(rows[0].hpath || hpath).split("/").filter(Boolean).pop() || hpath});
-        }
-        /* T-1470 健壮性吸收（dailynote-today 先例）：hpath 未命中时按宿主自动加的
-           custom-dailynote 属性兜底定位（文档被改名/移动后仍能找到，防重复建文档）。 */
-        const yyyymmdd = dateKey(currentCalendarDate()).replace(/-/g, "");
-        let byAttr = await this.kernelPost("/api/query/sql", {stmt: `SELECT id FROM blocks WHERE type = 'd' AND box = '${notebook.replace(/'/g, "''")}' AND ial LIKE '%custom-dailynote-${yyyymmdd}%' ${notConflict} ORDER BY id ASC LIMIT 1`}).catch(() => undefined);
-        let attrRows = Array.isArray((byAttr as {data?: Array<{id?: string}>})?.data) ? (byAttr as {data: Array<{id?: string}>}).data : [];
-        if (!attrRows.length) {
-            // 防冲突关键防线：若指定笔记本未找到，全库探查已有日记正身，杜绝多端或跨笔记本重复创建
-            byAttr = await this.kernelPost("/api/query/sql", {stmt: `SELECT id FROM blocks WHERE type = 'd' AND (ial LIKE '%custom-dailynote-${yyyymmdd}%' OR hpath LIKE '%/${dateKey(currentCalendarDate())}%') ${notConflict} ORDER BY created ASC LIMIT 1`}).catch(() => undefined);
-            attrRows = Array.isArray((byAttr as {data?: Array<{id?: string}>})?.data) ? (byAttr as {data: Array<{id?: string}>}).data : [];
-        }
-        if (attrRows.length && attrRows[0].id) {
-            return cacheAndReturn({docId: String(attrRows[0].id), docName: t("journal.targetDaily")});
-        }
-        if (!create) return {docId: "", docName: "", reason: "not-written"};
-        const dailyCreated = await this.kernelPost("/api/filetree/createDailyNote", {notebook}).catch(() => undefined);
-        let docId = (dailyCreated as {code?: number; data?: {id?: string}})?.code === 0
-            ? String((dailyCreated as {data?: {id?: string}})?.data?.id || "")
-            : "";
-        if (!docId) {
-            // 原生容错回退：无参让内核按全局默认日记本配置创建（绝不使用 createDocWithMd 盲建无属性文档）
-            const fallbackCreated = await this.kernelPost("/api/filetree/createDailyNote", {}).catch(() => undefined);
-            if ((fallbackCreated as {code?: number; data?: {id?: string}})?.code === 0 && (fallbackCreated as {data?: {id?: string}})?.data?.id) {
-                docId = String((fallbackCreated as {data: {id: string}}).data.id);
+            let storageDailyBox = "";
+            if (!integration.notebookId) {
+                try {
+                    const w = typeof window !== "undefined" ? (window as unknown as {siyuan?: {storage?: Record<string, unknown>}}) : undefined;
+                    const rawLocal = w?.siyuan?.storage?.["local-dailynoteid"];
+                    if (typeof rawLocal === "string" && rawLocal.trim()) {
+                        const matched = notebooks.find((nb) => nb.id === rawLocal.trim());
+                        if (matched?.id) storageDailyBox = matched.id;
+                    }
+                } catch { /* ignore */ }
             }
-        }
-        if (!docId) throw new Error("create-failed");
-        return cacheAndReturn({docId, docName: hpath.split("/").filter(Boolean).pop() || hpath});
+
+            // 优先通过数据库查找用户已有日记正身所在笔记本（仅未指定 notebookId 且未读取到 local-dailynoteid 时）
+            let candidateBox = "";
+            if (!integration.notebookId && !storageDailyBox) {
+                try {
+                    const sqlRes = await this.kernelPost("/api/query/sql", {
+                        stmt: "SELECT box FROM blocks WHERE type='d' AND (ial LIKE '%custom-dailynote-%' OR hpath LIKE '%/daily note/%') AND box != '' ORDER BY updated DESC LIMIT 1",
+                    }) as { code?: number; data?: Array<{ box?: string }> };
+                    if (sqlRes?.code === 0 && Array.isArray(sqlRes.data) && sqlRes.data[0]?.box) {
+                        const b = String(sqlRes.data[0].box).trim();
+                        const match = notebooks.find((nb) => nb.id === b && !/管家|人脉|题库|闪卡|exam|contacts|home|checkin/i.test(nb.name || ""));
+                        if (match?.id) candidateBox = match.id;
+                    }
+                } catch { /* ignore */ }
+            }
+
+            // 严格排除插件专属账本（如“🏠 小驴管家”、“人脉”、“题库”），优先锁定 local-dailynoteid / 主日记本
+            const defaultEntry =
+                (storageDailyBox ? notebooks.find((nb) => nb.id === storageDailyBox) : undefined) ||
+                (candidateBox ? notebooks.find((nb) => nb.id === candidateBox) : undefined) ||
+                notebooks.find((entry) => /^(日记|Daily|Journal|我的笔记|默认)/i.test(entry.name || "")) ||
+                notebooks.find((entry) => /日记|daily\s*note|journal/i.test(entry.name || "") && !/管家|人脉|题库|闪卡|exam|contacts|home|checkin/i.test(entry.name || "")) ||
+                notebooks.find((entry) => !/管家|人脉|题库|闪卡|exam|contacts|home|checkin/i.test(entry.name || "")) ||
+                notebooks[0];
+            const notebook = notebooks.find((entry) => entry.id === integration.notebookId)?.id || (!integration.notebookId ? defaultEntry.id : "");
+            if (!notebook) return {docId: "", docName: "", reason: "notebook-not-found"};
+            const conf = await this.kernelPost("/api/notebook/getNotebookConf", {notebook}).catch(() => undefined);
+            if (!conf || (conf as {code?: number}).code !== 0) {
+                return {docId: "", docName: "", reason: "no-daily-path"};
+            }
+            const confPayload = (((conf ?? {}) as {data?: unknown}).data ?? {}) as {conf?: {dailyNoteSavePath?: string}; dailyNoteSavePath?: string};
+            const pathTemplate = confPayload.conf?.dailyNoteSavePath || confPayload.dailyNoteSavePath || "";
+            if (!pathTemplate) return {docId: "", docName: "", reason: "no-daily-path"};
+            const rendered = await this.kernelPost("/api/template/renderSprig", {template: pathTemplate}).catch(() => undefined);
+            if (!rendered || (rendered as {code?: number}).code !== 0) {
+                return {docId: "", docName: "", reason: "render-failed"};
+            }
+            const hpath = typeof (rendered as {data?: unknown})?.data === "string" ? String((rendered as {data: string}).data).trim() : "";
+            if (!hpath.startsWith("/")) return {docId: "", docName: "", reason: "render-failed"};
+            const escaped = hpath.replace(/'/g, "''");
+            const bare = escaped.replace(/^\//, "");
+            const notConflict = "AND content NOT LIKE '%(冲突%' AND content NOT LIKE '%conflict%' AND content NOT LIKE '%(Conflicted%' AND hpath NOT LIKE '%(冲突%' AND hpath NOT LIKE '%conflict%' AND hpath NOT LIKE '%(Conflicted%'";
+            const found = await this.kernelPost("/api/query/sql", {stmt: `SELECT id, hpath FROM blocks WHERE type = 'd' AND box = '${notebook.replace(/'/g, "''")}' AND (hpath = '${escaped}' OR hpath = '${bare}') ${notConflict} ORDER BY id ASC LIMIT 1`}).catch(() => undefined);
+            if (found?.code !== 0 || !Array.isArray((found as {data?: unknown}).data)) throw new Error("daily-lookup-failed");
+            const rows = Array.isArray((found as {data?: unknown[]})?.data) ? (found as {data: Array<{id?: string; hpath?: string}>}).data : [];
+            if (rows.length && rows[0].id) {
+                return cacheAndReturn({docId: String(rows[0].id), docName: String(rows[0].hpath || hpath).split("/").filter(Boolean).pop() || hpath});
+            }
+            /* T-1470 健壮性吸收（dailynote-today 先例）：hpath 未命中时按宿主自动加的
+               custom-dailynote 属性兜底定位（文档被改名/移动后仍能找到，防重复建文档）。 */
+            const yyyymmdd = dateKey(currentCalendarDate()).replace(/-/g, "");
+            let byAttr = await this.kernelPost("/api/query/sql", {stmt: `SELECT id FROM blocks WHERE type = 'd' AND box = '${notebook.replace(/'/g, "''")}' AND ial LIKE '%custom-dailynote-${yyyymmdd}%' ${notConflict} ORDER BY id ASC LIMIT 1`}).catch(() => undefined);
+            if (!byAttr || (byAttr as {code?: number}).code !== 0 || !Array.isArray((byAttr as {data?: unknown}).data)) {
+                return {docId: "", docName: "", reason: "daily-lookup-failed"};
+            }
+            let attrRows = (byAttr as {data: Array<{id?: string}>}).data;
+            if (!attrRows.length && !integration.notebookId) {
+                // 防冲突关键防线：未显式指定笔记本时，全库探查已有日记正身，杜绝多端或跨笔记本重复创建
+                byAttr = await this.kernelPost("/api/query/sql", {stmt: `SELECT id FROM blocks WHERE type = 'd' AND (ial LIKE '%custom-dailynote-${yyyymmdd}%' OR hpath LIKE '%/${dateKey(currentCalendarDate())}%') ${notConflict} ORDER BY created ASC LIMIT 1`}).catch(() => undefined);
+                if (!byAttr || (byAttr as {code?: number}).code !== 0 || !Array.isArray((byAttr as {data?: unknown}).data)) {
+                    return {docId: "", docName: "", reason: "daily-lookup-failed"};
+                }
+                attrRows = (byAttr as {data: Array<{id?: string}>}).data;
+            }
+            if (attrRows.length && attrRows[0].id) {
+                return cacheAndReturn({docId: String(attrRows[0].id), docName: t("journal.targetDaily")});
+            }
+
+            // 三态 fail-closed 实时文件树复核（found / confirmed-missing / unknown），防止 SQL 索引同步延迟误建重复日记
+            const filetreeRes = await this.kernelPost("/api/filetree/getIDsByHPath", {notebook, path: hpath}).catch(() => undefined);
+            const filetreeOk = Boolean(filetreeRes && (filetreeRes as {code?: number}).code === 0 && Array.isArray((filetreeRes as {data?: unknown}).data));
+            if (filetreeOk) {
+                const hitId = (filetreeRes as {data: unknown[]}).data.find((id) => typeof id === "string" && id.trim().length > 0);
+                if (typeof hitId === "string" && hitId.trim()) {
+                    return cacheAndReturn({docId: hitId.trim(), docName: hpath.split("/").filter(Boolean).pop() || hpath});
+                }
+            }
+
+            if (!create) return {docId: "", docName: "", reason: "not-written"};
+            // 仅当 SQL 与实时文件树均明确返回 code===0 且空数组（confirmed-missing）时，才允许调用 createDailyNote
+            if (!filetreeOk) {
+                return {docId: "", docName: "", reason: "filetree-check-unavailable"};
+            }
+
+            const dailyCreated = await this.kernelPost("/api/filetree/createDailyNote", {notebook}).catch(() => undefined);
+            const docId = (dailyCreated as {code?: number; data?: {id?: string}})?.code === 0
+                ? String((dailyCreated as {data?: {id?: string}})?.data?.id || "")
+                : "";
+            if (!docId) throw new Error("create-failed");
+            return cacheAndReturn({docId, docName: hpath.split("/").filter(Boolean).pop() || hpath});
+        };
+
+        const promise = run().finally(() => {
+            if (inFlightMap.get(cacheKey) === promise) {
+                inFlightMap.delete(cacheKey);
+            }
+        });
+        inFlightMap.set(cacheKey, promise);
+        return promise;
     }
 
     /** 幂等写入：标记命中（含内存乐观回执缓存防 SQLite 索引延迟重复追加）→ updateBlock 更新插件自写块；否则 appendBlock 追加。 */
@@ -1935,14 +1990,15 @@ export default class CheckinPlugin extends Plugin {
     /* contract anchor: private async ingestHealthInbox(preview = false) */
     private async ingestHealthInbox(preview = false, reason: SourceTriggerReason = "interval"): Promise<void> {
         const governance = this.healthInbox;
-        /* T-1996 零配置健康收件箱：未配置 docId 时自动读取今日日记文档（resolveJournalTarget）。 */
+        if ((!governance.enabled && !preview) || this.disposed || this.disposing || !this.acceptingOperations || !this.storageReady) return;
+        if (!preview && typeof document !== "undefined" && document.hidden) return;
+        /* T-1996 零配置健康收件箱：未配置 docId 时只读查询今日日记文档（create=false，严禁后台自动新建空日记）。 */
         let docId = governance.docId;
         if (!docId) {
-            const fallback = await this.resolveJournalTarget();
+            const fallback = await this.resolveJournalTarget(this.journalIntegrationPref, false);
             docId = fallback.docId;
         }
-        if ((!governance.enabled && !preview) || !docId || this.disposed || this.disposing || !this.acceptingOperations || !this.storageReady) return;
-        if (!preview && typeof document !== "undefined" && document.hidden) return;
+        if (!docId) return;
         /* T-1659：统一来源调度与退避检查（不可见省电跳过、退避等待与回焦防抖）。 */
         if (!preview && typeof evaluateSourceTrigger === "function" && this.sourceStates?.health && this.sourceConfigs?.health) {
             const isVisible = typeof document === "undefined" || !document.hidden;

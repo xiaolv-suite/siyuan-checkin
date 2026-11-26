@@ -8,10 +8,16 @@
 
 ---
 
-## [v18.46.5] - 2026-11-23
-- 启动存储槽位分级：将启动同步加载槽位由 15 项收敛至 2 项核心配置/记录槽（结构槽位计数减少 86.7%），其余 13 项通过 requestIdleCallback(timeout: 2000ms) 及短定时器回退延迟加载；
-- 渲染与后台任务减负：首屏跳过无容器空渲染，后台统计轮询延后至 60s 静默调度；
-- 存储并发与卸载加固：覆盖已测场景的锁重入风险与卸载态保护，补齐启动优化回归测试；同步合入本周期工作区已验收功能改进与修复。
+## [v18.46.5] - 2026-11-26
+
+### 微反思与复盘矩阵、统一 AI 等待体验、双端防重复日记根治与发版前全面体检
+- **双端防重复日记 P0 根治（`ingestHealthInbox` + `resolveJournalTarget`）**：
+  - 将 `healthInbox.enabled` 与前置状态守卫提至 `ingestHealthInbox` 最顶部，彻底消除未开启健康收件箱时后台定时器/启动 60s/窗口回焦静默新建空日记的根因；后台扫描与预览强制传 `create=false`；
+  - `resolveJournalTarget` 优先读取 `window.siyuan.storage['local-dailynoteid']` 对齐思源主日记本，增加跨调用单飞互斥锁，删除危险的无参 `createDailyNote({})` 回退，并建立 SQL + `getNotebookConf` + `renderSprig` + `/api/filetree/getIDsByHPath` **三态（found / confirmed-missing / unknown）fail-closed** 复核防线（`unknown` 状态坚决拒绝盲建）；
+- **微反思与复盘矩阵闭环**：回执条「💭 记微反思」一键弹窗写入感受与精力值并同步日记；回顾页支持复盘矩阵点选补卡与一键清空草稿；
+- **全场景统一 AI 等待体验与生命周期治理**：今日日记 AI 润色、AI 习惯韧性教练与回顾扩展总结全面接入 `.lv-ai-thinking` + `AbortSignal` 取消；同宿主同请求复用等待卡不重置计时器，Dock/Tab 销毁及 `releaseRootContext` 前严格中止请求并清理卡片与映射；
+- **四级折叠日记区与三大中枢融合**：统一安全写入 `#### 🐴 小驴记录` 折叠区（严禁根文档回退、含提示块包裹与 LifeLog 原子属性门禁），接入全生态活动流、联合灾备与统一通知中枢；
+- **零 `:has()` 极速性能与发版体检**：彻底清除 CSS `:has()` 样式风暴与重复监听，修复设置页用户提示术语，启动存储槽位分级减负（15 项收敛至 2 项核心槽位）。
 
 ---
 
