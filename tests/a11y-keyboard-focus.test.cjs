@@ -21,19 +21,33 @@ assert.match(a11ySource, /export function renderErrorSummary/, "a11y-focus-annou
 assert.match(a11ySource, /export function attachErrorSummary/, "a11y-focus-announcer exports attachErrorSummary");
 
 /* —— 断言 2：纯函数动态编译与执行 —— */
+const moduleCache = new Map();
+function resolveModulePath(relativePath) {
+    const normalized = path.normalize(relativePath);
+    const fullPath = path.join(root, normalized);
+    if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) return normalized;
+    if (normalized.endsWith(".ts")) {
+        const indexPath = path.join(normalized.slice(0, -3), "index.ts");
+        if (fs.existsSync(path.join(root, indexPath))) return indexPath;
+    }
+    return normalized;
+}
 function loadModule(relativePath) {
-    const fullPath = path.join(root, relativePath);
+    const resolvedPath = resolveModulePath(relativePath);
+    if (moduleCache.has(resolvedPath)) return moduleCache.get(resolvedPath).exports;
+    const fullPath = path.join(root, resolvedPath);
     const content = fs.readFileSync(fullPath, "utf8");
     const transpiled = ts.transpileModule(content, {
         compilerOptions: {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS},
     }).outputText;
     const module = {exports: {}};
+    moduleCache.set(resolvedPath, module);
     new Function("require", "module", "exports", transpiled)((dep) => {
         if (dep === "siyuan") {
             return {showMessage: () => {}, Dialog: class {}};
         }
         if (dep.startsWith(".")) {
-            return loadModule(path.join(path.dirname(relativePath), `${dep}.ts`));
+            return loadModule(path.join(path.dirname(resolvedPath), `${dep}.ts`));
         }
         return require(dep);
     }, module, module.exports);

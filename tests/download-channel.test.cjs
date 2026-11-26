@@ -51,6 +51,9 @@ function loadDownload({bridge, putFileResponse = {code: 0}, saveExportFileAvaila
         location: {origin: "http://127.0.0.1:6806"},
         setTimeout, queueMicrotask, Promise, console,
     }), {filename: "src/download.ts"});
+    if (typeof module.exports.setDownloadNotifier === "function") {
+        module.exports.setDownloadNotifier((text, _duration, type) => calls.messages.push({text, type}));
+    }
     return {exports: module.exports, calls};
 }
 

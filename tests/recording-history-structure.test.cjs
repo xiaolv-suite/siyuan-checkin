@@ -62,6 +62,7 @@ function loadTs(filename) {
     }).outputText;
     const localRequire = name => {
         if (name === "siyuan") return {showMessage: value => messages.push(value)};
+        if (name === "./notice") return {showMessage: value => messages.push(value), lvNotify: {inline() {}, capsule() {}, card() {}}};
         if (name === "../shared") return shared;
         if (name === "../i18n") return {t: key => key};
         if (name === "../occasions") return {isOccasionCompleted: () => false};
@@ -83,7 +84,7 @@ const hostClassOutput = ts.transpileModule(`class RecordingHost { ${methods} }`,
 }).outputText;
 /* R-18.5：recordEvent 现引用 computeStreaksValue（model-helpers）与 STREAK_MILESTONES
    （index 模块常量）——本桩以常量提供，结构测试不断言连击/里程碑值。 */
-const environment = {...model, ...shared, ...loadTs(path.join(root, "features", "batch-backfill.ts")), isValidLocalDateInput: value => /^2026-09-(?:1[0-9]|20)$/.test(value), computeStreaksValue: () => new Map(), STREAK_MILESTONES: [], t: key => key, showMessage: value => messages.push(value), document: {activeElement: null}};
+const environment = {...model, ...shared, ...loadTs(path.join(root, "features", "batch-backfill.ts")), isValidLocalDateInput: value => /^2026-09-(?:1[0-9]|20)$/.test(value), computeStreaksValue: () => new Map(), STREAK_MILESTONES: [], lvActivity: {record() {}}, t: key => key, showMessage: value => messages.push(value), document: {activeElement: null}};
 const RecordingHost = new Function(...Object.keys(environment), `${hostClassOutput}\nreturn RecordingHost;`)(...Object.values(environment));
 
 let fixtureSeq = 0;
@@ -104,6 +105,7 @@ function fixture(kind = "binary", direction, customId) {
     const cardAttributes = new Set();
     const card = {
         dataset: {itemId}, classList: {contains: value => classes.has(value)}, attributes: cardAttributes,
+        style: {getPropertyValue: () => "", setProperty() {}, removeProperty() {}},
         setAttribute: name => cardAttributes.add(name), removeAttribute: name => cardAttributes.delete(name),
         hasAttribute: name => cardAttributes.has(name),
         isConnected: true,
@@ -136,7 +138,7 @@ function fixture(kind = "binary", direction, customId) {
        the originating surface; the structural host keeps that side effect
        intentionally inert. */
     host.render = () => {};
-    for (const name of ["bindDialogClose", "bindItemDrag", "bindQuickKeyboard", "bindBulkMode", "bindFocusTimerPanel", "bindMobileNav", "pulseHaptic", "invalidateSummary", "broadcast", "writebackNoteAnchor", "writeSummaryResidentForDate", "setRecentRecord", "maybeAutoArchiveAfterRecord", "appendLifelogToJournal", "pulseCard"]) host[name] = () => {};
+    for (const name of ["bindDialogClose", "bindItemDrag", "bindQuickKeyboard", "bindBulkMode", "bindFocusTimerPanel", "bindMobileNav", "pulseHaptic", "invalidateSummary", "broadcast", "writebackNoteAnchor", "writeSummaryResidentForDate", "setRecentRecord", "maybeAutoArchiveAfterRecord", "appendLifelogToJournal", "pulseCard", "patchItemCard"]) host[name] = () => {};
     host.renderBackgroundUpdate();
     bindTodayHandlers(rootNode, host);
     return {host, itemId, inner, outer, icon, quick, occasionButton, note, amount, card, classes, get persists() { return persists; }, flush: async () => { await Promise.resolve(); while (queue.length) await queue.shift()(); await new Promise(resolve => setImmediate(resolve)); }};
