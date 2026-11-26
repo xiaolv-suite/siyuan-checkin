@@ -1,9 +1,22 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const ts = require("typescript");
 
-const indexPath = path.resolve(__dirname, "../src/index.ts");
+const root = path.resolve(__dirname, "..");
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lc-daily-dedup-"));
+const kitSrc = fs.readFileSync(path.join(root, "src/render/lv-notice-kit.ts"), "utf8");
+const kitJsPath = path.join(tmpDir, "lv-notice-kit.js");
+fs.writeFileSync(
+    kitJsPath,
+    ts.transpileModule(kitSrc, {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText,
+);
+const { findTodayDailyNoteProbe, findOrCreateTodayDailyNoteDocId } = require(kitJsPath);
+
+const indexPath = path.join(root, "src/index.ts");
 const sourceText = fs.readFileSync(indexPath, "utf8");
 const sf = ts.createSourceFile(indexPath, sourceText, ts.ScriptTarget.ES2022, true);
 
@@ -52,6 +65,7 @@ const compiledHostCode = ts.transpileModule(
     { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
 ).outputText;
 
+let activeDay = "2026-11-26";
 const HostCls = new Function(
     "dateKey",
     "currentCalendarDate",
@@ -63,10 +77,18 @@ const HostCls = new Function(
     "scanBoundedPages",
     "blockIdCursorClause",
     "parseHealthInboxLine",
+    "findTodayDailyNoteProbe",
+    "findOrCreateTodayDailyNoteDocId",
     compiledHostCode,
 )(
-    () => "2026-11-26",
-    () => new Date(2026, 10, 26),
+    (d) => {
+        const dt = d instanceof Date ? d : new Date(`${activeDay}T12:00:00`);
+        const y = String(dt.getFullYear());
+        const m = String(dt.getMonth() + 1).padStart(2, "0");
+        const day = String(dt.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+    },
+    () => new Date(`${activeDay}T12:00:00`),
     (k) => k,
     () => ({ allowed: true }),
     (s) => s,
@@ -75,6 +97,8 @@ const HostCls = new Function(
     async () => ({ rows: [], cursor: "", advanced: false }),
     () => "",
     () => null,
+    findTodayDailyNoteProbe,
+    findOrCreateTodayDailyNoteDocId,
 );
 
 (async () => {
@@ -239,8 +263,133 @@ const HostCls = new Function(
         assert.equal(r3.docId, "20261126090000-created1");
     }
 
-    console.log("小驴打卡防重复建日记与健康收件箱只读守卫测试全部通过 (6/6)。");
+    // 7. 畸形文件树数组负例：getIDsByHPath 返回 { code: 0, data: [null] } 严格判 unknown，0 次 createDailyNote
+    {
+        activeDay = "2026-11-26";
+        const host = new HostCls();
+        let createCalls = 0;
+        host.kernelPost = async (url) => {
+            if (url.endsWith("/getNotebookConf")) return { code: 0, data: { conf: { dailyNoteSavePath: "/Daily/{{now | date \"2006-01-02\"}}" } } };
+            if (url.endsWith("/renderSprig")) return { code: 0, data: "/Daily/2026-11-26" };
+            if (url.endsWith("/sql")) return { code: 0, data: [] };
+            if (url.endsWith("/getIDsByHPath")) return { code: 0, data: [null] };
+            if (url.endsWith("/createDailyNote")) {
+                createCalls += 1;
+                return { code: 0, data: { id: "20261126090001-should-not-create" } };
+            }
+            return { code: 0, data: [] };
+        };
+        const res = await host.resolveJournalTarget({ mode: "daily", notebookId: "nb-main", docId: "" }, true);
+        assert.equal(res.docId, "", "getIDsByHPath 返回 [null] 时必须判 unknown 返回空 docId");
+        assert.equal(createCalls, 0, "getIDsByHPath 返回 [null] 时严禁调用 createDailyNote");
+        assert.equal(host.journalTargetCache, null, "unknown 状态不得写入 journalTargetCache");
+    }
+
+    // 8. 未展开模板负例：renderSprig 返回 /Daily/{{.unsupported}} 时严格判 unknown，0 次 getIDsByHPath、0 次 createDailyNote
+    {
+        activeDay = "2026-11-26";
+        const host = new HostCls();
+        let treeCalls = 0;
+        let createCalls = 0;
+        host.kernelPost = async (url) => {
+            if (url.endsWith("/getNotebookConf")) return { code: 0, data: { conf: { dailyNoteSavePath: "/Daily/{{.unsupported}}" } } };
+            if (url.endsWith("/renderSprig")) return { code: 0, data: "/Daily/{{.unsupported}}" };
+            if (url.endsWith("/sql")) return { code: 0, data: [] };
+            if (url.endsWith("/getIDsByHPath")) {
+                treeCalls += 1;
+                return { code: 0, data: [] };
+            }
+            if (url.endsWith("/createDailyNote")) {
+                createCalls += 1;
+                return { code: 0, data: { id: "20261126090002-should-not-create" } };
+            }
+            return { code: 0, data: [] };
+        };
+        const res = await host.resolveJournalTarget({ mode: "daily", notebookId: "nb-main", docId: "" }, true);
+        assert.equal(res.docId, "", "未展开模板 /Daily/{{.unsupported}} 必须判 unknown 返回空 docId");
+        assert.equal(treeCalls, 0, "未展开模板不得拿错误路径去查询 getIDsByHPath");
+        assert.equal(createCalls, 0, "未展开模板严禁调用 createDailyNote");
+        assert.equal(host.journalTargetCache, null, "未展开模板不得写入 journalTargetCache");
+    }
+
+    // 9. 跨午夜竞态负例：26 日确认缺失后在建档前跨午夜至 27 日，必须中止 0 次 createDailyNote 且绝不将 27 日 ID 写入 26 日缓存
+    {
+        activeDay = "2026-11-26";
+        const host = new HostCls();
+        let createCalls = 0;
+        const checkedPaths = [];
+        host.kernelPost = async (url, payload) => {
+            if (url.endsWith("/getNotebookConf")) return { code: 0, data: { conf: { dailyNoteSavePath: "/Daily/{{now | date \"2006-01-02\"}}" } } };
+            if (url.endsWith("/renderSprig")) return { code: 0, data: `/Daily/${activeDay}` };
+            if (url.endsWith("/sql")) return { code: 0, data: [] };
+            if (url.endsWith("/getIDsByHPath")) {
+                checkedPaths.push(payload.path);
+                activeDay = "2026-11-27";
+                return { code: 0, data: [] };
+            }
+            if (url.endsWith("/createDailyNote")) {
+                createCalls += 1;
+                return { code: 0, data: { id: `${activeDay.replace(/-/g, "")}000000-fixture` } };
+            }
+            return { code: 0, data: [] };
+        };
+        const res = await host.resolveJournalTarget({ mode: "daily", notebookId: "nb-main", docId: "" }, true);
+        assert.equal(checkedPaths[0], "/Daily/2026-11-26");
+        assert.equal(res.docId, "", "跨午夜后必须中止并返回空 docId，绝不返回 27 日 ID");
+        assert.equal(createCalls, 0, "26 日查空后跨至 27 日严禁调用 createDailyNote");
+        assert.equal(host.journalTargetCache, null, "严禁将跨午夜结果写入 26 日缓存");
+        activeDay = "2026-11-26";
+    }
+
+    // 10. 委托架构守卫：resolveJournalTarget 必须直接委托给 lv-notice-kit.ts 单一事实源（findTodayDailyNoteProbe / findOrCreateTodayDailyNoteDocId）
+    assert.match(resolveSrc, /\bfindTodayDailyNoteProbe\b/, "resolveJournalTarget 必须委托 lv-notice-kit 的 findTodayDailyNoteProbe");
+    assert.match(resolveSrc, /\bfindOrCreateTodayDailyNoteDocId\b/, "resolveJournalTarget 必须委托 lv-notice-kit 的 findOrCreateTodayDailyNoteDocId");
+
+    // 11. 多笔记本并发 A -> B -> A：单飞锁按 (ymd, notebookId) 键控，A/B 互不覆盖、各建 1 档、同本复用同一 ID
+    {
+        activeDay = "2026-11-26";
+        const host = new HostCls();
+        host.listNotebooksForJournal = async () => [
+            { id: "nb-A", name: "日记A" },
+            { id: "nb-B", name: "日记B" },
+        ];
+        const createdByNb = [];
+        let releaseA1;
+        const gateA1 = new Promise((r) => { releaseA1 = r; });
+        let countA = 0;
+        host.kernelPost = async (url, payload) => {
+            if (url.endsWith("/getNotebookConf")) return { code: 0, data: { conf: { dailyNoteSavePath: `/Daily/${payload.notebook}/2026-11-26` } } };
+            if (url.endsWith("/renderSprig")) return { code: 0, data: payload.template };
+            if (url.endsWith("/sql")) return { code: 0, data: [] };
+            if (url.endsWith("/getIDsByHPath")) return { code: 0, data: [] };
+            if (url.endsWith("/createDailyNote")) {
+                createdByNb.push(payload.notebook);
+                if (payload.notebook === "nb-A") {
+                    countA += 1;
+                    if (countA === 1) await gateA1;
+                    return { code: 0, data: { id: "20261126091000-docA" } };
+                }
+                return { code: 0, data: { id: "20261126091001-docB" } };
+            }
+            return { code: 0, data: [] };
+        };
+        const pA1 = host.resolveJournalTarget({ mode: "daily", notebookId: "nb-A", docId: "" }, true);
+        await new Promise((r) => setTimeout(r, 20));
+        const pB = host.resolveJournalTarget({ mode: "daily", notebookId: "nb-B", docId: "" }, true);
+        const rB = await pB;
+        assert.equal(rB.docId, "20261126091001-docB", "B 不得被在途 A 阻塞");
+        const pA2 = host.resolveJournalTarget({ mode: "daily", notebookId: "nb-A", docId: "" }, true);
+        releaseA1();
+        const [rA1, rA2] = await Promise.all([pA1, pA2]);
+        assert.equal(rA1.docId, "20261126091000-docA");
+        assert.equal(rA2.docId, "20261126091000-docA", "A2 必须命中 A1 的单飞锁或缓存");
+        assert.deepEqual(createdByNb, ["nb-A", "nb-B"], "A->B->A 必须恰好各触发 1 次 createDailyNote");
+    }
+
+    console.log("小驴打卡防重复建日记与健康收件箱只读守卫测试全部通过 (11/11)。");
 })().catch((err) => {
     console.error(err);
     process.exitCode = 1;
+}).finally(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
 });

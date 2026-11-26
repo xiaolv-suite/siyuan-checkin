@@ -1,5 +1,5 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
-import {buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDocLock, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
+import {buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findOrCreateTodayDailyNoteDocId, findTodayDailyNoteProbe, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDocLock, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
@@ -1449,10 +1449,11 @@ export default class CheckinPlugin extends Plugin {
         return this.journalNotebooks;
     }
 
-    /** 目标定位栈（D-273）：显式文档 > 当日日记（local-dailynoteid + dailyNoteSavePath 经 sprig 渲染 +
-        SQL 与 /api/filetree/getIDsByHPath 三态 fail-closed 复核 + 单飞互斥锁）。 */
+    /** 目标定位栈（D-273）：显式文档 > 当日日记（委托 lv-notice-kit.ts 单一事实源：三态 fail-closed + 严格白名单模板 +
+        (ymd, notebookId) Map 单飞互斥锁 + 跨午夜日期/缓存严格绑定）。 */
     private async resolveJournalTarget(integration = this.journalIntegrationPref, create = true): Promise<{docId: string; docName: string; reason?: string}> {
-        const todayKey = dateKey(currentCalendarDate());
+        const getNow = () => currentCalendarDate();
+        const todayKey = dateKey(getNow());
         const cacheKey = `${integration.mode}:${integration.docId || ""}:${integration.notebookId || ""}:${todayKey}:${create}`;
         if (
             this.journalTargetCache &&
@@ -1473,7 +1474,7 @@ export default class CheckinPlugin extends Plugin {
         }
 
         const cacheAndReturn = (res: {docId: string; docName: string; reason?: string}) => {
-            if (res.docId) {
+            if (res.docId && dateKey(getNow()) === todayKey) {
                 this.journalTargetCache = {
                     key: cacheKey,
                     resolvedAt: Date.now(),
@@ -1533,70 +1534,40 @@ export default class CheckinPlugin extends Plugin {
                 notebooks[0];
             const notebook = notebooks.find((entry) => entry.id === integration.notebookId)?.id || (!integration.notebookId ? defaultEntry.id : "");
             if (!notebook) return {docId: "", docName: "", reason: "notebook-not-found"};
-            const conf = await this.kernelPost("/api/notebook/getNotebookConf", {notebook}).catch(() => undefined);
-            if (!conf || (conf as {code?: number}).code !== 0) {
-                return {docId: "", docName: "", reason: "no-daily-path"};
-            }
-            const confPayload = (((conf ?? {}) as {data?: unknown}).data ?? {}) as {conf?: {dailyNoteSavePath?: string}; dailyNoteSavePath?: string};
-            const pathTemplate = confPayload.conf?.dailyNoteSavePath || confPayload.dailyNoteSavePath || "";
-            if (!pathTemplate) return {docId: "", docName: "", reason: "no-daily-path"};
-            const rendered = await this.kernelPost("/api/template/renderSprig", {template: pathTemplate}).catch(() => undefined);
-            if (!rendered || (rendered as {code?: number}).code !== 0) {
-                return {docId: "", docName: "", reason: "render-failed"};
-            }
-            const hpath = typeof (rendered as {data?: unknown})?.data === "string" ? String((rendered as {data: string}).data).trim() : "";
-            if (!hpath.startsWith("/")) return {docId: "", docName: "", reason: "render-failed"};
-            const escaped = hpath.replace(/'/g, "''");
-            const bare = escaped.replace(/^\//, "");
-            const notConflict = "AND content NOT LIKE '%(冲突%' AND content NOT LIKE '%conflict%' AND content NOT LIKE '%(Conflicted%' AND hpath NOT LIKE '%(冲突%' AND hpath NOT LIKE '%conflict%' AND hpath NOT LIKE '%(Conflicted%'";
-            const found = await this.kernelPost("/api/query/sql", {stmt: `SELECT id, hpath FROM blocks WHERE type = 'd' AND box = '${notebook.replace(/'/g, "''")}' AND (hpath = '${escaped}' OR hpath = '${bare}') ${notConflict} ORDER BY id ASC LIMIT 1`}).catch(() => undefined);
-            if (found?.code !== 0 || !Array.isArray((found as {data?: unknown}).data)) throw new Error("daily-lookup-failed");
-            const rows = Array.isArray((found as {data?: unknown[]})?.data) ? (found as {data: Array<{id?: string; hpath?: string}>}).data : [];
-            if (rows.length && rows[0].id) {
-                return cacheAndReturn({docId: String(rows[0].id), docName: String(rows[0].hpath || hpath).split("/").filter(Boolean).pop() || hpath});
-            }
-            /* T-1470 健壮性吸收（dailynote-today 先例）：hpath 未命中时按宿主自动加的
-               custom-dailynote 属性兜底定位（文档被改名/移动后仍能找到，防重复建文档）。 */
-            const yyyymmdd = dateKey(currentCalendarDate()).replace(/-/g, "");
-            let byAttr = await this.kernelPost("/api/query/sql", {stmt: `SELECT id FROM blocks WHERE type = 'd' AND box = '${notebook.replace(/'/g, "''")}' AND ial LIKE '%custom-dailynote-${yyyymmdd}%' ${notConflict} ORDER BY id ASC LIMIT 1`}).catch(() => undefined);
-            if (!byAttr || (byAttr as {code?: number}).code !== 0 || !Array.isArray((byAttr as {data?: unknown}).data)) {
-                return {docId: "", docName: "", reason: "daily-lookup-failed"};
-            }
-            let attrRows = (byAttr as {data: Array<{id?: string}>}).data;
-            if (!attrRows.length && !integration.notebookId) {
-                // 防冲突关键防线：未显式指定笔记本时，全库探查已有日记正身，杜绝多端或跨笔记本重复创建
-                byAttr = await this.kernelPost("/api/query/sql", {stmt: `SELECT id FROM blocks WHERE type = 'd' AND (ial LIKE '%custom-dailynote-${yyyymmdd}%' OR hpath LIKE '%/${dateKey(currentCalendarDate())}%') ${notConflict} ORDER BY created ASC LIMIT 1`}).catch(() => undefined);
-                if (!byAttr || (byAttr as {code?: number}).code !== 0 || !Array.isArray((byAttr as {data?: unknown}).data)) {
-                    return {docId: "", docName: "", reason: "daily-lookup-failed"};
+
+            const kitOpts = {
+                postFn: (endpoint: string, payload: Record<string, unknown>) =>
+                    this.kernelPost(endpoint, payload) as Promise<{code?: number; msg?: string; data?: any}>,
+                getNow,
+                strictNotebook: Boolean(integration.notebookId),
+                strictSprig: true,
+                skipNormalize: true,
+                cacheScope: this,
+            };
+
+            if (!create) {
+                const probe = await findTodayDailyNoteProbe(notebook, kitOpts);
+                if (probe.status === "found" && dateKey(getNow()) === todayKey) {
+                    return cacheAndReturn({docId: probe.docId, docName: todayKey});
                 }
-                attrRows = (byAttr as {data: Array<{id?: string}>}).data;
-            }
-            if (attrRows.length && attrRows[0].id) {
-                return cacheAndReturn({docId: String(attrRows[0].id), docName: t("journal.targetDaily")});
-            }
-
-            // 三态 fail-closed 实时文件树复核（found / confirmed-missing / unknown），防止 SQL 索引同步延迟误建重复日记
-            const filetreeRes = await this.kernelPost("/api/filetree/getIDsByHPath", {notebook, path: hpath}).catch(() => undefined);
-            const filetreeOk = Boolean(filetreeRes && (filetreeRes as {code?: number}).code === 0 && Array.isArray((filetreeRes as {data?: unknown}).data));
-            if (filetreeOk) {
-                const hitId = (filetreeRes as {data: unknown[]}).data.find((id) => typeof id === "string" && id.trim().length > 0);
-                if (typeof hitId === "string" && hitId.trim()) {
-                    return cacheAndReturn({docId: hitId.trim(), docName: hpath.split("/").filter(Boolean).pop() || hpath});
-                }
+                return {
+                    docId: "",
+                    docName: "",
+                    reason: probe.status === "confirmed-missing"
+                        ? "not-written"
+                        : (probe.status === "unknown" ? probe.reason : "midnight-crossed"),
+                };
             }
 
-            if (!create) return {docId: "", docName: "", reason: "not-written"};
-            // 仅当 SQL 与实时文件树均明确返回 code===0 且空数组（confirmed-missing）时，才允许调用 createDailyNote
-            if (!filetreeOk) {
-                return {docId: "", docName: "", reason: "filetree-check-unavailable"};
+            const docId = await findOrCreateTodayDailyNoteDocId(notebook, kitOpts);
+            if (!docId || dateKey(getNow()) !== todayKey) {
+                return {
+                    docId: "",
+                    docName: "",
+                    reason: dateKey(getNow()) !== todayKey ? "midnight-crossed" : "daily-resolve-failed",
+                };
             }
-
-            const dailyCreated = await this.kernelPost("/api/filetree/createDailyNote", {notebook}).catch(() => undefined);
-            const docId = (dailyCreated as {code?: number; data?: {id?: string}})?.code === 0
-                ? String((dailyCreated as {data?: {id?: string}})?.data?.id || "")
-                : "";
-            if (!docId) throw new Error("create-failed");
-            return cacheAndReturn({docId, docName: hpath.split("/").filter(Boolean).pop() || hpath});
+            return cacheAndReturn({docId, docName: todayKey});
         };
 
         const promise = run().finally(() => {
