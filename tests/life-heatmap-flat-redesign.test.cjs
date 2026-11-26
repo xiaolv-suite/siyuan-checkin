@@ -35,16 +35,17 @@ for (const tokenPattern of [
     /--lc-checkin-heat-text-1:\s*#535A9E;/,
     /--lc-checkin-heat-text-2:\s*#3F468E;/,
     /--lc-checkin-heat-text-3:\s*#2A3070;/,
-    /--lc-checkin-heat-text-4:\s*#FFFFFF;/,
+    /--lc-checkin-heat-text-4:\s*#121530;/,
     /--lc-checkin-heat-empty:\s*#212531;/,
     /--lc-checkin-heat-empty-border:\s*rgba\(255,\s*255,\s*255,\s*0\.06\);/,
     /--lc-checkin-heat-step-1:\s*#262B47;/,
     /--lc-checkin-heat-step-2:\s*#343B68;/,
     /--lc-checkin-heat-step-3:\s*#4C5494;/,
-    /--lc-checkin-heat-step-4:\s*#767FD4;/,
+    /--lc-checkin-heat-step-4:\s*#8A91E6;/,
     /--lc-checkin-heat-text-1:\s*#C4CAF7;/,
     /--lc-checkin-heat-text-2:\s*#DCE0FD;/,
     /--lc-checkin-heat-text-3:\s*#F2F4FF;/,
+    /--lc-checkin-heat-text-4:\s*#10121E;/,
 ]) {
     assert.match(srcTokens, tokenPattern, `tokens.scss 必须包含轻盈色谱令牌: ${tokenPattern}`);
 }
@@ -62,7 +63,126 @@ assert.doesNotMatch(srcWorkspaceScss, /linear-gradient\(180deg,\s*var\(--lc-chec
 assert.match(srcWorkspaceScss, /\.lc-checkin__week-profile-fill\s*\{[\s\S]*background:\s*var\(--lc-checkin-heat-step-2\);[\s\S]*&\.is-peak\s*\{[\s\S]*background:\s*var\(--lc-checkin-heat-step-4\);/, "按周节奏柱图常规用 step-2、峰值用 step-4");
 assert.match(srcWorkspaceScss, /\.lc-checkin__week-cards-grid\s*\{[\s\S]*max-height:\s*(?:5[4-9]\d|[6-9]\d\d)px;[\s\S]*padding:\s*[^;]*12px/, "周卡片网格需放宽视口并含 12px 底部留白防裁切");
 assert.match(srcWorkspaceScss, /\.lc-checkin__week-day-pill[\s\S]*&\.is-level-3\s*\{\s*background:\s*var\(--lc-checkin-heat-step-3\);\s*color:\s*var\(--lc-checkin-heat-text-3/, "周卡片 L3 必须使用深字可读变量而非纯白");
+assert.match(srcWorkspaceScss, /\.lc-checkin__month-cell[\s\S]*&\.is-level-4\s*\{\s*background:\s*var\(--lc-checkin-heat-step-4\);\s*color:\s*var\(--lc-checkin-heat-text-4\);/, "按月 L4 格必须严格引用 var(--lc-checkin-heat-text-4) 且不得硬编码 #FFFFFF");
+assert.match(srcWorkspaceScss, /\.lc-checkin__month-cell\.is-level-4 \.lc-checkin__month-today-pill\s*\{[\s\S]*?color:\s*var\(--lc-checkin-heat-text-4\);/, "按月 L4 今日胶囊必须引用 var(--lc-checkin-heat-text-4) 且不得硬编码 #FFFFFF");
+assert.match(srcWorkspaceScss, /\.lc-checkin__month-cell\.is-level-4 \.lc-checkin__month-badge:is\(\.is-count,\s*\.is-quant\)\s*\{[\s\S]*?color:\s*var\(--lc-checkin-heat-text-4\);/, "按月 L4 次数/百分比徽章必须使用透亮衬底配 var(--lc-checkin-heat-text-4)");
+assert.match(srcWorkspaceScss, /\.lc-checkin__week-day-pill[\s\S]*&\.is-level-4\s*\{\s*background:\s*var\(--lc-checkin-heat-step-4\);\s*color:\s*var\(--lc-checkin-heat-text-4\);\s*\}/, "按周 L4 格必须严格引用 var(--lc-checkin-heat-text-4) 且不得硬编码 #FFFFFF");
+assert.match(srcWorkspaceScss, /\.lc-checkin__week-day-pill\.is-level-4 \.lc-checkin__week-day-name\s*\{[\s\S]*?opacity:\s*1;[\s\S]*?color:\s*var\(--lc-checkin-heat-text-4\);/, "按周 L4 星期小字必须取消半透弱化以确保 >=4.5:1");
 assert.match(srcWorkspaceScss, /\.lc-yearheatmap[\s\S]*&\.is-selected[\s\S]*filter:\s*none/, "年度热力图选中态应保持克制细边无外发光");
+
+/* 3.5 WCAG 2.1 相对亮度与全色板 L1~L4 对比度自动化断言（>= 4.5:1，默认 L4 >= 5.0:1） */
+function extractCssVarsForSelector(scssText, selectorRegex) {
+    const match = scssText.match(selectorRegex);
+    assert.ok(match, `未在 tokens.scss 中找到目标选择器块: ${selectorRegex}`);
+    const body = match[1];
+    const vars = {};
+    for (const m of body.matchAll(/(--lc-checkin-[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+        vars[m[1]] = m[2].trim();
+    }
+    return vars;
+}
+
+function parseColorValue(rawExpr, vars, depth = 0) {
+    assert.ok(depth < 12, `CSS 变量解析嵌套过深: ${rawExpr}`);
+    const expr = rawExpr.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(expr)) {
+        return [
+            parseInt(expr.slice(1, 3), 16),
+            parseInt(expr.slice(3, 5), 16),
+            parseInt(expr.slice(5, 7), 16),
+        ];
+    }
+    const varMatch = expr.match(/^var\(\s*(--lc-checkin-[a-z0-9-]+)\s*(?:,\s*([^)]+))?\)$/);
+    if (varMatch) {
+        const target = vars[varMatch[1]];
+        if (target !== undefined) return parseColorValue(target, vars, depth + 1);
+        if (varMatch[2] !== undefined) return parseColorValue(varMatch[2], vars, depth + 1);
+        throw new Error(`未定义的 CSS 变量: ${varMatch[1]}`);
+    }
+    if (expr.startsWith("color-mix(") && expr.endsWith(")")) {
+        const inner = expr.slice("color-mix(".length, -1).trim();
+        const parts = [];
+        let paren = 0;
+        let start = 0;
+        for (let i = 0; i < inner.length; i++) {
+            if (inner[i] === "(") paren++;
+            else if (inner[i] === ")") paren--;
+            else if (inner[i] === "," && paren === 0) {
+                parts.push(inner.slice(start, i).trim());
+                start = i + 1;
+            }
+        }
+        parts.push(inner.slice(start).trim());
+        assert.equal(parts.length, 3, `无法解析 color-mix 参数: ${expr}`);
+        assert.equal(parts[0], "in srgb", `color-mix 须使用 in srgb: ${expr}`);
+        const pctMatch = parts[1].match(/^(.+?)\s+(\d+(?:\.\d+)?)%$/);
+        assert.ok(pctMatch, `color-mix 缺少百分比: ${parts[1]}`);
+        const p1 = Number(pctMatch[2]) / 100;
+        const c1 = parseColorValue(pctMatch[1], vars, depth + 1);
+        const c2 = parseColorValue(parts[2], vars, depth + 1);
+        return [
+            c1[0] * p1 + c2[0] * (1 - p1),
+            c1[1] * p1 + c2[1] * (1 - p1),
+            c1[2] * p1 + c2[2] * (1 - p1),
+        ];
+    }
+    throw new Error(`不支持的颜色表达式: ${expr}`);
+}
+
+function relativeLuminance([r, g, b]) {
+    const [rl, gl, bl] = [r, g, b].map((v) => {
+        const c = v / 255;
+        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * rl + 0.7152 * gl + 0.0722 * bl;
+}
+
+function contrastRatio(rgbA, rgbB) {
+    const lA = relativeLuminance(rgbA);
+    const lB = relativeLuminance(rgbB);
+    return (Math.max(lA, lB) + 0.05) / (Math.min(lA, lB) + 0.05);
+}
+
+const baseLightVars = extractCssVarsForSelector(
+    srcTokens,
+    /\.lc-checkin\s*\{([\s\S]*?)color-scheme:\s*light;/,
+);
+const baseDarkVars = extractCssVarsForSelector(
+    srcTokens,
+    /\.lc-checkin\[data-appearance="dark"\]\s*\{([\s\S]*?)color-scheme:\s*dark;/,
+);
+
+const themeMatrix = [
+    {label: "default/light", vars: baseLightVars, minL4: 5.0},
+    {label: "default/dark", vars: baseDarkVars, minL4: 5.0},
+];
+for (const palette of ["ocean", "forest", "sunset"]) {
+    const pLightVars = extractCssVarsForSelector(
+        srcTokens,
+        new RegExp(`\\.lc-checkin\\[data-palette="${palette}"\\]\\s*\\{([\\s\\S]*?)\\}`),
+    );
+    const pDarkVars = extractCssVarsForSelector(
+        srcTokens,
+        new RegExp(`\\.lc-checkin\\[data-appearance="dark"\\]\\[data-palette="${palette}"\\]\\s*\\{([\\s\\S]*?)\\}`),
+    );
+    themeMatrix.push({label: `${palette}/light`, vars: {...baseLightVars, ...pLightVars}, minL4: 4.5});
+    themeMatrix.push({label: `${palette}/dark`, vars: {...baseDarkVars, ...pDarkVars}, minL4: 4.5});
+}
+
+for (const entry of themeMatrix) {
+    for (const level of [1, 2, 3, 4]) {
+        const bgExpr = entry.vars[`--lc-checkin-heat-step-${level}`];
+        const fgExpr = entry.vars[`--lc-checkin-heat-text-${level}`];
+        const bgRgb = parseColorValue(bgExpr, entry.vars);
+        const fgRgb = parseColorValue(fgExpr, entry.vars);
+        const ratio = contrastRatio(fgRgb, bgRgb);
+        const threshold = level === 4 ? entry.minL4 : 4.5;
+        assert.ok(
+            ratio >= threshold,
+            `[${entry.label}] L${level} 文字(${fgExpr}) 与底色(${bgExpr}) WCAG 对比度 ${ratio.toFixed(2)}:1 低于门槛 ${threshold}:1`,
+        );
+    }
+}
 
 for (const key of ["heat.byYear", "heat.byMonth", "heat.byWeek", "heat.intensityAll", "heat.monthHeader", "heat.weekProfileTitle"]) {
     const matches = [...srcI18n.matchAll(new RegExp(`"${key.replace(".", "\\.")}":\\s*"([^"]*)"`, "g"))];
