@@ -2125,10 +2125,15 @@
             background: var(--lc-checkin-muted);
         }
 
-        .lc-checkin__day-insight-empty {
+        .lc-checkin__day-insight-empty,
+        .lc-checkin__day-insight-more {
             font-size: 12px;
             color: var(--lc-checkin-muted);
             padding: 4px 0;
+        }
+
+        .lc-checkin__day-insight-more {
+            grid-column: 1 / -1;
         }
 
         @container lc5 (max-width: 719px) {

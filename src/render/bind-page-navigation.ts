@@ -983,7 +983,14 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         event.stopPropagation();
         const targetYear = Number(button.dataset.heatmapYearSet);
         if (!Number.isFinite(targetYear)) return;
-        const baseYear = currentCalendarDate().getFullYear();
+        const domBaseYear = Number(button.dataset?.heatmapBaseYear ?? root.querySelector?.<HTMLElement>("[data-heatmap-base-year]")?.dataset?.heatmapBaseYear);
+        const rawAsOf = root.querySelector?.<HTMLElement>("[data-analytics-as-of]")?.dataset?.analyticsAsOf;
+        const asOfYear = rawAsOf && /^\d{4}-\d{2}-\d{2}$/.test(rawAsOf) ? Number(rawAsOf.slice(0, 4)) : NaN;
+        const baseYear = Number.isFinite(domBaseYear) && domBaseYear > 0
+            ? domBaseYear
+            : Number.isFinite(asOfYear) && asOfYear > 0
+            ? asOfYear
+            : currentCalendarDate().getFullYear();
         const offset = targetYear - baseYear;
         writeReviewValue("heatmapYearOffset", offset);
         renderReviewPreservingView(`[data-heatmap-year-set="${targetYear}"]`);

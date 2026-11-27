@@ -903,7 +903,12 @@ export function renderReviewView(ctx: ReviewViewContext): string {
     /* T-1985（用户实测反馈）：LifeLog 时间轴与人生热力图从「分析」折叠块提升为独立工作区页签；
        独立页签内直接平铺渲染（不再套折叠壳），沿用分析页多维筛选下钻与跨年度热力穿透。 */
     const renderLifeHeatmapWorkspace = (): string => {
-        const multiYear = buildMultiYearCalendarAggregate(ctx.store.events, asOf);
+        const scopedStore = focusedItem
+            ? {...ctx.store, items: [focusedItem], events: ctx.store.events.filter((e) => e.itemId === focusedItem.id)}
+            : filterGroupId
+            ? {...ctx.store, items: candidateGroupItems, events: ctx.store.events.filter((e) => candidateGroupItemIds.has(e.itemId))}
+            : ctx.store;
+        const multiYear = buildMultiYearCalendarAggregate(scopedStore.events, asOf);
         const baseYear = Number(ctx.analyticsSnapshot.asOf.slice(0, 4));
         const heatmapYear = baseYear + ctx.heatmapYearOffset;
         const currentYearSummary = multiYear.yearSummaries[heatmapYear] || { totalEvents: 0, activeDays: 0, maxDayCount: 0 };
@@ -911,10 +916,6 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         const selectedMonth = Math.min(12, Math.max(1, ctx.heatmapSelectedMonth || (asOf.getMonth() + 1)));
         const intensityFilter = ctx.heatmapFilterIntensity || "all";
         const availableYears = multiYear.years.length > 0 ? multiYear.years : [baseYear];
-
-        const scopedStore = filterGroupId
-            ? {...ctx.store, items: candidateGroupItems, events: ctx.store.events.filter((e) => candidateGroupItemIds.has(e.itemId))}
-            : ctx.store;
         const heatmap = buildYearHeatmap(scopedStore, heatmapYear);
 
         let quant: ReturnType<typeof buildQuantitativeHeatmap> | undefined;
@@ -923,7 +924,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             const rev = getItemRevisionForDate(focusedItem, asOf);
             const targetVal = rev.kind === "binary" ? 1 : rev.target;
             unitLabel = rev.unit || t("heat.unit");
-            quant = buildQuantitativeHeatmap(ctx.store.events, targetVal, heatmapYear, {unit: unitLabel, itemId: focusedItem.id, direction: focusedItem.direction});
+            quant = buildQuantitativeHeatmap(scopedStore.events, targetVal, heatmapYear, {unit: unitLabel, itemId: focusedItem.id, direction: focusedItem.direction});
         }
 
         const allDaysList = quant ? quant.days : heatmap.days;
@@ -996,6 +997,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 ? ctx.store.events.filter((e) => e.itemId === focusedItem.id)
                 : scopedStore.events;
             const dayEvents = scopedEvents.filter((e) => e.localDate === selectedDate);
+            const remainingCount = Math.max(0, dayEvents.length - 8);
             const eventsSummaryList = dayEvents.length > 0
                 ? dayEvents.slice(0, 8).map((e) => {
                     const it = getItemById(ctx.store, e.itemId);
@@ -1010,6 +1012,9 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                     </li>`;
                 }).join("")
                 : `<li class="lc-checkin__day-insight-empty">${t("heat.noDayRecords")}</li>`;
+            const moreInsightHint = remainingCount > 0
+                ? `<li class="lc-checkin__day-insight-more" data-day-insight-more="${remainingCount}">${escapeHtml(t("heat.dayInsightMore", {n: remainingCount}))}</li>`
+                : "";
 
             dayInsightHtml = `
                 <div class="lc-checkin__day-insight-card" data-selected-date="${escapeHtml(selectedDate)}">
@@ -1024,7 +1029,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
 	                            <button type="button" class="lc-checkin__text-button lc-checkin__small-button" data-action="close-day-insight" aria-label="${t("heat.closeInsightAria")}">✕</button>
 	                        </div>
 	                    </div>
-                    <ul class="lc-checkin__day-insight-list" role="list">${eventsSummaryList}</ul>
+                    <ul class="lc-checkin__day-insight-list" role="list">${eventsSummaryList}${moreInsightHint}</ul>
                 </div>
             `;
         }
@@ -1227,7 +1232,11 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                         (intensityFilter === "skip" && !d.skip)
                     );
                     const levelClass = d.skip ? "is-skip" : d.level <= 0 ? "is-level-0" : `is-level-${d.level}`;
-                    const title = `${d.date}：${d.skip ? "跳过" : `${count} 条记录`}`;
+                    const title = d.skip
+                        ? t("heat.dayTitleSkip", {date: d.date})
+                        : (focusedItem && "ratio" in d && d.value >= 0)
+                        ? `${t("review.quantHeatmapDay", {date: d.date, value: formatNumber(d.value), target: formatNumber(d.target), unit: unitLabel, pct: Math.round(d.ratio * 100)})}${d.note ? ` · ${d.note}` : ""}`
+                        : t("heat.dayTitleCount", {date: d.date, count});
                     return `<div class="lc-checkin__week-day-pill ${levelClass}${isSelected ? " is-selected" : ""}${isDimmed ? " is-dimmed" : ""}"
                         data-heatmap-date="${escapeHtml(d.date)}"
                         role="button"
@@ -1320,7 +1329,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             ? renderWeekGrid()
             : `<div class="lc-checkin__yearheatmap-scroll" data-prevent-swipe="true"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">↔ 左右滑动查看全年 53 周</span></div>${heatmapVisualSvg}</div>`;
 
-        return `<div class="lc-checkin__life-heatmap-container">
+        return `<div class="lc-checkin__life-heatmap-container" data-analytics-as-of="${escapeHtml(ctx.analyticsSnapshot.asOf)}" data-heatmap-base-year="${baseYear}">
             <div class="lc-checkin__life-hero">
                 <p class="lc-checkin__life-desc">${t("heat.lifeDesc")}</p>
             </div>
