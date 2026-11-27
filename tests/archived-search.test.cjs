@@ -174,5 +174,63 @@ for (const key of ["archived.detailsSummary", "archived.ruleLabel", "archived.li
     assert.equal(confirmCalls, 2, "确认路径必须调用确认弹窗");
     assert.deepEqual(restoredIds, ["arc-item-1"], "用户点确认后必须调用 restoreItem");
 
+    // 回归：确认框异步挂起期间连续双击 [data-restore-id] 仅弹一次确认，绝不叠弹！
+    let resolvePendingConfirm;
+    const prevConfirm = navRequire;
+    const raceConfirmCalls = [];
+    const raceRestored = [];
+    const raceBtn = {
+        dataset: { restoreId: "arc-item-2" },
+        disabled: false,
+        isConnected: true,
+        listeners: {},
+        addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
+        setAttribute() {},
+        removeAttribute() {},
+        focus() {},
+        closest() { return null; },
+        querySelectorAll() { return []; },
+    };
+    const raceRoot = {
+        querySelector() { return null; },
+        querySelectorAll(sel) { return sel === "[data-restore-id]" ? [raceBtn] : []; },
+    };
+    const raceModule = {exports: {}};
+    new Function("require", "exports", "module", navCompiled)((specifier) => {
+        if (specifier === "./notice") return {
+            showMessage: () => {},
+            openPromptDialog: async () => null,
+            openConfirmDialog: () => new Promise((resolve) => {
+                raceConfirmCalls.push(1);
+                resolvePendingConfirm = resolve;
+            }),
+        };
+        return prevConfirm(specifier);
+    }, raceModule.exports, raceModule);
+    raceModule.exports.bindPageNavigationHandlers(raceRoot, new Proxy({
+        store: { items: [{ id: "arc-item-2", archived: true, schedule: { type: "daily" } }], events: [] },
+        restoreItem: async (id) => { raceRestored.push(id); },
+        reviewFoldSections: new Set(),
+        surfaceVersion: 1,
+        currentSurfaceVersion: () => 1,
+    }, { get(t, p) { return p in t ? t[p] : () => undefined; } }));
+
+    const firstClick = raceBtn.listeners.click[0]();
+    assert.equal(raceBtn.disabled, true, "点击归档恢复后按钮必须立即置为 disabled 防连点");
+    const secondClick = raceBtn.listeners.click[0]();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(raceConfirmCalls.length, 1, "异步确认期双击绝不可弹出第二个确认框");
+    resolvePendingConfirm(true);
+    await Promise.all([firstClick, secondClick]);
+    assert.deepEqual(raceRestored, ["arc-item-2"], "仅执行一次恢复提交");
+
+    // 静态守门：[data-batch-submit] 必须在 openConfirmDialog 前置 busy/disabled
+    const batchSubmitStart = bindings.indexOf('"[data-batch-submit]")?.addEventListener');
+    const batchSubmitEnd = bindings.indexOf('"[data-batch-cancel]")?.addEventListener', batchSubmitStart);
+    assert.ok(batchSubmitStart > 0 && batchSubmitEnd > batchSubmitStart, "必须定位到 [data-batch-submit] 监听器");
+    const batchSubmitSlice = bindings.slice(batchSubmitStart, batchSubmitEnd);
+    assert.ok(batchSubmitSlice.indexOf('button.dataset.busy = "true"') < batchSubmitSlice.indexOf("openConfirmDialog("),
+        "[data-batch-submit] 必须在 openConfirmDialog 之前置忙碌防叠弹");
+
     console.log("Archived search and recovery structure checks passed.");
 })();

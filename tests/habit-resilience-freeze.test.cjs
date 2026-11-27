@@ -214,4 +214,32 @@ console.log("▶ [Test 4] computeEventStreaks 结合免死金牌连击无损接�
     console.log("  ✓ 免死金牌成功桥接断签，连击完美保住！");
 }
 
+// --- 测试 5: 免死金牌原子事务回滚与防连点接线守卫 ---
+console.log("▶ [Test 5] 免死金牌原子事务回滚 + 防连点守卫");
+{
+    const indexSrc = fs.readFileSync(path.join(sourceRoot, "index.ts"), "utf8");
+    const bindTodaySrc = fs.readFileSync(path.join(sourceRoot, "render", "bind-today.ts"), "utf8");
+
+    const freezeTodaySlice = indexSrc.slice(
+        indexSrc.indexOf("public freezeTodayDirect(): void"),
+        indexSrc.indexOf("public openStreakFreezeDialog(): void")
+    );
+    assert.doesNotMatch(freezeTodaySlice, /this\.streakFreezePeriods\.push\(/, "freezeTodayDirect 禁止在 applyPreference 快照前就地 push 污染快照");
+    assert.match(freezeTodaySlice, /this\.applyPreference\([\s\S]*?this\.currentStreaks = this\.computeStreaks\(\);[\s\S]*?this\.currentStreaks = this\.computeStreaks\(\);/, "freezeTodayDirect 必须在变更与失败回滚路径均重算 computeStreaks()");
+
+    const applyFreezeSlice = indexSrc.slice(
+        indexSrc.indexOf("public async applyStreakFreeze("),
+        indexSrc.indexOf("private async syncTodayCheckinsToLifelogJournal")
+    );
+    assert.match(applyFreezeSlice, /const previousPeriods = \[\.\.\.\(this\.streakFreezePeriods \|\| \[\]\)\]/, "applyStreakFreeze 必须先保存快照");
+    assert.match(applyFreezeSlice, /catch\s*\{[\s\S]*?this\.streakFreezePeriods = previousPeriods;[\s\S]*?this\.currentStreaks = this\.computeStreaks\(\);/, "applyStreakFreeze 写盘失败必须回滚 streakFreezePeriods 并重算 computeStreaks()");
+
+    const bindFreezeSlice = bindTodaySrc.slice(
+        bindTodaySrc.indexOf("apply-streak-freeze"),
+        bindTodaySrc.indexOf("open-micro-reflection")
+    );
+    assert.match(bindFreezeSlice, /runExclusiveAction\(/, "免死金牌点击必须接入 runExclusiveAction 置忙碌防连点");
+    console.log("  ✓ 免死金牌原子事务回滚与防连点接线验证通过！");
+}
+
 console.log("\n🎉 全部习惯韧性指数与自律免死金牌测试通过！");

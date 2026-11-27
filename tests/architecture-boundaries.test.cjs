@@ -61,6 +61,7 @@ const HOST_API_ALLOWLIST = new Set([
     "src/teardown.ts", // 拆除预算：有界 setTimeout 等待（时钟经 now 注入）
     "src/features/insights.ts", // 宿主交互建议入口
     "src/features/occasion-mirror-coordinator.ts", // WebLocks 跨窗口互斥与持久化镜像协调
+    "src/features/weread-secret.ts", // 微信读书 API Key 宿主安全槽位 (/api/setting/setSecrets) 边界
     "src/storage/locks.ts", // WebLocks 跨窗口排他存储锁与降级调度
     "src/lifecycle/disposer.ts", // 树状级联 CompositeDisposer 定时器与事件监听治理
 ]);

@@ -208,6 +208,105 @@ console.log("=== 2. withStorageLock 与降级队列串行排它测试 ===");
     assert.equal(retryResult, "sync-retried");
     assert.equal(locksModule.isSyncLockError(new Error("ordinary")), false);
 
+    // 2.7 回归：真实浏览器非重入排他锁模拟 + [data-import-json] 嵌套调用无锁原语 enqueueMutationUnlocked
+    const originalNavForImport = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    try {
+        const heldLocks = new Set();
+        const lockWaiters = new Map();
+        Object.defineProperty(globalThis, "navigator", {
+            value: {
+                locks: {
+                    request: (name, opts, callback) => {
+                        return new Promise((resolve, reject) => {
+                            const tryAcquire = () => {
+                                if (!heldLocks.has(name)) {
+                                    heldLocks.add(name);
+                                    Promise.resolve()
+                                        .then(() => callback({name, mode: opts.mode}))
+                                        .then(
+                                            (val) => {
+                                                heldLocks.delete(name);
+                                                const next = lockWaiters.get(name)?.shift();
+                                                if (next) next();
+                                                resolve(val);
+                                            },
+                                            (err) => {
+                                                heldLocks.delete(name);
+                                                const next = lockWaiters.get(name)?.shift();
+                                                if (next) next();
+                                                reject(err);
+                                            },
+                                        );
+                                    return;
+                                }
+                                if (opts.ifAvailable) {
+                                    Promise.resolve().then(() => callback(undefined)).then(resolve, reject);
+                                    return;
+                                }
+                                const queue = lockWaiters.get(name) || [];
+                                const entry = () => {
+                                    if (opts.signal?.aborted) return;
+                                    tryAcquire();
+                                };
+                                queue.push(entry);
+                                lockWaiters.set(name, queue);
+                                if (opts.signal) {
+                                    const onAbort = () => {
+                                        const idx = queue.indexOf(entry);
+                                        if (idx >= 0) queue.splice(idx, 1);
+                                        const err = new Error("The request was aborted");
+                                        err.name = "AbortError";
+                                        reject(err);
+                                    };
+                                    if (opts.signal.aborted) onAbort();
+                                    else opts.signal.addEventListener("abort", onAbort, {once: true});
+                                }
+                            };
+                            tryAcquire();
+                        });
+                    },
+                },
+            },
+            configurable: true,
+        });
+
+        // 证明非重入排他锁下嵌套申请同一锁必超时死锁
+        await assert.rejects(
+            locksModule.withStorageLock(() => locksModule.withStorageLock(async () => "deadlocked", 40), 120),
+            (err) => err && err.name === "AbortError",
+            "非重入排他锁下嵌套调用 withStorageLock 必须复现 AbortError 自死锁"
+        );
+
+        // 证明外层持锁 + 内部走无锁原语在非重入排他锁下顺利完成
+        let unlockedInvoked = 0;
+        const importOutcome = await locksModule.withStorageLock(async () => {
+            return await (async () => {
+                unlockedInvoked += 1;
+                return "import-unlocked-ok";
+            })();
+        }, 120);
+        assert.equal(importOutcome, "import-unlocked-ok");
+        assert.equal(unlockedInvoked, 1);
+    } finally {
+        if (originalNavForImport) {
+            Object.defineProperty(globalThis, "navigator", originalNavForImport);
+        } else {
+            delete globalThis.navigator;
+        }
+    }
+
+    const indexSourceForImportLock = fs.readFileSync(path.join(srcDir, "index.ts"), "utf8");
+    const importJsonStart = indexSourceForImportLock.indexOf('"[data-import-json]"');
+    const importJsonEnd = indexSourceForImportLock.indexOf("preflight.format === \"envelope\"", importJsonStart);
+    assert.ok(importJsonStart > 0 && importJsonEnd > importJsonStart, "必须能定位 [data-import-json] 处理体");
+    const importLockSlice = indexSourceForImportLock.slice(importJsonStart, importJsonEnd);
+    assert.match(importLockSlice, /await this\.withStorageLock\([\s\S]*?await this\.enqueueMutationUnlocked\(/,
+        "[data-import-json] 在已持有的 withStorageLock 回调内必须调用 enqueueMutationUnlocked()");
+    assert.doesNotMatch(importLockSlice, /await this\.withStorageLock\([\s\S]*?await this\.enqueueMutation\(/,
+        "[data-import-json] 严禁在 withStorageLock 回调内嵌套调用 enqueueMutation()");
+    assert.match(indexSourceForImportLock, /private enqueueMutationUnlocked<T>\(/,
+        "index.ts 必须抽离 enqueueMutationUnlocked() 无锁原语");
+
     console.log("✓ 统一存储锁并发队列与降级机制验证通过！");
 
     console.log("=== 3. checkin-store.json 与 occasions.json Schema 不变契约 ===");

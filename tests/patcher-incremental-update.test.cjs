@@ -193,6 +193,54 @@ const indexSrc = fs.readFileSync(path.join(srcDir, "index.ts"), "utf8");
 assert.match(indexSrc, /import\s*\{[\s\S]*?patchItemInRoots[\s\S]*?\}\s*from\s*["']\.\/render\/patcher["']/, "index.ts 必须真实导入 patchItemInRoots");
 assert.match(indexSrc, /public patchItemCard\(itemId: string, patchData\?: CardPatchData\): boolean/, "CheckinPlugin 必须声明 public patchItemCard 接口");
 assert.match(indexSrc, /const didPatch = this\.patchItemCard\(current\.id\);[\s\S]*?if \(!didPatch\) \{\s*this\.renderBackgroundUpdate\(\);\s*\}/, "recordEvent 必须优先局部 patch，未命中时平滑降级至 renderBackgroundUpdate");
+assert.match(indexSrc, /crossedComplete[\s\S]*?(this\.pendingOnly\s*\|\|\s*this\.completedCollapsed)[\s\S]*?crossedStreakBadge/, "recordEvent 必须在 complete 跳变、pendingOnly/completedCollapsed 或 streak 跨 >1 时回退全量重绘");
+
+// 2.1 数值型与精确录入区按钮语义保护（绝不篡改 [data-exact-entry] [data-action='record'] 为“取消”）
+const exactEntryRecordBtn = {
+    textContent: "记录",
+    closest(sel) { return sel === "[data-exact-entry]" ? {} : null; },
+};
+const numericCard = createMockCard("water-num", false, 500);
+numericCard.dataset.kind = "count";
+numericCard.dataset.direction = "atLeast";
+numericCard.recordBtn = exactEntryRecordBtn;
+numericCard.querySelector = (sel) => {
+    if (sel === ".lc-checkin__item-action > [data-action='record']") return null;
+    if (sel === "[data-action='record']") return exactEntryRecordBtn;
+    if (sel === ".lc-checkin__item-progress > span") return numericCard.progressBarSpan;
+    if (sel === ".lc-checkin__item-value") return { querySelector: (s) => s === "strong" ? numericCard.strong : s === "small" ? numericCard.small : null };
+    if (sel === ".lc-checkin__streak-badge") return numericCard.streakBadge;
+    if (sel === "[data-action='toggle']") return numericCard.toggleBtn;
+    return null;
+};
+assert.equal(patchCardNode(numericCard, {
+    itemId: "water-num",
+    complete: true,
+    progress: 2000,
+    target: 2000,
+    unit: "ml",
+    percent: 100,
+    currentStreak: 3,
+    remainingValue: 0,
+}), true);
+assert.equal(exactEntryRecordBtn.textContent, "记录", "数值型习惯达标后精确录入区「记录」按钮文案绝不可被篡改为「取消」");
+
+// 2.2 限制型二值习惯 (atMost) 不应被改为“取消”
+const atMostCard = createMockCard("limit-bin", false, 0);
+atMostCard.dataset.kind = "binary";
+atMostCard.dataset.direction = "atMost";
+atMostCard.recordBtn = { textContent: "记一次破戒", closest() { return null; } };
+assert.equal(patchCardNode(atMostCard, {
+    itemId: "limit-bin",
+    complete: false,
+    progress: 1,
+    target: 1,
+    unit: "次",
+    percent: 100,
+    currentStreak: 0,
+    remainingValue: 0,
+}), true);
+assert.equal(atMostCard.recordBtn.textContent, "记一次破戒", "atMost 二值习惯按钮不应被改写为打卡/取消");
 
 console.log("✓ CheckinPlugin 生产链路局部 Patch 接线验证全部通过！");
 

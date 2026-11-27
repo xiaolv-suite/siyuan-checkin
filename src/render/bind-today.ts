@@ -1141,7 +1141,14 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
             const item = getItemById(host.store, itemId);
             if (!item) return;
             if (host.applyStreakFreeze) {
-                void host.applyStreakFreeze(item, targetDate, root);
+                const card = btn.closest<HTMLElement>("[data-repair-item-id]") || btn;
+                runExclusiveAction(
+                    btn,
+                    () => host.applyStreakFreeze!(item, targetDate, root),
+                    card,
+                    "button",
+                    `streak-freeze:${itemId}:${targetDate}`,
+                );
             }
         });
     });

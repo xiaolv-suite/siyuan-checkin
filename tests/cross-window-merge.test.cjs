@@ -185,12 +185,17 @@ assert.match(pluginSource.slice(pluginSource.indexOf("createOccasion: async (cre
     /const previous = this\.occasionStore;[\s\S]*?this\.occasionStore = previous;\s*\r?\n\s*throw error;/,
     "Agent createOccasion must roll back on persist failure and rethrow");
 /* 主 Store 导入/恢复必须先进入同一锁内刷新，再进行替换写入；失败不能留下只在内存中的导入结果。 */
-for (const marker of ["this.importCsvRows(parsed.rows)", "this.importLoopPlan(plan)", "importObsidianHabitsInto(this.store, plan)", "this.store = backup.store", "this.store = backup"]) {
+for (const marker of ["this.importCsvRows(parsed.rows)", "this.importLoopPlan(plan)", "importObsidianHabitsInto(this.store, plan)", "this.store = backup.store", "this.store = backup;"]) {
     const markerIndex = pluginSource.indexOf(marker);
     assert.ok(markerIndex >= 0, `store mutation marker ${marker} must remain wired`);
     const window = pluginSource.slice(Math.max(0, markerIndex - 900), markerIndex + 900);
-    assert.match(window, /await this\.enqueueMutation\(async \(\) => \{/,
-        `${marker} must run inside the exclusive mutation queue`);
+    if (marker === "this.store = backup.store") {
+        assert.match(window, /await this\.withStorageLock\(async \(\) => \{[\s\S]*?await this\.enqueueMutationUnlocked\(async \(\) => \{/,
+            `${marker} must hold the storage lock once and run enqueueMutationUnlocked to avoid nested navigator.locks deadlock`);
+    } else {
+        assert.match(window, /await this\.enqueueMutation\(async \(\) => \{/,
+            `${marker} must run inside the exclusive mutation queue`);
+    }
     assert.match(window, /const (?:previous(?:Store)?|current) = this\.(?:store|cloneStore\(this\.store\));[\s\S]*?this\.store = (?:previous(?:Store)?|current);[\s\S]*?throw error;/,
         `${marker} must restore the in-memory store when persistence fails`);
 }

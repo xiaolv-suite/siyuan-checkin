@@ -178,6 +178,11 @@ import {
     isWereadApiKey,
     wereadFinishRefPrefix,
 } from "./features/adapter-constants";
+import {
+    resolveWereadApiKey,
+    saveWereadSecretToHost,
+    stripWereadSecretFromPreferences,
+} from "./features/weread-secret";
 import {bindYeguifMappings} from "./render/yeguif-mappings";
 import {bindProjectChoices} from "./render/project-choice";
 import {buildLifelogTimeline} from "./features/lifelog-timeline";
@@ -804,6 +809,7 @@ export default class CheckinPlugin extends Plugin {
     private wereadLastPull?: {ok: boolean; days: number; written: number; pendingRetryable?: number; error?: string; upgrade?: string; finished?: {written: number; pending: number}; notes?: {status: "settled" | "empty" | "incomplete" | "skipped"; tally: number}};
     /** T-1455：今日页输入聚焦期间被挂起的后台渲染标记。 */
     private pendingRenderAfterTyping = false;
+    private patchNeedsFullRenderForItemId?: string;
     private sireaderTracker?: SireaderFocusTracker;
     /* T-1385 思播联动（实验，opt-in 默认关）。 */
     siplayerIntegration = {...DEFAULT_VIEW_PREFERENCES.siplayerIntegration};
@@ -2217,6 +2223,10 @@ export default class CheckinPlugin extends Plugin {
         if (this.disposed || this.disposing) {
             return {status: 0};
         }
+        const apiKey = resolveWereadApiKey(this.wereadIntegration.apiKey, this);
+        if (!isWereadApiKey(apiKey)) {
+            return {status: 0};
+        }
         let timer: ReturnType<typeof setTimeout> | undefined;
         const timeoutPromise = new Promise<undefined>((resolve) => {
             timer = setTimeout(() => resolve(undefined), WEREAD_CLIENT_TIMEOUT_MS);
@@ -2224,7 +2234,7 @@ export default class CheckinPlugin extends Plugin {
         const forwardPromise = fetchSyncPost("/api/network/forwardProxy", {
             url: WEREAD_GATEWAY_URL,
             method: "POST",
-            headers: [{"Content-Type": "application/json"}, {Authorization: `Bearer ${this.wereadIntegration.apiKey}`}],
+            headers: [{"Content-Type": "application/json"}, {Authorization: `Bearer ${apiKey}`}],
             payload: body,
             timeout: 15000,
             redirect: true,
@@ -3843,6 +3853,7 @@ private reviewCompatibilitySnapshot?: {
         }
         /* 闭包内更新阶段，使用受限字符串值避免 TypeScript 把外层变量错误收窄为初始字面量。 */
         let initializationFailurePhase: string = "load";
+        let legacyWereadApiKeyToMigrate = "";
         try {
             await this.withStorageLock(async () => {
                 const [
@@ -3853,6 +3864,7 @@ private reviewCompatibilitySnapshot?: {
                     this.loadData(VIEW_PREFERENCES_NAME),
                 ]);
                 const preferences = normalizeViewPreferences(rawPreferences);
+                legacyWereadApiKeyToMigrate = preferences.wereadIntegration.apiKey;
                 if (this.disposed || this.disposing) return;
                 this.store = normalizeStore(stored);
                 this.lastPersistedStore = this.cloneStore(this.store);
@@ -3864,6 +3876,9 @@ private reviewCompatibilitySnapshot?: {
                 }
             });
             if (this.disposed || this.disposing) return;
+            if (legacyWereadApiKeyToMigrate) {
+                void this.migrateLegacyWereadSecret(legacyWereadApiKeyToMigrate);
+            }
             this.initializationState = "ready";
             this.settleReady(true);
             this.notifyApiStateChanged("ready");
@@ -4257,6 +4272,9 @@ private reviewCompatibilitySnapshot?: {
                 this.renderBackgroundUpdate(true);
             });
             if (shouldRepairSuggestionWorkflow) void this.persistSuggestionWorkflow().catch(() => undefined);
+            if (this.wereadIntegration.apiKey && !resolveWereadApiKey(undefined, this)) {
+                void this.migrateLegacyWereadSecret(this.wereadIntegration.apiKey);
+            }
         } catch (error) {
             if (!this.disposing) showMessage(t("msg.prefRefreshFail", {error: safeUserErrorDetail(error)}));
         }
@@ -7517,7 +7535,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             }),
             sireader: {enabled: this.sireaderIntegration.enabled, itemId: this.sireaderIntegration.itemId},
             siplayer: {enabled: this.siplayerIntegration.enabled, itemId: this.siplayerIntegration.itemId},
-            weread: {enabled: this.wereadIntegration.enabled, itemId: this.wereadIntegration.itemId, hasKey: Boolean(this.wereadIntegration.apiKey)},
+            weread: {enabled: this.wereadIntegration.enabled, itemId: this.wereadIntegration.itemId, hasKey: Boolean(resolveWereadApiKey(this.wereadIntegration.apiKey, this) || this.wereadIntegration.hasApiKey)},
             healthEnabled: this.healthInbox.enabled,
             healthBindingCount: this.healthInbox.metricBindings.length,
             yeguifEnabled: this.yeguifIntegration.enabled,
@@ -7611,7 +7629,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             openSourcePanels: openSourcePanels ? [...openSourcePanels] : [],
             /* T-1402 微信读书治理面：Key 不进渲染上下文，只暴露「已设置」布尔与最近拉取结果。 */
             wereadIntegration: {enabled: this.wereadIntegration.enabled, itemId: this.wereadIntegration.itemId, thresholdMinutes: this.wereadIntegration.thresholdMinutes, finishItemId: this.wereadIntegration.finishItemId, notesItemId: this.wereadIntegration.notesItemId},
-            wereadKeySet: Boolean(this.wereadIntegration.apiKey),
+            wereadKeySet: Boolean(resolveWereadApiKey(this.wereadIntegration.apiKey, this) || this.wereadIntegration.hasApiKey),
             wereadLastPull: this.wereadLastPull ? {...this.wereadLastPull} : undefined,
             wereadTodayMinutes: sourceDayMinutes(this.store, "weread", this.wereadIntegration.itemId, dateKey(currentCalendarDate())),
             /* T-1442 效果徽标：各来源当日已写入事件数（面板头部「今日 N 条」）。 */
@@ -8627,7 +8645,8 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         });
         root.querySelector<HTMLInputElement>("[data-weread-toggle]")?.addEventListener("change", (event) => {
             const checked = (event.currentTarget as HTMLInputElement).checked;
-            if (checked && (!this.wereadIntegration.itemId || !getActiveItemById(this.store, this.wereadIntegration.itemId) || !isWereadApiKey(this.wereadIntegration.apiKey))) {
+            const resolvedKey = resolveWereadApiKey(this.wereadIntegration.apiKey, this);
+            if (checked && (!this.wereadIntegration.itemId || !getActiveItemById(this.store, this.wereadIntegration.itemId) || !isWereadApiKey(resolvedKey))) {
                 showMessage(t("msg.wereadNeedConfig"));
                 this.render();
                 return;
@@ -8639,7 +8658,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             }
             this.applyPreference(() => {
                 this.wereadGeneration += 1;
-                this.wereadIntegration = {...this.wereadIntegration, enabled: checked};
+                this.wereadIntegration = {...this.wereadIntegration, apiKey: resolvedKey, enabled: checked};
             });
             if (!checked) {
                 /* T-1430 · R-A10：断开只停止采集，已落盘事件与幂等身份全部保留。 */
@@ -8650,9 +8669,10 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         });
         root.querySelector<HTMLSelectElement>("[data-weread-item]")?.addEventListener("change", (event) => {
             const itemId = (event.currentTarget as HTMLSelectElement).value;
+            const resolvedKey = resolveWereadApiKey(this.wereadIntegration.apiKey, this);
             this.applyPreference(() => {
                 this.wereadGeneration += 1;
-                this.wereadIntegration = {...this.wereadIntegration, itemId, enabled: itemId && getActiveItemById(this.store, itemId) && this.hasMinuteTarget(itemId) && isWereadApiKey(this.wereadIntegration.apiKey) ? this.wereadIntegration.enabled : false};
+                this.wereadIntegration = {...this.wereadIntegration, itemId, enabled: itemId && getActiveItemById(this.store, itemId) && this.hasMinuteTarget(itemId) && isWereadApiKey(resolvedKey) ? this.wereadIntegration.enabled : false};
             });
             this.render();
         });
@@ -8662,8 +8682,9 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             const target = button.dataset.recApply || "";
             const value = button.dataset.recValue || "";
             if (target === "wereadIntegration.itemId") {
+                const resolvedKey = resolveWereadApiKey(this.wereadIntegration.apiKey, this);
                 this.applyPreference(() => {
-                    this.wereadIntegration = {...this.wereadIntegration, itemId: value, enabled: Boolean(value) && getActiveItemById(this.store, value) && this.hasMinuteTarget(value) && isWereadApiKey(this.wereadIntegration.apiKey) ? this.wereadIntegration.enabled : false};
+                    this.wereadIntegration = {...this.wereadIntegration, itemId: value, enabled: Boolean(value) && getActiveItemById(this.store, value) && this.hasMinuteTarget(value) && isWereadApiKey(resolvedKey) ? this.wereadIntegration.enabled : false};
                 });
                 this.render();
                 return;
@@ -8706,25 +8727,42 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     showMessage(t("msg.wereadKeyInvalid"));
                     return;
                 }
-                /* Key 只在用户显式输入时更新（留空 = 保留已存 Key）；输入框永不回显 Key 本体。 */
+                /* Key 只在用户显式输入时更新（留空 = 保留已存 Key）；输入框永不回显 Key 本体，
+                   通过 /api/setting/setSecrets 存入冻结槽位 lv_checkin_weread_api_key，绝不落明文。 */
                 const previous = this.wereadIntegration;
+                if (apiKey) {
+                    const secretRes = await saveWereadSecretToHost(apiKey);
+                    if (!secretRes.ok) {
+                        throw new Error(t("msg.prefSaveFail"));
+                    }
+                }
                 this.wereadGeneration += 1;
-                this.wereadIntegration = {...this.wereadIntegration, thresholdMinutes, ...(apiKey ? {apiKey} : {})};
+                this.wereadIntegration = {...this.wereadIntegration, thresholdMinutes, ...(apiKey ? {apiKey, hasApiKey: true} : {})};
                 try {
                     await this.persistViewPreferences();
                     if (thresholdInput?.value === submittedThreshold) settingsDrafts.delete("data-weread-threshold");
                     if (keyInput?.value === submittedKey) settingsDrafts.delete("data-weread-key");
                     showMessage(t("msg.wereadSaved"));
                     this.render();
-                } catch { this.wereadIntegration = previous; throw new Error(t("msg.prefSaveFail")); }
+                } catch {
+                    this.wereadIntegration = previous;
+                    if (apiKey) {
+                        void saveWereadSecretToHost(previous.apiKey || "");
+                    }
+                    throw new Error(t("msg.prefSaveFail"));
+                }
             });
         });
         root.querySelector<HTMLElement>("[data-action='clear-weread-key']")?.addEventListener("click", () => {
-            if (!this.wereadIntegration.apiKey || !window.confirm(t("msg.wereadClearKeyConfirm"))) return;
+            const hasKey = Boolean(resolveWereadApiKey(this.wereadIntegration.apiKey, this) || this.wereadIntegration.hasApiKey);
+            if (!hasKey || !window.confirm(t("msg.wereadClearKeyConfirm"))) return;
             this.applyPreference(() => {
                 this.wereadGeneration += 1;
-                this.wereadIntegration = {...this.wereadIntegration, apiKey: "", enabled: false};
-            }, () => showMessage(t("msg.wereadClearKeyDone")));
+                this.wereadIntegration = {...this.wereadIntegration, apiKey: "", hasApiKey: false, enabled: false};
+            }, () => {
+                void saveWereadSecretToHost("");
+                showMessage(t("msg.wereadClearKeyDone"));
+            });
             this.render();
         });
         root.querySelector<HTMLElement>("[data-action='weread-pull']")?.addEventListener("click", (event) => {
@@ -9216,7 +9254,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             const envelope = createBackupEnvelopeFromBuckets({
                 pluginVersion: PLUGIN_VERSION,
                 store: this.cloneStore(),
-                viewPreferences: this.collectViewPreferences(),
+                viewPreferences: stripWereadSecretFromPreferences(this.collectViewPreferences()),
                 userTemplates: this.userTemplates,
                 customIconLibrary: this.customIconLibrary,
                 journalData: {templates: this.journalCustomTemplates, integration: this.journalIntegrationPref},
@@ -9322,7 +9360,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                         try {
                             const backup = preflight.mainStoreReport;
                             if (backup) {
-                                await this.enqueueMutation(async () => {
+                                await this.enqueueMutationUnlocked(async () => {
                                     const previous = this.store;
                                     this.store = backup.store;
                                     try {
@@ -9379,8 +9417,12 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                                 const prefBucket = buckets["checkin-view-preferences"];
                                 if (prefBucket && prefBucket.data && !prefBucket.masked) {
                                     const newPrefs = normalizeViewPreferences(prefBucket.data);
-                                    await this.saveData(VIEW_PREFERENCES_NAME, newPrefs);
+                                    const sanitizedPrefs = stripWereadSecretFromPreferences(newPrefs);
+                                    await this.saveData(VIEW_PREFERENCES_NAME, sanitizedPrefs);
                                     this.applyViewPreferences(newPrefs);
+                                    if (newPrefs.wereadIntegration.apiKey) {
+                                        void this.migrateLegacyWereadSecret(newPrefs.wereadIntegration.apiKey);
+                                    }
                                 }
                             }
                         } catch (error) {
@@ -9398,7 +9440,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                                 await this.saveData(CUSTOM_ICON_LIBRARY_NAME, previousIcons);
                                 await this.saveData(JOURNAL_DATA_NAME, {templates: previousJournalTemplates, integration: previousJournalIntegration});
                                 await this.saveData(OCCASIONS_STORAGE_NAME, previousOccasions);
-                                await this.saveData(VIEW_PREFERENCES_NAME, previousPreferences);
+                                await this.saveData(VIEW_PREFERENCES_NAME, stripWereadSecretFromPreferences(previousPreferences));
                             } catch {
                                 // best-effort disk rollback
                             }
@@ -12026,6 +12068,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             return undefined;
         }
         const previous = this.store;
+        const wasComplete = isComplete(previous, current, actionDate);
+        const prevStreak = computeStreaksValue(previous, this.streakFreezePeriods).get(current.id) || 0;
         const source: CheckinEvent["source"] = externalRef?.startsWith("agent:") ? "api" : "manual";
         const repair = Boolean(externalRef?.startsWith("streak-repair"));
         const event = this.makeEvent(current, value, source, revision.unit, note?.trim() || undefined, externalRef, moment, attachment, energy, repair);
@@ -12055,7 +12099,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (current.linkedOccasionId && isComplete(this.store, current, actionDate)) {
             void this.enqueueMutation(() => this.setOccasionCompleted(current.linkedOccasionId!, moment.localDate, true));
         }
-        const currentStreak = computeStreaksValue(this.store).get(current.id) || 0;
+        const currentStreak = computeStreaksValue(this.store, this.streakFreezePeriods).get(current.id) || 0;
+        const nowComplete = isComplete(this.store, current, actionDate);
+        const crossedComplete = wasComplete !== nowComplete;
+        const crossedStreakBadge = (prevStreak > 1) !== (currentStreak > 1);
         const valStr = formatNumber(value);
         const unitStr = revision.unit || "次";
         try {
@@ -12085,6 +12132,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.pendingLocalItemId = current.id;
         this.pendingLocalItemDate = moment.localDate;
         this.pulseCard(this.activeRoot ?? this.tabElement ?? this.dockElement ?? document.body, item.id);
+        this.patchNeedsFullRenderForItemId = (crossedComplete || ((this.pendingOnly || this.completedCollapsed) && nowComplete) || crossedStreakBadge)
+            ? current.id
+            : undefined;
         const didPatch = this.patchItemCard(current.id);
         if (!didPatch) {
             this.renderBackgroundUpdate();
@@ -12097,6 +12147,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
      * S6: 局部 Patch 增量更新单个打卡卡片 DOM（不破坏整页 innerHTML，保持输入框焦点）
      */
     public patchItemCard(itemId: string, patchData?: CardPatchData): boolean {
+        if (!patchData && this.patchNeedsFullRenderForItemId === itemId) {
+            this.patchNeedsFullRenderForItemId = undefined;
+            return false;
+        }
+        this.patchNeedsFullRenderForItemId = undefined;
         const item = getActiveItemById(this.store, itemId);
         if (!item) return false;
         const today = currentCalendarDate();
@@ -12105,7 +12160,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const target = revision.schedule.type === "quota" ? revision.schedule.quota?.amount || revision.target : revision.target;
         const complete = isComplete(this.store, item, today);
         const percent = target > 0 ? (progress / target) * 100 : 0;
-        const currentStreak = computeStreaksValue(this.store).get(item.id) || 0;
+        const currentStreak = computeStreaksValue(this.store, this.streakFreezePeriods).get(item.id) || 0;
         const resolvedPatch: CardPatchData = patchData ?? {
             itemId: item.id,
             complete,
@@ -12120,6 +12175,20 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             .filter((root, index, arr): root is HTMLElement => Boolean(root && root.isConnected && arr.indexOf(root) === index));
         const todayRoots = candidateRoots.filter((root) => this.pageForRoot(root) === "today");
         if (!todayRoots.length) return false;
+
+        // 当完成态跳变、开启 pendingOnly/completedCollapsed 需移区，或连击徽章跨过 >1 阈值时，
+        // 局部 Patch 无法安全移动分区或插入缺失的连击徽章，回退全量重绘。
+        if ((this.pendingOnly || this.completedCollapsed) && resolvedPatch.complete) {
+            return false;
+        }
+        const escapeId = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(itemId) : itemId;
+        for (const root of todayRoots) {
+            const card = root.querySelector<HTMLElement>(`.lc-checkin__item[data-item-id="${escapeId}"]`);
+            if (!card) return false;
+            if (card.classList.contains("is-complete") !== resolvedPatch.complete) return false;
+            const hasStreakBadge = Boolean(card.querySelector(".lc-checkin__streak-badge"));
+            if ((resolvedPatch.currentStreak > 1) !== hasStreakBadge) return false;
+        }
 
         const scheduledItems = this.store.items.filter((entry) => !entry.archived && isScheduledToday(entry, today));
         const completed = scheduledItems.filter((entry) => isComplete(this.store, entry, today)).length;
@@ -12401,17 +12470,28 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             lvNotify.capsule({ source: "小驴打卡", message: t("streak.freezeActiveToday") });
             return;
         }
-        this.streakFreezePeriods.push({
-            startDate: todayKey,
-            endDate: todayKey,
-            reason: t("streak.freezeDefaultReason"),
-        });
-        this.applyPreference(() => {
-            this.streakFreezePeriods = [...this.streakFreezePeriods];
-        });
-        this.currentStreaks = this.computeStreaks();
+        this.applyPreference(
+            () => {
+                this.streakFreezePeriods = [
+                    ...(this.streakFreezePeriods || []),
+                    {
+                        startDate: todayKey,
+                        endDate: todayKey,
+                        reason: t("streak.freezeDefaultReason"),
+                    },
+                ];
+                this.currentStreaks = this.computeStreaks();
+            },
+            () => {
+                lvNotify.capsule({ source: "小驴打卡", message: t("streak.freezeTodaySet") });
+            },
+            () => {
+                this.currentStreaks = this.computeStreaks();
+                showMessage(t("msg.prefSaveFail"));
+                this.renderBackgroundUpdate();
+            },
+        );
         this.renderBackgroundUpdate();
-        lvNotify.capsule({ source: "小驴打卡", message: t("streak.freezeTodaySet") });
     }
 
     public openStreakFreezeDialog(): void {
@@ -13549,14 +13629,19 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             return false;
         }
 
-        const nextPeriods = applyStreakFreezePeriod(this.streakFreezePeriods, targetDate, "自律免死金牌保护");
+        const previousPeriods = [...(this.streakFreezePeriods || [])];
+        const nextPeriods = applyStreakFreezePeriod(previousPeriods, targetDate, "自律免死金牌保护");
         this.streakFreezePeriods = nextPeriods;
         try {
             await this.persistViewPreferences();
         } catch {
+            this.streakFreezePeriods = previousPeriods;
+            this.currentStreaks = this.computeStreaks();
+            this.renderBackgroundUpdate();
             showMessage(t("msg.saveFail"));
             return false;
         }
+        this.currentStreaks = this.computeStreaks();
         this.invalidateSummary();
         showMessage(t("today.streakFreezeSuccess"));
         this.renderBackgroundUpdate();
@@ -15151,7 +15236,14 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             && (!healthPreference.weightItemId || this.hasHealthTarget(healthPreference.weightItemId, "weight"));
         this.healthInbox = {...healthPreference, enabled: healthPreference.enabled && healthUnitsReady};
         this.noteQuery = {...preferences.noteQuery, enabled: preferences.noteQuery.enabled && Boolean(getActiveItemById(this.store, preferences.noteQuery.itemId))};
-        this.wereadIntegration = {...preferences.wereadIntegration, enabled: preferences.wereadIntegration.enabled && this.hasMinuteTarget(preferences.wereadIntegration.itemId)};
+        const resolvedWereadKey = resolveWereadApiKey(preferences.wereadIntegration.apiKey, this);
+        const hasWereadKey = Boolean(resolvedWereadKey || preferences.wereadIntegration.hasApiKey);
+        this.wereadIntegration = {
+            ...preferences.wereadIntegration,
+            apiKey: resolvedWereadKey,
+            ...(hasWereadKey ? {hasApiKey: true} : {}),
+            enabled: preferences.wereadIntegration.enabled && this.hasMinuteTarget(preferences.wereadIntegration.itemId) && (Boolean(resolvedWereadKey) || hasWereadKey),
+        };
         const yeguifTargetsReady = this.store.items.some((item) => !item.archived && this.hasMinuteTarget(item.id));
         this.yeguifIntegration = {...preferences.yeguifIntegration, enabled: preferences.yeguifIntegration.enabled && Boolean(yeguifTargetsReady)};
         this.yeguifPendingBlockIds = [...(preferences.yeguifPendingBlockIds || [])];
@@ -15246,6 +15338,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         void this.persistViewPreferences().then(() => { success?.(); }).catch(() => {
             if (this.disposed || this.disposing) return;
             this.applyViewPreferences(snapshot);
+            this.currentStreaks = this.computeStreaks();
             /* Keep a field-specific failure message when supplied; otherwise
                every preference still gets the generic visible error toast. */
             if (failure) failure();
@@ -15311,11 +15404,23 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         };
     }
 
+    private async migrateLegacyWereadSecret(legacyKey: string): Promise<void> {
+        const trimmed = legacyKey.trim();
+        if (!trimmed || this.disposed || this.disposing) return;
+        const outcome = await saveWereadSecretToHost(trimmed);
+        if (!outcome.ok || this.disposed || this.disposing) return;
+        if (this.wereadIntegration.apiKey === trimmed) {
+            this.wereadIntegration = {...this.wereadIntegration, apiKey: trimmed, hasApiKey: true};
+        }
+        await this.persistViewPreferences().catch(() => undefined);
+    }
+
     private persistViewPreferences(avatarOverride?: {avatarImage: string | undefined}): Promise<void> {
         if (this.disposed || !this.storageReady) return Promise.resolve();
         const preferences = this.collectViewPreferences(avatarOverride);
+        const sanitizedPreferences = stripWereadSecretFromPreferences(preferences);
         /* D-315：偏好桶明确采用后写者胜；仍通过锁串行化整桶写，避免两个 saveData 同时进行。 */
-        const write = this.auxiliarySaveQueue.catch(() => undefined).then(() => this.withStorageLock(() => this.saveData(VIEW_PREFERENCES_NAME, preferences).then(() => undefined)));
+        const write = this.auxiliarySaveQueue.catch(() => undefined).then(() => this.withStorageLock(() => this.saveData(VIEW_PREFERENCES_NAME, sanitizedPreferences).then(() => undefined)));
         this.auxiliarySaveQueue = write.catch((error) => {
             showMessage(t("msg.prefPersistFail", {error: safeUserErrorDetail(error)}));
         });
@@ -15388,48 +15493,56 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         return this.persistAuditBestEffort();
     }
 
+    /** 无锁变更原语：供已持有 STORAGE_LOCK_NAME 排他锁的复合事务内部调用，避免非重入 navigator.locks 嵌套自死锁。 */
+    private enqueueMutationUnlocked<T>(operation: () => Promise<T>, options?: {forceReconcile?: boolean; silentReconcileFailure?: boolean}): Promise<T> {
+        if (!this.acceptingOperations) return Promise.resolve(undefined as T);
+        return this.runMutationUnlocked(operation, options);
+    }
+
+    private async runMutationUnlocked<T>(operation: () => Promise<T>, options?: {forceReconcile?: boolean; silentReconcileFailure?: boolean}): Promise<T> {
+        let refreshed = false;
+        /* Every write mutation reconciles under the storage lock; skipping a read can let an interleaved window overwrite a peer event. */
+        if (this.initializationState === "ready" && this.storageReady) {
+            try {
+                const stored = await this.loadData(STORAGE_NAME);
+                const reconciliation = reconcileNormalizedStoreSnapshots(this.lastPersistedStore, this.store, normalizeStore(stored));
+                const {remote, merged: latest, conflict} = reconciliation;
+                const hasLocalChanges = !areNormalizedStoresEqual(this.lastPersistedStore, this.store);
+                if (conflict.conflicted && hasLocalChanges) {
+                    this.auditEntries = appendStoreAudit(this.auditEntries, {type: "conflict", at: new Date().toISOString(), details: {items: conflict.changedItemIds.length, events: conflict.changedEventIds.length}});
+                    this.recordDiagnostic("version-conflict", `${conflict.changedItemIds.length} items / ${conflict.changedEventIds.length} events`);
+                    this.scheduleAuditPersist();
+                }
+                refreshed = reconciliation.localChanged;
+                this.store = latest;
+                this.lastPersistedStore = this.cloneStore(remote);
+                if (refreshed || conflict.conflicted) this.showSyncNotice();
+                if (reconciliation.remoteNeedsWrite) {
+                    await this.persist();
+                }
+                const remoteOccasions = normalizeOccasionStore(await this.loadData(OCCASIONS_STORAGE_NAME));
+                const reconciledOccasions = mergeOccasionCompletions(this.occasionStore, remoteOccasions);
+                if (JSON.stringify(reconciledOccasions) !== JSON.stringify(this.occasionStore)) this.occasionStore = reconciledOccasions;
+            } catch (error) {
+                if (!this.disposing && options?.silentReconcileFailure !== true) showMessage(t("msg.refreshFail", {error: safeUserErrorDetail(error)}));
+                this.recordDiagnostic("load-failed", safeUserErrorDetail(error));
+                return undefined as T;
+            }
+        }
+        try {
+            return await operation();
+        } finally {
+            if (refreshed && !this.disposed && !this.disposing) {
+                this.invalidateSummary();
+                this.renderBackgroundUpdate(options?.forceReconcile === true);
+                this.broadcast({type: "analytics-updated", analyticsAsOf: dateKey(new Date())});
+            }
+        }
+    }
+
     private enqueueMutation<T>(operation: () => Promise<T>, options?: {forceReconcile?: boolean; silentReconcileFailure?: boolean}): Promise<T> {
         if (!this.acceptingOperations) return Promise.resolve(undefined as T);
-        const execute = () => this.withStorageLock(async () => {
-            let refreshed = false;
-            /* Every write mutation reconciles under the storage lock; skipping a read can let an interleaved window overwrite a peer event. */
-            if (this.initializationState === "ready" && this.storageReady) {
-                try {
-                    const stored = await this.loadData(STORAGE_NAME);
-                    const reconciliation = reconcileNormalizedStoreSnapshots(this.lastPersistedStore, this.store, normalizeStore(stored));
-                    const {remote, merged: latest, conflict} = reconciliation;
-                    const hasLocalChanges = !areNormalizedStoresEqual(this.lastPersistedStore, this.store);
-                    if (conflict.conflicted && hasLocalChanges) {
-                        this.auditEntries = appendStoreAudit(this.auditEntries, {type: "conflict", at: new Date().toISOString(), details: {items: conflict.changedItemIds.length, events: conflict.changedEventIds.length}});
-                        this.recordDiagnostic("version-conflict", `${conflict.changedItemIds.length} items / ${conflict.changedEventIds.length} events`);
-                        this.scheduleAuditPersist();
-                    }
-                    refreshed = reconciliation.localChanged;
-                    this.store = latest;
-                    this.lastPersistedStore = this.cloneStore(remote);
-                    if (refreshed || conflict.conflicted) this.showSyncNotice();
-                    if (reconciliation.remoteNeedsWrite) {
-                        await this.persist();
-                    }
-                    const remoteOccasions = normalizeOccasionStore(await this.loadData(OCCASIONS_STORAGE_NAME));
-                    const reconciledOccasions = mergeOccasionCompletions(this.occasionStore, remoteOccasions);
-                    if (JSON.stringify(reconciledOccasions) !== JSON.stringify(this.occasionStore)) this.occasionStore = reconciledOccasions;
-                } catch (error) {
-                    if (!this.disposing && options?.silentReconcileFailure !== true) showMessage(t("msg.refreshFail", {error: safeUserErrorDetail(error)}));
-                    this.recordDiagnostic("load-failed", safeUserErrorDetail(error));
-                    return undefined as T;
-                }
-            }
-            try {
-                return await operation();
-            } finally {
-                if (refreshed && !this.disposed && !this.disposing) {
-                    this.invalidateSummary();
-                    this.renderBackgroundUpdate(options?.forceReconcile === true);
-                    this.broadcast({type: "analytics-updated", analyticsAsOf: dateKey(new Date())});
-                }
-            }
-        });
+        const execute = () => this.withStorageLock(() => this.runMutationUnlocked(operation, options));
         const run = this.mutationQueue.then(execute, execute);
         this.mutationQueue = run.then(() => undefined, () => undefined);
         return run;

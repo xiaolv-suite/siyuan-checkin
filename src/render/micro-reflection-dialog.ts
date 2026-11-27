@@ -197,6 +197,12 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     if (appearance === "dark") {
         dialogContainer?.classList?.add?.("lc-checkin-dialog--dark");
     }
+    if (isMobile) {
+        dialogContainer?.classList?.add?.("lc-checkin-modal-container--mobile");
+        el.querySelector?.(".lc-reflection-dialog-host")?.classList?.add?.("lc-checkin-modal-host--mobile");
+    } else {
+        el.querySelector?.(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
+    }
     const form = el.querySelector<HTMLFormElement>(".lc-reflection-form");
     textarea = el.querySelector<HTMLTextAreaElement>(".lc-reflection-textarea");
     const wordCountEl = el.querySelector<HTMLElement>(".lc-reflection-word-count");
@@ -256,8 +262,11 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     cancelBtn?.addEventListener("click", () => closeDialog());
 
     // 提交保存
+    let submitting = false;
     form?.addEventListener("submit", async (e) => {
         e.preventDefault();
+        if (destroyed || submitting) return;
+        submitting = true;
         if (errorEl) {
             errorEl.textContent = "";
             errorEl.hidden = true;
@@ -277,6 +286,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
                 energy: selectedEnergy,
                 writebackToDailyNote: writeback,
             });
+            if (destroyed) return;
             if (ok) {
                 closeDialog();
             } else {
@@ -288,6 +298,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
                 showMessage(msg, 3500, "error");
             }
         } catch {
+            if (destroyed) return;
             const msg = t("msg.saveFail");
             if (errorEl) {
                 errorEl.textContent = msg;
@@ -295,7 +306,8 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
             }
             showMessage(msg, 3500, "error");
         } finally {
-            if (submitBtn) {
+            submitting = false;
+            if (!destroyed && submitBtn && submitBtn.isConnected !== false) {
                 submitBtn.disabled = false;
                 submitBtn.textContent = isAlreadyCheckedIn ? t("microReflection.saveWriteback") : t("microReflection.checkinWriteback");
             }

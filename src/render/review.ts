@@ -908,7 +908,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         const heatmapYear = baseYear + ctx.heatmapYearOffset;
         const currentYearSummary = multiYear.yearSummaries[heatmapYear] || { totalEvents: 0, activeDays: 0, maxDayCount: 0 };
         const granularity = ctx.heatmapGranularity || "year";
-        const selectedMonth = Math.min(12, Math.max(1, ctx.heatmapSelectedMonth || (new Date().getMonth() + 1)));
+        const selectedMonth = Math.min(12, Math.max(1, ctx.heatmapSelectedMonth || (asOf.getMonth() + 1)));
         const intensityFilter = ctx.heatmapFilterIntensity || "all";
         const availableYears = multiYear.years.length > 0 ? multiYear.years : [baseYear];
 

@@ -1276,13 +1276,18 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             renderReviewPreservingView("[data-batch-preview]");
             return;
         }
+        if (button.disabled || button.dataset.busy === "true") return;
         const ids = [...reviewValue("historyBatchSelected", host.historyBatchSelected)];
-        if (!await openConfirmDialog({ title: t("review.batchSkip"), message: t("review.batchConfirm", {n: ids.length, action: t("review.batchSkip")}) })) return;
-        button.textContent = t("review.batchWorking");
+        const batchButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-history-batch-action]")];
+        const batchCheckboxes = [...root.querySelectorAll<HTMLInputElement>("[data-history-batch-item]")];
+        const originalText = button.textContent;
+        button.dataset.busy = "true";
         button.setAttribute("aria-busy", "true");
-        root.querySelectorAll<HTMLButtonElement>("[data-history-batch-action]").forEach((control) => { control.disabled = true; });
-        root.querySelectorAll<HTMLInputElement>("[data-history-batch-item]").forEach((control) => { control.disabled = true; });
+        batchButtons.forEach((control) => { control.disabled = true; });
+        batchCheckboxes.forEach((control) => { control.disabled = true; });
         try {
+            if (!await openConfirmDialog({ title: t("review.batchSkip"), message: t("review.batchConfirm", {n: ids.length, action: t("review.batchSkip")}) })) return;
+            button.textContent = t("review.batchWorking");
             const count = await host.recordHistoryBatch(reviewValue("selectedHistoryDate", host.selectedHistoryDate), ids, action, root);
             if (!isCurrentSurface()) return;
             showMessage(count ? t("review.batchDone", {n: count}) : t("review.batchNoop"));
@@ -1291,6 +1296,14 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             if (!isCurrentSurface()) return;
             showMessage(t("msg.saveFail"));
             renderReviewPreservingView("[data-history-batch-action='skip']");
+        } finally {
+            delete button.dataset.busy;
+            if (!isCurrentSurface()) return;
+            button.textContent = originalText;
+            button.removeAttribute("aria-busy");
+            const hasSelection = reviewValue("historyBatchSelected", host.historyBatchSelected).size > 0;
+            batchButtons.forEach((control) => { if (control.isConnected) control.disabled = !hasSelection; });
+            batchCheckboxes.forEach((control) => { if (control.isConnected) control.disabled = false; });
         }
     }));
     /* T-1511 预览面板：实际值输入（input/change 均就地同步提交态、数量统计与行提示，
@@ -1357,7 +1370,6 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         }
         const expected = Number(button.dataset.readyCount || entries.length);
         if (!expected || !entries.length) return;
-        if (!await openConfirmDialog({ title: t("review.batchSubmit", {n: expected}), message: t("review.batchSubmitConfirm", {n: expected}) })) return;
         const controls = [button, root.querySelector<HTMLButtonElement>("[data-batch-cancel]")]
             .filter((control): control is HTMLButtonElement => Boolean(control));
         const valueInputs = [...root.querySelectorAll<HTMLInputElement>("[data-batch-value]")];
@@ -1366,6 +1378,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         valueInputs.forEach((input) => { input.disabled = true; });
         button.dataset.busy = "true";
         try {
+            if (!await openConfirmDialog({ title: t("review.batchSubmit", {n: expected}), message: t("review.batchSubmitConfirm", {n: expected}) })) return;
             const count = await host.recordHistoryBatchEntries?.(reviewValue("selectedHistoryDate", host.selectedHistoryDate), entries, root);
             if (!isCurrentSurface()) return;
             showMessage(count ? t("review.batchDone", {n: count}) : t("review.batchNoop"));
@@ -1375,6 +1388,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             showMessage(t("msg.saveFail"));
             renderReviewPreservingView("[data-batch-submit]");
         } finally {
+            delete button.dataset.busy;
             if (!isCurrentSurface()) return;
             controls.forEach((control) => {
                 if (!control.isConnected) return;
@@ -1385,7 +1399,6 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                 if (!input.isConnected) return;
                 input.disabled = inputDisabledBefore.get(input) ?? false;
             });
-            delete button.dataset.busy;
         }
     });
     root.querySelector<HTMLButtonElement>("[data-batch-cancel]")?.addEventListener("click", () => {
@@ -1521,18 +1534,18 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
     /* 归档动作共享一个本地互斥边界：除了原生 disabled 外，程序化 click/触屏
        重复派发也必须被吞掉；完成后尽量把焦点留在原动作上。 */
     const archivedBusy = new WeakSet<HTMLElement>();
-    const runArchivedAction = (button: HTMLButtonElement, operation: () => Promise<unknown> | unknown) => {
+    const runArchivedAction = (button: HTMLButtonElement, operation: () => Promise<unknown> | unknown): Promise<unknown> => {
         const row = button.closest<HTMLElement>(".lc-checkin__history-row");
         const rowIndex = row ? [...root.querySelectorAll<HTMLElement>(".lc-checkin__history-row")].indexOf(row) : -1;
         const action = row ? button.dataset.action : undefined;
         const boundary = button.closest<HTMLElement>("[data-archived-bulk-toolbar]") || row || button;
-        if (archivedBusy.has(boundary)) return;
+        if (archivedBusy.has(boundary)) return Promise.resolve();
         archivedBusy.add(boundary);
         const controls = boundary === button ? [button] : [...boundary.querySelectorAll<HTMLButtonElement>("button")];
         const disabledStates = controls.map((control) => control.disabled);
         controls.forEach((control) => control.disabled = true);
         boundary.setAttribute("aria-busy", "true");
-        Promise.resolve().then(operation).catch(() => undefined).finally(() => {
+        return Promise.resolve().then(operation).catch(() => undefined).finally(() => {
             archivedBusy.delete(boundary);
             if (!isCurrentSurface()) return;
             boundary.removeAttribute("aria-busy");
@@ -1546,12 +1559,14 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             button.focus();
         });
     };
-    root.querySelectorAll<HTMLButtonElement>("[data-restore-id]").forEach((button) => button.addEventListener("click", async () => {
+    root.querySelectorAll<HTMLButtonElement>("[data-restore-id]").forEach((button) => button.addEventListener("click", () => {
         const id = button.dataset.restoreId || "";
         if (!id) return;
         /* T-1594：恢复前预览——重进今日排期与否先告知；取消零写入。 */
-        if (!await confirmArchivedRestore([id])) return;
-        runArchivedAction(button, () => host.restoreItem(id));
+        return runArchivedAction(button, async () => {
+            if (!await confirmArchivedRestore([id])) return;
+            await host.restoreItem(id);
+        });
     }));
     root.querySelectorAll<HTMLButtonElement>("[data-archived-delete]").forEach((button) => button.addEventListener("click", () => {
         const id = button.dataset.archivedDelete || "";
@@ -1591,12 +1606,14 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         root.querySelectorAll<HTMLInputElement>("[data-archived-select]").forEach((input) => input.checked = selectAll.checked);
         syncArchivedSelection();
     });
-    root.querySelector<HTMLButtonElement>("[data-action='bulk-restore-archived']")?.addEventListener("click", async (event) => {
+    root.querySelector<HTMLButtonElement>("[data-action='bulk-restore-archived']")?.addEventListener("click", (event) => {
         const button = event.currentTarget as HTMLButtonElement;
         const ids = archivedSelections();
         if (!ids.length) return;
-        if (!await confirmArchivedRestore(ids)) return;
-        runArchivedAction(button, () => host.restoreArchivedItems(ids));
+        return runArchivedAction(button, async () => {
+            if (!await confirmArchivedRestore(ids)) return;
+            await host.restoreArchivedItems(ids);
+        });
     });
     root.querySelector<HTMLButtonElement>("[data-action='bulk-delete-archived']")?.addEventListener("click", (event) => {
         const button = event.currentTarget as HTMLButtonElement;

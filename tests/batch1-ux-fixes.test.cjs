@@ -381,6 +381,70 @@ function makeFakeElement(tag = "DIV", opts = {}) {
         assert.equal(destroyed, 2, "element Esc 兜底应正常关闭弹窗");
         assert.equal((windowListeners.get("keydown") || []).length, 0, "兜底关闭后同样必须 clean unbind");
 
+        // 异步提交期间弹窗销毁守卫（destroyed guard）与移动端 max-height 类检查
+        let resolveSlowSave;
+        let showMsgCount = 0;
+        const slowFormEl = makeFakeElement("FORM");
+        let slowDialogEl = null;
+        class SlowMockDialog {
+            constructor(opts) {
+                capturedOpts = opts;
+                this.destroyCallback = opts.destroyCallback;
+                slowDialogEl = makeFakeElement("DIV", {
+                    querySelector: (sel) => {
+                        if (sel === ".b3-dialog__container") return dialogContainer;
+                        if (sel === ".lc-reflection-form") return slowFormEl;
+                        if (sel === ".lc-reflection-textarea") return textarea;
+                        if (sel === "[data-action='submit']") return lastBtn;
+                        return null;
+                    },
+                    querySelectorAll: (sel) => sel.includes("button:not([disabled])") ? focusableList : [],
+                    contains: (node) => node === slowDialogEl || focusableList.includes(node),
+                });
+                this.element = slowDialogEl;
+            }
+            destroy() {
+                destroyed += 1;
+                this.destroyCallback?.();
+            }
+        }
+        const slowMicroMod = {exports: {}};
+        vm.runInContext(transpileFile("src/render/micro-reflection-dialog.ts"), vm.createContext({
+            module: slowMicroMod, exports: slowMicroMod.exports,
+            require: (spec) => {
+                if (spec === "siyuan") return {Dialog: SlowMockDialog};
+                if (spec === "../i18n") return {t: (k) => k};
+                if (spec === "../shared") return {escapeHtml: (s) => String(s), isSafeIconImage: () => false, renderIconMarkup: (s) => s};
+                if (spec === "../features/a11y-focus-announcer") return a11yMod.exports;
+                if (spec === "../features/lifelog-append") return {formatTimeOnly: () => "21:00"};
+                if (spec === "./lv-focus-trap") return focusTrapMod.exports;
+                if (spec === "./lv-notice-kit") return {lvSurfaceStack: mockLvSurfaceStack};
+                if (spec === "./notice") return {showMessage: () => { showMsgCount += 1; }};
+                throw new Error(`unexpected require: ${spec}`);
+            },
+            document: docMock, window: mockWindow, setTimeout: () => 0, console,
+        }));
+        const slowDlg = slowMicroMod.exports.openMicroReflectionDialog({
+            ...openMicroOpts,
+            onSave: () => new Promise((r) => { resolveSlowSave = r; }),
+        });
+        assert.equal(dialogContainer.classList.contains("lc-checkin-modal-container--mobile"), true, "移动端微反思弹窗容器必须绑定 lc-checkin-modal-container--mobile");
+        const baseScssForMobile = read("src/ui/components/_base.scss");
+        assert.match(baseScssForMobile, /\.lc-reflection-dialog-host[\s\S]*?&\.is-mobile\s*\{[\s\S]*?max-height:\s*min\(88dvh,\s*680px\)/, "移动端 .lc-reflection-dialog-host.is-mobile 必须设置 max-height 约束");
+        const submitPromise = slowFormEl.dispatch("submit", {preventDefault() {}});
+        slowDlg.destroy();
+        resolveSlowSave(false);
+        await submitPromise;
+        assert.equal(showMsgCount, 0, "异步保存落地前若弹窗已销毁，destroyed 守卫必须阻止错误提示或重复销毁");
+
+        // 验证 _base.scss AI 教练/今日总结 border-left 不被后置 border 简写覆盖
+        const baseScss = read("src/ui/components/_base.scss");
+        const coachBlock = baseScss.slice(baseScss.indexOf(".lc-checkin__ai-coach-result"), baseScss.indexOf(".lc-checkin__ai-coach-guide"));
+        assert.ok(coachBlock.indexOf("border: 1px solid var(--lc-checkin-border)") < coachBlock.indexOf("border-left: 3px solid #f59e0b"),
+            "AI 教练 border-left: 3px solid 必须在 border: 1px solid 简写之后");
+        assert.ok(coachBlock.indexOf("border: 1px solid var(--lc-checkin-border)", coachBlock.indexOf(".lc-checkin__today-ai-summary")) < coachBlock.indexOf("border-left: 3px solid #8b5cf6"),
+            "今日总结 border-left: 3px solid 必须在 border: 1px solid 简写之后");
+
         // 验证 tokens.scss 暗黑规则与 index.ts 返回值校验
         const tokensScss = read("src/ui/tokens.scss");
         assert.match(tokensScss, /\.lc-reflection-dialog-host\[data-appearance="dark"\]/, "tokens.scss 必须覆盖 .lc-reflection-dialog-host 暗黑令牌");

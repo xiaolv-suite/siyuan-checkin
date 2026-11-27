@@ -375,4 +375,65 @@ const i18nSource = fs.readFileSync("src/i18n.ts", "utf8");
 for (const key of ["occ.milestoneDays", "occ.milestoneMonthly", "occ.milestoneYearly", "occ.milestoneAge", "occ.milestoneToday", "occ.milestoneUpcoming"]) {
     assert.equal(i18nSource.split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }
+// 回归：多 Surface 下 editingOccasionId 仅在 root 上下文而非 host.editingOccasionId 时，套用模板仍须触发二次确认
+{
+    const prevConfirm = globalThis.window?.confirm;
+    const prevWindow = globalThis.window;
+    const prevFormData = globalThis.FormData;
+    globalThis.FormData = class { constructor() {} get() { return ""; } forEach() {} };
+    let confirmPromptCount = 0;
+    let confirmDecision = false;
+    globalThis.window = { confirm: () => { confirmPromptCount += 1; return confirmDecision; } };
+    try {
+        const mod = {exports: {}};
+        const editorDraftMod = {exports: {}};
+        new Function("require", "module", "exports", ts.transpileModule(fs.readFileSync("src/features/editor-draft.ts", "utf8"), {compilerOptions}).outputText)(() => {}, editorDraftMod, editorDraftMod.exports);
+        const occPreviewMod = {exports: {}};
+        new Function("require", "module", "exports", ts.transpileModule(fs.readFileSync("src/features/occasion-preview.ts", "utf8"), {compilerOptions}).outputText)(() => {}, occPreviewMod, occPreviewMod.exports);
+        const tplListeners = {};
+        const nameField = {value: "原始编辑标题"};
+        const tplBtn = {dataset: {occasionTemplate: "0"}, addEventListener(ev, fn) { tplListeners[ev] = fn; }};
+        const fakeForm = {
+            querySelector(sel) {
+                const m = sel.match(/name='([^']+)'/);
+                if (m?.[1] === "name") return nameField;
+                return {value: ""};
+            },
+            querySelectorAll() { return []; },
+            addEventListener() {},
+        };
+        const fakeRoot = {
+            querySelector(sel) { return sel === "[data-occasion-form]" ? fakeForm : null; },
+            querySelectorAll(sel) { return sel === "[data-occasion-template]" ? [tplBtn] : []; },
+        };
+        new Function("require", "module", "exports", ts.transpileModule(bindSource, {compilerOptions}).outputText)((id) => {
+            if (id === "../occasions") return occasions;
+            if (id === "./occasion-session") return {
+                readOccasionsRootContext: () => ({editingOccasionId: "occ-editing-1", occasionSearchQuery: "", occasionStatusFilter: "all", occasionKindFilter: "all", occasionTimeFilter: "all", occasionTemplatesOpen: false, occasionTemplateCategory: "recommended", helpOpen: false, actionsHelpOpen: false, noteExpandedIds: new Set(), occurrenceMoves: {}, formSession: 1, submitting: false, deletingOccasionIds: new Set()}),
+                writeOccasionsRootContext() {}, captureOccasionDraftFor() {}, nextOccasionFormSession: s => ++s.formSession, isCurrentOccasionFormSession: () => true,
+            };
+            if (id === "../features/editor-draft") return editorDraftMod.exports;
+            if (id === "../features/occasion-preview") return occPreviewMod.exports;
+            if (id === "../i18n") return {t: (k) => k};
+            if (["../model", "../shared", "../lunar", "siyuan", "../features/a11y-focus-announcer", "../date-keys", "./lv-notice-kit", "./notice"].includes(id)) return {dateKey: () => "2026-11-27", currentCalendarDate: () => new Date(2026, 10, 27), escapeHtml: (s) => String(s), isValidLocalDateInput: () => true, showMessage: () => {}, applyOccasionValidationFeedback: () => null, daysBetweenHalfOpen: () => 0, lvNotify: {inline: () => {}, capsule: () => {}, card: () => {}}, lvTicker: {subscribe: () => () => {}, onDateCross: () => () => {}}, withDocLock: (_d, task) => task()};
+            throw new Error(`Unexpected dep ${id}`);
+        }, mod, mod.exports);
+        mod.exports.bindOccasionsHandlers(fakeRoot, {
+            occasionStore: {version: 1, occasions: []},
+            occasionStateForRoot: () => ({editingOccasionId: "occ-editing-1", occasionSearchQuery: "", occasionStatusFilter: "all", occasionKindFilter: "all", occasionTimeFilter: "all", occasionTemplatesOpen: false, occasionTemplateCategory: "recommended", helpOpen: false, actionsHelpOpen: false, noteExpandedIds: new Set(), occurrenceMoves: {}, formSession: 1, submitting: false, deletingOccasionIds: new Set()}),
+            bindDialogClose() {}, bindMobileNav() {}, syncOccasionLunarHint() {},
+        });
+        assert.ok(tplListeners.click, "模板按钮必须绑定 click");
+        tplListeners.click();
+        assert.equal(confirmPromptCount, 1, "多 Surface 编辑态即使 host.editingOccasionId 为空也必须弹二次确认");
+        assert.equal(nameField.value, "原始编辑标题", "取消套用模板不得覆写既有名称");
+    } finally {
+        globalThis.FormData = prevFormData;
+        if (prevWindow === undefined) delete globalThis.window;
+        else {
+            globalThis.window = prevWindow;
+            if (prevConfirm !== undefined) globalThis.window.confirm = prevConfirm;
+        }
+    }
+}
 console.log("occasion milestone gates passed: 满-N convention, ladder/month/year projection, lunar fallback, clamping, wiring, i18n parity");
