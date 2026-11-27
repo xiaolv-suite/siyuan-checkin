@@ -167,4 +167,22 @@ const moduleSource = fs.readFileSync(path.join(root, "src", "features", "today-d
 assert.doesNotMatch(moduleSource, /^import /m, "投影模块保持零依赖");
 assert.doesNotMatch(moduleSource.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""), /Date\.now\(|new Date\(\)/, "禁止隐式时钟");
 
+/* —— 13. P2-1 回归守门：移动端 Today 概览区无连击卡时单卡满宽、仅 has-streak 时双列 —— */
+const polishSource = fs.readFileSync(path.join(root, "src", "ui", "polish.scss"), "utf8");
+assert.match(
+    polishSource,
+    /@container lc5 \(min-width: 381px\) and \(max-width: 719px\)\s*\{[\s\S]*?\.lc-checkin\.lc-checkin--today \.lc-checkin__overview\.lc-checkin__overview--has-streak\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1\.15fr\)\s+minmax\(0,\s*\.85fr\)\s*!important;/,
+    "381px-719px 移动端概览双列比例必须限定在 .lc-checkin__overview--has-streak",
+);
+assert.match(
+    polishSource,
+    /@container lc5 \(max-width: 380px\)\s*\{[\s\S]*?\.lc-checkin\.lc-checkin--today \.lc-checkin__overview\.lc-checkin__overview--has-streak\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1\.15fr\)\s+minmax\(0,\s*\.85fr\)\s*!important;/,
+    "<=380px 移动端概览双列比例必须限定在 .lc-checkin__overview--has-streak",
+);
+assert.doesNotMatch(
+    polishSource,
+    /\.lc-checkin\.lc-checkin--today \.lc-checkin__overview\s*\{\s*grid-template-columns:/,
+    "polish.scss 不得无条件覆盖 .lc-checkin__overview 网格列数（否则无连击卡时单卡无法满宽）",
+);
+
 console.log("today-dashboard tests passed: 空态/待处理/完成/SKIP/quota/at-most/提醒/专注降级/确定性/截断/接线守门 全部通过");
