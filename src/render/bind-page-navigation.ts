@@ -1546,11 +1546,11 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             button.focus();
         });
     };
-    root.querySelectorAll<HTMLButtonElement>("[data-restore-id]").forEach((button) => button.addEventListener("click", () => {
+    root.querySelectorAll<HTMLButtonElement>("[data-restore-id]").forEach((button) => button.addEventListener("click", async () => {
         const id = button.dataset.restoreId || "";
         if (!id) return;
         /* T-1594：恢复前预览——重进今日排期与否先告知；取消零写入。 */
-        if (!confirmArchivedRestore([id])) return;
+        if (!await confirmArchivedRestore([id])) return;
         runArchivedAction(button, () => host.restoreItem(id));
     }));
     root.querySelectorAll<HTMLButtonElement>("[data-archived-delete]").forEach((button) => button.addEventListener("click", () => {

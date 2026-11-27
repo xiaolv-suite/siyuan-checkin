@@ -12,6 +12,7 @@ import { escapeHtml, isSafeIconImage, renderIconMarkup } from "../shared";
 import { evaluateModalKeydown } from "../features/a11y-focus-announcer";
 import { formatTimeOnly } from "../features/lifelog-append";
 import { getFocusableElements } from "./lv-focus-trap";
+import { lvSurfaceStack } from "./lv-notice-kit";
 import { showMessage } from "./notice";
 import type { HabitResilienceResult } from "../features/habit-resilience";
 import type { CheckinEvent, CheckinItem } from "../types";
@@ -139,34 +140,76 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         </div>
     `;
 
+    let destroyed = false;
+    let cleanedUp = false;
+    let composing = false;
+    let unregisterSurface: (() => void) | null = null;
+    let onWindowKeydown: ((evt: KeyboardEvent) => void) | null = null;
+    let handleCompositionStart: (() => void) | null = null;
+    let handleCompositionEnd: (() => void) | null = null;
+    let textarea: HTMLTextAreaElement | null = null;
+    const surfaceId = `lc-micro-reflection-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    const cleanup = () => {
+        if (cleanedUp) return;
+        cleanedUp = true;
+        destroyed = true;
+        if (onWindowKeydown && typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+            window.removeEventListener("keydown", onWindowKeydown, true);
+        }
+        onWindowKeydown = null;
+        unregisterSurface?.();
+        unregisterSurface = null;
+        if (textarea) {
+            if (handleCompositionStart) textarea.removeEventListener?.("compositionstart", handleCompositionStart);
+            if (handleCompositionEnd) textarea.removeEventListener?.("compositionend", handleCompositionEnd);
+        }
+        handleCompositionStart = null;
+        handleCompositionEnd = null;
+    };
+
     const safeTitleIcon = deps.item.icon && !isSafeIconImage(deps.item.icon) ? deps.item.icon : "💭";
     const dialog = new Dialog({
         title: escapeHtml(`${safeTitleIcon} 打卡微反思 · ${deps.item.name}`),
         content: contentHtml,
         width: isMobile ? "92vw" : "520px",
         destroyCallback: () => {
+            cleanup();
             if (previousFocus?.isConnected) previousFocus.focus();
             else (document.querySelector(".lc-checkin") as HTMLElement | null)?.focus?.();
         },
     });
 
+    const closeDialog = () => {
+        if (destroyed) return;
+        cleanup();
+        dialog.destroy();
+    };
+
     const el = dialog.element;
     el.classList?.add?.("lc-checkin-dialog-root", "lc-checkin-subdialog-root");
     el.setAttribute?.("data-appearance", appearance);
+    if (palette) el.setAttribute?.("data-palette", palette);
     const dialogContainer = el.querySelector?.(".b3-dialog__container") as HTMLElement | null | undefined;
     dialogContainer?.classList?.add?.("lc-checkin-dialog");
     dialogContainer?.setAttribute?.("data-appearance", appearance);
+    if (palette) dialogContainer?.setAttribute?.("data-palette", palette);
     if (appearance === "dark") {
         dialogContainer?.classList?.add?.("lc-checkin-dialog--dark");
     }
     const form = el.querySelector<HTMLFormElement>(".lc-reflection-form");
-    const textarea = el.querySelector<HTMLTextAreaElement>(".lc-reflection-textarea");
+    textarea = el.querySelector<HTMLTextAreaElement>(".lc-reflection-textarea");
     const wordCountEl = el.querySelector<HTMLElement>(".lc-reflection-word-count");
     const syncChk = el.querySelector<HTMLInputElement>(".lc-reflection-sync-chk");
     const valInput = el.querySelector<HTMLInputElement>(".lc-reflection-val-input");
     const submitBtn = el.querySelector<HTMLButtonElement>("[data-action='submit']");
     const cancelBtn = el.querySelector<HTMLButtonElement>("[data-action='cancel']");
     const errorEl = el.querySelector<HTMLElement>("[data-reflection-error]");
+
+    handleCompositionStart = () => { composing = true; };
+    handleCompositionEnd = () => { composing = false; };
+    textarea?.addEventListener("compositionstart", handleCompositionStart);
+    textarea?.addEventListener("compositionend", handleCompositionEnd);
 
     const updateWordCount = () => {
         if (!textarea || !wordCountEl) return;
@@ -210,7 +253,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     });
 
     // 取消
-    cancelBtn?.addEventListener("click", () => dialog.destroy());
+    cancelBtn?.addEventListener("click", () => closeDialog());
 
     // 提交保存
     form?.addEventListener("submit", async (e) => {
@@ -235,7 +278,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
                 writebackToDailyNote: writeback,
             });
             if (ok) {
-                dialog.destroy();
+                closeDialog();
             } else {
                 const msg = t("msg.saveFail");
                 if (errorEl) {
@@ -263,13 +306,40 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     el.addEventListener("click", (evt) => {
         const target = evt.target as HTMLElement | null;
         if (target === el || target?.classList?.contains("b3-dialog__scrim")) {
-            dialog.destroy();
+            closeDialog();
         }
     });
 
-    // 键盘防护与 IME 合成期让路（Tab 焦点闭环 + Esc 关闭）
+    // 统一浮层栈 + window 捕获阶段监听 Esc（防思源 v3.8.12 前置 window 捕获拦截）
+    unregisterSurface = lvSurfaceStack?.push?.({
+        id: surfaceId,
+        dismiss: () => {
+            if (destroyed || composing) return false;
+            closeDialog();
+            return true;
+        },
+    }) ?? null;
+
+    onWindowKeydown = (evt: KeyboardEvent) => {
+        if (destroyed) return;
+        if (evt.isComposing || composing || evt.keyCode === 229) {
+            return;
+        }
+        if (evt.key === "Escape") {
+            const top = lvSurfaceStack?.top?.();
+            if (top && top.id !== surfaceId) return;
+            evt.preventDefault();
+            evt.stopPropagation();
+            closeDialog();
+        }
+    };
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        window.addEventListener("keydown", onWindowKeydown, true);
+    }
+
+    // 键盘防护与 IME 合成期让路（Tab 焦点闭环 + Esc 兜底）
     el.addEventListener("keydown", (evt: KeyboardEvent) => {
-        if (evt.isComposing || evt.keyCode === 229) {
+        if (evt.isComposing || composing || evt.keyCode === 229) {
             evt.stopPropagation();
             return;
         }
@@ -286,7 +356,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         if (action === "close") {
             evt.preventDefault();
             evt.stopPropagation();
-            dialog.destroy();
+            closeDialog();
             return;
         }
         if (action === "trap-first") {

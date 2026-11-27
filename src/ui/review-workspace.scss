@@ -1626,8 +1626,8 @@
         }
 
         .lc-checkin__month-today-pill {
-            font-size: 9.5px;
-            font-weight: 650;
+            font-size: 11px;
+            font-weight: 600;
             padding: 1px 5px;
             border-radius: 5px;
             background: color-mix(in srgb, var(--lc-checkin-accent) 14%, var(--lc-checkin-surface));
@@ -1747,7 +1747,7 @@
         }
 
         .lc-checkin__week-profile-rate {
-            font-size: 9.5px;
+            font-size: 11px;
             color: var(--lc-checkin-muted);
         }
 
@@ -1854,7 +1854,7 @@
         }
 
         .lc-checkin__week-day-name {
-            font-size: 9.5px;
+            font-size: 11px;
             opacity: 0.8;
             font-weight: 500;
         }
@@ -1871,7 +1871,7 @@
         }
 
         .lc-checkin__week-day-tag {
-            font-size: 8.5px;
+            font-size: 11px;
             line-height: 1;
             font-weight: 600;
             margin-top: 1px;
@@ -1979,13 +1979,13 @@
 
             .lc-yearheatmap__label--month {
                 fill: var(--lc-checkin-muted);
-                font-size: 9.5px;
+                font-size: 11px;
                 font-weight: 600;
             }
 
             .lc-yearheatmap__label--weekday {
                 fill: var(--lc-checkin-muted);
-                font-size: 9px;
+                font-size: 11px;
                 font-weight: 500;
             }
         }
@@ -2156,7 +2156,7 @@
                 font-size: 11px;
             }
             .lc-checkin__month-badge {
-                font-size: 9px;
+                font-size: 11px;
                 padding: 1px 3px;
             }
             .lc-checkin__week-cards-grid {
@@ -2394,6 +2394,24 @@
         grid-template-columns: minmax(0, 1fr) auto;
         gap: 6px 8px;
         align-items: center;
+    }
+
+    &[data-review-workspace-active="lifeHeatmap"] {
+        .lc-checkin__editor-header {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            min-height: 0;
+            margin: 0 0 6px;
+            padding: 0;
+            border-bottom: 0;
+            box-shadow: none;
+            background: transparent;
+        }
+
+        .lc-checkin__editor-header > div:first-child {
+            display: none;
+        }
     }
 
     .lc-checkin__editor-header > .lc-checkin__header-actions { display: contents; }

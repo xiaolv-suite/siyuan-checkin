@@ -279,6 +279,41 @@ function makeFakeElement(tag = "DIV", opts = {}) {
             destroy() { destroyed += 1; }
         }
 
+        const windowListeners = new Map();
+        const surfaceStackEntries = [];
+        const mockWindow = {
+            innerWidth: 390,
+            addEventListener(ev, fn, cap) {
+                const list = windowListeners.get(ev) || [];
+                list.push({fn, cap: Boolean(cap)});
+                windowListeners.set(ev, list);
+            },
+            removeEventListener(ev, fn, cap) {
+                const list = windowListeners.get(ev) || [];
+                windowListeners.set(ev, list.filter((e) => !(e.fn === fn && e.cap === Boolean(cap))));
+            },
+            async dispatchCaptureKeydown(evObj) {
+                const list = [...(windowListeners.get("keydown") || [])].filter((e) => e.cap);
+                for (const entry of list) {
+                    await entry.fn(evObj);
+                }
+            },
+        };
+        const mockLvSurfaceStack = {
+            push(handle) {
+                surfaceStackEntries.push(handle);
+                return () => {
+                    const idx = surfaceStackEntries.findIndex((h) => h.id === handle.id);
+                    if (idx >= 0) surfaceStackEntries.splice(idx, 1);
+                };
+            },
+            pop(id) {
+                const idx = surfaceStackEntries.findIndex((h) => h.id === id);
+                if (idx >= 0) surfaceStackEntries.splice(idx, 1);
+            },
+            top() { return surfaceStackEntries[surfaceStackEntries.length - 1]; },
+        };
+
         const microMod = {exports: {}};
         vm.runInContext(transpileFile("src/render/micro-reflection-dialog.ts"), vm.createContext({
             module: microMod, exports: microMod.exports,
@@ -289,16 +324,17 @@ function makeFakeElement(tag = "DIV", opts = {}) {
                 if (spec === "../features/a11y-focus-announcer") return a11yMod.exports;
                 if (spec === "../features/lifelog-append") return {formatTimeOnly: () => "21:00"};
                 if (spec === "./lv-focus-trap") return focusTrapMod.exports;
+                if (spec === "./lv-notice-kit") return {lvSurfaceStack: mockLvSurfaceStack};
                 if (spec === "./notice") return {showMessage: () => {}};
                 throw new Error(`unexpected require: ${spec}`);
             },
             document: docMock,
-            window: {innerWidth: 390},
+            window: mockWindow,
             setTimeout: () => 0,
             console,
         }));
 
-        microMod.exports.openMicroReflectionDialog({
+        const openMicroOpts = {
             item: {id: "m1", name: "冥想", icon: "🧘", unit: "分钟"},
             date: new Date(2026, 10, 26),
             isMobileFrontend: true,
@@ -307,7 +343,8 @@ function makeFakeElement(tag = "DIV", opts = {}) {
             appearance: "dark",
             palette: "ocean",
             onSave: async () => true,
-        });
+        };
+        microMod.exports.openMicroReflectionDialog(openMicroOpts);
 
         assert.match(capturedOpts.content, /class="lc-checkin lc-reflection-dialog-host is-mobile"/, "弹窗内容根必须携带 .lc-checkin 与 .lc-reflection-dialog-host");
         assert.match(capturedOpts.content, /data-appearance="dark"/, "弹窗内容根必须透传 data-appearance='dark'");
@@ -316,6 +353,8 @@ function makeFakeElement(tag = "DIV", opts = {}) {
         assert.equal(dialogEl.classList.contains("lc-checkin-subdialog-root"), true);
         assert.equal(dialogContainer.classList.contains("lc-checkin-dialog"), true);
         assert.equal(dialogContainer.classList.contains("lc-checkin-dialog--dark"), true, "暗黑模式下 dialog 容器必须携带 lc-checkin-dialog--dark");
+        assert.equal(surfaceStackEntries.length, 1, "微反思弹窗打开后必须注册至 lvSurfaceStack");
+        assert.equal((windowListeners.get("keydown") || []).filter((e) => e.cap).length, 1, "微反思弹窗必须绑定 window 捕获级 keydown");
 
         // Tab 焦点闭环测试
         docMock.activeElement = lastBtn;
@@ -327,11 +366,20 @@ function makeFakeElement(tag = "DIV", opts = {}) {
 
         // IME 组合期按 Esc 不得关闭
         await dialogEl.dispatch("keydown", {key: "Escape", isComposing: true, keyCode: 229});
+        await mockWindow.dispatchCaptureKeydown({key: "Escape", isComposing: true, keyCode: 229, preventDefault() {}, stopPropagation() {}});
         assert.equal(destroyed, 0, "IME 合成期 Esc 绝不能关闭微反思弹窗");
 
-        // 非 IME 按 Esc 关闭
+        // 非 IME 在 window 捕获阶段按 Esc 关闭，并 clean unbind
+        await mockWindow.dispatchCaptureKeydown({key: "Escape", isComposing: false, keyCode: 27, preventDefault() {}, stopPropagation() {}});
+        assert.equal(destroyed, 1, "window 捕获阶段 Esc 应稳定关闭微反思弹窗");
+        assert.equal((windowListeners.get("keydown") || []).length, 0, "关闭后必须 clean unbind window 捕获监听器");
+        assert.equal(surfaceStackEntries.length, 0, "关闭后必须从 lvSurfaceStack 弹出");
+
+        // 再次打开测试 element 级 Esc 兜底同样能关闭并 clean unbind
+        microMod.exports.openMicroReflectionDialog(openMicroOpts);
         await dialogEl.dispatch("keydown", {key: "Escape", isComposing: false, keyCode: 27});
-        assert.equal(destroyed, 1, "Esc 应正常关闭弹窗");
+        assert.equal(destroyed, 2, "element Esc 兜底应正常关闭弹窗");
+        assert.equal((windowListeners.get("keydown") || []).length, 0, "兜底关闭后同样必须 clean unbind");
 
         // 验证 tokens.scss 暗黑规则与 index.ts 返回值校验
         const tokensScss = read("src/ui/tokens.scss");

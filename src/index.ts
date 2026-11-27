@@ -1659,6 +1659,8 @@ export default class CheckinPlugin extends Plugin {
             notebooks,
             alreadyWritten,
             isMobileFrontend: this.isMobileFrontend,
+            appearance: this.resolvedAppearance(),
+            palette: this.palette,
             draft: this.journalDrafts.get(`${itemId}:${template.id}:${localDate}`),
             onDraft: (answers, submitted) => {
                 const key = `${itemId}:${template.id}:${localDate}`;

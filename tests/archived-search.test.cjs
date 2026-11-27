@@ -97,4 +97,82 @@ for (const key of ["archived.detailsSummary", "archived.ruleLabel", "archived.li
     fs.rmSync(dir, {recursive: true, force: true});
 }
 
-console.log("Archived search and recovery structure checks passed.");
+/* 归档单项恢复取消绝不写入（A1 回归）：click [data-restore-id] 必须 await confirmArchivedRestore */
+(async () => {
+    let confirmResult = false;
+    let confirmCalls = 0;
+    const restoredIds = [];
+    const fakeButton = {
+        dataset: { restoreId: "arc-item-1" },
+        disabled: false,
+        isConnected: false,
+        listeners: {},
+        addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
+        setAttribute() {},
+        removeAttribute() {},
+        focus() {},
+        closest() { return null; },
+        querySelectorAll() { return []; },
+    };
+    const fakeRoot = {
+        querySelector() { return null; },
+        querySelectorAll(sel) { return sel === "[data-restore-id]" ? [fakeButton] : []; },
+    };
+    const navRequire = (specifier) => {
+        if (specifier === "../i18n") return {t: (key) => key};
+        if (specifier === "../features/report") return {buildWeeklyReportMarkdown: () => ""};
+        if (specifier === "../features/review-comparison") return {buildReviewComparison: () => ({}), getPreviousReviewRange: () => ({})};
+        if (specifier === "../features/review-assistant") return {buildAiReviewPrompt: () => "", buildReviewPrompt: () => ""};
+        if (specifier === "../view-preferences") return {REPORT_SOURCE_VALUES: []};
+        if (specifier === "../analytics") return {buildCustomSummaryContext: () => ({}), buildSummaryContext: () => ({})};
+        if (specifier === "../model") return {dateKey: () => "2026-11-27", getActiveItemById: () => undefined, getEventById: () => undefined, getItemById: () => undefined, isScheduledToday: () => true, removeEvents: () => {}, updateEventNote: () => {}};
+        if (specifier === "../shared") return {currentCalendarDate: () => new Date(2026, 10, 27), captureActionMoment: () => new Date(), isValidLocalDateInput: () => true};
+        if (specifier === "../date-keys") return {daysBetweenHalfOpen: () => 0};
+        if (specifier === "./analysis-diff") return {renderAnalysisDiffPanel: () => ""};
+        if (specifier === "./agent-preview") return {renderAgentPreviewContent: () => ""};
+        if (specifier === "../agent-suggestions") return {buildSuggestionChange: () => ({}), createSuggestionEnvelope: () => ({})};
+        if (specifier === "../features/suggestion-workflow") return {createSuggestionWorkflow: () => ({})};
+        if (specifier === "siyuan") return {Dialog: class {}};
+        if (specifier === "./notice") return {
+            showMessage: () => {},
+            openPromptDialog: async () => null,
+            openConfirmDialog: async () => { confirmCalls += 1; return confirmResult; },
+        };
+        if (specifier === "../features/a11y-focus-announcer") return {evaluateModalKeydown: () => "none"};
+        if (specifier === "../ui/responsive-charts") return {bindResponsiveCharts: () => {}};
+        if (specifier === "./page-shell") return {readSurfaceContext: () => ({})};
+        if (specifier === "./lv-notice-kit") return {lvNotify: {}};
+        throw new Error("unexpected dependency " + specifier);
+    };
+    const navCompiled = ts.transpileModule(bindings, {compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS}}).outputText;
+    const navModule = {exports: {}};
+    new Function("require", "exports", "module", navCompiled)(navRequire, navModule.exports, navModule);
+    const hostStub = new Proxy({
+        store: { items: [{ id: "arc-item-1", archived: true, schedule: { type: "daily" } }], events: [] },
+        restoreItem: async (id) => { restoredIds.push(id); },
+        reviewFoldSections: new Set(),
+        surfaceVersion: 1,
+        currentSurfaceVersion: () => 1,
+    }, {
+        get(target, prop) {
+            if (prop in target) return target[prop];
+            return () => undefined;
+        },
+    });
+    navModule.exports.bindPageNavigationHandlers(fakeRoot, hostStub);
+
+    assert.equal(fakeButton.listeners.click?.length, 1, "必须绑定单击恢复监听");
+    confirmResult = false;
+    await fakeButton.listeners.click[0]();
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(confirmCalls, 1, "取消路径必须调用一次确认弹窗");
+    assert.deepEqual(restoredIds, [], "用户点取消时绝不能调用 restoreItem");
+
+    confirmResult = true;
+    await fakeButton.listeners.click[0]();
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(confirmCalls, 2, "确认路径必须调用确认弹窗");
+    assert.deepEqual(restoredIds, ["arc-item-1"], "用户点确认后必须调用 restoreItem");
+
+    console.log("Archived search and recovery structure checks passed.");
+})();
