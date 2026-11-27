@@ -9,6 +9,7 @@ import {escapeHtml} from "../shared";
 import {sanitizeDiagnosticDetail} from "../features/diagnostics";
 import {resolveJournalQuestionText, type JournalIntegration, type ResolvedJournalTemplate, type JournalTemplateDef} from "../features/journal-templates";
 import {evaluateModalKeydown} from "../features/a11y-focus-announcer";
+import {getFocusableElements} from "./lv-focus-trap";
 import {safeDocTitleFromHPath} from "./lv-notice-kit";
 
 export interface JournalDialogDeps {
@@ -257,13 +258,12 @@ export function openJournalDialogFor(deps: JournalDialogDeps): void {
        1. IME 拼音输入期间（isComposing / keyCode === 229），Esc 与快捷键一律拦截；
        2. 普通 Esc 触发优雅关闭；
        3. Tab 键在首末元素之间闭环 Focus Trap。 */
-    const focusableSelector = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     dialog.element.addEventListener("keydown", (event: KeyboardEvent) => {
         if (event.isComposing || event.keyCode === 229) {
             event.stopPropagation();
             return;
         }
-        const focusable = Array.from(dialog.element.querySelectorAll<HTMLElement>(focusableSelector));
+        const focusable = getFocusableElements(dialog.element);
         const first = focusable[0] || null;
         const last = focusable[focusable.length - 1] || null;
         const current = (document.activeElement as HTMLElement | null) || null;

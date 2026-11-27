@@ -938,7 +938,12 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             dynamicKpiVal = `${currentMonthRecords} <small>${t("heat.unitRecords")}</small>`;
             dynamicKpiLabel = t("heat.kpiMonth", {month: selectedMonth, active: currentMonthActive});
         } else if (granularity === "week") {
-            const weeklyAvg = Math.round(currentYearSummary.totalEvents / 52);
+            const yearStart = new Date(heatmapYear, 0, 1);
+            const elapsedDays = heatmapYear === baseYear
+                ? Math.max(1, Math.floor((asOf.getTime() - yearStart.getTime()) / 86400000) + 1)
+                : 364;
+            const elapsedWeeks = heatmapYear === baseYear ? Math.max(1, Math.ceil(elapsedDays / 7)) : 52;
+            const weeklyAvg = Math.round(currentYearSummary.totalEvents / elapsedWeeks);
             dynamicKpiVal = `${weeklyAvg} <small>${t("heat.perWeek")}</small>`;
             dynamicKpiLabel = t("heat.kpiWeeklyAvg", {year: heatmapYear});
         }
@@ -1229,7 +1234,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                         tabindex="0"
                         title="${escapeHtml(title)}"
                         aria-label="${escapeHtml(title)}">
-                        <span class="lc-checkin__week-day-name">${weekdayNames[dIdx].slice(1)}</span>
+                        <span class="lc-checkin__week-day-name">${/^周/.test(weekdayNames[dIdx]) ? weekdayNames[dIdx].slice(1) : weekdayNames[dIdx]}</span>
                         <span class="lc-checkin__week-day-date">${dayNum}</span>
                         ${d.skip ? `<span class="lc-checkin__week-day-tag">${t("heat.skipTag")}</span>` : count > 0 ? `<span class="lc-checkin__week-day-tag">${count}</span>` : ""}
                     </div>`;
@@ -1269,25 +1274,28 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             </div>
         `;
 
+        const yearNavigatorHtml = `
+            <div class="lc-checkin__heatmap-year-switch" role="group" aria-label="${t("heat.yearSwitchAria")}">
+                <button type="button" class="lc-checkin__heatmap-arrow" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button>
+                <div class="lc-checkin__heatmap-year-pills" role="tablist">${yearPills}</div>
+                <button type="button" class="lc-checkin__heatmap-arrow" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button>
+            </div>
+        `;
         let timeNavigatorHtml = "";
         if (granularity === "year" || granularity === "week") {
-            timeNavigatorHtml = `
-                <div class="lc-checkin__heatmap-year-switch" role="group" aria-label="${t("heat.yearSwitchAria")}">
-                    <button type="button" class="lc-checkin__heatmap-arrow" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button>
-                    <div class="lc-checkin__heatmap-year-pills" role="tablist">${yearPills}</div>
-                    <button type="button" class="lc-checkin__heatmap-arrow" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button>
-                </div>
-            `;
+            timeNavigatorHtml = yearNavigatorHtml;
         } else {
             const monthPills = Array.from({length: 12}, (_, i) => i + 1).map((m) => {
                 const isCur = m === selectedMonth;
                 return `<button type="button" class="lc-checkin__month-pill ${isCur ? "is-active" : ""}" data-heatmap-month-set="${m}" aria-pressed="${isCur}">${m}月</button>`;
             }).join("");
+            const nextMonthDisabled = ctx.heatmapYearOffset >= 0 && selectedMonth >= 12;
             timeNavigatorHtml = `
+                ${yearNavigatorHtml}
                 <div class="lc-checkin__heatmap-month-switch" role="group" aria-label="${t("heat.monthSwitchAria")}">
                     <button type="button" class="lc-checkin__heatmap-arrow" data-heatmap-month-arrow="-1" aria-label="${t("heat.prevMonth")}">‹</button>
                     <div class="lc-checkin__heatmap-month-pills" role="tablist">${monthPills}</div>
-                    <button type="button" class="lc-checkin__heatmap-arrow" data-heatmap-month-arrow="1" aria-label="${t("heat.nextMonth")}">›</button>
+                    <button type="button" class="lc-checkin__heatmap-arrow" data-heatmap-month-arrow="1" aria-label="${t("heat.nextMonth")}"${nextMonthDisabled ? " disabled" : ""}>›</button>
                 </div>
             `;
         }

@@ -177,7 +177,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
                 if (spec === "../occasions") return {isOccasionCompleted: () => false};
                 if (spec === "./action-busy") return {runExclusiveAction: (_b, fn) => fn()};
                 if (spec === "./lv-notice-kit") return {lvNotify: {capsule: () => {}, inline: () => {}}, lvLaunchpad: {haptic: () => {}}};
-                if (spec === "./notice") return {showMessage: (m) => messages.push(m)};
+                if (spec === "./notice") return {showMessage: (m) => messages.push(m), openPromptDialog: async () => { promptCalls += 1; return "2026-11-25"; }};
                 if (spec === "../integrations") return {DOCK_TOMATO_ADAPTER_ID: "docktomato"};
                 if (spec === "../dock-tomato") return {inspectDockTomatoProvider: () => ({state: "missing"})};
                 if (spec === "../features/quick-entry-nlp") return {applyQuickEntryCancellations: () => [], parseQuickEntryText: () => null, resolveQuickEntryRecordTarget: () => null};
@@ -238,6 +238,10 @@ function makeFakeElement(tag = "DIV", opts = {}) {
         vm.runInContext(transpileFile("src/features/a11y-focus-announcer.ts"), vm.createContext({
             module: a11yMod, exports: a11yMod.exports, matchMedia: () => ({matches: false}),
         }));
+        const focusTrapMod = {exports: {}};
+        vm.runInContext(transpileFile("src/render/lv-focus-trap.ts"), vm.createContext({
+            module: focusTrapMod, exports: focusTrapMod.exports, document: {activeElement: null}, setTimeout,
+        }));
 
         const firstBtn = makeFakeElement("BUTTON", {textContent: "⚡1"});
         const textarea = makeFakeElement("TEXTAREA");
@@ -284,6 +288,8 @@ function makeFakeElement(tag = "DIV", opts = {}) {
                 if (spec === "../shared") return {escapeHtml: (s) => String(s), isSafeIconImage: () => false, renderIconMarkup: (s) => s};
                 if (spec === "../features/a11y-focus-announcer") return a11yMod.exports;
                 if (spec === "../features/lifelog-append") return {formatTimeOnly: () => "21:00"};
+                if (spec === "./lv-focus-trap") return focusTrapMod.exports;
+                if (spec === "./notice") return {showMessage: () => {}};
                 throw new Error(`unexpected require: ${spec}`);
             },
             document: docMock,

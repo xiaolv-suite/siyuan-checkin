@@ -60,7 +60,7 @@ assert.doesNotMatch(srcBindNav, /change-heatmap-theme/, "不再绑定已废弃�
 assert.doesNotMatch(srcTokens, /\[data-heatmap-theme="classic-green"\]/, "tokens.scss 不得残留 classic-green 覆盖块");
 assert.doesNotMatch(srcTokens, /\[data-heatmap-theme="autumn-warm"\]/, "tokens.scss 不得残留 autumn-warm 覆盖块");
 assert.doesNotMatch(srcTokens, /\[data-heatmap-theme="monochrome"\]/, "tokens.scss 不得残留 monochrome 覆盖块");
-assert.match(srcTokens, /--lc-checkin-heat-step-1:\s*#EEF0FE;/, "tokens.scss 定义轻盈品牌 L1 色阶");
+assert.match(srcTokens, /--lc-checkin-heat-step-1:\s*#E4E8FD;/, "tokens.scss 定义轻盈品牌 L1 色阶");
 assert.match(srcComponents, /\.lc-yearheatmap rect\[data-heatmap-date\]:focus-visible/, "components.scss 包含日格 :focus-visible 高可见度轮廓");
 
 /* ---------------------------------------------------------

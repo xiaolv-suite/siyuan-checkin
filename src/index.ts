@@ -6,6 +6,7 @@ import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
 import {watchSiYuanTheme} from "./render/lv-theme";
 import {setupLvUiRoot, lvxSkeleton} from "./render/ui/lv-ui";
 import {createPollerRegistry, LvPollerRegistry} from "./render/lv-ticker-kit";
+import {createFocusTrap} from "./render/lv-focus-trap";
 
 declare let __webpack_public_path__: string;
 
@@ -11929,16 +11930,16 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         });
     }
 
-    private async toggleItem(itemId: string, moment: ActionMoment, desiredComplete: boolean, expectedRevisionFingerprint?: string, eventsToUndo: readonly CheckinEvent[] = []) {
+    private async toggleItem(itemId: string, moment: ActionMoment, desiredComplete: boolean, expectedRevisionFingerprint?: string, eventsToUndo: readonly CheckinEvent[] = []): Promise<boolean> {
         const item = getActiveItemById(this.store, itemId);
         const actionDate = calendarDateFromKey(moment.localDate);
         if (!item || !isItemAvailableOnDate(item, actionDate)) {
-            return;
+            return false;
         }
         if (!expectedRevisionFingerprint || this.revisionFingerprint(item, actionDate) !== expectedRevisionFingerprint) {
             showMessage(t("msg.conflictCheckin"));
             this.renderBackgroundUpdate();
-            return;
+            return false;
         }
         const revision = getItemRevisionForDate(item, actionDate);
         const binaryAtMost = getItemDirectionForDate(item, actionDate) === "atMost" && revision.kind === "binary";
@@ -11948,7 +11949,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             ? getEventsForDay(this.store, item.id, actionDate).some((event) => !isSkipEvent(event))
             : isComplete(this.store, item, actionDate);
         if (complete === desiredComplete) {
-            return;
+            return true;
         }
         if (!desiredComplete) {
             const previous = this.store;
@@ -11957,7 +11958,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const next = removeEvents(this.store, eventsToUndo, moment.occurredAt);
             if (next === this.store) {
                 this.renderBackgroundUpdate();
-                return;
+                return false;
             }
             this.store = next;
             try {
@@ -11966,7 +11967,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.store = previous;
                 showMessage(t("msg.saveFail"));
                 this.renderBackgroundUpdate();
-                return;
+                return false;
             }
             this.invalidateSummary();
             this.broadcast({type: "event-deleted", item, deletedEvents});
@@ -11974,13 +11975,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.pendingLocalItemId = item.id;
             this.pendingLocalItemDate = moment.localDate;
             this.renderBackgroundUpdate();
-            return;
+            return true;
         }
         const target = revision.schedule.type === "quota" ? revision.schedule.quota?.amount || revision.target : revision.target;
         const remaining = binaryAtMost || revision.schedule.type === "quota" && revision.schedule.quota?.countMode === "dates"
             ? 1
             : Math.max(target - getProgress(this.store, item, actionDate), 0.1);
-        await this.recordEvent(item, remaining, moment, expectedRevisionFingerprint);
+        return Boolean(await this.recordEvent(item, remaining, moment, expectedRevisionFingerprint));
     }
 
     private async recordEvent(item: CheckinItem, value: number, moment: ActionMoment, expectedRevisionFingerprint?: string, note?: string, attachment?: string, externalRef?: string, energy?: 1 | 2 | 3 | 4 | 5, options?: {skipLifelogAppend?: boolean}): Promise<CheckinEvent | undefined> {
@@ -12173,9 +12174,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }, 2600);
     }
 
-    private async undoRecentRecord() {
+    private async undoRecentRecord(): Promise<boolean> {
         const recent = this.recentRecord;
-        if (!recent) return;
+        if (!recent) return false;
         this.recentRecord = undefined;
         if (this.recentRecordTimer !== undefined) {
             window.clearTimeout(this.recentRecordTimer);
@@ -12185,7 +12186,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const event = getEventById(this.store, recent.eventId);
     if (!event) {
         this.renderBackgroundUpdate();
-        return;
+        return false;
     }
     /* T-1886 / T-2003：撤销打卡时联动清理当日日记中刚刚追加的 LifeLog 块，若块失效则软关联安全兜底 */
     const pendingLifelog = this.pendingLifelogEvents.get(event.id);
@@ -12213,6 +12214,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }).catch(() => undefined);
     }
     const moment = captureActionMoment();
+        let undone = false;
         await this.enqueueMutation(async () => {
             const previous = this.store;
             const next = removeEvents(this.store, [event], moment.occurredAt);
@@ -12229,6 +12231,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 showMessage(t("msg.undoFail"));
                 return;
             }
+            undone = true;
             this.invalidateSummary();
             this.broadcast({type: "event-deleted", item: getItemById(this.store, event.itemId), deletedEvents: [event]});
             this.pendingLocalItemId = event.itemId;
@@ -12240,6 +12243,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             });
             this.renderBackgroundUpdate();
         });
+        return undone;
     }
 
     /* 方法体外置于 render/focus-adapter.ts（T-022）。 */
@@ -12307,27 +12311,37 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const now = currentCalendarDate();
         const yesterdayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
         const yesterdayKey = dateKey(yesterdayDate);
+        const appearance = this.resolvedAppearance();
+        const palette = this.palette || "lavender";
         const repairHostClass = this.isMobileFrontend ? "lc-checkin lc-checkin-dialog-host lc-checkin-modal-host--mobile" : "lc-checkin lc-checkin-dialog-host";
+        let trap: ReturnType<typeof createFocusTrap> | null = null;
         const dialog = new Dialog({
             title: escapeHtml(t("today.streakRepairTitle", {name: item.name})),
-            content: `<div class="${repairHostClass}" style="min-height:0;height:auto;padding:16px;">
+            content: `<div class="${repairHostClass}" data-appearance="${escapeHtml(appearance)}" data-palette="${escapeHtml(palette)}" style="min-height:0;height:auto;padding:16px;">
                 ${this.isMobileFrontend ? `<div class="lc-checkin__mobile-modal-header"><strong class="lc-checkin__mobile-modal-title">${escapeHtml(t("today.streakRepairTitle", {name: item.name}))}</strong><button type="button" class="lc-checkin__mobile-modal-close" data-repair-close aria-label="${t("common.close")}">✕</button></div>` : ""}
                 <p style="margin:0 0 12px;font-size:13px;line-height:1.5;">${escapeHtml(t("today.streakRepairDesc", {date: yesterdayKey}))}</p>
                 <label class="lc-checkin__field" style="display:block;margin-bottom:16px;">
                     <span style="font-size:12px;display:block;margin-bottom:4px;">${t("today.streakRepairNote")}</span>
                     <input type="text" data-repair-note class="lc-checkin__streak-repair-note" placeholder="${t("today.streakRepairNotePlaceholder")}" style="width:100%;box-sizing:border-box;min-height:36px;padding:6px 10px;" />
                 </label>
-                <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
                     <button type="button" class="lc-checkin__text-button" data-repair-cancel>${t("common.cancel")}</button>
                     <button type="button" class="lc-checkin__primary-button" data-repair-confirm>${t("today.streakRepairConfirm")}</button>
                 </div>
             </div>`,
             width: this.isMobileFrontend ? "92vw" : "min(420px, 94vw)",
+            destroyCallback: () => {
+                trap?.release();
+                trap = null;
+            },
         });
         dialog.element.classList?.add?.("lc-checkin-dialog-root");
+        dialog.element.setAttribute?.("data-appearance", appearance);
+        dialog.element.setAttribute?.("data-palette", palette);
         const repairContainer = dialog.element.querySelector<HTMLElement>(".b3-dialog__container");
         repairContainer?.classList?.add?.("lc-checkin-dialog");
-        if (this.resolvedAppearance() === "dark") repairContainer?.classList?.add?.("lc-checkin-dialog--dark");
+        repairContainer?.setAttribute?.("data-appearance", appearance);
+        if (appearance === "dark") repairContainer?.classList?.add?.("lc-checkin-dialog--dark");
         if (this.isMobileFrontend) {
             dialog.element.classList?.add?.("lc-checkin-subdialog-root");
             repairContainer?.classList?.add?.("lc-checkin-modal-container--mobile", "lc-checkin-dialog--custom-header");
@@ -12340,6 +12354,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 dialog.destroy();
             }
         });
+        dialog.element.addEventListener("keydown", (event: KeyboardEvent) => {
+            if (event.isComposing || event.keyCode === 229) {
+                event.stopPropagation();
+                return;
+            }
+            if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                dialog.destroy();
+            }
+        }, true);
         dialog.element.querySelectorAll<HTMLElement>("[data-repair-cancel], [data-repair-close]").forEach((btn) => btn.addEventListener("click", () => dialog.destroy()));
         dialog.element.querySelector<HTMLElement>("[data-repair-confirm]")?.addEventListener("click", async () => {
             const input = dialog.element.querySelector<HTMLInputElement>("[data-repair-note]");
@@ -12359,6 +12384,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 }, 2000);
             }
         });
+        trap = createFocusTrap(dialog.element, { initialFocus: "[data-repair-note]", restoreFocus: true, fallbackToContainer: true });
+        trap.activate();
     }
 
     private makeEvent(item: CheckinItem, value: number, source: CheckinEvent["source"], unit: string, note?: string, externalRef?: string, moment = captureActionMoment(), attachment?: string, energy?: 1 | 2 | 3 | 4 | 5, repair?: boolean): CheckinEvent {
@@ -12387,23 +12414,26 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     public openStreakFreezeDialog(): void {
         const periods = [...this.streakFreezePeriods];
+        const appearance = this.resolvedAppearance();
+        const palette = this.palette || "lavender";
         const renderListHtml = () => {
             if (periods.length === 0) {
                 return `<p style="margin:8px 0;font-size:12px;color:var(--lc-checkin-muted);">${t("set.streakFreezeEmpty")}</p>`;
             }
             return `<ul style="list-style:none;padding:0;margin:0 0 12px;display:grid;gap:6px;">${periods.map((p, idx) => `
-                <li style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--lc-checkin-muted-surface);border-radius:var(--lc-checkin-radius-sm,6px);font-size:12px;">
-                    <span>📅 <strong>${escapeHtml(p.startDate)} ~ ${escapeHtml(p.endDate)}</strong>${p.reason ? ` <small style="color:var(--lc-checkin-muted);">(${escapeHtml(p.reason)})</small>` : ""}</span>
+                <li style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;background:var(--lc-checkin-muted-surface);border-radius:var(--lc-checkin-radius-sm,6px);font-size:12px;">
+                    <span><strong>${escapeHtml(p.startDate)} ~ ${escapeHtml(p.endDate)}</strong>${p.reason ? ` <small style="color:var(--lc-checkin-muted);">(${escapeHtml(p.reason)})</small>` : ""}</span>
                     <button type="button" class="lc-checkin__text-button lc-checkin__freeze-del" data-freeze-del="${idx}" style="min-height:28px;padding:2px 8px;color:var(--lc-checkin-danger-text);font-size:12px;">${t("common.delete")}</button>
                 </li>
             `).join("")}</ul>`;
         };
 
         const freezeHostClass = this.isMobileFrontend ? "lc-checkin lc-checkin-dialog-host lc-checkin-modal-host--mobile" : "lc-checkin lc-checkin-dialog-host";
+        let trap: ReturnType<typeof createFocusTrap> | null = null;
         const dialog = new Dialog({
             title: t("set.streakFreezeTitle"),
-            content: `<div class="${freezeHostClass}" style="min-height:0;height:auto;padding:16px;">
-                ${this.isMobileFrontend ? `<div class="lc-checkin__mobile-modal-header"><strong class="lc-checkin__mobile-modal-title">🧊 ${escapeHtml(t("set.streakFreezeDialogTitle"))}</strong><button type="button" class="lc-checkin__mobile-modal-close" data-freeze-close aria-label="${t("common.close")}">✕</button></div>` : `<h3 style="margin:0 0 8px;font-size:14px;font-weight:700;">🧊 ${t("set.streakFreezeDialogTitle")}</h3>`}
+            content: `<div class="${freezeHostClass}" data-appearance="${escapeHtml(appearance)}" data-palette="${escapeHtml(palette)}" style="min-height:0;height:auto;padding:16px;">
+                ${this.isMobileFrontend ? `<div class="lc-checkin__mobile-modal-header"><strong class="lc-checkin__mobile-modal-title">${escapeHtml(t("set.streakFreezeDialogTitle"))}</strong><button type="button" class="lc-checkin__mobile-modal-close" data-freeze-close aria-label="${t("common.close")}">✕</button></div>` : `<h3 style="margin:0 0 8px;font-size:14px;font-weight:700;">${t("set.streakFreezeDialogTitle")}</h3>`}
                 <p style="margin:0 0 12px;font-size:12px;color:var(--lc-checkin-muted);line-height:1.4;">${t("set.streakFreezeHint")}</p>
                 <div data-freeze-list>${renderListHtml()}</div>
                 <div style="display:grid;gap:8px;padding-top:8px;border-top:1px solid var(--lc-checkin-border);">
@@ -12411,82 +12441,101 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         <input type="date" data-freeze-start style="padding:6px 8px;font-size:13px;border:1px solid var(--lc-checkin-border);border-radius:6px;background:var(--lc-checkin-surface);" />
                         <span style="font-size:12px;">~</span>
                         <input type="date" data-freeze-end style="padding:6px 8px;font-size:13px;border:1px solid var(--lc-checkin-border);border-radius:6px;background:var(--lc-checkin-surface);" />
-                        <div style="display:flex;gap:6px;margin-left:auto;">
+                        <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;">
                             <button type="button" class="lc-checkin__text-button lc-checkin__freeze-preset" data-freeze-preset="today" style="min-height:28px;padding:2px 8px;font-size:12px;">${t("streak.freezeTodayBtn")}</button>
                             <button type="button" class="lc-checkin__text-button lc-checkin__freeze-preset" data-freeze-preset="3days" style="min-height:28px;padding:2px 8px;font-size:12px;">${t("streak.freeze3DaysBtn")}</button>
                             <button type="button" class="lc-checkin__text-button lc-checkin__freeze-preset" data-freeze-preset="week" style="min-height:28px;padding:2px 8px;font-size:12px;">${t("streak.freezeWeekBtn")}</button>
                         </div>
                     </div>
-                    <div style="display:flex;gap:6px;align-items:center;">
-                        <input type="text" data-freeze-reason placeholder="${t("streak.freezeReasonPlaceholder")}" maxlength="40" style="flex:1;padding:6px 8px;font-size:13px;border:1px solid var(--lc-checkin-border);border-radius:6px;background:var(--lc-checkin-surface);" />
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                        <input type="text" data-freeze-reason placeholder="${t("streak.freezeReasonPlaceholder")}" maxlength="40" style="flex:1 1 160px;min-width:140px;padding:6px 8px;font-size:13px;border:1px solid var(--lc-checkin-border);border-radius:6px;background:var(--lc-checkin-surface);" />
                         <button type="button" class="lc-checkin__primary-button lc-checkin__freeze-add" data-freeze-add style="min-height:32px;padding:0 14px;font-size:13px;">${t("set.streakFreezeAdd")}</button>
                     </div>
                 </div>
             </div>`,
             width: this.isMobileFrontend ? "92vw" : "min(440px, 94vw)",
+            destroyCallback: () => {
+                trap?.release();
+                trap = null;
+            },
         });
         dialog.element.classList?.add?.("lc-checkin-dialog-root");
+        dialog.element.setAttribute?.("data-appearance", appearance);
+        dialog.element.setAttribute?.("data-palette", palette);
         const freezeContainer = dialog.element.querySelector<HTMLElement>(".b3-dialog__container");
         freezeContainer?.classList?.add?.("lc-checkin-dialog");
-        if (this.resolvedAppearance() === "dark") freezeContainer?.classList?.add?.("lc-checkin-dialog--dark");
+        freezeContainer?.setAttribute?.("data-appearance", appearance);
+        if (appearance === "dark") freezeContainer?.classList?.add?.("lc-checkin-dialog--dark");
         if (this.isMobileFrontend) {
             dialog.element.classList?.add?.("lc-checkin-subdialog-root");
             freezeContainer?.classList?.add?.("lc-checkin-modal-container--mobile", "lc-checkin-dialog--custom-header");
         } else {
             dialog.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
         }
-        dialog.element.addEventListener("click", (event) => {
-            const target = event.target as HTMLElement | null;
-            if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {
+        dialog.element.addEventListener("keydown", (event: KeyboardEvent) => {
+            if (event.isComposing || event.keyCode === 229) {
+                event.stopPropagation();
+                return;
+            }
+            if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
                 dialog.destroy();
             }
-        });
-        dialog.element.querySelector<HTMLElement>("[data-freeze-close]")?.addEventListener("click", () => dialog.destroy());
+        }, true);
 
-        const bindEvents = () => {
-            dialog.element.querySelectorAll<HTMLElement>("[data-freeze-preset]").forEach((btn) => {
-                btn.addEventListener("click", () => {
-                    const preset = btn.dataset.freezePreset;
-                    const startInput = dialog.element.querySelector<HTMLInputElement>("[data-freeze-start]");
-                    const endInput = dialog.element.querySelector<HTMLInputElement>("[data-freeze-end]");
-                    if (!startInput || !endInput) return;
-                    const now = currentCalendarDate();
-                    const todayStr = dateKey(now);
-                    startInput.value = todayStr;
-                    if (preset === "today") {
-                        endInput.value = todayStr;
-                    } else if (preset === "3days") {
-                        const end = new Date(now);
-                        end.setDate(end.getDate() + 2);
-                        endInput.value = dateKey(end);
-                    } else if (preset === "week") {
-                        const end = new Date(now);
-                        const day = end.getDay();
-                        const diff = day === 0 ? 0 : 7 - day;
-                        end.setDate(end.getDate() + diff);
-                        endInput.value = dateKey(end);
-                    }
-                });
-            });
+        const refreshFreezeList = () => {
+            const container = dialog.element.querySelector<HTMLElement>("[data-freeze-list]");
+            if (container) container.innerHTML = renderListHtml();
+        };
 
-            dialog.element.querySelectorAll<HTMLElement>("[data-freeze-del]").forEach((btn) => {
-                btn.addEventListener("click", () => {
-                    const idx = Number(btn.dataset.freezeDel);
-                    if (Number.isInteger(idx) && idx >= 0 && idx < periods.length) {
-                        periods.splice(idx, 1);
-                        this.applyPreference(() => {
-                            this.streakFreezePeriods = [...periods];
-                        });
-                        this.currentStreaks = this.computeStreaks();
-                        this.renderBackgroundUpdate();
-                        const container = dialog.element.querySelector<HTMLElement>("[data-freeze-list]");
-                        if (container) container.innerHTML = renderListHtml();
-                        bindEvents();
-                    }
-                });
-            });
-
-            dialog.element.querySelector<HTMLElement>("[data-freeze-add]")?.addEventListener("click", () => {
+        /* 单次事件委托：列表刷新后不再重复绑定 [data-freeze-preset] / [data-freeze-add]。 */
+        dialog.element.addEventListener("click", (event) => {
+            const target = event.target as HTMLElement | null;
+            if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim") || target?.closest?.("[data-freeze-close]")) {
+                dialog.destroy();
+                return;
+            }
+            const presetBtn = target?.closest?.<HTMLElement>("[data-freeze-preset]");
+            if (presetBtn) {
+                const preset = presetBtn.dataset.freezePreset;
+                const startInput = dialog.element.querySelector<HTMLInputElement>("[data-freeze-start]");
+                const endInput = dialog.element.querySelector<HTMLInputElement>("[data-freeze-end]");
+                if (!startInput || !endInput) return;
+                const now = currentCalendarDate();
+                const todayStr = dateKey(now);
+                startInput.value = todayStr;
+                if (preset === "today") {
+                    endInput.value = todayStr;
+                } else if (preset === "3days") {
+                    const end = new Date(now);
+                    end.setDate(end.getDate() + 2);
+                    endInput.value = dateKey(end);
+                } else if (preset === "week") {
+                    const end = new Date(now);
+                    const day = end.getDay();
+                    const diff = day === 0 ? 0 : 7 - day;
+                    end.setDate(end.getDate() + diff);
+                    endInput.value = dateKey(end);
+                }
+                return;
+            }
+            const delBtn = target?.closest?.<HTMLElement>("[data-freeze-del]");
+            if (delBtn) {
+                const idx = Number(delBtn.dataset.freezeDel);
+                if (Number.isInteger(idx) && idx >= 0 && idx < periods.length) {
+                    periods.splice(idx, 1);
+                    this.applyPreference(() => {
+                        this.streakFreezePeriods = [...periods];
+                    });
+                    this.currentStreaks = this.computeStreaks();
+                    this.renderBackgroundUpdate();
+                    refreshFreezeList();
+                }
+                return;
+            }
+            const addBtn = target?.closest?.<HTMLElement>("[data-freeze-add]");
+            if (addBtn) {
                 const startInput = dialog.element.querySelector<HTMLInputElement>("[data-freeze-start]");
                 const endInput = dialog.element.querySelector<HTMLInputElement>("[data-freeze-end]");
                 const reasonInput = dialog.element.querySelector<HTMLInputElement>("[data-freeze-reason]");
@@ -12504,12 +12553,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.currentStreaks = this.computeStreaks();
                 this.renderBackgroundUpdate();
                 lvNotify.capsule({ source: "小驴打卡", message: t("streak.freezeAdded") });
-                dialog.destroy();
-                this.openStreakFreezeDialog();
-            });
-        };
+                if (reasonInput) reasonInput.value = "";
+                refreshFreezeList();
+            }
+        });
 
-        bindEvents();
+        trap = createFocusTrap(dialog.element, { initialFocus: "[data-freeze-start]", restoreFocus: true, fallbackToContainer: true });
+        trap.activate();
     }
 
     private cloneItem(item: CheckinItem): CheckinItem {

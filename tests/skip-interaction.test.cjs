@@ -14,7 +14,7 @@ const indexSource = read("index.ts");
 /* 结构守门：菜单项、原因输入、批量按钮与宿主边界齐全。 */
 assert.match(bindingsSource, /data-menu-action="skip"/, "card menu offers skip for scheduled unfinished items");
 assert.match(bindingsSource, /data-menu-action="unskip"/, "card menu offers undo skip for skipped items");
-assert.match(bindingsSource, /window\.prompt\(t\("today\.skipPrompt"\)\)/, "skip asks for an optional reason");
+assert.match(bindingsSource, /openPromptDialog\([\s\S]*?t\("today\.skipPrompt"\)/, "skip asks for an optional reason via non-blocking dialog");
 assert.match(bindingsSource, /if \(action === "skip" && skipReason === null\) return;/, "cancelling the reason prompt aborts without side effects");
 assert.match(bindingsSource, /data-action='bulk-skip'/, "bulk toolbar exposes skip");
 assert.match(bindingsSource, /host\.skipItems\(ids\)/, "bulk skip goes through the host boundary");

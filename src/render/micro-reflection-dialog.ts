@@ -11,6 +11,8 @@ import { t } from "../i18n";
 import { escapeHtml, isSafeIconImage, renderIconMarkup } from "../shared";
 import { evaluateModalKeydown } from "../features/a11y-focus-announcer";
 import { formatTimeOnly } from "../features/lifelog-append";
+import { getFocusableElements } from "./lv-focus-trap";
+import { showMessage } from "./notice";
 import type { HabitResilienceResult } from "../features/habit-resilience";
 import type { CheckinEvent, CheckinItem } from "../types";
 
@@ -116,7 +118,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
                         <label class="lc-reflection-field-label"><span>当下微反思与感悟</span></label>
                         <span class="lc-reflection-word-count">0/200</span>
                     </div>
-                    <textarea class="b3-text-field fn__block lc-reflection-textarea" rows="3" placeholder="写下一两句当下的微反思或关键收获（例如：跑步配速平稳、递归思路比昨天清晰、专注30分钟未看手机）...">${escapeHtml(existingNote)}</textarea>
+                    <textarea class="b3-text-field fn__block lc-reflection-textarea" rows="3" maxlength="200" placeholder="写下一两句当下的微反思或关键收获（例如：跑步配速平稳、递归思路比昨天清晰、专注30分钟未看手机）...">${escapeHtml(existingNote)}</textarea>
                     <div class="lc-reflection-tags-bar">${quickTagsMarkup}</div>
                 </div>
 
@@ -126,6 +128,8 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
                         <span>📓 增量回写至今日 Daily Note (小节：<strong>### ${escapeHtml(targetHeader)}</strong>)</span>
                     </label>
                 </div>
+
+                <p class="lc-reflection-error" data-reflection-error role="alert" style="margin:0 0 8px;color:var(--lc-checkin-danger-text);font-size:12px;" hidden></p>
 
                 <div class="lc-reflection-actions">
                     <button type="button" class="b3-button b3-button--cancel" data-action="cancel">${t("common.cancel")}</button>
@@ -162,9 +166,13 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     const valInput = el.querySelector<HTMLInputElement>(".lc-reflection-val-input");
     const submitBtn = el.querySelector<HTMLButtonElement>("[data-action='submit']");
     const cancelBtn = el.querySelector<HTMLButtonElement>("[data-action='cancel']");
+    const errorEl = el.querySelector<HTMLElement>("[data-reflection-error]");
 
     const updateWordCount = () => {
         if (!textarea || !wordCountEl) return;
+        if (textarea.value.length > 200) {
+            textarea.value = textarea.value.slice(0, 200);
+        }
         const len = textarea.value.length;
         wordCountEl.textContent = `${len}/200`;
     };
@@ -193,7 +201,9 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
                 // 已有则不重复插入
                 return;
             }
-            textarea.value = current ? `${current.trim()} ${tag} ` : `${tag} `;
+            const nextText = current ? `${current.trim()} ${tag} ` : `${tag} `;
+            if (nextText.length > 200) return;
+            textarea.value = nextText;
             updateWordCount();
             textarea.focus();
         });
@@ -205,11 +215,15 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     // 提交保存
     form?.addEventListener("submit", async (e) => {
         e.preventDefault();
+        if (errorEl) {
+            errorEl.textContent = "";
+            errorEl.hidden = true;
+        }
         if (submitBtn) {
             submitBtn.disabled = true;
             submitBtn.textContent = t("microReflection.saving");
         }
-        const note = textarea?.value?.trim() || "";
+        const note = textarea?.value?.trim().slice(0, 200) || "";
         const writeback = syncChk?.checked ?? true;
         const val = valInput ? parseFloat(valInput.value) : (deps.event?.value ?? 1);
 
@@ -222,7 +236,21 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
             });
             if (ok) {
                 dialog.destroy();
+            } else {
+                const msg = t("msg.saveFail");
+                if (errorEl) {
+                    errorEl.textContent = msg;
+                    errorEl.hidden = false;
+                }
+                showMessage(msg, 3500, "error");
             }
+        } catch {
+            const msg = t("msg.saveFail");
+            if (errorEl) {
+                errorEl.textContent = msg;
+                errorEl.hidden = false;
+            }
+            showMessage(msg, 3500, "error");
         } finally {
             if (submitBtn) {
                 submitBtn.disabled = false;
@@ -240,13 +268,12 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     });
 
     // 键盘防护与 IME 合成期让路（Tab 焦点闭环 + Esc 关闭）
-    const focusableSelector = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     el.addEventListener("keydown", (evt: KeyboardEvent) => {
         if (evt.isComposing || evt.keyCode === 229) {
             evt.stopPropagation();
             return;
         }
-        const focusable = Array.from(el.querySelectorAll<HTMLElement>(focusableSelector));
+        const focusable = getFocusableElements(el);
         const first = focusable[0] || null;
         const last = focusable[focusable.length - 1] || null;
         const current = (document.activeElement as HTMLElement | null) || null;

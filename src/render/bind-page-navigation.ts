@@ -14,7 +14,7 @@ import {renderAgentPreviewContent} from "./agent-preview";
 import {buildSuggestionChange, createSuggestionEnvelope, type AgentSuggestion} from "../agent-suggestions";
 import {createSuggestionWorkflow} from "../features/suggestion-workflow";
 import { Dialog } from "siyuan";
-import { showMessage } from "./notice";
+import { showMessage, openPromptDialog, openConfirmDialog } from "./notice";
 import {evaluateModalKeydown} from "../features/a11y-focus-announcer";
 import {bindResponsiveCharts} from "../ui/responsive-charts";
 import {readSurfaceContext, type InsightsRootContext, type ReviewRootContext} from "./page-shell";
@@ -983,7 +983,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         event.stopPropagation();
         const targetYear = Number(button.dataset.heatmapYearSet);
         if (!Number.isFinite(targetYear)) return;
-        const baseYear = new Date().getFullYear();
+        const baseYear = currentCalendarDate().getFullYear();
         const offset = targetYear - baseYear;
         writeReviewValue("heatmapYearOffset", offset);
         renderReviewPreservingView(`[data-heatmap-year-set="${targetYear}"]`);
@@ -997,7 +997,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             renderReviewPreservingView(`[data-heatmap-granularity="${g}"]`);
         }
     }));
-    /* 按月展示时月份切换与箭头 */
+    /* 按月展示时月份切换与箭头（支持 1 月上翻 / 12 月下翻跨年联动） */
     root.querySelectorAll<HTMLButtonElement>("[data-heatmap-month-set]").forEach((btn) => btn.addEventListener("click", (event) => {
         event.stopPropagation();
         const m = Number(btn.dataset.heatmapMonthSet);
@@ -1009,10 +1009,19 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
     root.querySelectorAll<HTMLButtonElement>("[data-heatmap-month-arrow]").forEach((btn) => btn.addEventListener("click", (event) => {
         event.stopPropagation();
         const delta = Number(btn.dataset.heatmapMonthArrow);
-        const cur = reviewValue("heatmapSelectedMonth", host.heatmapSelectedMonth ?? (new Date().getMonth() + 1)) ?? (new Date().getMonth() + 1);
+        const cur = reviewValue("heatmapSelectedMonth", host.heatmapSelectedMonth ?? (currentCalendarDate().getMonth() + 1)) ?? (currentCalendarDate().getMonth() + 1);
+        const curYearOffset = reviewValue("heatmapYearOffset", host.heatmapYearOffset);
         let next = cur + delta;
-        if (next < 1) next = 12;
-        else if (next > 12) next = 1;
+        let nextYearOffset = curYearOffset;
+        if (next < 1) {
+            next = 12;
+            nextYearOffset = curYearOffset - 1;
+        } else if (next > 12) {
+            if (curYearOffset >= 0) return;
+            next = 1;
+            nextYearOffset = curYearOffset + 1;
+        }
+        writeReviewValue("heatmapYearOffset", nextYearOffset);
         writeReviewValue("heatmapSelectedMonth", next);
         renderReviewPreservingView(`[data-heatmap-month-set="${next}"]`);
     }));
@@ -1268,7 +1277,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             return;
         }
         const ids = [...reviewValue("historyBatchSelected", host.historyBatchSelected)];
-        if (!window.confirm(t("review.batchConfirm", {n: ids.length, action: t("review.batchSkip")}))) return;
+        if (!await openConfirmDialog({ title: t("review.batchSkip"), message: t("review.batchConfirm", {n: ids.length, action: t("review.batchSkip")}) })) return;
         button.textContent = t("review.batchWorking");
         button.setAttribute("aria-busy", "true");
         root.querySelectorAll<HTMLButtonElement>("[data-history-batch-action]").forEach((control) => { control.disabled = true; });
@@ -1348,7 +1357,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         }
         const expected = Number(button.dataset.readyCount || entries.length);
         if (!expected || !entries.length) return;
-        if (!window.confirm(t("review.batchSubmitConfirm", {n: expected}))) return;
+        if (!await openConfirmDialog({ title: t("review.batchSubmit", {n: expected}), message: t("review.batchSubmitConfirm", {n: expected}) })) return;
         const controls = [button, root.querySelector<HTMLButtonElement>("[data-batch-cancel]")]
             .filter((control): control is HTMLButtonElement => Boolean(control));
         const valueInputs = [...root.querySelectorAll<HTMLInputElement>("[data-batch-value]")];
@@ -1549,13 +1558,13 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         if (id) runArchivedAction(button, () => host.deleteArchivedItem(id));
     }));
     /* T-1594：恢复预览确认——统计选中项中恢复后将重进今日排期的数量。 */
-    const confirmArchivedRestore = (ids: readonly string[]): boolean => {
+    const confirmArchivedRestore = (ids: readonly string[]): Promise<boolean> => {
         const today = currentCalendarDate();
         const resumeToday = ids.filter((id) => {
             const item = host.store.items.find((candidate) => candidate.id === id);
             return Boolean(item?.archived && isScheduledToday(item, today));
         }).length;
-        return window.confirm(t("msg.archivedRestoreConfirm", {count: ids.length, resumeToday}));
+        return openConfirmDialog({ title: t("editor.restore"), message: t("msg.archivedRestoreConfirm", {count: ids.length, resumeToday}) });
     };
     const archivedSelections = () => [...root.querySelectorAll<HTMLInputElement>("[data-archived-select]:checked")].map((input) => input.dataset.archivedSelect || "").filter(Boolean);
     const bulkToolbar = root.querySelector<HTMLElement>("[data-archived-bulk-toolbar]");
@@ -1582,11 +1591,11 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         root.querySelectorAll<HTMLInputElement>("[data-archived-select]").forEach((input) => input.checked = selectAll.checked);
         syncArchivedSelection();
     });
-    root.querySelector<HTMLButtonElement>("[data-action='bulk-restore-archived']")?.addEventListener("click", (event) => {
+    root.querySelector<HTMLButtonElement>("[data-action='bulk-restore-archived']")?.addEventListener("click", async (event) => {
         const button = event.currentTarget as HTMLButtonElement;
         const ids = archivedSelections();
         if (!ids.length) return;
-        if (!confirmArchivedRestore(ids)) return;
+        if (!await confirmArchivedRestore(ids)) return;
         runArchivedAction(button, () => host.restoreArchivedItems(ids));
     });
     root.querySelector<HTMLButtonElement>("[data-action='bulk-delete-archived']")?.addEventListener("click", (event) => {
@@ -1688,7 +1697,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         const canCompare = rows.length > 1;
         const pageSurface = root.querySelector<HTMLElement>(".lc-checkin");
         const appearanceAttr = safe(pageSurface?.dataset.appearance || "light");
-        const paletteAttr = safe(pageSurface?.dataset.palette || "violet");
+        const paletteAttr = safe(pageSurface?.dataset.palette || "lavender");
         const opener = (document.activeElement as HTMLElement | null) || null;
         const dialog = new Dialog({
             title: t("agent.historyTitle"),
@@ -1759,7 +1768,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         const changes = suggestion?.changes || [];
         const pageSurface = root.querySelector<HTMLElement>(".lc-checkin");
         const appearanceAttr = (pageSurface?.dataset.appearance || "light").replace(/["<>]/g, "");
-        const paletteAttr = (pageSurface?.dataset.palette || "violet").replace(/["<>]/g, "");
+        const paletteAttr = (pageSurface?.dataset.palette || "lavender").replace(/["<>]/g, "");
         const opener = button;
         const preview = new Dialog({
             title: t("agent.previewTitle"),
@@ -2061,8 +2070,13 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         if (deleteButton) deleteButton.disabled = !select.value;
         host.applySavedView(select.value);
     });
-    root.querySelector<HTMLElement>("[data-action='save-saved-view']")?.addEventListener("click", () => {
-        const name = typeof window.prompt === "function" ? window.prompt(t("review.savedViewSavePrompt"), "") : null;
+    root.querySelector<HTMLElement>("[data-action='save-saved-view']")?.addEventListener("click", async () => {
+        const name = await openPromptDialog({
+            title: t("review.savedViewSave"),
+            message: t("review.savedViewSavePrompt"),
+            defaultValue: "",
+            placeholder: t("review.savedViewSavePrompt"),
+        });
         if (name && name.trim()) host.saveCurrentView(name);
     });
     root.querySelector<HTMLElement>("[data-action='delete-saved-view']")?.addEventListener("click", () => {
