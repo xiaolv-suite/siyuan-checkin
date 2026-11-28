@@ -212,7 +212,7 @@ function sanitizeViewPreferencesForBackup(viewPreferences: unknown): unknown {
     };
 }
 
-/** T-1787 从活动状态构建版本化全量备份 Envelope，主档强包含，敏感桶默认遮罩 */
+/** T-1787 从活动状态构建版本化全量备份 Envelope，主档强包含，覆盖全部 12 桶，敏感桶默认遮罩 */
 export function createBackupEnvelopeFromBuckets(input: {
     pluginVersion: string;
     store: unknown;
@@ -222,6 +222,11 @@ export function createBackupEnvelopeFromBuckets(input: {
     journalData?: unknown;
     occasionStore?: unknown;
     auditEntries?: unknown;
+    reminderActions?: unknown;
+    suggestionWorkflow?: unknown;
+    reminderDelivery?: unknown;
+    focusDiagnostics?: unknown;
+    analysisCache?: unknown;
     includeSensitive?: boolean;
 }): BackupEnvelope {
     const buckets: Record<string, BackupBucketPayload> = {
@@ -273,6 +278,22 @@ export function createBackupEnvelopeFromBuckets(input: {
             masked: false,
         };
     }
+    if (input.reminderActions !== undefined) {
+        buckets["checkin-reminder-actions"] = {
+            data: input.reminderActions,
+            storageKey: "checkin-reminder-actions",
+            category: "overwrite",
+            masked: false,
+        };
+    }
+    if (input.suggestionWorkflow !== undefined) {
+        buckets["checkin-suggestion-workflow"] = {
+            data: input.suggestionWorkflow,
+            storageKey: "checkin-suggestion-workflow",
+            category: "mutation",
+            masked: false,
+        };
+    }
     if (input.includeSensitive && input.auditEntries !== undefined) {
         buckets["checkin-audit"] = {
             data: input.auditEntries,
@@ -284,6 +305,51 @@ export function createBackupEnvelopeFromBuckets(input: {
         buckets["checkin-audit"] = {
             data: null,
             storageKey: "checkin-store-audit",
+            category: "append",
+            masked: true,
+        };
+    }
+    if (input.includeSensitive && input.focusDiagnostics !== undefined) {
+        buckets["checkin-focus-diagnostics"] = {
+            data: input.focusDiagnostics,
+            storageKey: "checkin-focus-diagnostics",
+            category: "append",
+            masked: false,
+        };
+    } else if (input.focusDiagnostics !== undefined) {
+        buckets["checkin-focus-diagnostics"] = {
+            data: null,
+            storageKey: "checkin-focus-diagnostics",
+            category: "append",
+            masked: true,
+        };
+    }
+    if (input.includeSensitive && input.reminderDelivery !== undefined) {
+        buckets["checkin-reminder-delivery"] = {
+            data: input.reminderDelivery,
+            storageKey: "checkin-reminder-delivery",
+            category: "append",
+            masked: false,
+        };
+    } else if (input.reminderDelivery !== undefined) {
+        buckets["checkin-reminder-delivery"] = {
+            data: null,
+            storageKey: "checkin-reminder-delivery",
+            category: "append",
+            masked: true,
+        };
+    }
+    if (input.includeSensitive && input.analysisCache !== undefined) {
+        buckets["agent-analysis-cache"] = {
+            data: input.analysisCache,
+            storageKey: "agent-analysis-history.json",
+            category: "append",
+            masked: false,
+        };
+    } else if (input.analysisCache !== undefined) {
+        buckets["agent-analysis-cache"] = {
+            data: null,
+            storageKey: "agent-analysis-history.json",
             category: "append",
             masked: true,
         };

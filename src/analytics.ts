@@ -326,11 +326,12 @@ function summarizeItem(store: CheckinStore, item: CheckinItem, bounds: DateRange
             continue;
         }
         /* T-1221：跳过日不计入完成率分母（跳过 ≠ 缺席）；若同日也有真实完成则按完成计。 */
-        if (skipDates.has(dateKey(day)) && !isComplete(store, item, day)) {
+        const completedToday = isComplete(store, item, day);
+        if (skipDates.has(dateKey(day)) && !completedToday) {
             continue;
         }
         scheduledDays += 1;
-        if (isComplete(store, item, day)) {
+        if (completedToday) {
             completedDays += 1;
         }
     }

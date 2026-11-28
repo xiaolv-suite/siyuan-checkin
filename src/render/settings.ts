@@ -93,6 +93,12 @@ export interface SettingsViewContext {
     dailyReminder?: {enabled: boolean; slots: string[]};
     /** T-1495 事项提前提醒「仅一次」（可选：旧桩缺省按关闭处理）。 */
     occasionRemindOnce?: boolean;
+    /** 《📅 小驴事项簿》思源文档双向镜像（默认关）。 */
+    occasionBookMirror?: boolean;
+    /** 今日页混排 Task Horizon 今日待办（默认关）。 */
+    taskHorizonTodayMixed?: boolean;
+    /** 人脉/管家只读联邦聚合（默认开）。 */
+    occasionFederationEnabled?: boolean;
     /** 休假防断签冷冻期列表 */
     streakFreezePeriods?: import("../model").StreakFreezePeriod[];
     /** T-1662：今日提醒是否已静音。 */
@@ -630,6 +636,9 @@ export function renderSettingsView(ctx: SettingsViewContext): string {
 	                        return `<div class="lc-checkin__settings-row lc-checkin__reminder-simulation" data-reminder-simulation-card><span class="lc-checkin__settings-label"><span>${t("set.reminderSimulationTitle")}</span><small><strong>${t("set.reminderModeLabel")}：</strong>${modeText}<br /><strong>${t("set.reminderUpcomingLabel")}：</strong>${triggersHtml}<br /><strong>${t("set.reminderQuietImpactLabel")}：</strong>${t(forecast.quietHoursEffect.summaryKey, {start: forecast.quietHoursEffect.start, end: forecast.quietHoursEffect.end})}<br /><strong>${t("set.reminderOccasionImpactLabel")}：</strong>${t(forecast.occasionRemindOnceEffect.summaryKey)}</small></span></div>`;
 	                    })()}
                     <label class="${R_SW}"><span class="lc-checkin__settings-label"><span>${t("set.reminderAdvanceOnce")}</span><small>${t("set.reminderAdvanceOnceHint")}</small></span><input type="checkbox" class="lc-checkin__switch" data-setting-occasion-once ${ctx.occasionRemindOnce ? "checked" : ""} aria-label="${t("set.reminderAdvanceOnce")}" /></label>
+                    <label class="${R_SW}"><span class="lc-checkin__settings-label"><span>${t("set.occasionFederation")}</span><small>${t("set.occasionFederationHint")}</small></span><input type="checkbox" class="lc-checkin__switch" data-setting-occasion-federation ${ctx.occasionFederationEnabled !== false ? "checked" : ""} aria-label="${t("set.occasionFederation")}" /></label>
+                    <label class="${R_SW}"><span class="lc-checkin__settings-label"><span>${t("set.occasionBookMirror")}</span><small>${t("set.occasionBookMirrorHint")}</small></span><input type="checkbox" class="lc-checkin__switch" data-setting-occasion-book-mirror ${ctx.occasionBookMirror ? "checked" : ""} aria-label="${t("set.occasionBookMirror")}" /></label>
+                    <label class="${R_SW}"><span class="lc-checkin__settings-label"><span>${t("set.taskHorizonTodayMixed")}</span><small>${t("set.taskHorizonTodayMixedHint")}</small></span><input type="checkbox" class="lc-checkin__switch" data-setting-taskhorizon-today ${ctx.taskHorizonTodayMixed ? "checked" : ""} aria-label="${t("set.taskHorizonTodayMixed")}" /></label>
                     <div class="${R_CTRL}" data-streak-freeze-row><span class="lc-checkin__settings-label"><span>🧊 ${t("set.streakFreezeTitle")}</span><small>${t("set.streakFreezeHint")}</small></span><button class="lc-checkin__text-button" type="button" data-action="manage-streak-freeze">${(ctx.streakFreezePeriods || []).length > 0 ? t("streak.freezeCountBadge", {n: ctx.streakFreezePeriods!.length}) : t("set.streakFreezeBtn")}</button></div>
                     <div class="lc-checkin__source-category" data-appearance-section="shortcuts">${t("set.groupShortcuts")}</div>
                     ${kbdRow(t("set.shortcutsOpen"), t("set.shortcutsOpenHint"), ["Alt", "Shift", "C"])}

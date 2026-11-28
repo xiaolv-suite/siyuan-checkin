@@ -577,15 +577,33 @@ export function buildQuantitativeHeatmap(
     events: readonly import("./types").CheckinEvent[],
     target: number,
     year: number,
-    options: {unit?: string; itemId?: string; direction?: "atLeast" | "atMost"} = {},
+    options: {
+        unit?: string;
+        itemId?: string;
+        direction?: "atLeast" | "atMost";
+        getDayRule?: (localDate: string) => {target: number; unit?: string; direction?: "atLeast" | "atMost"};
+    } = {},
 ): QuantitativeHeatmap {
     const prefix = `${year}-`;
-    const targetVal = Math.max(0.001, target);
-    const unit = options.unit || "次";
-    const isAtMost = options.direction === "atMost";
+    const defaultTargetVal = Math.max(0.001, target);
+    const defaultUnit = options.unit || "次";
     const dayTotals = new Map<string, number>();
     const dayNotes = new Map<string, string>();
     const skips = new Set<string>();
+    const dayRules = new Map<string, {target: number; unit: string; direction: "atLeast" | "atMost"}>();
+    const resolveDayRule = (localDate: string) => {
+        let cached = dayRules.get(localDate);
+        if (!cached) {
+            const custom = options.getDayRule?.(localDate);
+            cached = {
+                target: Math.max(0.001, custom?.target ?? defaultTargetVal),
+                unit: custom?.unit ?? defaultUnit,
+                direction: custom?.direction ?? (options.direction || "atLeast"),
+            };
+            dayRules.set(localDate, cached);
+        }
+        return cached;
+    };
 
     for (const event of events) {
         if (options.itemId && event.itemId !== options.itemId) continue;
@@ -594,6 +612,8 @@ export function buildQuantitativeHeatmap(
             skips.add(event.localDate);
             continue;
         }
+        const rule = resolveDayRule(event.localDate);
+        if (options.unit && event.unit && event.unit !== rule.unit) continue;
         const val = event.value || 0;
         dayTotals.set(event.localDate, (dayTotals.get(event.localDate) || 0) + val);
         if (event.note && !dayNotes.has(event.localDate)) {
@@ -609,6 +629,9 @@ export function buildQuantitativeHeatmap(
 
     while (cursor.getFullYear() === year) {
         const key = dateKey(cursor);
+        const rule = resolveDayRule(key);
+        const targetVal = rule.target;
+        const isAtMost = rule.direction === "atMost";
         const value = dayTotals.get(key) || 0;
         const note = dayNotes.get(key);
         const ratio = value / targetVal;
@@ -653,8 +676,8 @@ export function buildQuantitativeHeatmap(
     return {
         year,
         itemId: options.itemId,
-        unit,
-        target: targetVal,
+        unit: defaultUnit,
+        target: defaultTargetVal,
         days,
         completedDays,
         totalRecordedDays,

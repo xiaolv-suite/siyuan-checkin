@@ -112,6 +112,12 @@ export interface CheckinViewPreferences {
     dailyReminder: DailyReminderPreference;
     /** T-1495 事项提前提醒「仅一次」（默认关 = 原逐日提醒）：开启后提前提醒只在窗口首日出现。 */
     occasionRemindOnce: boolean;
+    /** 《📅 小驴事项簿》思源文档双向任务块镜像开关（默认关闭；老用户已开启则保持兼容）。 */
+    occasionBookMirror: boolean;
+    /** 今日页顶部是否混排 Task Horizon 今日待办（默认关闭；遵循跨插件能力独立开关原则）。 */
+    taskHorizonTodayMixed: boolean;
+    /** 人脉/管家只读联邦聚合开关（默认开启，可独立关闭）。 */
+    occasionFederationEnabled: boolean;
     /** T-1424 新手首次成功路径阶段（可选字段，缺省未开始，旧偏好零迁移）。 */
     firstSuccess: FirstSuccessState;
     /** T-1432 · R-A8 命名保存视图：只存查询偏好（相对天数范围+来源），上限 10。 */
@@ -173,6 +179,9 @@ export const DEFAULT_VIEW_PREFERENCES: CheckinViewPreferences = {
     reminderQuietHours: {enabled: false, start: "22:00", end: "07:00"},
     dailyReminder: {enabled: true, slots: []},
     occasionRemindOnce: false,
+    occasionBookMirror: false,
+    taskHorizonTodayMixed: false,
+    occasionFederationEnabled: true,
     firstSuccess: {stage: "not-started", skipped: false},
     savedViews: [],
     recentTemplates: [],
@@ -403,6 +412,9 @@ export function normalizeViewPreferences(value: unknown): CheckinViewPreferences
         reminderQuietHours: normalizeReminderQuietHours(source.reminderQuietHours),
         dailyReminder: normalizeDailyReminderPreference(source.dailyReminder),
         occasionRemindOnce: source.occasionRemindOnce === true,
+        occasionBookMirror: source.occasionBookMirror === true,
+        taskHorizonTodayMixed: source.taskHorizonTodayMixed === true,
+        occasionFederationEnabled: source.occasionFederationEnabled !== false,
         firstSuccess: normalizeFirstSuccessState(source.firstSuccess),
         /* T-1432 · R-A8：命名保存视图——上限 10，非法条目丢弃，scope 经 normalizeViewScope fail-closed。 */
         savedViews: (Array.isArray(source.savedViews) ? source.savedViews : []).slice(0, 10).flatMap((entry) => {
@@ -423,8 +435,11 @@ export function normalizeViewPreferences(value: unknown): CheckinViewPreferences
                 const startDate = typeof r.startDate === "string" ? r.startDate.trim() : "";
                 const endDate = typeof r.endDate === "string" ? r.endDate.trim() : "";
                 const reason = typeof r.reason === "string" ? r.reason.trim().slice(0, 50) : undefined;
+                const itemIds = Array.isArray(r.itemIds)
+                    ? [...new Set(r.itemIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0).map((id) => id.trim()))].slice(0, 100)
+                    : undefined;
                 if (/^\d{4}-\d{2}-\d{2}$/.test(startDate) && /^\d{4}-\d{2}-\d{2}$/.test(endDate) && startDate <= endDate) {
-                    return [{startDate, endDate, ...(reason ? {reason} : {})}];
+                    return [{startDate, endDate, ...(reason ? {reason} : {}), ...(itemIds && itemIds.length ? {itemIds} : {})}];
                 }
                 return [];
             }).slice(0, 50)

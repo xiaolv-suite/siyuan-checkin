@@ -111,6 +111,10 @@ export interface BindTodayHost {
     openOccasionBlock?(blockId: string): Promise<void> | void;
     /** T-2022：打开 Task Horizon 日历视图。 */
     openOccasionTaskHorizonView?(viewType: "calendar" | "kanban"): Promise<void> | void;
+    /** 打开小驴管家到期提醒。 */
+    openButlerReminders?(): Promise<void> | void;
+    /** 联邦只读人脉生日直接发送已祝贺回执。 */
+    greetFederatedContact?(docId: string, name: string, occurrenceDate: string, root?: HTMLElement): Promise<boolean>;
     /** P0: 呼出打卡伴生微反思回写弹窗 */
     openMicroReflection?(itemId?: string, eventId?: string, root?: HTMLElement): void;
     /** P0: 使用自律免死金牌保护连击不断 */
@@ -763,6 +767,25 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
             });
         }
 
+        element.querySelector<HTMLElement>("[data-action='skip-today']")?.addEventListener("click", (event) => {
+            const button = event.currentTarget as HTMLElement;
+            const currentlySkipped = button.dataset.skipState === "true" || element.classList.contains("is-skip");
+            if (currentlySkipped && host.unskipItemToday) {
+                runExclusiveAction(button, async () => {
+                    const ok = await host.unskipItemToday!(itemId);
+                    if (ok) lvNotify.inline(button, t("today.unskipShort"));
+                    return ok;
+                }, element, "button[data-action='skip-today'], button[data-action='record'], button[data-action='quick-record']");
+                return;
+            }
+            if (!currentlySkipped && host.skipItemToday) {
+                runExclusiveAction(button, async () => {
+                    const ok = await host.skipItemToday!(itemId, t("today.skipBadge"));
+                    if (ok) lvNotify.inline(button, t("today.skipShort"));
+                    return ok;
+                }, element, "button[data-action='skip-today'], button[data-action='record'], button[data-action='quick-record']");
+            }
+        });
         element.querySelector<HTMLElement>("[data-action='toggle']")?.addEventListener("click", (event) => {
             const button = event.currentTarget as HTMLElement;
             const moment = captureActionMoment();
@@ -862,11 +885,19 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                 const curProgress = getProgress(host.store, item, date);
                 const target = revision.schedule.type === "quota" ? revision.schedule.quota?.amount || revision.target : revision.target;
                 const nextProgress = curProgress + amount;
-                const nextPercent = Math.min(100, Math.round((nextProgress / target) * 100));
+                const nextPercent = target > 0 ? Math.min(100, Math.round((nextProgress / target) * 100)) : 0;
+                const isAtMost = item.direction === "atMost" || revision.direction === "atMost";
                 const previousProgress = element.style.getPropertyValue("--item-progress");
                 const previousComplete = element.classList.contains("is-complete");
+                const previousExceeded = element.classList.contains("is-atmost-exceeded");
                 element.style.setProperty("--item-progress", `${nextPercent}%`);
-                if (nextProgress >= target) {
+                if (isAtMost) {
+                    const exceeded = revision.kind === "binary" ? nextProgress > 0 : nextProgress > target;
+                    if (exceeded) {
+                        element.classList.remove("is-complete");
+                        element.classList.add("is-atmost-exceeded");
+                    }
+                } else if (nextProgress >= target && target > 0) {
                     element.classList.add("is-complete");
                 }
                 const progressValEl = element.querySelector<HTMLElement>(".lc-checkin__progress-val");
@@ -877,6 +908,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                 host.pulseHaptic();
                 const rollbackQuickDom = () => {
                     element.classList.toggle("is-complete", previousComplete);
+                    element.classList.toggle("is-atmost-exceeded", previousExceeded);
                     if (previousProgress) element.style.setProperty("--item-progress", previousProgress);
                     else element.style.removeProperty("--item-progress");
                     if (progressValEl && previousValText !== null) progressValEl.textContent = previousValText;
@@ -1131,6 +1163,19 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
     }));
     root.querySelectorAll<HTMLElement>("[data-action='open-th-calendar']").forEach((button) => button.addEventListener("click", () => {
         void host.openOccasionTaskHorizonView?.("calendar");
+    }));
+    root.querySelectorAll<HTMLElement>("[data-action='open-butler-reminders']").forEach((button) => button.addEventListener("click", () => {
+        void host.openButlerReminders?.();
+    }));
+    root.querySelectorAll<HTMLElement>("[data-action='greet-federated-contact']").forEach((button) => button.addEventListener("click", () => {
+        const docId = button.dataset.personDocId || "";
+        const name = button.dataset.personName || "";
+        const date = button.dataset.occasionDate || "";
+        if (!docId || !date || !host.greetFederatedContact) return;
+        runExclusiveAction(button, () => host.greetFederatedContact!(docId, name, date, root).then((ok) => {
+            if (ok) lvNotify.inline(button, t("occ.greetedDone"));
+            return ok;
+        }), button, "button");
     }));
     root.querySelectorAll<HTMLElement>("[data-action='open-daily-note']").forEach((button) => button.addEventListener("click", () => {
         void host.openDailyNote?.(root)?.catch(() => undefined);

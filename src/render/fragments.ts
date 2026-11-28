@@ -26,6 +26,7 @@ import {buildLifelogTimeline, renderLifelogTextWithTags} from "../features/lifel
 import type {TodayGroupMode} from "../view-preferences";
 import type {CheckinEvent, CheckinItem, CheckinItemSortMode, CheckinPriority, CheckinStore, CheckinTimeSlot} from "../types";
 import type {OccasionStore} from "../occasions";
+import type {FederatedOccasionEntry} from "../features/occasion-federation";
 import {evaluateTieredMilestone} from "../analytics";
 import {lvActivity, type LvActivityRecord} from "./lv-notice-kit";
 import {DOCK_TOMATO_ADAPTER_ID} from "../integrations";
@@ -86,6 +87,10 @@ export interface TodayViewContext extends TodayItemContext {
     /** T-2022：Task Horizon 今日待办同屏速览条目（已在宿主侧或渲染侧与镜像事项去重）。 */
     taskHorizonTodayTasks?: ReadonlyArray<{id: string; blockId: string; title: string; priority?: string; completionTime?: string; done?: boolean}>;
     taskHorizonAvailable?: boolean;
+    /** 默认关闭 Task Horizon 今日页混排，仅用户显式开启时才在顶部混排。 */
+    taskHorizonTodayMixed?: boolean;
+    /** 只读跨插件联邦节点（人脉生日 / 管家到期），仅在 ≤3 天内轻量浮现。 */
+    federatedOccasions?: ReadonlyArray<FederatedOccasionEntry>;
 }
 
 export type SaveState = "idle" | "saving" | "error";
@@ -140,15 +145,23 @@ export function renderOccasionBannerView(
     date: Date,
     taskHorizonTasks: ReadonlyArray<{id: string; blockId: string; title: string; priority?: string; completionTime?: string; done?: boolean}> = [],
     taskHorizonAvailable = false,
+    federatedOccasions: ReadonlyArray<FederatedOccasionEntry> = [],
 ): string {
-    const items = getVisibleOccasions(occasionStore, date).slice(0, 3);
+    /* 仅当今日或未来 ≤3 天存在重要日子/倒数节点时轻量浮现；无临近节点时彻底 0 空间占用。 */
+    const items = getVisibleOccasions(occasionStore, date)
+        .filter((item) => item.daysUntil >= 0 && item.daysUntil <= 3)
+        .slice(0, 3);
+    const localContactIds = new Set(items.map((item) => item.contextBlockId).filter((id): id is string => Boolean(id)));
+    const fedItems = federatedOccasions
+        .filter((entry) => entry.daysUntil >= 0 && entry.daysUntil <= 3 && !entry.greeted && (!entry.personDocId || !localContactIds.has(entry.personDocId)))
+        .slice(0, 3);
     const mirroredBlockIds = new Set(occasionStore.occasions.map((item) => item.blockId).filter((id): id is string => Boolean(id)));
     const thItems = taskHorizonTasks.filter((task) => !task.done && !mirroredBlockIds.has(task.blockId || task.id)).slice(0, 5);
-    const hasAny = items.length > 0 || thItems.length > 0;
-    const stateClass = hasAny ? "" : " is-empty";
+    const hasAny = items.length > 0 || fedItems.length > 0 || thItems.length > 0;
+    if (!hasAny) return "";
     const todayKey = dateKey(date);
     const occasionChips = items.map((item) => {
-        const icon = item.kind === "birthday" ? "🎂" : item.kind === "anniversary" ? "💍" : "◷";
+        const icon = item.kind === "birthday" ? "🎂" : item.kind === "anniversary" ? "💍" : "⏳";
         const timing = item.status === "today" ? t("review.today") : t("review.daysLater", {n: item.daysUntil});
         const completed = isOccasionCompleted(item, item.occurrenceDate);
         const action = item.status === "today" ? (completed ? t("today.occasionUndo") : t("today.occasionComplete")) : timing;
@@ -159,17 +172,26 @@ export function renderOccasionBannerView(
         const timeText = item.time ? ` ${item.time}` : "";
         return `<button type="button" class="lc-checkin__occasion-chip ${completed ? "is-complete" : ""}${milestone && milestone.daysUntil === 0 ? " is-milestone" : ""}" data-action="${item.status === "today" ? "toggle-occasion" : "occasions"}" data-occasion-id="${escapeHtml(item.id)}" data-occasion-date="${escapeHtml(item.occurrenceDate)}" aria-pressed="${completed}" title="${escapeHtml(item.name)}${escapeHtml(timeText)} · ${label}"><span aria-hidden="true">${icon}</span><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(label)}</small></button>`;
     });
+    const fedChips = fedItems.map((entry) => {
+        const timing = entry.daysUntil === 0 ? t("review.today") : t("review.daysLater", {n: entry.daysUntil});
+        if (entry.source === "contacts" && entry.personDocId) {
+            const action = entry.daysUntil === 0 ? "greet-federated-contact" : "occasions";
+            const label = entry.daysUntil === 0 ? t("occ.greetContact") : timing;
+            return `<button type="button" class="lc-checkin__occasion-chip is-federated" data-action="${action}" data-person-doc-id="${escapeHtml(entry.personDocId)}" data-person-name="${escapeHtml(entry.name.replace(/的生日$/, ""))}" data-occasion-date="${escapeHtml(entry.occurrenceDate)}" title="${escapeHtml(entry.name)} · ${escapeHtml(timing)}"><span aria-hidden="true">${entry.icon}</span><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(label)}</small></button>`;
+        }
+        return `<button type="button" class="lc-checkin__occasion-chip is-federated" data-action="open-butler-reminders" title="${escapeHtml(entry.name)} · ${escapeHtml(timing)}"><span aria-hidden="true">${entry.icon}</span><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(timing)}</small></button>`;
+    });
     const thChips = thItems.map((task) => {
         const blockId = task.blockId || task.id;
         return `<span class="lc-checkin__occasion-chip is-th-task" data-th-task-id="${escapeHtml(blockId)}"><button type="button" class="lc-checkin__th-task-check" data-action="toggle-th-task" data-th-block-id="${escapeHtml(blockId)}" data-th-title="${escapeHtml(task.title)}" aria-label="${escapeHtml(t("today.thMarkDoneAria", {title: task.title}))}" title="${escapeHtml(t("today.thMarkDoneAria", {title: task.title}))}">☐</button><button type="button" class="lc-checkin__th-task-open" data-action="open-th-task" data-th-block-id="${escapeHtml(blockId)}" title="${escapeHtml(task.title)}"><strong>${escapeHtml(task.title)}</strong></button></span>`;
     });
-    const chips = [...occasionChips, ...thChips].join("");
+    const chips = [...occasionChips, ...fedChips, ...thChips].join("");
     const thCountBadge = thItems.length ? ` · ${escapeHtml(t("today.thTasksBadge", {n: thItems.length}))}` : "";
-    return `<section class="lc-checkin__occasion-banner${stateClass}" aria-label="${t("today.occasionTitle")}">
+    return `<section class="lc-checkin__occasion-banner" aria-label="${t("today.occasionTitle")}">
             <span class="lc-checkin__occasion-banner-icon" aria-hidden="true">${uiIcon("calendar")}</span>
             <div class="lc-checkin__occasion-banner-body">
                 <strong>${t("today.occasionTitle")}${thCountBadge}</strong>
-                ${hasAny ? `<div class="lc-checkin__occasion-chips">${chips}</div>` : `<small>${t("today.occasionEmpty")}</small>`}
+                <div class="lc-checkin__occasion-chips">${chips}</div>
             </div>
             ${taskHorizonAvailable ? `<button class="lc-checkin__text-button" type="button" data-action="open-th-calendar" aria-label="${escapeHtml(t("today.thOpenCalendarAria"))}">${t("today.thOpenCalendar")}</button>` : ""}
             <button class="lc-checkin__text-button" type="button" data-action="occasions">${t("common.manage")}</button>
@@ -334,9 +356,11 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
     const hasQuickChips = quickStepChips.length > 0;
     const hasMultiActionNumeric = !ctx.bulkMode && !isBinary && !canFocus && (hasQuickChips || canRecordDetails);
     const hasDragHandle = ctx.todaySortMode === "manual" && !complete;
+    const atMostExceeded = atMost && (revision.kind === "binary" ? lapseExists : progress > displayTarget);
     const itemClasses = [
         "lc-checkin__item",
         complete ? "is-complete" : "",
+        atMostExceeded ? "is-atmost-exceeded" : "",
         skipToday ? "is-skip" : "",
         canFocus ? "lc-checkin__item--focus-primary" : "",
         hasMultiActionNumeric ? "lc-checkin__item--multi-action" : "",
@@ -367,14 +391,15 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
                     ${item.noteAnchor?.blockId ? `<button type="button" class="lc-checkin__item-tag is-anchor" data-anchor-peek="${escapeHtml(item.noteAnchor.blockId)}" aria-label="${escapeHtml(t("today.anchorPeekTitle", {id: item.noteAnchor.blockId}))}" title="${escapeHtml(t("today.anchorPeekTitle", {id: item.noteAnchor.blockId}))}">🔗</button>` : ""}
                 </div>
                 <div class="lc-checkin__item-meta"${scheduleMeta ? " data-has-schedule" : ""}>${escapeHtml(meta)}</div>
-                ${isBinary ? "" : `<div class="lc-checkin__item-value"><strong>${escapeHtml(formatNumber(progress))}</strong><span>${atMost ? escapeHtml(t("item.limitValue", {value: formatNumber(displayTarget), unit: progressUnit})) : `/ ${escapeHtml(formatNumber(displayTarget))} ${escapeHtml(progressUnit)}`}</span>${remainingValue ? `<small>${escapeHtml(t("today.remainingValue", {value: formatNumber(remainingValue), unit: progressUnit}))}</small>` : ""}</div>`}
+                ${isBinary ? "" : `<div class="lc-checkin__item-value"><strong class="lc-checkin__progress-val">${escapeHtml(formatNumber(progress))}</strong><span>${atMost ? escapeHtml(t("item.limitValue", {value: formatNumber(displayTarget), unit: progressUnit})) : `/ ${escapeHtml(formatNumber(displayTarget))} ${escapeHtml(progressUnit)}`}</span>${remainingValue ? `<small>${escapeHtml(t("today.remainingValue", {value: formatNumber(remainingValue), unit: progressUnit}))}</small>` : ""}</div>`}
                 ${!isBinary && !canFocus && (longStep || revision.schedule.type === "quota" && revision.schedule.quota?.countMode === "dates") ? `<div class="lc-checkin__item-step">${escapeHtml(t("item.quickCustom", {value: stepText, unit}))}</div>` : ""}
                 ${isBinary ? "" : `<div class="lc-checkin__item-progress"><span style="width: ${percent}%"></span>${tickHtml}</div>`}
             </div>
             <div class="${actionClasses}">
                 ${ctx.bulkMode ? `<button class="lc-checkin__bulk-check${ctx.bulkSelected.has(item.id) ? " is-selected" : ""}" type="button" data-bulk-check="${escapeHtml(item.id)}" aria-pressed="${ctx.bulkSelected.has(item.id)}" aria-label="${escapeHtml(t("item.select", {name: item.name}))}">${ctx.bulkSelected.has(item.id) ? "✓" : ""}</button>` : `
                 <button class="lc-checkin__small-button lc-checkin__item-secondary-action" type="button" data-action="insights" aria-label="${escapeHtml(t("item.insightsAria", {name: item.name}))}" title="${t("item.insightsTitle")}">${uiIcon("insight")}</button>
-                <button class="lc-checkin__small-button lc-checkin__item-secondary-action lc-checkin__reflection-action" type="button" data-action="micro-reflection" data-reflection-item-id="${escapeHtml(item.id)}"${reflectionEvent ? ` data-event-id="${escapeHtml(reflectionEvent.id)}"` : ""} aria-label="${escapeHtml(t("today.microReflectionTitle"))}" title="${escapeHtml(t("today.microReflectionTitle"))}">💭</button>
+                <button class="lc-checkin__small-button lc-checkin__reflection-action" type="button" data-action="micro-reflection" data-reflection-item-id="${escapeHtml(item.id)}"${reflectionEvent ? ` data-event-id="${escapeHtml(reflectionEvent.id)}"` : ""} aria-label="${escapeHtml(t("today.microReflectionTitle"))}" title="${escapeHtml(t("today.microReflectionTitle"))}">💭</button>
+                ${!complete && !atMost ? `<button class="lc-checkin__small-button lc-checkin__skip-action" type="button" data-action="skip-today" data-skip-state="${skipToday ? "true" : "false"}" aria-pressed="${skipToday}" aria-label="${escapeHtml(t("today.skipButtonAria", {name: item.name}))}" title="${escapeHtml(skipToday ? t("today.unskipShort") : t("today.skipShort"))}">${skipToday ? t("today.unskipShort") : t("today.skipShort")}</button>` : ""}
                 ${item.journal?.templateId ? `<button class="lc-checkin__small-button lc-checkin__item-secondary-action" type="button" data-action="journal" data-journal-template="${escapeHtml(item.journal.templateId)}" aria-label="${t("journal.recordLabel")} · ${escapeHtml(item.name)}" title="${t("journal.recordLabel")}">${uiIcon("edit")}</button>` : ""}
                 <button class="lc-checkin__small-button lc-checkin__item-secondary-action" type="button" data-action="edit" aria-label="${escapeHtml(t("item.editAria", {name: item.name}))}" title="${escapeHtml(t("item.editAria", {name: item.name}))}">${uiIcon("edit")}</button>
                 ${canFocus
@@ -765,13 +790,11 @@ export function renderTodayView(ctx: TodayViewContext): string {
             </section>` : ""}`;
     const recentRecord = renderRecentRecordView(ctx.recentRecord, ctx.recentRecord?.eventId ? getEventById(ctx.store, ctx.recentRecord.eventId) : undefined, ctx.reducedMotion);
     const saveStatus = renderSaveStatusView(ctx.saveState);
-    const occasionBanner = renderOccasionBannerView(ctx.occasionStore, now, ctx.taskHorizonTodayTasks, ctx.taskHorizonAvailable);
+    const thTasksForToday = ctx.taskHorizonTodayMixed ? (ctx.taskHorizonTodayTasks || []) : [];
+    const occasionBanner = renderOccasionBannerView(ctx.occasionStore, now, thTasksForToday, Boolean(ctx.taskHorizonTodayMixed && ctx.taskHorizonAvailable), ctx.federatedOccasions);
     const priorityReminder = foldPriorityIntoHero
         ? ""
         : renderPriorityReminderView(ctx.store, ctx.occasionStore, now, ctx.reminderUserActions || [], ctx.priorityReminderExpanded === true, ctx.reminderQuiet === true, priorityEntries);
-    const mirroredIdsForToday = new Set(ctx.occasionStore.occasions.map((item) => item.blockId).filter((id): id is string => Boolean(id)));
-    const hasActiveThTodayTasks = (ctx.taskHorizonTodayTasks || []).some((task) => !task.done && !mirroredIdsForToday.has(task.blockId || task.id));
-    const occasionIsToday = getVisibleOccasions(ctx.occasionStore, now).some((item) => item.status === "today") || hasActiveThTodayTasks;
     const streakRepairCards = ctx.streakRepairs && ctx.streakRepairs.length
         ? `<section class="lc-checkin__streak-repair" aria-label="${t("today.streakRepairSectionAria")}">${ctx.streakRepairs.slice(0, 1).map((rep) => {
             const freezesUsed = getMonthlyStreakFreezeCount(ctx.streakFreezePeriods, rep.yesterdayKey.slice(0, 7));
@@ -847,7 +870,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
             ${dashboardStrip}
             ${saveStatus}
             ${priorityReminder}
-            ${occasionIsToday ? occasionBanner : ""}
+            ${occasionBanner}
             ${scheduledItems.length ? `<div class="lc-checkin__organize${!ctx.todayQuery ? " is-query-empty" : ""}">
                 <label class="lc-checkin__today-search${ctx.todayQuery ? " lc-checkin__today-search--has-clear" : ""}"><span aria-hidden="true">${uiIcon("search")}</span><input data-today-search type="search" value="${escapeHtml(ctx.todayQuery)}" placeholder="${t("today.filterPlaceholder")}" aria-label="${t("today.filterPlaceholder")}" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false" />${ctx.todayQuery ? `<button type="button" data-action="clear-search" aria-label="${t("today.clearFilter")}" title="${t("today.clearFilter")}">${uiIcon("close")}</button>` : ""}</label>
                 ${renderQuickEntryPreview(quickEntry, quickEntryTarget)}
@@ -869,7 +892,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
                 <button class="lc-checkin__text-button" type="button" data-action="bulk-exit">${t("today.bulkExit")}</button>
             </div>` : ""}
             ${ctx.celebration ? `<div class="lc-checkin__celebration" role="status"><span class="lc-checkin__celebration-icon" aria-hidden="true">🎉</span><span>${escapeHtml(t("today.focusCelebration", {message: ctx.celebration.message, name: ctx.celebration.itemName}))}</span></div>` : ""}
-            <main class="${listClasses}">${list}${renderOffScheduleSection(collectOffScheduleItems(ctx.store, now))}${occasionIsToday ? "" : occasionBanner}${renderTodayLifelogTimelineView(ctx.store, now, ctx.todayLifelogFoldOpen)}${renderTodayEcosystemActivityView(ctx.ecosystemActivityOpen, ctx.todayAiPolishedSummary, {loading: ctx.todayAiPolishLoading, guide: ctx.todayAiPolishGuide, destinationLabel: ctx.aiDestinationLabel})}${thisDayHtml}${weekLoadHtml}</main>
+            <main class="${listClasses}">${list}${renderOffScheduleSection(collectOffScheduleItems(ctx.store, now))}${renderTodayLifelogTimelineView(ctx.store, now, ctx.todayLifelogFoldOpen)}${renderTodayEcosystemActivityView(ctx.ecosystemActivityOpen, ctx.todayAiPolishedSummary, {loading: ctx.todayAiPolishLoading, guide: ctx.todayAiPolishGuide, destinationLabel: ctx.aiDestinationLabel})}${thisDayHtml}${weekLoadHtml}</main>
 	            ${recentRecord}
 	        </div>`;
 }

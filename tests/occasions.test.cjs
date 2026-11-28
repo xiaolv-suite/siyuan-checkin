@@ -157,8 +157,8 @@ assert.equal(occasions.getVisibleOccasions({version: 1, occasions: [nthWeek]}, n
     "mother's day 2026 is the 2nd sunday of may");
 const lastDay = occasions.normalizeOccasion({id: "last", name: "月末", kind: "scheduled", date: "2026-01-31", recurrence: "monthly", monthlySubtype: "lastday", remindBeforeDays: 2, enabled: true});
 assert.equal(occasions.getVisibleOccasions({version: 1, occasions: [lastDay]}, new Date(2026, 3, 28, 12))[0].occurrenceDate, "2026-04-30");
-assert.ok(occasions.OCCASION_TEMPLATES.length >= 30, "occasion template library covers detailed everyday scenarios");
-assert.deepEqual([...new Set(occasions.OCCASION_TEMPLATES.map((template) => template.category))].sort(), ["anniversary", "birthday", "expense", "festival", "health", "renewal"], "template library exposes all six categories");
+assert.ok(occasions.OCCASION_TEMPLATES.length >= 30, "occasion template library covers curated important days and countdowns");
+assert.deepEqual([...new Set(occasions.OCCASION_TEMPLATES.map((template) => template.category))].sort(), ["anniversary", "birthday", "festival", "scheduled"], "template library exposes curated important-day categories without Butler overlaps");
 
 /* T-100 逾期历史：过去发生、从未补记的次数按发生日倒序返回；补记过的不算；今天不计入。 */
 const historyToday = new Date(2026, 8, 20, 12);

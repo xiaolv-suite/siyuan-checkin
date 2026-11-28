@@ -253,6 +253,22 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
                 await appearance.evaluate((button) => button.click());
                 return;
             }
+            if (target === "occasions") {
+                await clickNav("more");
+                await page.waitForTimeout(120);
+                const occDest = page.locator('[data-more-action="occasions"]').first();
+                if (!await occDest.count()) throw new Error("More occasions destination missing");
+                await occDest.evaluate((button) => button.click());
+                return;
+            }
+            if (target === "archived") {
+                await clickNav("more");
+                await page.waitForTimeout(120);
+                const archDest = page.locator('[data-more-action="archived"]').first();
+                if (!await archDest.count()) throw new Error("More archived destination missing");
+                await archDest.evaluate((button) => button.click());
+                return;
+            }
             const navigation = page.locator(`[data-mobile-nav="${target}"]`).first();
             if (await navigation.count()) { await navigation.evaluate((button) => button.click()); return; }
             const fallback = page.locator(`[data-action='${target}']`).first();
@@ -327,6 +343,22 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
                 const appearance = page.locator('[data-more-action="appearance"]').first();
                 if (!await appearance.count()) throw new Error("mobile More appearance destination missing");
                 await appearance.evaluate((button) => button.click());
+                return;
+            }
+            if (target === "occasions") {
+                await clickNavMobile("more");
+                await page.waitForTimeout(120);
+                const occDest = page.locator('[data-more-action="occasions"]').first();
+                if (!await occDest.count()) throw new Error("mobile More occasions destination missing");
+                await occDest.evaluate((button) => button.click());
+                return;
+            }
+            if (target === "archived") {
+                await clickNavMobile("more");
+                await page.waitForTimeout(120);
+                const archDest = page.locator('[data-more-action="archived"]').first();
+                if (!await archDest.count()) throw new Error("mobile More archived destination missing");
+                await archDest.evaluate((button) => button.click());
                 return;
             }
             const navigation = page.locator(`[data-mobile-nav="${target}"]`).first();

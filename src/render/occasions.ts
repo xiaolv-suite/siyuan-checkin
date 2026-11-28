@@ -9,6 +9,7 @@ import {describeElapsedSpan, describeRecurrence, describeOccasionMilestone, elap
 import {buildOccurrencePreview, type OccurrencePreviewEntry} from "../features/occasion-preview";
 import type {ReminderUserAction} from "../reminders";
 import type {MonthlySubtype, Occasion, OccasionCategory, OccasionKind, OccasionRecurrence, OccasionStore, OccasionTemplateCategory} from "../occasions";
+import type {FederatedOccasionEntry} from "../features/occasion-federation";
 import type {OccasionsRootContext} from "./occasion-session";
 
 /* T-1621：提醒天数预设 datalist id 按 root 实例与渲染次序唯一化——
@@ -25,6 +26,10 @@ export interface OccasionsViewContext extends Pick<OccasionsRootContext, "editin
     linkedItems?: Array<{id: string; name: string; linkedOccasionId: string; archived: boolean}>;
     /** T-2022：宿主检测到 Task Horizon 公共接口可用时展示一键打开日历/看板入口。 */
     taskHorizonAvailable?: boolean;
+    /** 是否开启《📅 小驴事项簿》思源文档双向镜像（默认关闭）。 */
+    occasionBookMirror?: boolean;
+    /** 来自小驴人脉/小驴管家的只读联邦节点（不落盘拷贝）。 */
+    federatedEntries?: readonly FederatedOccasionEntry[];
 }
 
 export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElement): string {
@@ -93,8 +98,8 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
         const cat = resolveOccasionCategory(item);
         categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
     }
-    const categoryOrder: OccasionCategory[] = ["birthday", "anniversary", "expense", "renewal", "health", "festival", "scheduled"];
-    const alwaysShowCats = new Set<OccasionCategory>(["birthday", "anniversary", "expense", "renewal", "scheduled"]);
+    const categoryOrder: OccasionCategory[] = ["birthday", "anniversary", "scheduled", "festival", "expense", "renewal", "health"];
+    const alwaysShowCats = new Set<OccasionCategory>(["birthday", "anniversary", "scheduled", "festival"]);
     const categoryChipHtml = [
         `<button type="button" class="lc-checkin__occasion-cat-chip${ctx.occasionKindFilter === "all" ? " is-active" : ""}" data-occasion-cat-chip="all" aria-pressed="${ctx.occasionKindFilter === "all"}"><span>${t("occ.filterAll")}</span><em>${allOccasions.length}</em></button>`,
         ...categoryOrder
@@ -245,14 +250,16 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
     const date = draftValue("date", editing?.date || dateKey(currentCalendarDate()));
     const editLabel = editing ? t("occ.edit") : t("occ.create");
     const editTitle = editing ? t("occ.editingHeading", {name: editing.name}) : t("occ.heading");
-    const defaultKindOrCat = editing ? resolveOccasionCategory(editing) : "scheduled";
+    const defaultKindOrCat = editing ? resolveOccasionCategory(editing) : "anniversary";
     const kindValue = draftValue("kind", defaultKindOrCat);
-    const recurrenceValue = draftValue("recurrence", editing?.recurrence || "annual");
+    const defaultRecurrence = kindValue === "scheduled" && !editing ? "once" : "annual";
+    const recurrenceValue = draftValue("recurrence", editing?.recurrence || defaultRecurrence);
     const kind: OccasionCategory = ["birthday", "anniversary", "expense", "renewal", "health", "festival", "scheduled"].includes(kindValue)
         ? (kindValue as OccasionCategory)
-        : "scheduled";
+        : "anniversary";
     const recurrence: OccasionRecurrence = ["once", "annual", "monthly", "weekly", "quarterly", "halfyearly", "interval"].includes(recurrenceValue) ? recurrenceValue as OccasionRecurrence : "annual";
     const calendar = draftValue("calendar", editing?.calendar || "solar");
+    const lunarLeapChecked = draftValue("lunarLeap", editing?.lunarLeap ? "1" : "") === "1" || draftValue("lunarLeap", "") === "on";
     const annualSubtype = draftValue("annualSubtype", editing?.annualSubtype || "byday");
     const monthlySubtypeValue = draftValue("monthlySubtype", editing?.monthlySubtype || "byday");
     const monthlySubtype: MonthlySubtype = ["byday", "nthweek", "lastday"].includes(monthlySubtypeValue) ? monthlySubtypeValue as MonthlySubtype : "byday";
@@ -267,7 +274,13 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
         const accessibleName = `${name} · ${recurrenceDescription}`;
         return `<button type="button" class="lc-checkin__occasion-template" data-occasion-template="${index}" aria-label="${escapeHtml(accessibleName)}" title="${escapeHtml(accessibleName)}"><span class="lc-checkin__occasion-template-icon" aria-hidden="true">${escapeHtml(template.icon)}</span><span class="lc-checkin__occasion-template-name">${escapeHtml(name)}</span></button>`;
     }).join("");
-    const templateCategories: Array<["recommended" | OccasionTemplateCategory, string]> = [["recommended", t("occ.tplCategoryRecommended")], ["birthday", t("occ.tplCategoryBirthday")], ["anniversary", t("occ.tplCategoryAnniversary")], ["expense", t("occ.tplCategoryExpense")], ["renewal", t("occ.tplCategoryRenewal")], ["health", t("occ.tplCategoryHealth")], ["festival", t("occ.tplCategoryFestival")]];
+    const templateCategories: Array<["recommended" | OccasionTemplateCategory, string]> = [
+        ["recommended", t("occ.tplCategoryRecommended")],
+        ["birthday", t("occ.tplCategoryBirthday")],
+        ["anniversary", t("occ.tplCategoryAnniversary")],
+        ["scheduled", t("occ.tplCategoryScheduled")],
+        ["festival", t("occ.tplCategoryFestival")],
+    ];
     const templateCategoryTabs = templateCategories.map(([value, label]) => {
         const count = value === "recommended" ? OCCASION_TEMPLATES.filter((template) => template.recommended).length : OCCASION_TEMPLATES.filter((template) => template.category === value).length;
         const selected = value === ctx.occasionTemplateCategory;
@@ -292,20 +305,54 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
     const quickParsed = quickText.trim() ? parseQuickOccasionInput(quickText, todayKey) : undefined;
     const quickPreviewText = quickParsed ? `${t("occ.quickPreviewPrefix")}${formatQuickOccasionPreview(quickParsed)}` : "";
     const headerActions = [
-        ctx.taskHorizonAvailable ? `<button class="lc-checkin__small-button" type="button" data-action="occasion-open-th-calendar" aria-label="${escapeHtml(t("occ.openThCalendarAria"))}" title="${escapeHtml(t("occ.openThCalendarAria"))}">${uiIcon("calendar")}<span>${t("occ.openThCalendar")}</span></button>` : "",
-        `<button class="lc-checkin__small-button" type="button" data-action="occasion-open-book" aria-label="${escapeHtml(t("occ.openBookAria"))}" title="${escapeHtml(t("occ.openBookAria"))}">${uiIcon("external")}<span>${t("occ.openBook")}</span></button>`,
+        ctx.occasionBookMirror && ctx.taskHorizonAvailable ? `<button class="lc-checkin__small-button" type="button" data-action="occasion-open-th-calendar" aria-label="${escapeHtml(t("occ.openThCalendarAria"))}" title="${escapeHtml(t("occ.openThCalendarAria"))}">${uiIcon("calendar")}<span>${t("occ.openThCalendar")}</span></button>` : "",
+        ctx.occasionBookMirror ? `<button class="lc-checkin__small-button" type="button" data-action="occasion-open-book" aria-label="${escapeHtml(t("occ.openBookAria"))}" title="${escapeHtml(t("occ.openBookAria"))}">${uiIcon("external")}<span>${t("occ.openBook")}</span></button>` : "",
         `<button class="lc-checkin__icon-button" type="button" data-action="new-occasion" aria-label="${t("occ.newAria")}" title="${t("occ.newAria")}">+</button>`,
     ].filter(Boolean).join("");
     const priorityDraft = draftValue("priority", editing?.priority || "");
-    const kindSelectOptions: Array<[string, string]> = [
-        ["birthday", `🎂 ${t("occ.tplCategoryBirthday")}`],
+    const primaryKindOptions: Array<[OccasionCategory, string]> = [
         ["anniversary", `💍 ${t("occ.tplCategoryAnniversary")}`],
+        ["scheduled", `⏳ ${t("occ.kindScheduled")}`],
+        ["birthday", `🎂 ${t("occ.tplCategoryBirthday")}`],
+        ["festival", `🏮 ${t("occ.tplCategoryFestival")}`],
+    ];
+    const legacyKindOptions: Array<[OccasionCategory, string]> = [
         ["expense", `💳 ${t("occ.tplCategoryExpense")}`],
         ["renewal", `🔄 ${t("occ.tplCategoryRenewal")}`],
         ["health", `🏥 ${t("occ.tplCategoryHealth")}`],
-        ["festival", `🏮 ${t("occ.tplCategoryFestival")}`],
-        ["scheduled", `📌 ${t("occ.kindScheduled")}`],
     ];
+    const activeLegacyKinds = legacyKindOptions.filter(([val]) => val === kind || (categoryCounts.get(val) || 0) > 0);
+    const kindSelectOptions: Array<[string, string]> = [...primaryKindOptions, ...activeLegacyKinds];
+    const filterKindOptions: Array<[string, string]> = [...primaryKindOptions, ...legacyKindOptions.filter(([val]) => (categoryCounts.get(val) || 0) > 0 || ctx.occasionKindFilter === val)];
+    const hasAdvancedEditingValues = Boolean(editing && (
+        (editing.recurrence !== "once" && editing.recurrence !== "annual")
+        || editing.annualSubtype === "nthweek"
+        || editing.time
+        || editing.priority
+        || editing.contextBlockId
+        || editing.note
+    ));
+    const federatedList = ctx.federatedEntries || [];
+    const federatedHtml = federatedList.length ? `<div class="lc-checkin__occasion-federated" data-occasion-federated>
+        <div class="lc-checkin__source-category"><span>${escapeHtml(t("occ.federatedTitle"))}</span></div>
+        <div class="lc-checkin__occasion-federated-list">${federatedList.map((entry) => {
+            const timing = entry.daysUntil === 0 ? t("review.today") : t("review.daysLater", {n: entry.daysUntil});
+            const lunarLabel = entry.isLunar ? ` · ${entry.lunarLeap ? t("occ.lunarLeap") : ""}${t("occ.lunar")}` : "";
+            const actionBtn = entry.source === "contacts" && entry.personDocId
+                ? (entry.greeted
+                    ? `<span class="lc-checkin__occasion-status">${escapeHtml(t("occ.greetedDone"))}</span>`
+                    : `<button class="lc-checkin__text-button" type="button" data-occasion-greet-contact="${escapeHtml(entry.personDocId)}" data-occasion-greet-name="${escapeHtml(entry.name.replace(/的生日$/, ""))}" data-occasion-greet-date="${escapeHtml(entry.occurrenceDate)}">${escapeHtml(t("occ.greetContact"))}</button>`)
+                : `<button class="lc-checkin__text-button" type="button" data-action="open-butler-reminders">${escapeHtml(t("occ.homeReminders"))}</button>`;
+            const jumpBtn = entry.source === "contacts" && entry.personDocId
+                ? `<button class="lc-checkin__text-button" type="button" data-occasion-open-block="${escapeHtml(entry.personDocId)}">${escapeHtml(t("occ.contactsDoc"))}</button>`
+                : "";
+            return `<div class="lc-checkin__occasion-federated-row" data-federated-source="${entry.source}" data-federated-id="${escapeHtml(entry.id)}">
+                <span aria-hidden="true">${entry.icon}</span>
+                <div class="lc-checkin__occasion-federated-info"><strong>${escapeHtml(entry.name)}</strong><small>${escapeHtml(entry.occurrenceDate)} · ${escapeHtml(timing)}${escapeHtml(lunarLabel)}</small></div>
+                <div class="lc-checkin__occasion-federated-actions">${jumpBtn}${actionBtn}</div>
+            </div>`;
+        }).join("")}</div>
+    </div>` : "";
     return `<div class="lc-checkin lc-checkin--occasions" data-appearance="${ctx.appearance}" data-occasion-root-instance="${escapeHtml(renderId)}">
             ${renderPageShellHead({eyebrow: t("occasions.eyebrow"), title: t("occasions.title"), actionsHtml: headerActions})}
             <p class="lc-checkin__occasion-positioning">${escapeHtml(t("occasions.positioning"))}</p>
@@ -323,7 +370,7 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
                     <div class="lc-checkin__section-heading"><div><span class="lc-checkin__section-kicker">${editLabel}</span><strong>${escapeHtml(editTitle)}</strong><small class="lc-checkin__occasion-form-hint">${t("occ.formHint")}</small></div></div>
                     <details class="lc-checkin__occasion-templates-fold" ${ctx.occasionTemplatesOpen ? "open" : ""}>
                         <summary data-occasion-templates-toggle aria-label="${t("occ.templatesHint")}" title="${t("occ.templatesHint")}"><span>${t("occ.templatesFold")}</span><em>${OCCASION_TEMPLATES.length}</em><span class="lc-checkin__fold-chevron" aria-hidden="true">⌄</span></summary>
-                        <div class="lc-checkin__occasion-template-browser"><div class="lc-checkin__occasion-template-browser-head"><span>${t("occ.templatesHint")}</span><em aria-live="polite" aria-atomic="true">${t("occ.templatesShown", {n: visibleTemplates.length})}</em></div><div class="lc-checkin__occasion-template-categories" aria-label="${t("occ.tplCategoriesAria")}">${templateCategoryTabs}</div><div class="lc-checkin__occasion-templates" aria-label="${t("occ.templatesFold")}">${templateChips}</div></div>
+                        <div class="lc-checkin__occasion-template-browser"><div class="lc-checkin__occasion-template-browser-head"><span>${t("occ.templatesHint")}</span><em aria-live="polite" aria-atomic="true">${t("occ.templatesShown", {n: visibleTemplates.length})}</em></div><div class="lc-checkin__occasion-template-categories" aria-label="${t("occ.tplCategoriesAria")}">${templateCategoryTabs}</div><div class="lc-checkin__occasion-templates" aria-label="${t("occ.templatesFold")}">${templateChips}</div><p class="lc-checkin__occasion-butler-guide" data-occasion-butler-guide><small>${escapeHtml(t("occ.butlerGuide"))}</small><button type="button" class="lc-checkin__text-button" data-action="open-butler-reminders">${escapeHtml(t("occ.homeReminders"))}</button></p></div>
                     </details>
                     <form data-occasion-form${ctx.submitting ? ` aria-busy="true"` : ""}>
                         <label class="lc-checkin__field"><span>${t("occ.name")}</span><input name="name" required maxlength="120" placeholder="${t("occ.namePlaceholder")}" value="${escapeHtml(draftValue("name", editing?.name || ""))}" /></label>
@@ -332,44 +379,49 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
                             <label class="lc-checkin__field"><span>${t("occ.date")}</span><input name="date" type="date" required value="${escapeHtml(date)}" /></label>
                         </div>
                         <div class="lc-checkin__form-row">
-                            <label class="lc-checkin__field"><span>${t("occ.recurrence")}</span><select name="recurrence" data-occasion-recurrence>
-                                <option value="once"${sel("once", recurrence)}>${t("occ.once")}</option>
-                                <option value="annual"${sel("annual", recurrence)}>${t("occ.annual")}</option>
-                                <option value="monthly"${sel("monthly", recurrence)}>${t("occ.monthly")}</option>
-                                <option value="weekly"${sel("weekly", recurrence)}>${t("occ.weekly")}</option>
-                                <option value="quarterly"${sel("quarterly", recurrence)}>${t("occ.quarterly")}</option>
-                                <option value="halfyearly"${sel("halfyearly", recurrence)}>${t("occ.halfyearly")}</option>
-                                <option value="interval"${sel("interval", recurrence)}>${t("occ.interval")}</option>
-                            </select></label>
-                            <div class="lc-checkin__field" data-occasion-block="annual-calendar"${recurrence === "annual" ? "" : " hidden"}><span class="lc-checkin__field-label">${t("occ.calendar")}</span><select name="calendar" data-occasion-calendar aria-label="${t("occ.calendar")}"><option value="solar"${sel("solar", calendar)}>${t("occ.solar")}</option><option value="lunar"${sel("lunar", calendar)}>${t("occ.lunar")}</option></select><small class="lc-checkin__field-hint" data-occasion-lunar-hint hidden></small></div>
+                            <div class="lc-checkin__field" data-occasion-block="annual-calendar"${recurrence === "annual" ? "" : " hidden"}><span class="lc-checkin__field-label">${t("occ.calendar")}</span><div class="lc-checkin__occasion-calendar-row"><select name="calendar" data-occasion-calendar aria-label="${t("occ.calendar")}"><option value="solar"${sel("solar", calendar)}>${t("occ.solar")}</option><option value="lunar"${sel("lunar", calendar)}>${t("occ.lunar")}</option></select><label class="lc-checkin__occasion-leap-check" data-occasion-block="lunar-leap"${recurrence === "annual" && calendar === "lunar" ? "" : " hidden"}><input type="checkbox" name="lunarLeap" value="1"${lunarLeapChecked ? " checked" : ""} /><span>${t("occ.lunarLeapLabel")}</span></label></div><small class="lc-checkin__field-hint" data-occasion-lunar-hint hidden></small></div>
+                            <label class="lc-checkin__field"><span>${t("occ.remindDays")}</span><input name="remindBeforeDays" type="number" inputmode="numeric" min="0" max="365" step="1" list="${presetId}" value="${escapeHtml(draftValue("remindBeforeDays", String(editing?.remindBeforeDays ?? 3)))}" /><datalist id="${presetId}"><option value="0"><option value="1"><option value="3"><option value="7"><option value="14"><option value="30"></datalist></label>
                         </div>
-                        <div class="lc-checkin__form-row" data-occasion-block="annual-nthweek"${recurrence === "annual" && annualSubtype === "nthweek" ? "" : " hidden"}>
-                            <label class="lc-checkin__field"><span>${t("occ.month")}</span><select name="annualMonth">${monthOptions}</select></label>
-                            <label class="lc-checkin__field"><span>${t("occ.weekday")}</span><select name="annualWeekday">${weekdayOptions}</select></label>
-                            <input type="hidden" name="annualSubtype" value="${escapeHtml(annualSubtype)}" />
-                        </div>
-                        <div class="lc-checkin__form-row" data-occasion-block="monthly-sub"${recurrence === "monthly" ? "" : " hidden"}>
-                            <label class="lc-checkin__field"><span>${t("occ.monthlyMode")}</span><select name="monthlySubtype" data-occasion-monthly-subtype><option value="byday"${sel("byday", monthlySubtype)}>${t("occ.monthlyByday")}</option><option value="nthweek"${sel("nthweek", monthlySubtype)}>${t("occ.monthlyNthweek")}</option><option value="lastday"${sel("lastday", monthlySubtype)}>${t("occ.monthlyLastday")}</option></select></label>
-                            <div class="lc-checkin__field" data-occasion-block="monthly-nthweek"${monthlySubtype === "nthweek" ? "" : " hidden"}><span class="lc-checkin__field-label">${t("occ.weekday")}</span><select name="monthlyWeekday" aria-label="${t("occ.weekday")}">${weekdayOptions}</select></div>
-                        </div>
-                        <div class="lc-checkin__form-row" data-occasion-block="nthweek-ordinal"${(recurrence === "annual" && annualSubtype === "nthweek") || (recurrence === "monthly" && monthlySubtype === "nthweek") ? "" : " hidden"}>
-                            <label class="lc-checkin__field"><span>${t("occ.nthOccurrence")}</span><select name="annualNth">${nthOptions}</select></label>
-                        </div>
-                        <div class="lc-checkin__form-row" data-occasion-block="weekly"${recurrence === "weekly" ? "" : " hidden"}>
-                            <label class="lc-checkin__field"><span>${t("occ.weekday")}</span><select name="weeklyWeekday">${weekdayOptions}</select></label>
-                        </div>
-                        <div class="lc-checkin__form-row" data-occasion-block="interval"${recurrence === "interval" ? "" : " hidden"}>
-                            <label class="lc-checkin__field"><span>${t("occ.intervalCount")}</span><input name="intervalCount" type="number" inputmode="numeric" min="1" max="365" step="1" value="${escapeHtml(draftValue("intervalCount", String(editing?.intervalCount ?? 1)))}" /></label>
-                            <label class="lc-checkin__field"><span>${t("occ.unit")}</span><select name="intervalUnit"><option value="day"${sel("day", draftValue("intervalUnit", editing?.intervalUnit || "month"))}>${t("occ.unitDay")}</option><option value="month"${sel("month", draftValue("intervalUnit", editing?.intervalUnit || "month"))}>${t("occ.unitMonth")}</option><option value="year"${sel("year", draftValue("intervalUnit", editing?.intervalUnit || "month"))}>${t("occ.unitYear")}</option></select></label>
-                        </div>
-                        <label class="lc-checkin__field"><span>${t("occ.remindDays")}</span><input name="remindBeforeDays" type="number" inputmode="numeric" min="0" max="365" step="1" list="${presetId}" value="${escapeHtml(draftValue("remindBeforeDays", String(editing?.remindBeforeDays ?? 3)))}" /><datalist id="${presetId}"><option value="0"><option value="1"><option value="3"><option value="7"><option value="14"><option value="30"></datalist></label>
-                        <div class="lc-checkin__form-row">
-                            <label class="lc-checkin__field"><span>${t("occ.time")}</span><input name="time" type="time" value="${escapeHtml(draftValue("time", editing?.time || ""))}" /></label>
-                            <label class="lc-checkin__field"><span>${t("occ.priority")}</span><select name="priority"><option value=""${sel("", priorityDraft)}>${t("occ.priorityNone")}</option><option value="high"${sel("high", priorityDraft)}>${t("occ.priorityHigh")}</option><option value="medium"${sel("medium", priorityDraft)}>${t("occ.priorityMedium")}</option><option value="low"${sel("low", priorityDraft)}>${t("occ.priorityLow")}</option></select></label>
-                        </div>
-                        <label class="lc-checkin__field"><span>${t("occ.contextBlock")}</span><input name="contextBlockId" maxlength="120" placeholder="${escapeHtml(t("occ.contextBlockPlaceholder"))}" value="${escapeHtml(draftValue("contextBlockId", editing?.contextBlockId || ""))}" /></label>
-                        <label class="lc-checkin__field"><span>${t("occ.note")}</span><textarea name="note" maxlength="500" rows="2" placeholder="${t("occ.notePlaceholder")}">${escapeHtml(draftValue("note", editing?.note || ""))}</textarea></label>
-                        ${renderOccurrencePreviewView(editing, ctx.occasionPreviewOpen === true)}
+                        <details class="lc-checkin__occasion-advanced-fold" data-occasion-advanced-fold${hasAdvancedEditingValues ? " open" : ""}>
+                            <summary><span>${t("occ.advancedOptions")}</span><span class="lc-checkin__fold-chevron" aria-hidden="true">⌄</span></summary>
+                            <div class="lc-checkin__occasion-advanced-body">
+                                <label class="lc-checkin__field"><span>${t("occ.recurrence")}</span><select name="recurrence" data-occasion-recurrence>
+                                    <option value="once"${sel("once", recurrence)}>${t("occ.once")}</option>
+                                    <option value="annual"${sel("annual", recurrence)}>${t("occ.annual")}</option>
+                                    <option value="monthly"${sel("monthly", recurrence)}>${t("occ.monthly")}</option>
+                                    <option value="weekly"${sel("weekly", recurrence)}>${t("occ.weekly")}</option>
+                                    <option value="quarterly"${sel("quarterly", recurrence)}>${t("occ.quarterly")}</option>
+                                    <option value="halfyearly"${sel("halfyearly", recurrence)}>${t("occ.halfyearly")}</option>
+                                    <option value="interval"${sel("interval", recurrence)}>${t("occ.interval")}</option>
+                                </select></label>
+                                <div class="lc-checkin__form-row" data-occasion-block="annual-nthweek"${recurrence === "annual" && annualSubtype === "nthweek" ? "" : " hidden"}>
+                                    <label class="lc-checkin__field"><span>${t("occ.month")}</span><select name="annualMonth">${monthOptions}</select></label>
+                                    <label class="lc-checkin__field"><span>${t("occ.weekday")}</span><select name="annualWeekday">${weekdayOptions}</select></label>
+                                    <input type="hidden" name="annualSubtype" value="${escapeHtml(annualSubtype)}" />
+                                </div>
+                                <div class="lc-checkin__form-row" data-occasion-block="monthly-sub"${recurrence === "monthly" ? "" : " hidden"}>
+                                    <label class="lc-checkin__field"><span>${t("occ.monthlyMode")}</span><select name="monthlySubtype" data-occasion-monthly-subtype><option value="byday"${sel("byday", monthlySubtype)}>${t("occ.monthlyByday")}</option><option value="nthweek"${sel("nthweek", monthlySubtype)}>${t("occ.monthlyNthweek")}</option><option value="lastday"${sel("lastday", monthlySubtype)}>${t("occ.monthlyLastday")}</option></select></label>
+                                    <div class="lc-checkin__field" data-occasion-block="monthly-nthweek"${monthlySubtype === "nthweek" ? "" : " hidden"}><span class="lc-checkin__field-label">${t("occ.weekday")}</span><select name="monthlyWeekday" aria-label="${t("occ.weekday")}">${weekdayOptions}</select></div>
+                                </div>
+                                <div class="lc-checkin__form-row" data-occasion-block="nthweek-ordinal"${(recurrence === "annual" && annualSubtype === "nthweek") || (recurrence === "monthly" && monthlySubtype === "nthweek") ? "" : " hidden"}>
+                                    <label class="lc-checkin__field"><span>${t("occ.nthOccurrence")}</span><select name="annualNth">${nthOptions}</select></label>
+                                </div>
+                                <div class="lc-checkin__form-row" data-occasion-block="weekly"${recurrence === "weekly" ? "" : " hidden"}>
+                                    <label class="lc-checkin__field"><span>${t("occ.weekday")}</span><select name="weeklyWeekday">${weekdayOptions}</select></label>
+                                </div>
+                                <div class="lc-checkin__form-row" data-occasion-block="interval"${recurrence === "interval" ? "" : " hidden"}>
+                                    <label class="lc-checkin__field"><span>${t("occ.intervalCount")}</span><input name="intervalCount" type="number" inputmode="numeric" min="1" max="365" step="1" value="${escapeHtml(draftValue("intervalCount", String(editing?.intervalCount ?? 1)))}" /></label>
+                                    <label class="lc-checkin__field"><span>${t("occ.unit")}</span><select name="intervalUnit"><option value="day"${sel("day", draftValue("intervalUnit", editing?.intervalUnit || "month"))}>${t("occ.unitDay")}</option><option value="month"${sel("month", draftValue("intervalUnit", editing?.intervalUnit || "month"))}>${t("occ.unitMonth")}</option><option value="year"${sel("year", draftValue("intervalUnit", editing?.intervalUnit || "month"))}>${t("occ.unitYear")}</option></select></label>
+                                </div>
+                                <div class="lc-checkin__form-row">
+                                    <label class="lc-checkin__field"><span>${t("occ.time")}</span><input name="time" type="time" value="${escapeHtml(draftValue("time", editing?.time || ""))}" /></label>
+                                    <label class="lc-checkin__field"><span>${t("occ.priority")}</span><select name="priority"><option value=""${sel("", priorityDraft)}>${t("occ.priorityNone")}</option><option value="high"${sel("high", priorityDraft)}>${t("occ.priorityHigh")}</option><option value="medium"${sel("medium", priorityDraft)}>${t("occ.priorityMedium")}</option><option value="low"${sel("low", priorityDraft)}>${t("occ.priorityLow")}</option></select></label>
+                                </div>
+                                <label class="lc-checkin__field"><span>${t("occ.contextBlock")}</span><input name="contextBlockId" maxlength="120" placeholder="${escapeHtml(t("occ.contextBlockPlaceholder"))}" value="${escapeHtml(draftValue("contextBlockId", editing?.contextBlockId || ""))}" /></label>
+                                <label class="lc-checkin__field"><span>${t("occ.note")}</span><textarea name="note" maxlength="500" rows="2" placeholder="${escapeHtml(t("occ.notePlaceholder"))}">${escapeHtml(draftValue("note", editing?.note || ""))}</textarea></label>
+                                ${renderOccurrencePreviewView(editing, ctx.occasionPreviewOpen === true)}
+                            </div>
+                        </details>
                         <div class="lc-checkin__editor-actions"><button class="lc-checkin__primary-button" type="submit" ${ctx.submitting ? `disabled aria-busy="true"` : ""}>${editing ? t("occ.save") : t("occ.add")}</button><button class="lc-checkin__text-button" type="button" data-action="cancel-occasion-edit" ${ctx.submitting ? "disabled" : ""}>${editing ? t("occ.cancelEdit") : t("common.cancel")}</button></div>
                     </form>
                     ${editing && !linkedFor(editing.id) ? `<div class="lc-checkin__occasion-toitem-row"><button class="lc-checkin__text-button" type="button" data-occasion-toitem="${escapeHtml(editing.id)}"${ctx.submitting ? " disabled" : ""}>${t("occ.toItem")}</button><small>${escapeHtml(t("occ.toItemDesc"))}</small></div>` : ""}
@@ -377,6 +429,7 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
                 </details>
                 <section class="lc-checkin__occasion-list-panel">
                     <div class="lc-checkin__section-heading"><div><span class="lc-checkin__section-kicker">${t("occ.listKicker")}</span><strong>${t("occ.listHeading")}</strong></div><span class="lc-checkin__section-count">${filteredOccasions.length}/${ctx.occasionStore.occasions.length}</span></div>
+                    ${federatedHtml}
                     <div class="lc-checkin__occasion-cat-bar" role="group" aria-label="${t("occ.filterKind")}">${categoryChipHtml}</div>
                     <div class="lc-checkin__occasion-toolbar">
                         <label class="lc-checkin__occasion-search">${uiIcon("search")}<input type="search" data-occasion-search value="${escapeHtml(ctx.occasionSearchQuery)}" placeholder="${t("occ.searchPlaceholder")}" aria-label="${t("occ.searchAria")}" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false" /></label>
@@ -385,18 +438,21 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
                     <details class="lc-checkin__occasion-filter-fold" ${isFilterOpen ? "open" : ""}>
                         <summary><span>${t("occ.filters")}</span>${activeFilterCount ? `<em>${activeFilterCount}</em>` : ""}<span class="lc-checkin__fold-chevron" aria-hidden="true">⌄</span></summary>
                         <div class="lc-checkin__occasion-stats" role="group" aria-label="${t("occ.statsAria")}">${stats}</div>
-                        <div class="lc-checkin__occasion-filters">${filterSelect("kind", t("occ.filterKind"), ctx.occasionKindFilter, [["all", t("occ.filterAll")], ...kindSelectOptions])}${filterSelect("status", t("occ.filterStatus"), ctx.occasionStatusFilter, [["all", t("occ.filterAll")], ["enabled", t("occ.filterEnabled")], ["disabled", t("occ.filterDisabled")]])}${filterSelect("time", t("occ.filterTime"), ctx.occasionTimeFilter, [["all", t("occ.filterAll")], ["today", t("occ.filterToday")], ["missed", t("occ.filterMissed")], ["upcoming", t("occ.filterUpcoming")], ["ended", t("occ.filterEnded")]])}${hasActiveFilters ? `<button class="lc-checkin__text-button" type="button" data-occasion-clear-filters>${t("occ.clearFilters")}</button>` : ""}</div>
+                        <div class="lc-checkin__occasion-filters">${filterSelect("kind", t("occ.filterKind"), ctx.occasionKindFilter, [["all", t("occ.filterAll")], ...filterKindOptions])}${filterSelect("status", t("occ.filterStatus"), ctx.occasionStatusFilter, [["all", t("occ.filterAll")], ["enabled", t("occ.filterEnabled")], ["disabled", t("occ.filterDisabled")]])}${filterSelect("time", t("occ.filterTime"), ctx.occasionTimeFilter, [["all", t("occ.filterAll")], ["today", t("occ.filterToday")], ["missed", t("occ.filterMissed")], ["upcoming", t("occ.filterUpcoming")], ["ended", t("occ.filterEnded")]])}${hasActiveFilters ? `<button class="lc-checkin__text-button" type="button" data-occasion-clear-filters>${t("occ.clearFilters")}</button>` : ""}</div>
                     </details>
                     <div class="lc-checkin__occasion-manager-list" data-occasion-agenda>${agendaRows || agendaEmpty}</div>
                 </section>
                 <details class="lc-checkin__occasion-more-fold" ${ctx.helpOpen ? "open" : ""}>
                     <summary><span class="lc-checkin__section-kicker">${t("occ.moreKicker")}</span><strong>${t("occ.moreHeading")}</strong><span class="lc-checkin__fold-chevron" aria-hidden="true">⌄</span></summary>
                     <div class="lc-checkin__occasion-more-body">
+                        <div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="occasion-open-book">${t("occ.openBook")}</button><small>${escapeHtml(t("occ.openBookAria"))}</small></div>
                         <div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="sync-occasions-book">${t("occ.syncBookNow")}</button><small>${escapeHtml(t("occ.syncBookHint"))}</small></div>
                         <div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="sync-contacts-birthdays">${t("occ.syncContactsBirthdays")}</button><small>${escapeHtml(t("occ.syncContactsHint"))}</small></div>
+                        ${ctx.taskHorizonAvailable ? `<div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="occasion-open-th-calendar">${t("occ.openThCalendar")}</button><small>${escapeHtml(t("occ.openThCalendarAria"))}</small></div>` : ""}
                         ${ctx.taskHorizonAvailable ? `<div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="occasion-open-th-kanban">${t("occ.openThKanban")}</button><small>${escapeHtml(t("occ.openThCalendarAria"))}</small></div>` : ""}
                         <div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="copy-upcoming-markdown" aria-label="${escapeHtml(t("occ.copyMarkdownAria"))}">${t("occ.copyMarkdown")}</button><small>${escapeHtml(t("occ.copyMarkdownHint"))}</small></div>
                         <div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="export-occasion-ics" aria-label="${escapeHtml(t("occ.exportIcsAria"))}">${t("occ.exportIcs")}</button><small>${escapeHtml(t("occ.exportIcsHint"))}</small></div>
+                        <div class="lc-checkin__occasion-more-row"><label class="lc-checkin__file-button"><input type="file" data-action="import-occasion-ics" accept=".ics,text/calendar" />${t("occ.importIcs")}</label><small>${escapeHtml(t("occ.importIcsHint"))}</small></div>
                         <div class="lc-checkin__occasion-more-help" role="note">${moreHelp}</div>
                     </div>
                 </details>

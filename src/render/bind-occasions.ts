@@ -86,6 +86,10 @@ export interface BindOccasionsHost {
     syncBirthdaysFromContacts?(root?: HTMLElement): Promise<unknown>;
     /** T-2034：打开小驴管家到期提醒。 */
     openButlerReminders?(): Promise<void> | void;
+    /** 联邦只读人脉生日直接发送已祝贺回执（防重复提醒）。 */
+    greetFederatedContact?(docId: string, name: string, occurrenceDate: string, root?: HTMLElement): Promise<boolean>;
+    /** 导入标准 .ics 日历文件。 */
+    importOccasionsIcs?(icsContent: string, root?: HTMLElement): Promise<unknown>;
 }
 
 export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost): void {
@@ -163,9 +167,29 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
     });
     root.querySelectorAll<HTMLElement>("[data-action='new-occasion']").forEach((button) => button.addEventListener("click", () => { host.occasionDraft = undefined; writeState({editingOccasionId: undefined, formDraft: undefined, formOpen: true, skipNextDraftCapture: true, submitting: false, formSession: currentState().formSession + 1}); renderRoot(); revealOccasionForm(); }));
     root.querySelectorAll<HTMLElement>("[data-action='export-occasion-ics']").forEach((button) => button.addEventListener("click", () => { void host.exportOccasionsIcs?.(); }));
+    root.querySelectorAll<HTMLInputElement>("[data-action='import-occasion-ics']").forEach((input) => input.addEventListener("change", async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+            const text = await file.text();
+            await host.importOccasionsIcs?.(text, root);
+        } finally {
+            input.value = "";
+        }
+    }));
     root.querySelectorAll<HTMLElement>("[data-action='sync-occasions-book']").forEach((button) => button.addEventListener("click", () => { void host.syncAllOccasionsToBook?.(true); }));
     root.querySelectorAll<HTMLElement>("[data-action='sync-contacts-birthdays']").forEach((button) => button.addEventListener("click", () => { void host.syncBirthdaysFromContacts?.(root); }));
     root.querySelectorAll<HTMLElement>("[data-action='open-butler-reminders']").forEach((button) => button.addEventListener("click", () => { void host.openButlerReminders?.(); }));
+    root.querySelectorAll<HTMLElement>("[data-occasion-greet-contact]").forEach((button) => button.addEventListener("click", () => {
+        const docId = button.dataset.occasionGreetContact || "";
+        const name = button.dataset.occasionGreetName || "";
+        const date = button.dataset.occasionGreetDate || "";
+        if (!docId || !date || !host.greetFederatedContact) return;
+        (button as HTMLButtonElement).disabled = true;
+        void host.greetFederatedContact(docId, name, date, root).finally(() => {
+            if (isCurrentSurface() && button.isConnected) (button as HTMLButtonElement).disabled = false;
+        });
+    }));
     root.querySelectorAll<HTMLElement>("[data-action='occasion-open-book']").forEach((button) => button.addEventListener("click", () => { void host.openOccasionBookDoc?.(); }));
     root.querySelectorAll<HTMLElement>("[data-action='occasion-open-th-calendar']").forEach((button) => button.addEventListener("click", () => { void host.openOccasionTaskHorizonView?.("calendar"); }));
     root.querySelectorAll<HTMLElement>("[data-action='occasion-open-th-kanban']").forEach((button) => button.addEventListener("click", () => { void host.openOccasionTaskHorizonView?.("kanban"); }));
@@ -479,11 +503,13 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
         const form = root.querySelector<HTMLFormElement>("[data-occasion-form]");
         if (!form) return;
         const recurrence = form.querySelector<HTMLSelectElement>("[name='recurrence']")?.value || "annual";
+        const calendar = form.querySelector<HTMLSelectElement>("[name='calendar']")?.value || "solar";
         const monthlySubtype = form.querySelector<HTMLSelectElement>("[data-occasion-monthly-subtype]")?.value || "byday";
         form.querySelectorAll<HTMLElement>("[data-occasion-block]").forEach((block) => {
             const key = block.dataset.occasionBlock || "";
             let visible = key === recurrence;
             if (key === "annual-calendar") visible = recurrence === "annual";
+            if (key === "lunar-leap") visible = recurrence === "annual" && calendar === "lunar";
             if (key === "annual-nthweek") visible = recurrence === "annual" && form.querySelector<HTMLInputElement>("[name='annualSubtype']")?.value === "nthweek";
             if (key === "nthweek-ordinal") visible = (recurrence === "annual" && form.querySelector<HTMLInputElement>("[name='annualSubtype']")?.value === "nthweek") || (recurrence === "monthly" && monthlySubtype === "nthweek");
             if (key === "monthly-sub") visible = recurrence === "monthly";
@@ -492,12 +518,26 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
         });
         host.syncOccasionLunarHint(form);
     };
-    root.querySelector<HTMLSelectElement>("[data-occasion-recurrence]")?.addEventListener("change", syncBlocks);
+    let recurrenceTouched = false;
+    root.querySelector<HTMLSelectElement>("[data-occasion-recurrence]")?.addEventListener("change", () => {
+        recurrenceTouched = true;
+        syncBlocks();
+    });
+    root.querySelector<HTMLSelectElement>("[data-occasion-form] [name='kind']")?.addEventListener("change", (event) => {
+        const form = root.querySelector<HTMLFormElement>("[data-occasion-form]");
+        const recSelect = form?.querySelector<HTMLSelectElement>("[name='recurrence']");
+        const activeEditingId = host.occasionStateForRoot ? currentState().editingOccasionId : (currentState().editingOccasionId ?? host.editingOccasionId);
+        if (!activeEditingId && !recurrenceTouched && recSelect) {
+            const kindVal = (event.currentTarget as HTMLSelectElement).value;
+            recSelect.value = kindVal === "scheduled" ? "once" : "annual";
+        }
+        syncBlocks();
+    });
     root.querySelector<HTMLSelectElement>("[data-occasion-monthly-subtype]")?.addEventListener("change", syncBlocks);
     const occasionDateInput = root.querySelector<HTMLInputElement>("[name='date']");
     occasionDateInput?.addEventListener("input", () => host.syncOccasionLunarHint(root.querySelector<HTMLFormElement>("[data-occasion-form]")));
     occasionDateInput?.addEventListener("change", () => host.syncOccasionLunarHint(root.querySelector<HTMLFormElement>("[data-occasion-form]")));
-    root.querySelector<HTMLSelectElement>("[data-occasion-calendar]")?.addEventListener("change", () => host.syncOccasionLunarHint(root.querySelector<HTMLFormElement>("[data-occasion-form]")));
+    root.querySelector<HTMLSelectElement>("[data-occasion-calendar]")?.addEventListener("change", syncBlocks);
     const contextBlockInput = root.querySelector<HTMLInputElement>("[data-occasion-form] [name='contextBlockId']");
     contextBlockInput?.addEventListener("change", () => {
         const cleaned = cleanOccasionBlockRef(contextBlockInput.value);
@@ -531,6 +571,8 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
         set("date", template.date || dateKey(currentCalendarDate()));
         set("recurrence", template.recurrence);
         set("calendar", template.calendar || "solar");
+        const leapField = form.querySelector<HTMLInputElement>("[name='lunarLeap']");
+        if (leapField) leapField.checked = Boolean(template.lunarLeap);
         set("annualSubtype", template.annualSubtype || "byday");
         set("annualMonth", String(template.month || 1));
         set("annualNth", String(template.nthWeek || 1));

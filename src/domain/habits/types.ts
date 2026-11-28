@@ -4,6 +4,8 @@ export interface StreakFreezePeriod {
     startDate: string; // YYYY-MM-DD
     endDate: string; // YYYY-MM-DD
     reason?: string;
+    /** 可选：仅冻结指定习惯 ID 列表；缺省或空数组表示全局/全习惯冷冻（兼容历史数据与假期模式）。 */
+    itemIds?: string[];
 }
 
 export interface DayCompletionInput {

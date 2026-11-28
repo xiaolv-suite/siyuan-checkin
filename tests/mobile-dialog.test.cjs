@@ -56,7 +56,7 @@ const iconsSource = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "ico
 assert.match(iconsSource, /import\s*\{[^}]*LV_ICON_PATHS[^}]*\}\s*from\s*"\.\.\/render\/ui\/icons"/, "navigation icons must forward to the shared lv-kit icon factory");
 const kitIconsSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "ui", "icons.ts"), "utf8");
 assert.match(kitIconsSource, /const LV_ICON_PATHS[\s\S]*home:[\s\S]*insight:/, "navigation icons must use shared vector icons");
-for (const destination of ["review", "occasions", "record", "more"]) assert.match(source, new RegExp(`\\[\\"${destination}\\",`));
+for (const destination of ["today", "review", "record", "more"]) assert.match(source, new RegExp(`\\[\\"${destination}\\",`));
 assert.match(source, /navPage === "record" \? "lc-checkin__mobile-nav-add /, "mobile navigation keeps the central record action styling");
 assert.doesNotMatch(source, /currentPage !== "editor" && !root\.querySelector\("\.lc-checkin__mobile-nav"\)/, "editor must retain bottom navigation");
 assert.match(pluginOpsSource, /else if \(page === "review" \|\| page === "history" \|\| page === "summary"\) host\.showReview\(root\)/, "legacy review routes remain supported on the originating surface (T-1621)");
@@ -81,8 +81,8 @@ assert.match(v5Components, /@supports \(height: 100dvh\)[\s\S]*height: calc\(100
     "mobile dialog must follow the visual viewport when the keyboard opens");
 assert.ok(!v5Components.includes("lc-checkin__dialog-close"),
     "plugin-drawn dialog close is retired (T-1526, zero TS consumers); the host b3 dialog owns the close action");
-assert.match(v5Components, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\) !important/,
-    "mobile navigation must fit five destinations including the central record action");
+assert.match(v5Components, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\) !important/,
+    "mobile navigation must fit four unified destinations including the record action");
 assert.match(source, /saveState: "idle" \| "saving" \| "error"/,
     "save state must be explicit for low-network feedback");
 /* R-18.4：msg.saving 已退役——saving 呈现按 T-1422 决策刻意静默（checkin-toast 布局防跳守门），

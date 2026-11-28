@@ -11,7 +11,7 @@ const read = (...parts) => fs.readFileSync(path.join(sourceRoot, ...parts), "utf
 const streakSource = fs.existsSync(path.join(sourceRoot, "domain", "habits", "streaks.ts"))
     ? read("domain", "habits", "streaks.ts")
     : read("model.ts");
-assert.match(streakSource, /deriveQuotaAutoDays\(schedule, store\.events, item\.id, key, key, \{asOf: today\}\)/, "streak walk derives AUTO lazily per break day");
+assert.match(streakSource, /deriveQuotaAutoDays\(schedule, itemEvents, item\.id, bounds\.startDate, bounds\.endDate, \{asOf: today, unit: revision\.unit\}\)/, "streak walk derives AUTO per quota period with unit awareness");
 assert.match(streakSource, /else if \(skipped\) \{/, "skip days remain neutral bridges in the unified walk (T-1766 per-day direction)");
 const achievementsSource = read("features", "achievements.ts");
 assert.match(achievementsSource, /getSkipDatesForItem\(store, item\.id\)\.has\(dateKey\(date\)\)/, "perfect-day denominator excludes skipped items");

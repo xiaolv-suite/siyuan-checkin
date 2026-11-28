@@ -1,5 +1,5 @@
 import type {CheckinEvent, CheckinItem, CheckinSchedule, CheckinStore} from "../../types";
-import {deriveQuotaAutoDays, getItemDirectionForDate, getItemRevisionForDate, type RuleDirection} from "../../rules";
+import {deriveQuotaAutoDays, getItemDirectionForDate, getItemRevisionForDate, getQuotaPeriodBounds, isScheduled, type RuleDirection} from "../../rules";
 import type {StreakFreezePeriod} from "./types";
 import {dateKey} from "./types";
 import {
@@ -11,11 +11,22 @@ import {
 
 export {StreakFreezePeriod};
 
-export function isDateInFreezePeriods(dateStr: string, freezePeriods?: readonly StreakFreezePeriod[]): boolean {
+function isValidCalendarDateKey(value: unknown): value is string {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const [year, month, day] = value.split("-").map(Number);
+    const utc = new Date(Date.UTC(year, month - 1, day));
+    return utc.getUTCFullYear() === year && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day;
+}
+
+export function isDateInFreezePeriods(dateStr: string, freezePeriods?: readonly StreakFreezePeriod[], itemId?: string): boolean {
     if (!freezePeriods || freezePeriods.length === 0 || !dateStr) return false;
     for (const period of freezePeriods) {
         if (!period.startDate || !period.endDate) continue;
-        if (dateStr >= period.startDate && dateStr <= period.endDate) return true;
+        if (dateStr >= period.startDate && dateStr <= period.endDate) {
+            if (!period.itemIds || period.itemIds.length === 0 || !itemId || period.itemIds.includes(itemId)) {
+                return true;
+            }
+        }
     }
     return false;
 }
@@ -42,19 +53,7 @@ function checkItemAvailableOnDate(item: CheckinItem, date: Date): boolean {
 
 function checkScheduledToday(item: CheckinItem, date: Date): boolean {
     const revision = getItemRevisionForDate(item, date);
-    const schedule = revision.schedule;
-    if (schedule.type === "daily") return true;
-    if (schedule.type === "workdays") {
-        const day = date.getDay();
-        return day >= 1 && day <= 5;
-    }
-    if (schedule.type === "weekly") {
-        const day = date.getDay();
-        return Array.isArray(schedule.weekdays) && schedule.weekdays.includes(day);
-    }
-    if (schedule.type === "interval") return true;
-    if (schedule.type === "quota") return true;
-    return true;
+    return isScheduled(revision.schedule, date, revision.effectiveDate);
 }
 
 /** Current natural-day recording streaks; an absent today may continue from yesterday.
@@ -68,36 +67,38 @@ export function computeEventStreaks(store: CheckinStore, asOf = new Date(), free
     const yesterdayDate = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - 1, 12);
     const yesterday = dateKey(yesterdayDate);
     for (const item of store.items) {
-        if (item.archived) {
+        if (item.archived || !isValidCalendarDateKey(item.createdDate)) {
             streaks.set(item.id, 0);
             continue;
         }
         const tolerance = streakToleranceFor(item, todayDate);
         const skipDays = filterSkipDatesForItem(store, item.id);
-        /* T-1239（D-219）：at-most 被动戒除——连续 = 连续无破戒日；
-           破戒日断链、跳过日桥接、回溯止于项目创建日；无事件不等于中断。
-           T-1766：方向按当日修订取值；方向纪元切换（普通↔戒除）重置连击，
-           不以另一纪元的规则解读对方的历史。锚点规则不变：至少型的今日未记录
-           不算断链（今日尚在进行中），戒除型从今日直接回溯。 */
         const days = filterEventDatesForItem(store, item.id);
         const realDays = new Set([...days].filter((key) => !skipDays.has(key)));
-        const autoCache = new Map<string, boolean>();
+        const itemEvents = filterEventsForItem(store, item.id);
+        const autoPeriodCache = new Map<string, Set<string>>();
         const isAuto = (key: string): boolean => {
-            if (autoCache.has(key)) return autoCache.get(key) as boolean;
-            let result = false;
             const date = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)), 12);
-            const schedule = getItemRevisionForDate(item, date).schedule;
-            if (schedule.type === "quota") {
-                result = deriveQuotaAutoDays(schedule, store.events, item.id, key, key, {asOf: today}).has(key);
+            const revision = getItemRevisionForDate(item, date);
+            const schedule = revision.schedule;
+            if (schedule.type !== "quota" || !schedule.quota) return false;
+            const bounds = getQuotaPeriodBounds(schedule.quota.period, date);
+            const cacheKey = `${bounds.periodKey}:${revision.unit}:${schedule.quota.amount}:${schedule.quota.countMode}`;
+            let set = autoPeriodCache.get(cacheKey);
+            if (!set) {
+                set = deriveQuotaAutoDays(schedule, itemEvents, item.id, bounds.startDate, bounds.endDate, {asOf: today, unit: revision.unit});
+                autoPeriodCache.set(cacheKey, set);
             }
-            autoCache.set(key, result);
-            return result;
+            return set.has(key);
         };
         const todayAtMost = getItemDirectionForDate(item, todayDate) === "atMost";
-        const startKey = todayAtMost || realDays.has(today) || skipDays.has(today) || isAuto(today) || isDateInFreezePeriods(today, freezePeriods) ? today : yesterday;
+        const startKey = todayAtMost || realDays.has(today) || skipDays.has(today) || isAuto(today) || isDateInFreezePeriods(today, freezePeriods, item.id) ? today : yesterday;
         const anchorDate = startKey === today ? todayDate : yesterdayDate;
-        const anchorBridgable = tolerance > 0 && checkItemAvailableOnDate(item, anchorDate) && checkScheduledToday(item, anchorDate);
-        if (!todayAtMost && !realDays.has(startKey) && !skipDays.has(startKey) && !isAuto(startKey) && !isDateInFreezePeriods(startKey, freezePeriods) && !anchorBridgable) {
+        const anchorAvailable = checkItemAvailableOnDate(item, anchorDate);
+        const anchorScheduled = checkScheduledToday(item, anchorDate);
+        const anchorBridgable = tolerance > 0 && anchorAvailable && anchorScheduled;
+        const anchorOffSchedule = anchorAvailable && !anchorScheduled;
+        if (!todayAtMost && !realDays.has(startKey) && !skipDays.has(startKey) && !isAuto(startKey) && !isDateInFreezePeriods(startKey, freezePeriods, item.id) && !anchorBridgable && !anchorOffSchedule) {
             streaks.set(item.id, 0);
             continue;
         }
@@ -116,7 +117,7 @@ export function computeEventStreaks(store: CheckinStore, asOf = new Date(), free
             const dayEvents = filterEventsForDay(store, item.id, check);
             const hasReal = dayEvents.some((event) => !checkIsSkipEvent(event));
             const skipped = dayEvents.some((event) => checkIsSkipEvent(event));
-            const inFreeze = isDateInFreezePeriods(key, freezePeriods);
+            const inFreeze = isDateInFreezePeriods(key, freezePeriods, item.id);
             if (direction === "atMost") {
                 if (hasReal) break;
                 if (!skipped && !inFreeze) streak += 1;
@@ -130,6 +131,8 @@ export function computeEventStreaks(store: CheckinStore, asOf = new Date(), free
             } else if (isAuto(key)) {
                 streak += 1;
                 gap = 0;
+            } else if (checkItemAvailableOnDate(item, check) && !checkScheduledToday(item, check)) {
+                /* 非计划日中性桥接：如工作日习惯的周末、间隔排期的休息日，不加成、不断链、不消耗容错。 */
             } else if (tolerance > 0 && gap < tolerance && checkItemAvailableOnDate(item, check) && checkScheduledToday(item, check)) {
                 /* T-1409 容错缺口（maxGap）：漏打的排期日在容错范围内不断链、不计数；
                    真实完成日重置缺口；SKIP 与缺口相互独立。 */
@@ -150,23 +153,27 @@ export function computeLongestStreaks(store: CheckinStore, asOf = new Date(), fr
     const todayDate = new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate(), 12);
     const today = dateKey(todayDate);
     for (const item of store.items) {
-        if (item.archived) {
+        if (item.archived || !isValidCalendarDateKey(item.createdDate)) {
             longest.set(item.id, 0);
             continue;
         }
         const skipDays = filterSkipDatesForItem(store, item.id);
         const days = filterEventDatesForItem(store, item.id);
-        const autoCache = new Map<string, boolean>();
+        const itemEvents = filterEventsForItem(store, item.id);
+        const autoPeriodCache = new Map<string, Set<string>>();
         const isAuto = (key: string): boolean => {
-            if (autoCache.has(key)) return autoCache.get(key) as boolean;
-            let result = false;
             const date = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)), 12);
-            const schedule = getItemRevisionForDate(item, date).schedule;
-            if (schedule.type === "quota") {
-                result = deriveQuotaAutoDays(schedule, store.events, item.id, key, key, {asOf: today}).has(key);
+            const revision = getItemRevisionForDate(item, date);
+            const schedule = revision.schedule;
+            if (schedule.type !== "quota" || !schedule.quota) return false;
+            const bounds = getQuotaPeriodBounds(schedule.quota.period, date);
+            const cacheKey = `${bounds.periodKey}:${revision.unit}:${schedule.quota.amount}:${schedule.quota.countMode}`;
+            let set = autoPeriodCache.get(cacheKey);
+            if (!set) {
+                set = deriveQuotaAutoDays(schedule, itemEvents, item.id, bounds.startDate, bounds.endDate, {asOf: today, unit: revision.unit});
+                autoPeriodCache.set(cacheKey, set);
             }
-            autoCache.set(key, result);
-            return result;
+            return set.has(key);
         };
         const todayDirection = getItemDirectionForDate(item, todayDate);
         if (todayDirection !== "atMost" && !days.size && !skipDays.size) {
@@ -197,7 +204,7 @@ export function computeLongestStreaks(store: CheckinStore, asOf = new Date(), fr
                 if (hasReal) {
                     run = 0;
                     gap = 0;
-                } else if (!skipped && !isDateInFreezePeriods(key, freezePeriods)) {
+                } else if (!skipped && !isDateInFreezePeriods(key, freezePeriods, item.id)) {
                     run += 1;
                     max = Math.max(max, run);
                 }
@@ -207,12 +214,14 @@ export function computeLongestStreaks(store: CheckinStore, asOf = new Date(), fr
                 max = Math.max(max, run);
             } else if (skipped) {
                 /* 跳过日中性桥接:不加成、不断链。 */
-            } else if (isDateInFreezePeriods(key, freezePeriods)) {
+            } else if (isDateInFreezePeriods(key, freezePeriods, item.id)) {
                 /* 休假冷冻期中性桥接:同上。 */
             } else if (isAuto(key)) {
                 run += 1;
                 gap = 0;
                 max = Math.max(max, run);
+            } else if (checkItemAvailableOnDate(item, check) && !checkScheduledToday(item, check)) {
+                /* 非计划日中性桥接：不加成、不断链、不耗容错。 */
             } else if (tolerance > 0 && gap < tolerance && checkItemAvailableOnDate(item, check) && checkScheduledToday(item, check)) {
                 gap += 1;
             } else {

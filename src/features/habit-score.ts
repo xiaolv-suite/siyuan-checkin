@@ -12,8 +12,10 @@
    collectHabitScoreDays 是有界窗口的 store 投影器，供 UI 复用同一入口
    （计分单一代码路径，T-1226/T-1227 消费同一实现）。 */
 
-import {dateKey, getEventsForDay, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, isComplete, isDateInFreezePeriods, isItemAvailableOnDate, isScheduledToday, type StreakFreezePeriod} from "../model";
+import {computeHabitSaturation, dateKey, getEventsForDay, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, isComplete, isDateInFreezePeriods, isItemAvailableOnDate, isScheduledToday, type StreakFreezePeriod} from "../model";
 import type {CheckinEvent, CheckinItem, CheckinSchedule, CheckinStore} from "../types";
+
+export {computeHabitSaturation};
 
 export interface HabitScoreFrequency {
     numerator: number;
@@ -57,51 +59,7 @@ export interface HabitSaturationResult {
     stageHintKey: string;
 }
 
-/** T-1873：基于逻辑斯蒂饱和函数 y = 1/(1+exp(-0.4*x)) 计算习惯稳固度与三阶段成熟度 */
-export function computeHabitSaturation(
-    completedDays: number,
-    targetDays = 66
-): HabitSaturationResult {
-    const safeCompleted = Number.isFinite(completedDays) ? Math.max(0, completedDays) : 0;
-    const validTarget = Number.isFinite(targetDays) ? Math.max(7, targetDays) : 66;
-    const cappedDays = Math.min(validTarget * 1.5, safeCompleted);
-    const ratio = cappedDays / validTarget;
-
-    const sigmoid = (t: number) => 1 / (1 + Math.exp(-t));
-    const sigMin = sigmoid(-3);
-    const sigMax = sigmoid(3);
-    const t = 6 * Math.min(1.5, ratio) - 3;
-    const rawScore = 100 * ((sigmoid(t) - sigMin) / (sigMax - sigMin));
-    const saturationScore = Math.min(100, Math.max(0, Math.round(rawScore)));
-
-    let stage: HabitMaturityStage = "seed";
-    let stageProgress = 0;
-    let stageHintKey = "habit.stageSeedHint";
-
-    if (safeCompleted >= 46 || ratio >= 0.68) {
-        stage = "root";
-        const rootSpan = Math.max(1, validTarget - 46);
-        stageProgress = Math.min(100, Math.round(((safeCompleted - 46) / rootSpan) * 100));
-        stageHintKey = "habit.stageRootHint";
-    } else if (safeCompleted >= 22 || ratio >= 0.33) {
-        stage = "climb";
-        stageProgress = Math.min(100, Math.round(((safeCompleted - 22) / 24) * 100));
-        stageHintKey = "habit.stageClimbHint";
-    } else {
-        stage = "seed";
-        stageProgress = Math.min(100, Math.round((safeCompleted / 21) * 100));
-        stageHintKey = "habit.stageSeedHint";
-    }
-
-    return {
-        effectiveDays: cappedDays,
-        targetDays: validTarget,
-        saturationScore,
-        stage,
-        stageProgress: Math.max(0, stageProgress),
-        stageHintKey,
-    };
-}
+/** T-1873：逻辑斯蒂饱和函数唯一实现已收敛于 domain/habits/saturation.ts，经 model.ts 导出复用。 */
 
 export interface HabitScoreOptions {
     /** 起始分（0~100，默认 0）；续算时可传前一段最后一天的分值。 */
@@ -224,7 +182,7 @@ export function collectHabitScoreDays(
                 : Math.min(1, Math.max(0, progress / target));
         const dayEvents = getEventsForDay(store, item.id, cursor);
         const isRepair = dayEvents.some((event: CheckinEvent) => event.repair === true);
-        const isFrozen = isDateInFreezePeriods(key, freezePeriods) && !complete;
+        const isFrozen = isDateInFreezePeriods(key, freezePeriods, item.id) && !complete;
         days.push({
             date: key,
             scheduled,

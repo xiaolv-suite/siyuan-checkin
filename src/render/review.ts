@@ -216,13 +216,16 @@ export function renderReviewView(ctx: ReviewViewContext): string {
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const leadingDays = (new Date(year, month, 1).getDay() + 6) % 7;
     const activeItems = ctx.store.items;
+    const monthStartKey = dateKey(new Date(year, month, 1));
+    const monthEndKey = dateKey(new Date(year, month, daysInMonth));
+    const monthItems = activeItems.filter((item) => item.createdDate <= monthEndKey && (!item.archived || (item.archivePeriods?.some((p) => !p.endDate || p.startDate > monthStartKey))));
     const today = ctx.analyticsSnapshot.asOf;
     const calendarCells = ctx.historyScope === "day" ? [
         ...Array.from({length: leadingDays}, () => `<span class="lc-checkin__calendar-empty"></span>`),
         ...Array.from({length: daysInMonth}, (_, index) => {
             const date = new Date(year, month, index + 1);
             const key = dateKey(date);
-            const scheduled = activeItems.filter((item) => isItemAvailableOnDate(item, date) && isScheduledToday(item, date));
+            const scheduled = monthItems.filter((item) => isItemAvailableOnDate(item, date) && isScheduledToday(item, date));
             const completed = scheduled.filter((item) => isComplete(ctx.store, item, date)).length;
             const dayEvents = getEventsForDate(ctx.store, key);
             const skipCount = dayEvents.filter((event) => isSkipEvent(event)).length;
@@ -603,10 +606,22 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         return cached;
     };
     const getCachedQuantHeatmap = (item: NonNullable<typeof focusedItem>, targetVal: number, year: number, unitLabel: string, sourceEvents: readonly CheckinEvent[]): ReturnType<typeof buildQuantitativeHeatmap> => {
-        const key = `${item.id}:${year}:${targetVal}:${unitLabel}:${item.direction || ""}`;
+        const key = `${item.id}:${year}:${targetVal}:${unitLabel}:${item.direction || ""}:${item.revisions.length}`;
         let cached = hmCache.quantHeatmapByScope.get(key);
         if (!cached) {
-            cached = buildQuantitativeHeatmap(sourceEvents, targetVal, year, {unit: unitLabel, itemId: item.id, direction: item.direction});
+            cached = buildQuantitativeHeatmap(sourceEvents, targetVal, year, {
+                unit: unitLabel,
+                itemId: item.id,
+                direction: item.direction,
+                getDayRule: (dayKey) => {
+                    const rev = getItemRevisionForDate(item, calendarDateFromKey(dayKey));
+                    return {
+                        target: rev.kind === "binary" ? 1 : rev.target,
+                        unit: rev.unit || unitLabel,
+                        direction: rev.direction,
+                    };
+                },
+            });
             hmCache.quantHeatmapByScope.set(key, cached);
         }
         return cached;
@@ -897,16 +912,22 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         ${hasAnalysisFilter ? `<button type="button" class="lc-checkin__text-button" data-action="clear-analysis-filter">${t("review.analysisFilterReset")}</button><span class="lc-checkin__analysis-filter-badge">${t("review.analysisFilteredNote", {target: focusedLabel})}</span>` : ""}
     </div>`;
 
+    const summaryEndExclusive = (() => {
+        const endDate = calendarDateFromKey(summary.endDate);
+        endDate.setDate(endDate.getDate() + 1);
+        return dateKey(endDate);
+    })();
+    const getScopedRangeEvents = () => getEventsInDateRange(ctx.store, summary.startDate, summaryEndExclusive);
+
     /* T-1872 / T-1879 / T-1913：心流与精力自评分布看板（按区间与多维筛选下钻） */
     const renderEnergyFlow = (): string => {
         let flow = summary.energyFlow;
-        const inScopeEvents = ctx.store.events.filter(e => e.localDate >= summary.startDate && e.localDate <= summary.endDate);
         if (filterItemId) {
-            const itemEvents = inScopeEvents.filter(e => e.itemId === filterItemId);
+            const itemEvents = getScopedRangeEvents().filter(e => e.itemId === filterItemId);
             flow = summarizeEnergyFlow(itemEvents);
         } else if (filterGroupId) {
             const groupItemIds = new Set(candidateGroupItems.map(i => i.id));
-            const groupEvents = inScopeEvents.filter(e => groupItemIds.has(e.itemId));
+            const groupEvents = getScopedRangeEvents().filter(e => groupItemIds.has(e.itemId));
             flow = summarizeEnergyFlow(groupEvents);
         }
         if (!flow || flow.totalWithEnergy === 0) {
@@ -932,13 +953,12 @@ export function renderReviewView(ctx: ReviewViewContext): string {
     /* T-1881 / T-1913：跳过与阻力归因看板（按区间与多维筛选下钻） */
     const renderSkipFriction = (): string => {
         let friction = summary.skipFriction;
-        const inScopeEvents = ctx.store.events.filter(e => e.localDate >= summary.startDate && e.localDate <= summary.endDate);
         if (filterItemId) {
-            const itemEvents = inScopeEvents.filter(e => e.itemId === filterItemId);
+            const itemEvents = getScopedRangeEvents().filter(e => e.itemId === filterItemId);
             friction = summarizeSkipFriction(itemEvents);
         } else if (filterGroupId) {
             const groupItemIds = new Set(candidateGroupItems.map(i => i.id));
-            const groupEvents = inScopeEvents.filter(e => groupItemIds.has(e.itemId));
+            const groupEvents = getScopedRangeEvents().filter(e => groupItemIds.has(e.itemId));
             friction = summarizeSkipFriction(groupEvents);
         }
         if (!friction || friction.totalSkips === 0) {

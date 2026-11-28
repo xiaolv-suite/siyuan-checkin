@@ -70,7 +70,7 @@ import {summarizeProjectDraft, type ProjectDraft} from "./features/project-draft
 import {buildAnalyticsSnapshot, buildYearHeatmap, renderHabitStrengthBar, type AnalyticsSnapshot} from "./charts";
 import {buildHabitScoreSeries, collectHabitScoreDays, scheduleFrequency, summarizeHabitScoreSeries} from "./features/habit-score";
 import {selectInsightRecords, serializeInsightRecordsCsv} from "./features/insight-records";
-import {buildOccasionsIcsCalendar} from "./features/occasion-ics";
+import {buildOccasionsIcsCalendar, parseOccasionsFromIcs} from "./features/occasion-ics";
 import {AI_DRAFT_HISTORY_STORAGE_NAME, clearAllAiDraftHistory, createEmptyAiDraftHistoryBucket, deleteAiDraftHistoryEntry, normalizeAiDraftHistoryBucket, reconcileCrossWindowAiDraftBuckets, recordAiDraftHistoryEntry, updateAiDraftHistoryStatus, type AiDraftHistoryBucket, type AiDraftHistoryEntry} from "./features/ai-draft-governance";
 import type {OccasionDraft} from "./features/natural-language-draft";
 import {buildShareCardModel, drawShareCard, shareCardSize, type ShareCardCanvas} from "./features/share-card";
@@ -129,7 +129,7 @@ import {
 } from "./features/source-scheduler";
 import {resolveSourceActionMoment} from "./features/source-provenance";
 import {AsyncLifecycleManager} from "./features/async-lifecycle";
-import {addDays, daysBetweenHalfOpen} from "./date-keys";
+import {addDays, daysBetweenHalfOpen, isValidDateKey} from "./date-keys";
 import {evaluateQuickEntry, resolveQuickEntryTarget, QUICK_ENTRY_DESCRIPTORS, type QuickEntryRuntime} from "./features/quick-entry-capabilities";
 import {BLOCK_PRESETS, blockPresetMarkdown, getBlockPreset} from "./features/block-presets";
 import {isFirstSuccessSuppressed, normalizeFirstSuccessState, transitionFirstSuccess, type FirstSuccessState} from "./features/first-success";
@@ -295,7 +295,7 @@ const renderArchivedView = (opts: any) => _archivedModule ? _archivedModule.rend
 const buildArchivedItemSummaries = (items: any, events: any, countFn?: any) => _archivedModule ? _archivedModule.buildArchivedItemSummaries(items, events, countFn) : new Map();
 const buildArchivedItemDetails = (items: any, occasionNames: any, events: any, today: any) => _archivedModule ? _archivedModule.buildArchivedItemDetails(items, occasionNames, events, today) : new Map();
 import {deserializeReminderUserActions, mergeReminderUserActions, normalizeReminderUserActions, projectReminderCenter, serializeReminderUserActions, type ReminderFilter, type ReminderUserAction} from "./reminders";
-import {ensureReminderNoticePlacementFor, maybeSendDailyReminderFor, refreshReminderDeliveryStateFor, stopReminderDeliveryFor, syncPriorityReminderAnnouncementFor, isDailyReminderMutedTodayFor, getDailyReminderPlanPreviewFor, unmuteDailyReminderTodayFor, type ReminderDeliveryHost} from "./render/reminder-delivery";
+import {REMINDER_DELIVERY_STORAGE_NAME, ensureReminderNoticePlacementFor, maybeSendDailyReminderFor, refreshReminderDeliveryStateFor, stopReminderDeliveryFor, syncPriorityReminderAnnouncementFor, isDailyReminderMutedTodayFor, getDailyReminderPlanPreviewFor, unmuteDailyReminderTodayFor, type ReminderDeliveryHost} from "./render/reminder-delivery";
 import "./ui/reminder-delivery.scss";
 import "./ui/polish.scss";
 import {renderOccasionsView} from "./render/occasions";
@@ -310,13 +310,14 @@ import {captureEditorDraft, restoreEditorDraft, restoreEditorFocus} from "./rend
 import {validateEditorInput} from "./editor-validation";
 import {registerAgentCapabilities} from "./agent-capabilities";
 import {AGENT_ANALYSIS_CACHE_KEY, loadAnalysisSnapshots, mergeAnalysisSnapshots, appendAnalysisSnapshot, createAnalysisMeta, createSuggestionEnvelope, normalizeSummaryProviderResult, type AgentAnalysisSnapshot} from "./agent-suggestions";
-import {applySuggestion, createSuggestionWorkflow, decideSuggestion, deserializeSuggestionWorkflow, isWorkflowNewer, mergeSuggestionWorkflows, serializeSuggestionWorkflow, shouldRestoreSuggestionWorkflow, undoSuggestion, workflowActions, type SuggestionWorkflowState} from "./features/suggestion-workflow";
+import {applySuggestion, createSuggestionWorkflow, decideSuggestion, deserializeSuggestionWorkflow, isWorkflowNewer, mergeSuggestionWorkflows, normalizeSuggestionWorkflow, serializeSuggestionWorkflow, shouldRestoreSuggestionWorkflow, undoSuggestion, workflowActions, type SuggestionWorkflowState} from "./features/suggestion-workflow";
 import {createSuggestionDecisionToken} from "./agent-suggestions";
 import {mergeUserTemplates, normalizeUserTemplate, upsertUserTemplate, deleteUserTemplate, recordRecentTemplate} from "./features/templates";
 import type {CheckinAppearance, FocusTimerProvider, PluginLanguageSetting, TodayGroupMode} from "./view-preferences";
 import {applyOccasionTemplate, cleanOccasionBlockRef, createDefaultOccasionStore, deleteOccasion, describeOccasionMilestone, describeRecurrence, findSimilarOccasions, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, markOccasionCompleted, mergeOccasionCompletions, nextOccasionMilestones, normalizeOccasion, normalizeOccasionStore, OCCASION_TEMPLATES, occasionTemplateName, parseQuickOccasionInput, resolveOccasionCategory, setOccasionOverride, upsertOccasion, weekdayName, type MonthlySubtype} from "./occasions";
 import type {Occasion, OccasionCategory, OccasionKind, OccasionRecurrence, OccasionStore, VisibleOccasion} from "./occasions";
 import {ensureOccasionBookDoc, reconcileOccasionsFromSiyuanBlocks, removeOccasionMirroredBlock, syncOccasionToSiyuanBlock} from "./features/occasion-siyuan-sync";
+import {buildFederatedEntries, federatedBirthdayGreetKey, fetchContactsForFederation, readHomeRemindersForFederation, sendContactsBirthdayGreetedReceipt, type FederatedContactPerson, type FederatedHomeBridge, type FederatedOccasionEntry} from "./features/occasion-federation";
 import {createDurableJsonIO, JsonFileError} from "./features/durable-json";
 import {createOccasionMirrorCoordinator, withOccasionMirrorLock, readMirrorJournal, assertMirrorRestore, MIRROR_JOURNAL_NAME, formatOccasionMirrorDiagnosticDetail} from "./features/occasion-mirror-coordinator";
 import {CHECKIN_API_PROTOCOL, CHECKIN_API_VERSION, CHECKIN_CAPABILITIES, getCheckinApiDescriptor, getCheckinCapabilityInfo, hasCheckinCapability} from "./api-contract";
@@ -1469,9 +1470,14 @@ export default class CheckinPlugin extends Plugin {
 
     /** 目标定位栈（D-273）：显式文档 > 当日日记（委托 lv-notice-kit.ts 单一事实源：三态 fail-closed + 严格白名单模板 +
         (ymd, notebookId) Map 单飞互斥锁 + 跨午夜日期/缓存严格绑定）。 */
-    private async resolveJournalTarget(integration = this.journalIntegrationPref, create = true): Promise<{docId: string; docName: string; reason?: string}> {
-        const getNow = () => currentCalendarDate();
-        const todayKey = dateKey(getNow());
+    private async resolveJournalTarget(integration = this.journalIntegrationPref, create = true, targetDateKey?: string): Promise<{docId: string; docName: string; reason?: string}> {
+        const resolvedDateKey = typeof targetDateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(targetDateKey) ? targetDateKey : "";
+        const getNow = () => {
+            if (!resolvedDateKey) return currentCalendarDate();
+            const [y, m, d] = resolvedDateKey.split("-").map(Number);
+            return new Date(y, m - 1, d, 12);
+        };
+        const todayKey = resolvedDateKey || dateKey(getNow());
         const cacheKey = `${integration.mode}:${integration.docId || ""}:${integration.notebookId || ""}:${todayKey}:${create}`;
         if (
             this.journalTargetCache &&
@@ -2265,9 +2271,12 @@ export default class CheckinPlugin extends Plugin {
         }
     }
 
+    private wereadNotesCheckpoint?: {date: string; tally: number; scannedBookIds: Set<string>};
+
     private async ingestWeread(reason: SourceTriggerReason = "interval"): Promise<number> {
         const governance = this.wereadIntegration;
-        if (!governance.enabled || !governance.itemId || !isWereadApiKey(governance.apiKey) || this.disposed || this.disposing || !this.acceptingOperations || !this.storageReady) {
+        const resolvedKey = resolveWereadApiKey(governance.apiKey, this);
+        if (!governance.enabled || !governance.itemId || !isWereadApiKey(resolvedKey) || this.disposed || this.disposing || !this.acceptingOperations || !this.storageReady) {
             /* T-1995 傻瓜式联动：已启用但从未绑定项目（itemId 为空）时自动找到/创建并绑定；
                未配 Key 或显式停用（itemId 仍在）不越权。 */
             if (governance.enabled && !governance.itemId) this.ensureIntegrationAutoBound("weread");
@@ -2471,17 +2480,21 @@ export default class CheckinPlugin extends Plugin {
             if (page === 4) { complete = false; break; }
             lastSort = parsed.books[parsed.books.length - 1].recentSort;
         }
-        if (activeBooks.length > 10) complete = false;
-        let tally = 0;
-        for (const bookId of activeBooks.slice(0, 10)) {
-            if (!complete) break;
+        if (!this.wereadNotesCheckpoint || this.wereadNotesCheckpoint.date !== yesterdayLocalDate) {
+            this.wereadNotesCheckpoint = {date: yesterdayLocalDate, tally: 0, scannedBookIds: new Set<string>()};
+        }
+        const checkpoint = this.wereadNotesCheckpoint;
+        const pendingBooks = activeBooks.filter((bookId) => !checkpoint.scannedBookIds.has(bookId));
+        if (pendingBooks.length > 10) complete = false;
+        for (const bookId of pendingBooks.slice(0, 10)) {
             /* 划线（bookmarklist 服务端已滤书签）+ 想法/点评（review/list/mine，官方
-               synckey 游标，至多 3 页），同书同日合并计入。 */
+               synckey 游标，至多 3 页），同书同日合并计入。支持 >10 本书按批增量续扫。 */
+            let bookTally = 0;
             const bookmarkList = await this.wereadGateway(wereadMod.buildWereadBookmarkListRequest(bookId));
             if (!isCurrent()) return {status: "skipped", tally: 0};
             if (!bookmarkList.payload) { complete = false; break; }
             const counts = wereadMod.parseWereadHighlightTally(bookmarkList.payload, {toLocalDateFromUnix, today: todayKey});
-            tally += counts.byDate.get(yesterdayLocalDate) || 0;
+            bookTally += counts.byDate.get(yesterdayLocalDate) || 0;
             let reviewSynckey: number | undefined;
             let reviewSettled = false;
             for (let page = 0; page < 3; page += 1) {
@@ -2489,17 +2502,26 @@ export default class CheckinPlugin extends Plugin {
                 if (!isCurrent()) return {status: "skipped", tally: 0};
                 if (!reviewPage.payload) { complete = false; break; }
                 const reviews = wereadMod.parseWereadReviewTally(reviewPage.payload, {toLocalDateFromUnix, today: todayKey});
-                tally += reviews.byDate.get(yesterdayLocalDate) || 0;
+                bookTally += reviews.byDate.get(yesterdayLocalDate) || 0;
                 if (!reviews.hasMore || reviews.nextSynckey === undefined) { reviewSettled = true; break; }
                 if (page === 2) { complete = false; break; }
                 reviewSynckey = reviews.nextSynckey;
             }
-            if (!reviewSettled) complete = false;
+            if (!reviewSettled) {
+                complete = false;
+                break;
+            }
+            checkpoint.tally += bookTally;
+            checkpoint.scannedBookIds.add(bookId);
         }
+        const tally = checkpoint.tally;
         const scan = {complete, tally, identityExists: false};
         const settleWereadNotes = (scan: any) => wereadMod.settleWereadNotes(scan);
         const decision = settleWereadNotes(scan);
-        if (decision.action !== "write") return {status: decision.action === "retry" ? "incomplete" : "empty", tally: decision.action === "retry" ? 0 : tally};
+        if (decision.action !== "write") {
+            if (decision.action === "skip") this.wereadNotesCheckpoint = undefined;
+            return {status: decision.action === "retry" ? "incomplete" : "empty", tally: decision.action === "retry" ? 0 : tally};
+        }
         const fingerprint = this.revisionFingerprint(item, calendarDateFromKey(yesterdayLocalDate));
         const moment = {occurredAt: new Date().toISOString(), localDate: yesterdayLocalDate};
         const recorded = await this.enqueueMutation(() => {
@@ -2510,6 +2532,7 @@ export default class CheckinPlugin extends Plugin {
         });
         if (!isCurrent()) return {status: "skipped", tally: 0};
         if (recorded) {
+            this.wereadNotesCheckpoint = undefined;
             this.invalidateSummary();
             this.renderBackgroundUpdate();
         }
@@ -2519,7 +2542,8 @@ export default class CheckinPlugin extends Plugin {
     /* 设置页「立即拉取」：同通道摄取并反馈结果；升级提示按官方 skill 文档要求见到即转达。 */
     private async pullWereadNow(): Promise<void> {
         const governance = this.wereadIntegration;
-        if (!governance.itemId || !isWereadApiKey(governance.apiKey)) {
+        const resolvedKey = resolveWereadApiKey(governance.apiKey, this);
+        if (!governance.itemId || !isWereadApiKey(resolvedKey)) {
             showMessage(t("msg.wereadNeedConfig"));
             return;
         }
@@ -2997,6 +3021,13 @@ export default class CheckinPlugin extends Plugin {
     private reminderSlotTickerUnsubscribe?: () => void;
     /* T-1495：事项提前提醒「仅一次」（默认关 = 原逐日提醒）。 */
     private occasionRemindOnce = DEFAULT_VIEW_PREFERENCES.occasionRemindOnce;
+    private occasionBookMirror = DEFAULT_VIEW_PREFERENCES.occasionBookMirror;
+    private occasionBookMirrorExplicit = false;
+    private taskHorizonTodayMixed = DEFAULT_VIEW_PREFERENCES.taskHorizonTodayMixed;
+    private occasionFederationEnabled = DEFAULT_VIEW_PREFERENCES.occasionFederationEnabled;
+    private federatedOccasions: FederatedOccasionEntry[] = [];
+    private federatedContactsCache: FederatedContactPerson[] = [];
+    private greetedBirthdayKeys = new Set<string>();
     private weekStripVisible = DEFAULT_VIEW_PREFERENCES.showWeekStrip;
     private hostThemeObserver?: MutationObserver;
     private hostThemeScheduledTimer?: number;
@@ -3912,6 +3943,9 @@ private reviewCompatibilitySnapshot?: {
                     this.loadData(VIEW_PREFERENCES_NAME),
                 ]);
                 const preferences = normalizeViewPreferences(rawPreferences);
+                if (rawPreferences && typeof rawPreferences === "object" && typeof (rawPreferences as Record<string, unknown>).occasionBookMirror === "boolean") {
+                    this.occasionBookMirrorExplicit = true;
+                }
                 legacyWereadApiKeyToMigrate = preferences.wereadIntegration.apiKey;
                 if (this.disposed || this.disposing) return;
                 this.store = normalizeStore(stored);
@@ -4831,6 +4865,10 @@ private reviewCompatibilitySnapshot?: {
                 this.openReviewEntry("lifeHeatmap");
                 break;
             case "导出打卡数据明细": {
+                const [reminderDeliveryRaw, focusDiagnosticsRaw] = await Promise.all([
+                    this.loadData(REMINDER_DELIVERY_STORAGE_NAME).catch(() => undefined),
+                    this.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME).catch(() => undefined),
+                ]);
                 const envelope = createBackupEnvelopeFromBuckets({
                     pluginVersion: PLUGIN_VERSION,
                     store: this.cloneStore(),
@@ -4840,6 +4878,11 @@ private reviewCompatibilitySnapshot?: {
                     journalData: {templates: this.journalCustomTemplates, integration: this.journalIntegrationPref},
                     occasionStore: this.occasionStore,
                     auditEntries: this.auditEntries,
+                    reminderActions: this.reminderUserActions,
+                    suggestionWorkflow: this.suggestionWorkflow,
+                    reminderDelivery: reminderDeliveryRaw ?? null,
+                    focusDiagnostics: focusDiagnosticsRaw ?? serializeDockTomatoCompletionIssues(),
+                    analysisCache: this.analysisHistory,
                     includeSensitive: false,
                 });
                 const outcome = await downloadBackupEnvelopeFor(envelope);
@@ -7712,6 +7755,9 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             reminderQuietHours: this.reminderQuietHours,
             dailyReminder: {...this.dailyReminder},
             occasionRemindOnce: this.occasionRemindOnce,
+            occasionBookMirror: this.occasionBookMirrorActive(),
+            taskHorizonTodayMixed: this.taskHorizonTodayMixed,
+            occasionFederationEnabled: this.occasionFederationEnabled,
             streakFreezePeriods: this.streakFreezePeriods,
             reminderMutedToday: isDailyReminderMutedTodayFor(this as unknown as ReminderDeliveryHost),
 	            reminderPlanPreview: getDailyReminderPlanPreviewFor(this as unknown as ReminderDeliveryHost),
@@ -8161,6 +8207,43 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             this.applyPreference(() => {
                 this.occasionRemindOnce = (event.currentTarget as HTMLInputElement).checked;
             });
+            this.render();
+        });
+        root.querySelector<HTMLInputElement>("[data-setting-occasion-federation]")?.addEventListener("change", (event) => {
+            const checked = (event.currentTarget as HTMLInputElement).checked;
+            this.applyPreference(() => {
+                this.occasionFederationEnabled = checked;
+            });
+            if (checked) {
+                this.taskHorizonLastRefreshAt = 0;
+                void this.refreshOccasionsAndTaskHorizonBridge();
+            } else {
+                this.federatedOccasions = [];
+            }
+            this.render();
+        });
+        root.querySelector<HTMLInputElement>("[data-setting-occasion-book-mirror]")?.addEventListener("change", (event) => {
+            const checked = (event.currentTarget as HTMLInputElement).checked;
+            this.applyPreference(() => {
+                this.occasionBookMirror = checked;
+                this.occasionBookMirrorExplicit = true;
+            });
+            if (checked) {
+                void this.syncAllOccasionsToBook(false);
+            }
+            this.render();
+        });
+        root.querySelector<HTMLInputElement>("[data-setting-taskhorizon-today]")?.addEventListener("change", (event) => {
+            const checked = (event.currentTarget as HTMLInputElement).checked;
+            this.applyPreference(() => {
+                this.taskHorizonTodayMixed = checked;
+            });
+            if (checked) {
+                this.taskHorizonLastRefreshAt = 0;
+                void this.refreshOccasionsAndTaskHorizonBridge();
+            } else {
+                this.taskHorizonTodayTasks = [];
+            }
             this.render();
         });
         root.querySelector<HTMLElement>("[data-action='manage-streak-freeze']")?.addEventListener("click", () => {
@@ -9397,6 +9480,11 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             });
         }));
         root.querySelector<HTMLElement>("[data-action='export-envelope']")?.addEventListener("click", (event) => runSettingsAction(event.currentTarget as HTMLElement, async () => {
+            await this.ensureTier2Loaded();
+            const [reminderDeliveryRaw, focusDiagnosticsRaw] = await Promise.all([
+                this.loadData(REMINDER_DELIVERY_STORAGE_NAME).catch(() => undefined),
+                this.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME).catch(() => undefined),
+            ]);
             const envelope = createBackupEnvelopeFromBuckets({
                 pluginVersion: PLUGIN_VERSION,
                 store: this.cloneStore(),
@@ -9406,6 +9494,11 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 journalData: {templates: this.journalCustomTemplates, integration: this.journalIntegrationPref},
                 occasionStore: this.occasionStore,
                 auditEntries: this.auditEntries,
+                reminderActions: this.reminderUserActions,
+                suggestionWorkflow: this.suggestionWorkflow,
+                reminderDelivery: reminderDeliveryRaw ?? null,
+                focusDiagnostics: focusDiagnosticsRaw ?? serializeDockTomatoCompletionIssues(),
+                analysisCache: this.analysisHistory,
                 includeSensitive: false,
             });
             const outcome = await downloadBackupEnvelopeFor(envelope);
@@ -9517,6 +9610,13 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 if (!window.confirm(confirmMessage)) { input.value = ""; return; }
 
                 try {
+                    await this.ensureTier2Loaded();
+                    const previousReminderActions = [...this.reminderUserActions];
+                    const previousSuggestionWorkflow = this.suggestionWorkflow ? {...this.suggestionWorkflow} : undefined;
+                    const previousAuditEntries = [...this.auditEntries];
+                    const previousAnalysisHistory = [...this.analysisHistory];
+                    const previousDeliveryRaw = await this.loadData(REMINDER_DELIVERY_STORAGE_NAME).catch(() => undefined);
+                    const previousFocusDiagRaw = await this.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME).catch(() => undefined);
                     await this.withStorageLock(async () => {
                         const previousStore = this.store;
                         const previousTemplates = this.userTemplates;
@@ -9583,6 +9683,67 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                                     this.occasionStore = newOccasions;
                                 }
 
+                                const reminderActionsBucket = buckets["checkin-reminder-actions"];
+                                if (reminderActionsBucket && reminderActionsBucket.data && !reminderActionsBucket.masked) {
+                                    const incomingActions = Array.isArray(reminderActionsBucket.data)
+                                        ? normalizeReminderUserActions(reminderActionsBucket.data as ReminderUserAction[])
+                                        : deserializeReminderUserActions(String(reminderActionsBucket.data));
+                                    const resolution = preflight.bucketPlans.find((b) => b.key === "checkin-reminder-actions")?.resolution || "overwrite";
+                                    const nextActions = resolution === "merge"
+                                        ? mergeReminderUserActions(this.reminderUserActions, incomingActions)
+                                        : incomingActions;
+                                    await this.saveData(REMINDER_ACTIONS_NAME, serializeReminderUserActions(nextActions));
+                                    this.reminderUserActions = nextActions;
+                                }
+
+                                const workflowBucket = buckets["checkin-suggestion-workflow"];
+                                if (workflowBucket && workflowBucket.data && !workflowBucket.masked) {
+                                    const rawWorkflow = typeof workflowBucket.data === "string"
+                                        ? deserializeSuggestionWorkflow(workflowBucket.data, this.store.items)
+                                        : normalizeSuggestionWorkflow(workflowBucket.data, this.store.items);
+                                    if (rawWorkflow) {
+                                        const resolution = preflight.bucketPlans.find((b) => b.key === "checkin-suggestion-workflow")?.resolution || "overwrite";
+                                        const nextWorkflow = resolution === "merge" && this.suggestionWorkflow
+                                            ? mergeSuggestionWorkflows(this.suggestionWorkflow, rawWorkflow)
+                                            : rawWorkflow;
+                                        if (nextWorkflow) {
+                                            await this.saveData(SUGGESTION_WORKFLOW_STORAGE_NAME, serializeSuggestionWorkflow(nextWorkflow));
+                                            this.suggestionWorkflow = nextWorkflow;
+                                        }
+                                    }
+                                }
+
+                                const auditBucket = buckets["checkin-audit"];
+                                if (auditBucket && auditBucket.data && !auditBucket.masked && Array.isArray(auditBucket.data)) {
+                                    const nextAudit = mergeStoreAudits(this.auditEntries, normalizeStoreAudit(auditBucket.data));
+                                    await this.saveData(AUDIT_STORAGE_NAME, nextAudit);
+                                    this.auditEntries = nextAudit;
+                                }
+
+                                const focusDiagBucket = buckets["checkin-focus-diagnostics"];
+                                if (focusDiagBucket && focusDiagBucket.data && !focusDiagBucket.masked) {
+                                    const rawDiag = typeof focusDiagBucket.data === "string"
+                                        ? focusDiagBucket.data
+                                        : JSON.stringify(focusDiagBucket.data);
+                                    await this.saveData(FOCUS_DIAGNOSTICS_STORAGE_NAME, rawDiag);
+                                }
+
+                                const deliveryBucket = buckets["checkin-reminder-delivery"];
+                                if (deliveryBucket && deliveryBucket.data && !deliveryBucket.masked) {
+                                    const rawDelivery = typeof deliveryBucket.data === "string"
+                                        ? deliveryBucket.data
+                                        : JSON.stringify(deliveryBucket.data);
+                                    await this.saveData(REMINDER_DELIVERY_STORAGE_NAME, rawDelivery);
+                                    await refreshReminderDeliveryStateFor(this as unknown as ReminderDeliveryHost);
+                                }
+
+                                const analysisBucket = buckets["agent-analysis-cache"];
+                                if (analysisBucket && analysisBucket.data && !analysisBucket.masked && Array.isArray(analysisBucket.data)) {
+                                    const nextAnalysis = mergeAnalysisSnapshots(this.analysisHistory, analysisBucket.data as AgentAnalysisSnapshot[]);
+                                    await this.saveData(AGENT_ANALYSIS_CACHE_KEY, nextAnalysis);
+                                    this.analysisHistory = nextAnalysis;
+                                }
+
                                 const prefBucket = buckets["checkin-view-preferences"];
                                 if (prefBucket && prefBucket.data && !prefBucket.masked) {
                                     const newPrefs = normalizeViewPreferences(prefBucket.data);
@@ -9602,6 +9763,10 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                             this.journalIntegrationPref = previousJournalIntegration;
                             this.occasionStore = previousOccasions;
                             this.applyViewPreferences(previousPreferences);
+                            this.reminderUserActions = previousReminderActions;
+                            this.suggestionWorkflow = previousSuggestionWorkflow;
+                            this.auditEntries = previousAuditEntries;
+                            this.analysisHistory = previousAnalysisHistory;
 
                             try {
                                 await this.saveData(STORAGE_NAME, previousStore);
@@ -9609,6 +9774,12 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                                 await this.saveData(CUSTOM_ICON_LIBRARY_NAME, previousIcons);
                                 await this.saveData(JOURNAL_DATA_NAME, {templates: previousJournalTemplates, integration: previousJournalIntegration});
                                 await this.saveData(OCCASIONS_STORAGE_NAME, previousOccasions);
+                                await this.saveData(REMINDER_ACTIONS_NAME, serializeReminderUserActions(previousReminderActions));
+                                if (previousSuggestionWorkflow) await this.saveData(SUGGESTION_WORKFLOW_STORAGE_NAME, serializeSuggestionWorkflow(previousSuggestionWorkflow));
+                                await this.saveData(AUDIT_STORAGE_NAME, previousAuditEntries);
+                                await this.saveData(AGENT_ANALYSIS_CACHE_KEY, previousAnalysisHistory);
+                                if (previousDeliveryRaw !== undefined) await this.saveData(REMINDER_DELIVERY_STORAGE_NAME, previousDeliveryRaw);
+                                if (previousFocusDiagRaw !== undefined) await this.saveData(FOCUS_DIAGNOSTICS_STORAGE_NAME, previousFocusDiagRaw);
                                 await this.saveData(VIEW_PREFERENCES_NAME, stripWereadSecretFromPreferences(previousPreferences));
                             } catch {
                                 // best-effort disk rollback
@@ -10057,26 +10228,15 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
     }
 
     private renderMobileNav(page: CheckinPageId, moreActive = false): string {
+        const entries = [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["record", t("nav.record"), "add"], ["more", t("nav.more"), "more"]] as const;
+        const isSelected = (navPage: string) => navPage === "today" ? page === "today"
+            : navPage === "review" ? page === "review" || page === "insights"
+            : navPage === "record" ? page === "editor"
+            : navPage === "more" ? page === "more" || moreActive || page === "settings" || page === "archived" || page === "occasions"
+            : page === navPage;
         if (this.isMobileFrontend) {
-            const isSelected = (navPage: string) => {
-                if (navPage === "today") return page === "today" || page === "editor";
-                if (navPage === "review") return page === "review" || page === "occasions" || page === "archived";
-                if (navPage === "insights") return page === "insights";
-                if (navPage === "settings") return page === "settings" || page === "more";
-                return page === navPage;
-            };
-            const entries: ReadonlyArray<readonly [string, string, string]> = [
-                ["today", t("nav.today"), "home"],
-                ["review", t("nav.review"), "summary"],
-                ["insights", t("nav.insights"), "insight"],
-                ["settings", t("nav.settings"), "settings"],
-            ];
             return `<nav class="lc-checkin__mobile-nav lc-checkin__mobile-nav--compact" aria-label="${t("app.navAria")}">${entries.map(([navPage, label, icon]) => `<button type="button" data-mobile-nav="${navPage}" class="${navPage === "record" ? "lc-checkin__mobile-nav-add " : ""}${isSelected(navPage) ? "is-selected" : ""}" aria-current="${isSelected(navPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}</span><small>${label}</small></button>`).join("")}</nav>`;
         }
-        const isSelected = (navPage: string) => navPage === "record" ? page === "editor"
-            : navPage === "more" ? page === "more" || moreActive
-                : page === navPage;
-        const entries = [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["occasions", t("nav.occasions"), "calendar"], ["record", t("nav.record"), "add"], ["more", t("nav.more"), "more"]] as const;
         return `<nav class="lc-checkin__mobile-nav" aria-label="${t("app.navAria")}">${entries.map(([navPage, label, icon]) => `<button type="button" data-mobile-nav="${navPage}" class="${navPage === "record" ? "lc-checkin__mobile-nav-add " : ""}${isSelected(navPage) ? "is-selected" : ""}" aria-current="${isSelected(navPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}</span><small>${label}</small></button>`).join("")}</nav>`;
     }
     /* 顶栏进度：与今日页口径一致（未归档 + 当日可用 + 当日排期）。 */
@@ -10091,20 +10251,23 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
     /* Desktop-wide containers show a labelled left rail instead of the bottom bar.
        Both use data-mobile-nav so one binding covers them. */
     private renderRail(page: CheckinPageId, moreActive = false): string {
-        const entries = [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["occasions", t("nav.occasions"), "calendar"], ["record", t("nav.record"), "add"], ["more", t("nav.more"), "more"]] as const;
-        const isSelected = (navPage: string) => navPage === "record" ? page === "editor"
-            : navPage === "more" ? page === "more" || moreActive
-                : page === navPage;
+        const entries = [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["record", t("nav.record"), "add"], ["more", t("nav.more"), "more"]] as const;
+        const isSelected = (navPage: string) => navPage === "today" ? page === "today"
+            : navPage === "review" ? page === "review" || page === "insights"
+            : navPage === "record" ? page === "editor"
+            : navPage === "more" ? page === "more" || moreActive || page === "settings" || page === "archived" || page === "occasions"
+            : page === navPage;
         return `<nav class="lc-checkin__rail" aria-label="${t("app.navAria")}">${entries.map(([railPage, label, icon]) => `<button type="button" data-mobile-nav="${railPage}" class="${isSelected(railPage) ? "is-selected" : ""}" aria-current="${isSelected(railPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}</span><small>${label}</small></button>`).join("")}</nav>`;
     }
 
-    /* 桌面顶栏：左侧五个导航项，右侧 全屏/关闭 —— 正常软件的标题栏布局（T-030/T-031）。
-       窄容器由 CSS 隐藏（改用底部导航）。 */
+    /* 桌面顶栏与移动端统一收敛为 4 项一级导航：今日 | 回顾 | 记录 | 更多；重要日子中心从今日胶囊/回顾/更多进入。 */
     private renderTopNav(root: HTMLElement, page: CheckinPageId, moreActive = false): string {
-        const entries = [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["occasions", t("nav.occasions"), "calendar"], ["record", t("nav.record"), "add"], ["more", t("nav.more"), "more"]] as const;
-        const isSelected = (navPage: string) => navPage === "record" ? page === "editor"
-            : navPage === "more" ? page === "more" || moreActive
-                : page === navPage;
+        const entries = [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["record", t("nav.record"), "add"], ["more", t("nav.more"), "more"]] as const;
+        const isSelected = (navPage: string) => navPage === "today" ? page === "today"
+            : navPage === "review" ? page === "review" || page === "insights"
+            : navPage === "record" ? page === "editor"
+            : navPage === "more" ? page === "more" || moreActive || page === "settings" || page === "archived" || page === "occasions"
+            : page === navPage;
         const ownsDialogChrome = Boolean(this.quickDialog) && root === this.quickDialogElement && !this.isMobileFrontend;
         const fullscreen = ownsDialogChrome
             ? `<button class="lc-checkin__topnav-action" type="button" data-action="toggle-fullscreen" aria-label="${t(this.quickDialogFullscreen ? "common.exitFullscreen" : "common.fullscreen")}" title="${t(this.quickDialogFullscreen ? "common.exitFullscreen" : "common.fullscreen")}">${uiIcon("expand")}</button>`
@@ -10289,12 +10452,20 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             aiDestinationLabel: typeof resolveCheckinAiDestinationInfo === "function" ? resolveCheckinAiDestinationInfo().label : undefined,
             taskHorizonTodayTasks: this.taskHorizonTodayTasks,
             taskHorizonAvailable: isTaskHorizonAvailable(),
+            taskHorizonTodayMixed: this.taskHorizonTodayMixed,
+            federatedOccasions: this.occasionFederationEnabled ? this.getActiveFederatedOccasions(3) : [],
         });
     }
 
     /* 方法体外置于 render/fragments.ts（T-022）。 */
     private renderOccasionSection(date: Date): string {
-        return renderOccasionBannerView(this.occasionStore, date, this.taskHorizonTodayTasks, isTaskHorizonAvailable());
+        return renderOccasionBannerView(
+            this.occasionStore,
+            date,
+            this.taskHorizonTodayMixed ? this.taskHorizonTodayTasks : [],
+            this.taskHorizonTodayMixed && isTaskHorizonAvailable(),
+            this.occasionFederationEnabled ? this.getActiveFederatedOccasions(3) : [],
+        );
     }
 
     private renderSaveStatus(): string {
@@ -10526,6 +10697,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             reminderUserActions: this.reminderUserActions,
             linkedItems: this.store.items.filter((item) => Boolean(item.linkedOccasionId)).map((item) => ({id: item.id, name: item.name, linkedOccasionId: item.linkedOccasionId || "", archived: item.archived === true})),
             taskHorizonAvailable: isTaskHorizonAvailable(),
+            occasionBookMirror: this.occasionBookMirrorActive(),
+            federatedEntries: this.occasionFederationEnabled ? this.getActiveFederatedOccasions(30) : [],
             ...state,
             appearance: this.resolvedAppearance(),
         }, root);
@@ -12831,6 +13004,14 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     showMessage(t("today.invalidDateFormat"));
                     return;
                 }
+                if (/免死|金牌|token|shield/i.test(reason || "")) {
+                    const monthPrefix = startDate.slice(0, 7);
+                    const used = getMonthlyStreakFreezeCount(periods, monthPrefix);
+                    if (used >= MONTHLY_STREAK_FREEZE_LIMIT) {
+                        showMessage(`本月自律免死金牌已达上限 (${used}/${MONTHLY_STREAK_FREEZE_LIMIT})`);
+                        return;
+                    }
+                }
                 periods.push({startDate, endDate, ...(reason ? {reason} : {})});
                 this.applyPreference(() => {
                     this.streakFreezePeriods = [...periods];
@@ -13111,10 +13292,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const headings = Array.isArray((found as {data?: unknown[]})?.data)
                 ? (found as {data: Array<{id?: string; content?: string}>}).data
                 : [];
-            const matchIdx = headings.findIndex((row) => {
-                const c = String(row.content || "").trim();
-                return c === header || c.includes(header);
-            });
+            const exactIdx = headings.findIndex((row) => String(row.content || "").trim() === header);
+            const matchIdx = exactIdx >= 0
+                ? exactIdx
+                : headings.findIndex((row) => String(row.content || "").trim().includes(header));
             if (matchIdx >= 0) {
                 nextHeadingId = String(headings[matchIdx + 1]?.id || "");
             } else {
@@ -13551,7 +13732,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             return;
         }
         try {
-            const target = await this.resolveJournalTarget();
+            const target = await this.resolveJournalTarget(this.journalIntegrationPref, true, event.localDate);
             if (!target.docId) return;
             await withDocLockAdapter(target.docId, async () => {
                 if (this.undoneLifelogEventIds.has(event.id)) {
@@ -13630,7 +13811,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const executeWriteback = async (): Promise<boolean> => {
             if (this.disposed || this.disposing || !this.acceptingOperations) return false;
             try {
-                const target = await this.resolveJournalTarget();
+                const target = await this.resolveJournalTarget(this.journalIntegrationPref, true, event.localDate);
                 if (!target.docId) return false;
                 return await withDocLockAdapter(target.docId, async () => {
                     const timeStr = formatTimeOnly(event.occurredAt);
@@ -13644,7 +13825,21 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         energy: event.energy,
                         attachment: event.attachment,
                     });
-                    const existingBlockId = this.recentLifelogBlocks.get(event.id);
+                    let existingBlockId = this.recentLifelogBlocks.get(event.id);
+                    if (!existingBlockId) {
+                        const escapedDocId = target.docId.replace(/'/g, "''");
+                        const escapedEventId = event.id.replace(/'/g, "''");
+                        const sqlRes = await this.kernelPost("/api/query/sql", {
+                            stmt: `SELECT b.id FROM blocks b JOIN attributes a ON a.block_id = b.id WHERE b.root_id = '${escapedDocId}' AND a.name = 'custom-lv-event-id' AND a.value = '${escapedEventId}' ORDER BY b.updated DESC LIMIT 1`,
+                        }).catch(() => undefined);
+                        const rows = Array.isArray((sqlRes as {data?: unknown[]})?.data)
+                            ? (sqlRes as {data: Array<{id?: string}>}).data
+                            : [];
+                        if (rows[0]?.id) {
+                            existingBlockId = String(rows[0].id);
+                            this.recentLifelogBlocks.set(event.id, existingBlockId);
+                        }
+                    }
                     if (existingBlockId) {
                         const updateRes = await this.kernelPost("/api/block/updateBlock", {
                             id: existingBlockId,
@@ -13823,18 +14018,18 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     public async applyStreakFreeze(item: CheckinItem, targetDate: string, root?: HTMLElement): Promise<boolean> {
         if (this.disposed || this.disposing) return false;
         const monthPrefix = targetDate.slice(0, 7);
-        if (!canApplyStreakFreeze(this.streakFreezePeriods, targetDate)) {
+        if (!canApplyStreakFreeze(this.streakFreezePeriods, targetDate, MONTHLY_STREAK_FREEZE_LIMIT, item.id)) {
             const used = getMonthlyStreakFreezeCount(this.streakFreezePeriods, monthPrefix);
             if (used >= MONTHLY_STREAK_FREEZE_LIMIT) {
                 showMessage(`本月自律免死金牌已达上限 (${used}/${MONTHLY_STREAK_FREEZE_LIMIT})`);
             } else {
-                showMessage("该日期已在冷冻保护期内");
+                showMessage("该习惯在目标日期已在冷冻保护期内");
             }
             return false;
         }
 
         const previousPeriods = [...(this.streakFreezePeriods || [])];
-        const nextPeriods = applyStreakFreezePeriod(previousPeriods, targetDate, "自律免死金牌保护");
+        const nextPeriods = applyStreakFreezePeriod(previousPeriods, targetDate, `自律免死金牌保护 · ${item.name}`, item.id);
         this.streakFreezePeriods = nextPeriods;
         try {
             await this.persistViewPreferences();
@@ -13875,6 +14070,15 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const header = this.lifelogJournal.sectionHeader?.trim();
             const escapedDocId = target.docId.replace(/'/g, "''");
             const existingContents = new Set<string>();
+            const existingEventIds = new Set<string>();
+            const eventIdRows = await this.kernelPost("/api/query/sql", {
+                stmt: `SELECT a.value AS eventId FROM blocks b JOIN attributes a ON a.block_id = b.id WHERE b.root_id = '${escapedDocId}' AND a.name = 'custom-lv-event-id' LIMIT 500`,
+            }).catch(() => undefined);
+            if (Array.isArray((eventIdRows as {data?: unknown[]})?.data)) {
+                for (const row of (eventIdRows as {data: Array<{eventId?: string}>}).data) {
+                    if (row.eventId) existingEventIds.add(String(row.eventId));
+                }
+            }
             const liveExport = await this.kernelPost("/api/export/exportMdContent", {id: target.docId}).catch(() => undefined);
             const liveMarkdown = String(((liveExport as {data?: {content?: string}})?.data?.content) || "");
             if (liveMarkdown) {
@@ -13913,7 +14117,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     note: event.note,
                     energy: event.energy,
                 });
-                if (existingContents.has(line)) continue;
+                if (existingEventIds.has(event.id) || existingContents.has(line)) continue;
                 const {createdBlockId, ok: appendOk} = await this.appendUnderMarkdownSection(target.docId, header, `${line}\n`);
                 if (!appendOk) {
                     failed += 1;
@@ -14511,7 +14715,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const existing = editingOccasionId ? this.occasionStore.occasions.find((item) => item.id === editingOccasionId) : undefined;
         const lunar = solarToLunar(new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))));
         const calendar = recurrence === "annual" ? String(data.get("calendar") || "solar") : "solar";
-        const lunarLeap = recurrence === "annual" && calendar === "lunar" ? lunar?.leap === true : false;
+        const hasLunarLeapField = typeof (data as {has?: (k: string) => boolean}).has === "function" && (data as {has: (k: string) => boolean}).has("lunarLeap");
+        const lunarLeap = recurrence === "annual" && calendar === "lunar"
+            ? (hasLunarLeapField ? data.get("lunarLeap") === "1" || data.get("lunarLeap") === "on" : lunar?.leap === true)
+            : false;
         const annualSubtype = String(data.get("annualSubtype") || "byday");
         const month = Number(data.get("annualMonth")) || undefined;
         const nthWeek = Number(data.get("annualNth")) || Number(data.get("monthlyNth")) || undefined;
@@ -14597,6 +14804,50 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         });
         if (outcome === "browser") showMessage(t("occ.exportIcsDone", {n: enabled.length}));
         return outcome;
+    }
+
+    async importOccasionsIcs(icsContent: string, root?: HTMLElement): Promise<number> {
+        const parsed = parseOccasionsFromIcs(icsContent);
+        if (!parsed.length) {
+            if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.importIcsEmpty"));
+            return 0;
+        }
+        const nowIso = new Date().toISOString();
+        const existingKeys = new Set(this.occasionStore.occasions.map((o) => `${o.name}::${o.date}::${o.recurrence}`));
+        let nextStore = this.occasionStore;
+        let added = 0;
+        for (const entry of parsed) {
+            const dedupeKey = `${entry.name}::${entry.date}::${entry.recurrence}`;
+            if (existingKeys.has(dedupeKey)) continue;
+            const normalized = normalizeOccasion({
+                ...entry,
+                enabled: true,
+                completedDates: [],
+                createdAt: nowIso,
+                updatedAt: nowIso,
+            });
+            if (!normalized) continue;
+            existingKeys.add(dedupeKey);
+            nextStore = upsertOccasion(nextStore, normalized);
+            added += 1;
+        }
+        if (added === 0) {
+            if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.importIcsEmpty"));
+            return 0;
+        }
+        const previous = this.occasionStore;
+        this.occasionStore = nextStore;
+        try {
+            await this.persistOccasions(this.occasionStore, root);
+        } catch {
+            this.occasionStore = previous;
+            if (this.isCurrentOccasionSurface(root)) showMessage(t("msg.occasionSaveFail"));
+            return 0;
+        }
+        showMessage(t("occ.importIcsDone", {n: added}));
+        if (root) this.render(root);
+        else this.renderBackgroundUpdate();
+        return added;
     }
 
     async exportInsightRecordsCsv(itemId: string, root?: HTMLElement): Promise<SaveOutcome | undefined> {
@@ -14767,14 +15018,30 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     private backflowOccasionCompletionToEcosystem(item: Occasion, occurrenceDate: string): void {
         try {
             const cat = resolveOccasionCategory(item);
-            // 1. 若为生日/纪念日且绑定了人脉联系人档案，自动向小驴人脉记录一次互动足迹
+            // 1. 若为生日/纪念日且绑定了人脉联系人档案，自动向小驴人脉发送已问候/互动回执，绝不重复弹窗轰炸
             if ((cat === "birthday" || cat === "anniversary" || item.kind === "birthday" || item.kind === "anniversary") && item.contextBlockId) {
-                const contacts = getBridgeSafely<ContactsBridgeApi>("contacts");
-                if (contacts && typeof contacts.recordInteraction === "function") {
-                    void contacts.recordInteraction([item.contextBlockId], {
-                        note: `[小驴打卡] 完成${cat === "birthday" ? "生日祝贺" : "纪念日"}提醒：${item.name}`,
-                        date: occurrenceDate,
-                    }).catch(() => undefined);
+                if (cat === "birthday" || item.kind === "birthday") {
+                    this.greetedBirthdayKeys.add(federatedBirthdayGreetKey(item.contextBlockId, occurrenceDate));
+                    const contacts = getBridgeSafely<ContactsBridgeApi>("contacts");
+                    void sendContactsBirthdayGreetedReceipt(
+                        contacts,
+                        item.contextBlockId,
+                        item.name.replace(/的生日$/, ""),
+                        occurrenceDate,
+                        (detail) => {
+                            if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+                                window.dispatchEvent(new CustomEvent("lv-contacts:birthday-greeted", {detail}));
+                            }
+                        },
+                    );
+                } else {
+                    const contacts = getBridgeSafely<ContactsBridgeApi>("contacts");
+                    if (contacts && typeof contacts.recordInteraction === "function") {
+                        void contacts.recordInteraction([item.contextBlockId], {
+                            note: `[小驴打卡] 完成纪念日提醒：${item.name}`,
+                            date: occurrenceDate,
+                        }).catch(() => undefined);
+                    }
                 }
             }
             // 2. 广播标准生态事件，通知小驴管家、小驴雷切等外部插件
@@ -14794,6 +15061,32 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         } catch {
             // 防御隔离
         }
+    }
+
+    private async greetFederatedContact(personDocId: string, personName: string, occurrenceDate: string, root?: HTMLElement): Promise<boolean> {
+        if (!personDocId || !occurrenceDate || this.disposed || this.disposing) return false;
+        const greetKey = federatedBirthdayGreetKey(personDocId, occurrenceDate);
+        this.greetedBirthdayKeys.add(greetKey);
+        this.federatedOccasions = this.federatedOccasions.map((entry) =>
+            entry.personDocId === personDocId && entry.occurrenceDate === occurrenceDate ? {...entry, greeted: true} : entry
+        );
+        const contacts = getBridgeSafely<ContactsBridgeApi>("contacts");
+        await sendContactsBirthdayGreetedReceipt(
+            contacts,
+            personDocId,
+            personName || "联系人",
+            occurrenceDate,
+            (detail) => {
+                if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+                    window.dispatchEvent(new CustomEvent("lv-contacts:birthday-greeted", {detail}));
+                }
+            },
+        );
+        void this.reminderUserAction(`occasion:${greetKey}`, "skip");
+        showMessage(t("occ.greetedToast", {name: personName || "联系人"}));
+        if (root) this.render(root);
+        else this.renderBackgroundUpdate();
+        return true;
     }
 
     /* T-1494：单次实例改期——写入 Occasion overrides（additive，键=原发生日期），
@@ -14931,7 +15224,40 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         return sync(itemId, {notebookId, bookDocId, todayKey: dateKey(currentCalendarDate()), nowMs: Date.now()});
     }
 
+    private occasionBookMirrorActive(): boolean {
+        if (this.occasionBookMirrorExplicit) return this.occasionBookMirror;
+        return this.occasionBookMirror || this.occasionStore.occasions.some((item) => Boolean(item.blockId));
+    }
+
+    private getActiveFederatedOccasions(windowDays = 3): FederatedOccasionEntry[] {
+        const todayKey = dateKey(currentCalendarDate());
+        const persistedGreetKeys = new Set(this.greetedBirthdayKeys);
+        for (const act of this.reminderUserActions) {
+            if (act.id.startsWith("occasion:contacts:") && act.action === "skip") {
+                persistedGreetKeys.add(act.id.slice("occasion:".length));
+            }
+        }
+        for (const occ of this.occasionStore.occasions) {
+            if (occ.contextBlockId && occ.kind === "birthday") {
+                for (const d of occ.completedDates) {
+                    persistedGreetKeys.add(federatedBirthdayGreetKey(occ.contextBlockId, d));
+                }
+            }
+        }
+        const homeData = readHomeRemindersForFederation(getBridgeSafely<FederatedHomeBridge>("home"));
+        return buildFederatedEntries({
+            todayKey,
+            windowDays,
+            localOccasions: this.occasionStore.occasions,
+            greetedKeys: persistedGreetKeys,
+            contactsPeople: this.federatedContactsCache,
+            homeReminders: homeData.reminders,
+            homeSummary: homeData.summary,
+        });
+    }
+
     private async mirrorSingleOccasionToBook(item: Occasion): Promise<void> {
+        if (!this.occasionBookMirrorActive()) return;
         if (this.disposed || this.disposing || !this.acceptingOperations || !this.storageReady) return;
         try {
             const notebookId = await this.resolvePrimaryNotebookId();
@@ -15118,73 +15444,27 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.syncContactsUnavailable"));
             return {ok: false, count: 0, reason: t("occ.syncContactsUnavailable")};
         }
-        let people: ContactsPerson[] = [];
         try {
-            people = await contacts.searchPeople("");
+            const people = await fetchContactsForFederation(contacts);
+            if (!people.length) {
+                if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.syncContactsNone"));
+                return {ok: true, count: 0, reason: t("occ.syncContactsNone")};
+            }
+            this.federatedContactsCache = people;
+            this.federatedOccasions = this.occasionFederationEnabled ? this.getActiveFederatedOccasions(30) : [];
+            const fedContactsCount = this.federatedOccasions.filter((entry) => entry.source === "contacts").length;
+            if (this.isCurrentOccasionSurface(root)) {
+                showMessage(fedContactsCount > 0 ? t("occ.syncContactsDone", {n: fedContactsCount}) : t("occ.syncContactsNone"));
+                this.render(root);
+            } else {
+                this.renderBackgroundUpdate();
+            }
+            return {ok: true, count: fedContactsCount};
         } catch (e) {
             const reason = (e as Error)?.message || "searchPeople failed";
             if (this.isCurrentOccasionSurface(root)) showMessage(reason);
             return {ok: false, count: 0, reason};
         }
-        if (!Array.isArray(people) || !people.length) {
-            if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.syncContactsNone"));
-            return {ok: true, count: 0, reason: t("occ.syncContactsNone")};
-        }
-        let syncCount = 0;
-        const nowIso = new Date().toISOString();
-        let currentStore = this.occasionStore;
-        for (const p of people) {
-            try {
-                const full = typeof contacts.getPerson === "function" ? await contacts.getPerson(p.docId) : p;
-                let bday = (full as {birthday?: string})?.birthday;
-                if (bday && /^\d{2}-\d{2}$/.test(bday)) {
-                    bday = `2000-${bday}`;
-                }
-                if (!bday || !/^\d{4}-\d{2}-\d{2}$/.test(bday)) continue;
-                const isLunar = Boolean((full as {isLunar?: boolean})?.isLunar);
-                const name = `${p.name}的生日`;
-                const existing = currentStore.occasions.find((occ) => (occ.contextBlockId && occ.contextBlockId === p.docId) || occ.name === name);
-                const normalized = normalizeOccasion({
-                    id: existing?.id,
-                    name,
-                    kind: "birthday",
-                    category: "birthday",
-                    date: bday,
-                    recurrence: "annual",
-                    calendar: isLunar ? "lunar" : "solar",
-                    contextBlockId: p.docId,
-                    remindBeforeDays: existing?.remindBeforeDays ?? 3,
-                    note: existing?.note || `小驴人脉联系人「${p.name}」档案`,
-                    enabled: existing?.enabled !== false,
-                    completedDates: existing?.completedDates || [],
-                    createdAt: existing?.createdAt || nowIso,
-                    updatedAt: nowIso,
-                });
-                if (normalized) {
-                    currentStore = upsertOccasion(currentStore, normalized);
-                    syncCount++;
-                    void this.mirrorSingleOccasionToBook(normalized);
-                }
-            } catch {
-                // 单条容错
-            }
-        }
-        if (syncCount > 0) {
-            const previous = this.occasionStore;
-            this.occasionStore = currentStore;
-            try {
-                await this.persistOccasions(this.occasionStore, root);
-                if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.syncContactsDone", {n: syncCount}));
-                this.renderBackgroundUpdate();
-            } catch {
-                this.occasionStore = previous;
-                if (this.isCurrentOccasionSurface(root)) showMessage(t("msg.occasionSaveFail"));
-                return {ok: false, count: 0, reason: "持久化存储失败"};
-            }
-        } else {
-            if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.syncContactsNone"));
-        }
-        return {ok: true, count: syncCount};
     }
 
     private async createOccasionQuick(rawText: string): Promise<{ok: boolean; occasion?: Occasion; reason?: string}> {
@@ -15305,7 +15585,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.occasionBookReconcileInFlight = true;
         this.taskHorizonLastRefreshAt = Date.now();
         try {
-            if (isTaskHorizonAvailable()) {
+            if (this.taskHorizonTodayMixed && isTaskHorizonAvailable()) {
                 const tasks = await fetchTaskHorizonTodayTasks(8);
                 if (!this.disposed && !this.disposing) {
                     const prevSig = this.taskHorizonTodayTasks.map((x) => `${x.blockId || x.id}:${x.done}`).join("|");
@@ -15313,16 +15593,43 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     this.taskHorizonTodayTasks = tasks;
                     if (prevSig !== nextSig) this.renderBackgroundUpdate();
                 }
+            } else if (!this.taskHorizonTodayMixed && this.taskHorizonTodayTasks.length) {
+                this.taskHorizonTodayTasks = [];
+                this.renderBackgroundUpdate();
             }
-            const todayKey = dateKey(currentCalendarDate());
-            const reconciled = await reconcileOccasionsFromSiyuanBlocks(this.kernelPost.bind(this), this.occasionStore.occasions, todayKey);
-            for (const pair of reconciled.completedPairs) {
-                if (this.disposed || this.disposing) break;
-                await this.enqueueMutation(() => this.setOccasionCompleted(pair.id, pair.occurrenceDate, true));
+            if (this.occasionFederationEnabled) {
+                const contacts = await fetchContactsForFederation(getBridgeSafely<ContactsBridgeApi>("contacts"));
+                if (!this.disposed && !this.disposing) {
+                    this.federatedContactsCache = contacts;
+                    const nextFed = this.getActiveFederatedOccasions(30);
+                    const prevFedSig = this.federatedOccasions.map((x) => `${x.id}:${x.occurrenceDate}:${x.greeted}`).join("|");
+                    const nextFedSig = nextFed.map((x) => `${x.id}:${x.occurrenceDate}:${x.greeted}`).join("|");
+                    this.federatedOccasions = nextFed;
+                    if (prevFedSig !== nextFedSig) this.renderBackgroundUpdate();
+                }
             }
-            for (const stale of reconciled.staleCycleItems) {
-                if (this.disposed || this.disposing) break;
-                await this.mirrorSingleOccasionToBook(stale);
+            if (this.occasionBookMirrorActive() || this.occasionStore.occasions.some((o) => Boolean(o.blockId))) {
+                const todayKey = dateKey(currentCalendarDate());
+                const reconciled = await reconcileOccasionsFromSiyuanBlocks(this.kernelPost.bind(this), this.occasionStore.occasions, todayKey);
+                if (reconciled.missingBlockOccasionIds.length > 0 && !this.disposed && !this.disposing) {
+                    const missingSet = new Set(reconciled.missingBlockOccasionIds);
+                    const previous = this.occasionStore;
+                    this.occasionStore = {
+                        ...previous,
+                        occasions: previous.occasions.map((occ) => missingSet.has(occ.id) ? {...occ, blockId: undefined} : occ),
+                    };
+                    await this.persistOccasions(this.occasionStore).catch(() => { this.occasionStore = previous; });
+                }
+                for (const pair of reconciled.completedPairs) {
+                    if (this.disposed || this.disposing) break;
+                    await this.enqueueMutation(() => this.setOccasionCompleted(pair.id, pair.occurrenceDate, true));
+                }
+                if (this.occasionBookMirrorActive()) {
+                    for (const stale of reconciled.staleCycleItems) {
+                        if (this.disposed || this.disposing) break;
+                        await this.mirrorSingleOccasionToBook(stale);
+                    }
+                }
             }
         } catch {
             // 旁路对账异常安全静默
@@ -15415,6 +15722,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.reminderQuietHours = normalizeReminderQuietHours(preferences.reminderQuietHours);
         this.dailyReminder = {...preferences.dailyReminder};
         this.occasionRemindOnce = preferences.occasionRemindOnce;
+        this.occasionBookMirror = preferences.occasionBookMirror;
+        this.taskHorizonTodayMixed = preferences.taskHorizonTodayMixed;
+        this.occasionFederationEnabled = preferences.occasionFederationEnabled;
         this.streakFreezePeriods = preferences.streakFreezePeriods || [];
         this.firstSuccessState = normalizeFirstSuccessState(preferences.firstSuccess);
         this.savedViews = preferences.savedViews;
@@ -15587,6 +15897,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             reportSource: this.reportSource,
             dailyReminder: {...this.dailyReminder},
             occasionRemindOnce: this.occasionRemindOnce,
+            occasionBookMirror: this.occasionBookMirrorActive(),
+            taskHorizonTodayMixed: this.taskHorizonTodayMixed,
+            occasionFederationEnabled: this.occasionFederationEnabled,
             streakFreezePeriods: [...(this.streakFreezePeriods || [])],
             diaryReport: {...this.diaryReport},
             lifelogJournal: {...this.lifelogJournal},

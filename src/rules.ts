@@ -147,7 +147,7 @@ export function evaluateRule(item: CheckinItem, events: readonly CheckinEvent[],
     /* T-1619：记录日以持久 localDate 键直接比较（与配额路径 eventDateKey 同口径）；
        仅 localDate 非法时才回退 occurredAt 的本地日期，禁止把合法键交给 new Date()
        隐式按 UTC 解析（负时区会漂移到前一日）。 */
-    const progress = quotaProgress?.progress ?? (status === "scheduled" ? events.filter((event) => event.itemId === item.id && event.unit === unit && eventDateKey(event) === localDateKey(date)).reduce((total, event) => total + event.value, 0) : 0);
+    const progress = quotaProgress?.progress ?? (status === "scheduled" ? events.filter((event) => event.itemId === item.id && event.kind !== "skip" && event.unit === unit && eventDateKey(event) === localDateKey(date)).reduce((total, event) => total + event.value, 0) : 0);
     const effectiveTarget = quotaProgress?.quota ?? target;
     const complete = status === "scheduled" && progress >= effectiveTarget && effectiveTarget > 0;
     return {status, periodKey, target: effectiveTarget, progress, complete, unit, remaining: status === "scheduled" ? Math.max(0, effectiveTarget - progress) : undefined};
@@ -176,7 +176,7 @@ export function evaluatePeriodQuota(rule: PeriodQuotaRule, events: readonly Chec
     const bounds = getQuotaPeriodBounds(rule.period, date);
     const {periodKey, startDate, endDate} = bounds;
     const candidates = events
-        .filter((event) => event.itemId === itemId && (!unit || event.unit === unit))
+        .filter((event) => event.itemId === itemId && event.kind !== "skip" && (!unit || event.unit === unit))
         .map((event) => ({event, date: eventDateKey(event)}))
         .filter((entry): entry is {event: CheckinEvent; date: string} => Boolean(entry.date))
         .filter((entry) => entry.date >= startDate && entry.date <= endDate)
@@ -256,7 +256,8 @@ export function deriveQuotaAutoDays(
                 /* 达成日：dates 模式 = 第 N 个贡献日；value 模式 = 累计值首次达到 N 的日期。 */
                 let metDate: string | undefined;
                 if (schedule.quota.countMode === "dates") {
-                    metDate = progress.contributingDates[schedule.quota.amount - 1];
+                    const needed = Math.max(1, Math.ceil(schedule.quota.amount));
+                    metDate = progress.contributingDates[needed - 1] ?? progress.contributingDates[progress.contributingDates.length - 1];
                 } else {
                     const unit = options.unit;
                     const valueByDate = new Map<string, number>();

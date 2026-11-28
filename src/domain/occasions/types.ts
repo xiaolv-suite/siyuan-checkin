@@ -5,8 +5,8 @@ export type MonthlySubtype = "byday" | "nthweek" | "lastday";
 export type AnnualSubtype = "byday" | "nthweek";
 export type IntervalUnit = "day" | "month" | "year";
 export type OccasionPriority = "high" | "medium" | "low";
-export type OccasionTemplateCategory = "birthday" | "anniversary" | "expense" | "renewal" | "health" | "festival";
-export type OccasionCategory = OccasionTemplateCategory | "scheduled";
+export type OccasionTemplateCategory = "birthday" | "anniversary" | "scheduled" | "festival" | "expense" | "renewal" | "health";
+export type OccasionCategory = OccasionTemplateCategory;
 
 export interface Occasion {
     id: string;

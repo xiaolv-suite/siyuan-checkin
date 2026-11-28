@@ -12,10 +12,11 @@ import type {
     DayCompletionInput as DayCompletionInputType,
 } from "./domain/habits";
 
-function loadDomainHabitsModule<T>(relPath: "streaks" | "completion" | "store-index"): T {
+function loadDomainHabitsModule<T>(relPath: "streaks" | "completion" | "store-index" | "saturation"): T {
     try {
         if (relPath === "streaks") return require("./domain/habits/streaks") as T;
         if (relPath === "completion") return require("./domain/habits/completion") as T;
+        if (relPath === "saturation") return require("./domain/habits/saturation") as T;
         return require("./domain/habits/store-index") as T;
     } catch (e: unknown) {
         if (typeof eval === "function") {
@@ -68,8 +69,10 @@ function loadDomainHabitsModule<T>(relPath: "streaks" | "completion" | "store-in
 const DomainStreaks: typeof import("./domain/habits/streaks") = loadDomainHabitsModule("streaks");
 const DomainCompletion: typeof import("./domain/habits/completion") = loadDomainHabitsModule("completion");
 const DomainStoreIndex: typeof import("./domain/habits/store-index") = loadDomainHabitsModule("store-index");
+const DomainSaturation: typeof import("./domain/habits/saturation") = loadDomainHabitsModule("saturation");
 
 export {getItemDirectionForDate, getItemRevisionForDate} from "./rules";
+export const computeHabitSaturation = DomainSaturation.computeHabitSaturation;
 export type StreakFreezePeriod = StreakFreezePeriodType;
 export type DayCompletionInput = DayCompletionInputType;
 export type StoreEventIndex = import("./domain/habits/store-index").StoreEventIndex;

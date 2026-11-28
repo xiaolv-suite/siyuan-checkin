@@ -32,18 +32,23 @@ export function computeHabitSaturation(
     let stageProgress = 0;
     let stageHintKey = "habit.stageSeedHint";
 
-    if (safeCompleted >= 46 || ratio >= 0.68) {
+    const climbThreshold = Math.min(22, Math.max(1, Math.floor(validTarget * 0.34)));
+    const rootThreshold = Math.min(46, Math.max(climbThreshold + 1, Math.floor(validTarget * 0.70)));
+
+    if (safeCompleted >= rootThreshold) {
         stage = "root";
-        const rootSpan = Math.max(1, validTarget - 46);
-        stageProgress = Math.min(100, Math.round(((safeCompleted - 46) / rootSpan) * 100));
+        const rootSpan = Math.max(1, validTarget - rootThreshold);
+        stageProgress = Math.min(100, Math.round(((safeCompleted - rootThreshold) / rootSpan) * 100));
         stageHintKey = "habit.stageRootHint";
-    } else if (safeCompleted >= 22 || ratio >= 0.33) {
+    } else if (safeCompleted >= climbThreshold) {
         stage = "climb";
-        stageProgress = Math.min(100, Math.round(((safeCompleted - 22) / 24) * 100));
+        const climbSpan = Math.max(1, rootThreshold - climbThreshold);
+        stageProgress = Math.min(100, Math.round(((safeCompleted - climbThreshold) / climbSpan) * 100));
         stageHintKey = "habit.stageClimbHint";
     } else {
         stage = "seed";
-        stageProgress = Math.min(100, Math.round((safeCompleted / 21) * 100));
+        const seedSpan = Math.max(1, climbThreshold - 1);
+        stageProgress = Math.min(100, Math.round((safeCompleted / seedSpan) * 100));
         stageHintKey = "habit.stageSeedHint";
     }
 

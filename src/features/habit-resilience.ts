@@ -118,6 +118,8 @@ export function getHabitResilienceMeta(score: number): { grade: HabitResilienceG
     };
 }
 
+const resilienceStoreCache = new WeakMap<CheckinStore, Map<string, HabitResilienceResult>>();
+
 /**
  * 投影指定习惯在指定时间点的习惯韧性指数
  * 与 Review/Insights 共用总纲 v4 唯一 EMA 模型 (collectHabitScoreDays + buildHabitScoreSeries)
@@ -134,6 +136,20 @@ export function computeHabitResilience(
     }
 
     const todayDate = new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate(), 12);
+    const asOfKey = dateKey(todayDate);
+    const freezeSig = (freezePeriods || [])
+        .filter((p) => !p.itemIds || !p.itemIds.length || p.itemIds.includes(item.id))
+        .map((p) => `${p.startDate}~${p.endDate}`)
+        .join(",");
+    const cacheKey = `${item.id}|${asOfKey}|${freezeSig}`;
+    let storeMap = resilienceStoreCache.get(store);
+    if (!storeMap) {
+        storeMap = new Map<string, HabitResilienceResult>();
+        resilienceStoreCache.set(store, storeMap);
+    }
+    const cached = storeMap.get(cacheKey);
+    if (cached) return cached;
+
     const startDate = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - 60, 12);
     const todayComplete = isComplete(store, item, todayDate);
     const endExclusiveDate = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() + (todayComplete ? 1 : 0), 12);
@@ -150,7 +166,7 @@ export function computeHabitResilience(
     const meta = getHabitResilienceMeta(currentScore);
     const inResilienceBuffer = currentScore >= 60;
 
-    return {
+    const result: HabitResilienceResult = {
         score: currentScore,
         grade: meta.grade,
         trend,
@@ -158,6 +174,8 @@ export function computeHabitResilience(
         hint: meta.hint,
         inResilienceBuffer,
     };
+    if (storeMap.size < 500) storeMap.set(cacheKey, result);
+    return result;
 }
 
 /**
@@ -199,18 +217,20 @@ export function getMonthlyStreakFreezeCount(
 export function canApplyStreakFreeze(
     freezePeriods: readonly StreakFreezePeriod[] | undefined,
     targetDate: string,
-    maxPerMonth = MONTHLY_STREAK_FREEZE_LIMIT
+    maxPerMonth = MONTHLY_STREAK_FREEZE_LIMIT,
+    itemId?: string,
 ): boolean {
     if (!targetDate || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return false;
     const monthPrefix = targetDate.slice(0, 7);
     const used = getMonthlyStreakFreezeCount(freezePeriods, monthPrefix);
     if (used >= maxPerMonth) return false;
 
-    // 检查是否已经在冷冻期内
+    // 检查是否已经在冷冻期内（若指定 itemId，仅在该习惯已受该日保护时拦截，不阻断其他习惯单独使用免死金牌）
     if (freezePeriods && freezePeriods.length > 0) {
         for (const p of freezePeriods) {
             if (p.startDate && p.endDate && targetDate >= p.startDate && targetDate <= p.endDate) {
-                return false; // 已受保护，无需重复使用
+                const appliesToItem = !p.itemIds || p.itemIds.length === 0 || !itemId || p.itemIds.includes(itemId);
+                if (appliesToItem) return false;
             }
         }
     }
@@ -218,19 +238,21 @@ export function canApplyStreakFreeze(
 }
 
 /**
- * 创建并追加 1 天免死金牌冷冻保护期
+ * 创建并追加 1 天免死金牌冷冻保护期（若传 itemId 则仅隔离保护该习惯）
  */
 export function applyStreakFreezePeriod(
     freezePeriods: readonly StreakFreezePeriod[] | undefined,
     targetDate: string,
-    reason = "自律免死金牌保护"
+    reason = "自律免死金牌保护",
+    itemId?: string,
 ): StreakFreezePeriod[] {
     const existing = Array.isArray(freezePeriods) ? [...freezePeriods] : [];
-    if (!canApplyStreakFreeze(existing, targetDate)) return existing;
+    if (!canApplyStreakFreeze(existing, targetDate, MONTHLY_STREAK_FREEZE_LIMIT, itemId)) return existing;
     const newPeriod: StreakFreezePeriod = {
         startDate: targetDate,
         endDate: targetDate,
         reason,
+        ...(itemId ? {itemIds: [itemId]} : {}),
     };
     return [...existing, newPeriod];
 }

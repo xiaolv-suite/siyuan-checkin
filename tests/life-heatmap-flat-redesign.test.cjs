@@ -29,7 +29,7 @@ for (const tokenPattern of [
     /--lc-checkin-heat-empty:\s*#F5F6FA;/,
     /--lc-checkin-heat-empty-border:\s*rgba\(100,\s*116,\s*139,\s*0\.10\);/,
     /--lc-checkin-heat-step-1:\s*#E4E8FD;/,
-    /--lc-checkin-heat-step-2:\s*#DAE0FC;/,
+    /--lc-checkin-heat-step-2:\s*#C7D0FA;/,
     /--lc-checkin-heat-step-3:\s*#B5BFF6;/,
     /--lc-checkin-heat-step-4:\s*#7A82DD;/,
     /--lc-checkin-heat-text-1:\s*#535A9E;/,

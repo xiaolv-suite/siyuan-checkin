@@ -369,25 +369,42 @@ export async function reconcileOccasionsFromSiyuanBlocks(
     post: KernelPost,
     occasions: readonly Occasion[],
     todayKey: string,
-): Promise<{completedPairs: Array<{id: string; occurrenceDate: string}>; staleCycleItems: Occasion[]}> {
+): Promise<{completedPairs: Array<{id: string; occurrenceDate: string}>; staleCycleItems: Occasion[]; missingBlockOccasionIds: string[]}> {
     const bound = occasions.filter((item) => item.enabled && Boolean(item.blockId));
-    if (!bound.length) return {completedPairs: [], staleCycleItems: []};
+    if (!bound.length) return {completedPairs: [], staleCycleItems: [], missingBlockOccasionIds: []};
 
-    const idList = bound.map((item) => `'${escapeSql(item.blockId!)}'`).join(",");
-    const res = await safePost(post, "/api/query/sql", {
-        stmt: `SELECT b.id, b.markdown, a.value AS dueDate FROM blocks b LEFT JOIN attributes a ON a.block_id = b.id AND a.name = 'custom-completion-time' WHERE b.id IN (${idList}) LIMIT ${bound.length + 10}`,
-    });
-    const rows = res.code === 0 && Array.isArray(res.data)
-        ? (res.data as Array<{id?: string; markdown?: string; dueDate?: string}>)
-        : [];
-    const byBlockId = new Map(rows.filter((r) => r.id).map((r) => [String(r.id), r]));
+    const byBlockId = new Map<string, {id?: string; markdown?: string; dueDate?: string}>();
+    let allChunksOk = true;
+    const CHUNK_SIZE = 100;
+    for (let offset = 0; offset < bound.length; offset += CHUNK_SIZE) {
+        const chunk = bound.slice(offset, offset + CHUNK_SIZE);
+        const idList = chunk.map((item) => `'${escapeSql(item.blockId!)}'`).join(",");
+        const res = await safePost(post, "/api/query/sql", {
+            stmt: `SELECT b.id, b.markdown, a.value AS dueDate FROM blocks b LEFT JOIN attributes a ON a.block_id = b.id AND a.name = 'custom-completion-time' WHERE b.id IN (${idList}) LIMIT ${chunk.length + 10}`,
+        });
+        if (res.code !== 0 || !Array.isArray(res.data)) {
+            allChunksOk = false;
+            continue;
+        }
+        const rows = res.data as Array<{id?: string; markdown?: string; dueDate?: string}>;
+        for (const r of rows) {
+            if (r.id) byBlockId.set(String(r.id), r);
+        }
+    }
 
     const completedPairs: Array<{id: string; occurrenceDate: string}> = [];
     const staleCycleItems: Occasion[] = [];
+    const missingBlockOccasionIds: string[] = [];
 
     for (const item of bound) {
         const row = byBlockId.get(item.blockId!);
-        if (!row) continue;
+        if (!row) {
+            if (allChunksOk) {
+                inMemoryOccasionBlockIds.delete(item.id);
+                missingBlockOccasionIds.push(item.id);
+            }
+            continue;
+        }
         const nextDate = getOccurrenceDate(item, todayKey) || item.date;
         const checkedInDoc = /^[\s>*+-]*\[[xX]\]/m.test(String(row.markdown || ""));
         const blockDueDate = String(row.dueDate || "").trim();
@@ -405,5 +422,5 @@ export async function reconcileOccasionsFromSiyuanBlocks(
         }
     }
 
-    return {completedPairs, staleCycleItems};
+    return {completedPairs, staleCycleItems, missingBlockOccasionIds};
 }

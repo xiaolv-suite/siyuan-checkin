@@ -384,7 +384,7 @@ console.log("Starting occasions-v2-ecosystem tests...");
     assert.ok(occasionsViewHtml.includes("lc-checkin__occasion-card-grid"), "renders multi-column occasion card grid");
     assert.ok(occasionsViewHtml.includes("lc-checkin__occasion-title-btn"), "renders clickable card title for direct editing");
     assert.ok(occasionsViewHtml.includes("lc-checkin__occasion-detail-fold"), "folds secondary details by default to keep cards compact");
-    assert.ok(occasionsViewHtml.includes("data-occasion-cat-chip=\"expense\""), "renders semantic category filter chips");
+    assert.ok(occasionsViewHtml.includes("data-occasion-cat-chip=\"anniversary\""), "renders semantic category filter chips");
 
     // 6. T-2025 & T-2028: 验证点击编辑时旧新建态空 formDraft 绝不覆盖被编辑事项字段，且语义分类自动识别准确
     const expenseOcc = occasions.normalizeOccasion({

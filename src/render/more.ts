@@ -3,6 +3,7 @@ import type {CheckinItem} from "../types";
 
 export interface MoreNavigationHost {
     showToday(root?: HTMLElement): void;
+    showOccasions?(root?: HTMLElement): void;
     showArchived(root?: HTMLElement): void;
     showSettings(root?: HTMLElement): void;
     showEditor(item?: CheckinItem, returnTo?: "today" | "review" | "insights" | "more", root?: HTMLElement): void;
@@ -24,6 +25,7 @@ const MORE_GROUPS: Array<{heading: string; tone?: "accent"; destinations: Readon
     {
         heading: "more.groupItemsData",
         destinations: [
+            ["occasions", "more.occasionsTitle", "more.occasionsHint"],
             ["archived", "more.archivedTitle", "more.archivedHint"],
             ["data", "more.dataTitle", "more.dataHint"],
         ],
@@ -57,6 +59,10 @@ export function bindMoreNavigationFor(host: MoreNavigationHost, root: HTMLElemen
         }
         if (action === "new-project") {
             host.showEditor(undefined, "more", root);
+            return;
+        }
+        if (action === "occasions") {
+            host.showOccasions?.(root);
             return;
         }
         if (action === "archived") {

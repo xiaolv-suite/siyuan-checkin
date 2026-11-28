@@ -30,7 +30,7 @@ assert.match(pluginSource, /if \(wereadUpgradeBlocked\(outcome\.upgrade\)\) \{[\
 const notesBody = pluginSource.slice(pluginSource.indexOf("private async ingestWereadNotes"), pluginSource.indexOf("private async pullWereadNow"));
 assert.match(notesBody, /if \(!pageResult\.payload\) \{ complete = false; break; \}/, "notebook gateway failure must mark the scan incomplete");
 assert.match(notesBody, /if \(page === 4\) \{ complete = false; break; \}/, "notebook overview page cap must mark incomplete");
-assert.match(notesBody, /if \(activeBooks\.length > 10\) complete = false;/, "books beyond the per-round cap must mark incomplete");
+assert.match(notesBody, /if \(pendingBooks\.length > 10\) complete = false;/, "books beyond the per-round cap must defer completion while scanning incrementally");
 assert.match(notesBody, /if \(!bookmarkList\.payload\) \{ complete = false; break; \}/, "bookmark gateway failure must mark incomplete");
 assert.match(notesBody, /if \(page === 2\) \{ complete = false; break; \}/, "review synckey page cap must mark incomplete");
 assert.match(notesBody, /const decision = settleWereadNotes\(scan\);/, "notes settlement must go through the adapter gate");

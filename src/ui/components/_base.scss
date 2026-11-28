@@ -1366,7 +1366,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin-tab-host.lc-checkin-has-mobile-topbar > .lc-checkin__mobile-nav,
 .lc-checkin-dock-host > .lc-checkin__mobile-nav {
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     justify-content: center;
 }
 
@@ -1398,7 +1398,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   /* 底栏已移出 layout（挂在滚动容器上，sticky 才可靠），这里只需留一点收尾空间 */
   .lc-checkin__layout { padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); }
   /* Mobile compact pass: group labels scroll with content, cards stay dense, and Add is the central primary action. */
-  .lc-checkin__mobile-nav { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; overflow: visible; }
+  .lc-checkin__mobile-nav { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; overflow: visible; }
   .lc-checkin__mobile-nav .lc-checkin__mobile-nav-add {
         display: grid;
         place-items: center;
@@ -1443,7 +1443,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     z-index: var(--lc-checkin-z-nav);
     bottom: 0;
     display: none;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 2px;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--lc-checkin-border);
@@ -1455,7 +1455,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   .lc-checkin__mobile-nav,
     .lc-checkin-tab-host .lc-checkin__mobile-nav { display: grid; }
   .lc-checkin__mobile-nav {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         align-items: stretch;
         justify-items: stretch;
         box-sizing: border-box;
@@ -3266,7 +3266,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     box-sizing: border-box;
     margin: 0 !important;
     display: grid !important;
-    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     align-items: stretch;
     min-height: 52px !important;
     max-height: 56px;
@@ -3857,7 +3857,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     position: static;
     display: grid !important;
     flex: none;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: 100% !important;
     margin: 0;
 }
@@ -3924,7 +3924,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     .lc-checkin__mobile-nav {
         min-height: 52px;
         height: calc(52px + env(safe-area-inset-bottom));
-        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
         gap: 2px;
         padding: 4px 5px env(safe-area-inset-bottom);
     }
@@ -4833,7 +4833,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 @container lc-tab (max-width: 719px) {
     .lc-checkin-tab-host > .lc-checkin__mobile-nav {
         display: grid !important;
-        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     }
 }
 
@@ -4905,7 +4905,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
        back to auto-placement; at ~460px the action row then paints over the
        item body.  Use an explicit two-row map for every compact dock width. */
   .lc-checkin-dock-host > .lc-checkin__mobile-nav {
-        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
         align-items: stretch;
     }
   .lc-checkin-dock-host > .lc-checkin__mobile-nav > button {

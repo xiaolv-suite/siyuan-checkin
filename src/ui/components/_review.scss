@@ -381,7 +381,7 @@
 
 .lc-checkin__calendar-day.is-level-4 { background: var(--lc-checkin-accent-fill); }
 
-.lc-checkin__calendar-day.is-level-4 b { color: color-mix(in srgb, #fff 88%, transparent); background: color-mix(in srgb, var(--lc-checkin-accent) 70%, transparent); }
+.lc-checkin__calendar-day.is-level-4 b { color: var(--lc-checkin-accent-contrast); background: color-mix(in srgb, var(--lc-checkin-accent-contrast) 14%, transparent); }
 
 .lc-checkin__calendar-day.is-selected { border: 2px solid var(--lc-checkin-accent); box-shadow: 0 2px 10px color-mix(in srgb, var(--lc-checkin-accent) 24%, transparent); }
 
