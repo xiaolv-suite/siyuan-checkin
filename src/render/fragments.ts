@@ -80,6 +80,7 @@ export interface TodayViewContext extends TodayItemContext {
     todayAiPolishedSummary?: string;
     todayAiPolishLoading?: boolean;
     todayAiPolishGuide?: string;
+    aiDestinationLabel?: string;
     /** 连击救赎候选习惯项 (Streak Repair Flow) */
     streakRepairs?: import("../features/streak-repair").StreakRepairOpportunity[];
     /** T-2022：Task Horizon 今日待办同屏速览条目（已在宿主侧或渲染侧与镜像事项去重）。 */
@@ -868,7 +869,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
                 <button class="lc-checkin__text-button" type="button" data-action="bulk-exit">${t("today.bulkExit")}</button>
             </div>` : ""}
             ${ctx.celebration ? `<div class="lc-checkin__celebration" role="status"><span class="lc-checkin__celebration-icon" aria-hidden="true">🎉</span><span>${escapeHtml(t("today.focusCelebration", {message: ctx.celebration.message, name: ctx.celebration.itemName}))}</span></div>` : ""}
-            <main class="${listClasses}">${list}${renderOffScheduleSection(collectOffScheduleItems(ctx.store, now))}${occasionIsToday ? "" : occasionBanner}${renderTodayLifelogTimelineView(ctx.store, now, ctx.todayLifelogFoldOpen)}${renderTodayEcosystemActivityView(ctx.ecosystemActivityOpen, ctx.todayAiPolishedSummary, {loading: ctx.todayAiPolishLoading, guide: ctx.todayAiPolishGuide})}${thisDayHtml}${weekLoadHtml}</main>
+            <main class="${listClasses}">${list}${renderOffScheduleSection(collectOffScheduleItems(ctx.store, now))}${occasionIsToday ? "" : occasionBanner}${renderTodayLifelogTimelineView(ctx.store, now, ctx.todayLifelogFoldOpen)}${renderTodayEcosystemActivityView(ctx.ecosystemActivityOpen, ctx.todayAiPolishedSummary, {loading: ctx.todayAiPolishLoading, guide: ctx.todayAiPolishGuide, destinationLabel: ctx.aiDestinationLabel})}${thisDayHtml}${weekLoadHtml}</main>
 	            ${recentRecord}
 	        </div>`;
 }
@@ -877,7 +878,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
 export function renderTodayEcosystemActivityView(
     open = false,
     todayAiPolishedSummary?: string,
-    options?: { loading?: boolean; guide?: string },
+    options?: { loading?: boolean; guide?: string; destinationLabel?: string },
 ): string {
     let records: LvActivityRecord[] = [];
     let stats: Record<string, number> = {};
@@ -948,7 +949,7 @@ export function renderTodayEcosystemActivityView(
                 <button type="button" class="lc-checkin__text-button" data-action="append-ecosystem-activities-to-daily-note">📝 ${t("today.appendEcosystemActivities")}</button>
                 <button type="button" class="lc-checkin__text-button" data-action="open-daily-note">${t("today.openDailyNote")}</button>
             </div>
-            <p class="lc-checkin__ai-privacy-note" data-today-ai-privacy>🔒 AI 润色仅发送脱敏后的今日记录与备注（自动遮蔽手机号/邮箱/密钥/路径）</p>
+            <p class="lc-checkin__ai-privacy-note" data-today-ai-privacy>🔒 AI 润色仅发送脱敏后的今日记录与备注（自动遮蔽手机号/邮箱/密钥/路径）${options?.destinationLabel ? ` · 当前去向：${escapeHtml(options.destinationLabel)}` : ""}</p>
         </div>
     </details>`;
 }

@@ -4,7 +4,7 @@
    纯函数，无隐式时钟，受 CLOCK_FREE_MODULES 保护。 */
 
 import type {Occasion} from "../occasions";
-import {lunarToSolar} from "../lunar";
+import {lunarToSolarWithShortMonthFallback, solarToLunar} from "../lunar";
 
 /** T-1726：转义 ICS 文本字段（RFC 5545 §3.3.11）。 */
 export function escapeIcsText(text: string): string {
@@ -39,14 +39,19 @@ export function generateOccasionIcsEvent(item: Occasion, options: IcsExportOptio
     if (item.recurrence === "annual" && item.calendar === "lunar") {
         const unrollYears = options.lunarUnrollYears ?? 3;
         const baseYear = options.baseYear ?? Number(item.date.slice(0, 4));
-        const lunarMonth = Number(item.date.slice(5, 7));
-        const lunarDay = Number(item.date.slice(8, 10));
+        const anchorParts = item.date.split("-").map(Number);
+        const anchorSolarDate = anchorParts.length === 3 && anchorParts.every(Number.isFinite)
+            ? new Date(anchorParts[0], anchorParts[1] - 1, anchorParts[2])
+            : undefined;
+        const parsedLunar = anchorSolarDate && typeof solarToLunar === "function" ? solarToLunar(anchorSolarDate) : undefined;
+        const lunarMonth = parsedLunar?.month ?? Number(item.date.slice(5, 7));
+        const lunarDay = parsedLunar?.day ?? Number(item.date.slice(8, 10));
         const isLeap = item.lunarLeap === true;
 
         const unrolledEvents: string[] = [];
         for (let offset = 0; offset < unrollYears; offset += 1) {
             const targetYear = baseYear + offset;
-            const solarDate = lunarToSolar(targetYear, lunarMonth, lunarDay, isLeap);
+            const solarDate = lunarToSolarWithShortMonthFallback(targetYear, lunarMonth, lunarDay, isLeap);
             if (!solarDate) continue;
 
             const solarLocalDate = solarDate.getFullYear() + "-" + String(solarDate.getMonth() + 1).padStart(2, "0") + "-" + String(solarDate.getDate()).padStart(2, "0");

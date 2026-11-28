@@ -2,7 +2,7 @@ import { Dialog } from "siyuan";
 import { t } from "../i18n";
 import { escapeHtml } from "../shared";
 import { createFocusTrap } from "./lv-focus-trap";
-import { createScopedShowMessage, lvNotify } from "./lv-notice-kit";
+import { bindVisualViewportInset, createScopedShowMessage, lvNotify, lvSurfaceStack } from "./lv-notice-kit";
 
 const rawScopedShowMessage = createScopedShowMessage("小驴打卡");
 
@@ -65,9 +65,16 @@ export function openPromptDialog(options: PromptDialogOptions): Promise<string |
     return new Promise((resolve) => {
         let settled = false;
         let trap: ReturnType<typeof createFocusTrap> | null = null;
+        let unregisterSurface: (() => void) | null = null;
+        let unbindViewport: (() => void) | null = null;
+        const surfaceId = `checkin-prompt-dialog-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         const finish = (value: string | null) => {
             if (settled) return;
             settled = true;
+            unregisterSurface?.();
+            unregisterSurface = null;
+            unbindViewport?.();
+            unbindViewport = null;
             trap?.release();
             trap = null;
             resolve(value);
@@ -93,6 +100,7 @@ export function openPromptDialog(options: PromptDialogOptions): Promise<string |
         if (appearance === "dark") container?.classList?.add?.("lc-checkin-dialog--dark");
         if (isMobile) {
             container?.classList?.add?.("lc-checkin-modal-container--mobile");
+            unbindViewport = bindVisualViewportInset?.(container, { maxHeightProp: "--lc-vv-h" }) ?? null;
         } else {
             el.querySelector?.(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
         }
@@ -101,6 +109,11 @@ export function openPromptDialog(options: PromptDialogOptions): Promise<string |
             finish(value);
             dialog.destroy();
         };
+        unregisterSurface = lvSurfaceStack?.push?.({
+            id: surfaceId,
+            type: "dialog",
+            dismiss: () => { closeWith(null); return true; },
+        }) ?? null;
         el.addEventListener?.("click", (event: MouseEvent) => {
             const target = event.target as HTMLElement | null;
             if (target === el || target?.classList?.contains?.("b3-dialog__scrim") || target?.closest?.("[data-prompt-cancel]")) {
@@ -115,6 +128,8 @@ export function openPromptDialog(options: PromptDialogOptions): Promise<string |
                 return;
             }
             if (event.key === "Escape") {
+                const top = lvSurfaceStack?.top?.();
+                if (top && top.id !== surfaceId) return;
                 event.preventDefault();
                 event.stopPropagation();
                 closeWith(null);
@@ -140,9 +155,16 @@ export function openConfirmDialog(options: ConfirmDialogOptions): Promise<boolea
     return new Promise((resolve) => {
         let settled = false;
         let trap: ReturnType<typeof createFocusTrap> | null = null;
+        let unregisterSurface: (() => void) | null = null;
+        let unbindViewport: (() => void) | null = null;
+        const surfaceId = `checkin-confirm-dialog-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         const finish = (value: boolean) => {
             if (settled) return;
             settled = true;
+            unregisterSurface?.();
+            unregisterSurface = null;
+            unbindViewport?.();
+            unbindViewport = null;
             trap?.release();
             trap = null;
             resolve(value);
@@ -167,6 +189,7 @@ export function openConfirmDialog(options: ConfirmDialogOptions): Promise<boolea
         if (appearance === "dark") container?.classList?.add?.("lc-checkin-dialog--dark");
         if (isMobile) {
             container?.classList?.add?.("lc-checkin-modal-container--mobile");
+            unbindViewport = bindVisualViewportInset?.(container, { maxHeightProp: "--lc-vv-h" }) ?? null;
         } else {
             el.querySelector?.(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
         }
@@ -174,6 +197,11 @@ export function openConfirmDialog(options: ConfirmDialogOptions): Promise<boolea
             finish(value);
             dialog.destroy();
         };
+        unregisterSurface = lvSurfaceStack?.push?.({
+            id: surfaceId,
+            type: "dialog",
+            dismiss: () => { closeWith(false); return true; },
+        }) ?? null;
         el.addEventListener?.("click", (event: MouseEvent) => {
             const target = event.target as HTMLElement | null;
             if (target === el || target?.classList?.contains?.("b3-dialog__scrim") || target?.closest?.("[data-confirm-cancel]")) {
@@ -188,6 +216,8 @@ export function openConfirmDialog(options: ConfirmDialogOptions): Promise<boolea
                 return;
             }
             if (event.key === "Escape") {
+                const top = lvSurfaceStack?.top?.();
+                if (top && top.id !== surfaceId) return;
                 event.preventDefault();
                 event.stopPropagation();
                 closeWith(false);

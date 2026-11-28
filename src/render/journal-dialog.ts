@@ -10,7 +10,7 @@ import {sanitizeDiagnosticDetail} from "../features/diagnostics";
 import {resolveJournalQuestionText, type JournalIntegration, type ResolvedJournalTemplate, type JournalTemplateDef} from "../features/journal-templates";
 import {evaluateModalKeydown} from "../features/a11y-focus-announcer";
 import {getFocusableElements} from "./lv-focus-trap";
-import {safeDocTitleFromHPath} from "./lv-notice-kit";
+import {bindVisualViewportInset, lvSurfaceStack, safeDocTitleFromHPath} from "./lv-notice-kit";
 
 export interface JournalDialogDeps {
     template: ResolvedJournalTemplate;
@@ -241,11 +241,18 @@ export function openJournalDialogFor(deps: JournalDialogDeps): void {
             : ""
     );
     const hostClass = deps.isMobileFrontend ? "lc-checkin lc-checkin-dialog-host lc-checkin-modal-host--mobile" : "lc-checkin lc-checkin-dialog-host";
+    const journalSurfaceId = "checkin-journal-dialog";
+    let unregisterJournalSurface: (() => void) | null = null;
+    let unbindJournalViewport: (() => void) | null = null;
     const dialog = new Dialog({
         title: escapeHtml(`${template.icon} ${t("journal.dialogTitle")} · ${template.name}`),
         content: `<div class="${hostClass}" data-appearance="${escapeHtml(appearance)}"${palette ? ` data-palette="${escapeHtml(palette)}"` : ""}><form class="lc-checkin__journal-form" data-journal-form>${deps.isMobileFrontend ? `<div class="lc-checkin__mobile-modal-header"><strong class="lc-checkin__mobile-modal-title">${escapeHtml(template.name)}</strong><button type="button" class="lc-checkin__mobile-modal-close" data-journal-close aria-label="${t("common.close")}">✕</button></div>` : ""}${deps.alreadyWritten ? `<p class="lc-checkin__journal-hint" role="status">${t("journal.alreadyHint")}</p>` : ""}${configMarkup}${questionsMarkup}<details class="lc-checkin__journal-preview" data-journal-preview-details><summary>${t("journal.answersPreview")}</summary><pre class="lc-checkin__journal-preview-body" data-journal-preview></pre></details><div class="lc-checkin__journal-results" data-journal-results role="status" aria-live="polite" hidden></div><div class="lc-checkin__journal-actions"><button type="button" class="b3-button" data-journal-cancel>${t("journal.cancel")}</button><button type="submit" class="b3-button b3-button--text" data-journal-submit>${t("journal.submit")}</button></div></form></div>`,
         width: deps.isMobileFrontend ? "92vw" : "560px",
         destroyCallback: () => {
+            unregisterJournalSurface?.();
+            unregisterJournalSurface = null;
+            unbindJournalViewport?.();
+            unbindJournalViewport = null;
             if (previousFocus?.isConnected) previousFocus.focus();
             else ((document.querySelector(".lc-checkin") as HTMLElement | null) || document.body)?.focus?.();
         },
@@ -263,9 +270,15 @@ export function openJournalDialogFor(deps: JournalDialogDeps): void {
     if (deps.isMobileFrontend) {
         dialog.element.classList?.add?.("lc-checkin-subdialog-root");
         journalContainer?.classList?.add?.("lc-checkin-modal-container--mobile", "lc-checkin-dialog--custom-header");
+        unbindJournalViewport = bindVisualViewportInset?.(journalContainer, {maxHeightProp: "--lc-vv-h"}) ?? null;
     } else {
         dialog.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
     }
+    unregisterJournalSurface = lvSurfaceStack?.push?.({
+        id: journalSurfaceId,
+        type: "dialog",
+        dismiss: () => { dialog.destroy(); return true; },
+    }) ?? null;
     dialog.element.querySelector<HTMLElement>(".b3-dialog__body")?.classList?.add?.("lc-checkin__journal-body");
     // 点击遮罩背景快速关闭
     dialog.element.addEventListener("click", (event) => {
@@ -289,6 +302,8 @@ export function openJournalDialogFor(deps: JournalDialogDeps): void {
         const current = (document.activeElement as HTMLElement | null) || null;
         const action = evaluateModalKeydown(event, {first, last, current});
         if (action === "close") {
+            const top = lvSurfaceStack?.top?.();
+            if (top && top.id !== journalSurfaceId) return;
             event.preventDefault();
             event.stopPropagation();
             dialog.destroy();

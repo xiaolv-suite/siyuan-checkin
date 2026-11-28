@@ -12,7 +12,7 @@ import { escapeHtml, isSafeIconImage, renderIconMarkup } from "../shared";
 import { evaluateModalKeydown } from "../features/a11y-focus-announcer";
 import { formatTimeOnly } from "../features/lifelog-append";
 import { getFocusableElements } from "./lv-focus-trap";
-import { lvSurfaceStack } from "./lv-notice-kit";
+import { bindVisualViewportInset, lvSurfaceStack } from "./lv-notice-kit";
 import { showMessage } from "./notice";
 import type { HabitResilienceResult } from "../features/habit-resilience";
 import type { CheckinEvent, CheckinItem } from "../types";
@@ -144,6 +144,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     let cleanedUp = false;
     let composing = false;
     let unregisterSurface: (() => void) | null = null;
+    let unbindViewport: (() => void) | null = null;
     let onWindowKeydown: ((evt: KeyboardEvent) => void) | null = null;
     let handleCompositionStart: (() => void) | null = null;
     let handleCompositionEnd: (() => void) | null = null;
@@ -160,6 +161,8 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         onWindowKeydown = null;
         unregisterSurface?.();
         unregisterSurface = null;
+        unbindViewport?.();
+        unbindViewport = null;
         if (textarea) {
             if (handleCompositionStart) textarea.removeEventListener?.("compositionstart", handleCompositionStart);
             if (handleCompositionEnd) textarea.removeEventListener?.("compositionend", handleCompositionEnd);
@@ -200,6 +203,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     if (isMobile) {
         dialogContainer?.classList?.add?.("lc-checkin-modal-container--mobile");
         el.querySelector?.(".lc-reflection-dialog-host")?.classList?.add?.("lc-checkin-modal-host--mobile");
+        unbindViewport = bindVisualViewportInset?.(dialogContainer, { maxHeightProp: "--lc-vv-h" }) ?? null;
     } else {
         el.querySelector?.(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
     }

@@ -1,5 +1,5 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
-import {buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findOrCreateTodayDailyNoteDocId, findTodayDailyNoteProbe, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDocLock, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
+import {bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findOrCreateTodayDailyNoteDocId, findTodayDailyNoteProbe, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDocLock, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
@@ -105,7 +105,7 @@ import {
 import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, appendStoreSnapshotHistory, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, invalidateStoreIndex, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, removeEvents, updateEventDetails, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
 import {computeHabitResilience, applyStreakFreezePeriod, canApplyStreakFreeze, getMonthlyStreakFreezeCount, MONTHLY_STREAK_FREEZE_LIMIT} from "./features/habit-resilience";
 import {openMicroReflectionDialog} from "./render/micro-reflection-dialog";
-import {invokeUnifiedAiChat, sanitizeCheckinNoteForAi} from "./render/ai-assistant";
+import {invokeUnifiedAiChat, resolveCheckinAiDestinationInfo, sanitizeCheckinNoteForAi} from "./render/ai-assistant";
 import type {FocusAdapter, SummaryProvider} from "./integrations";
 import type {CheckinEvent, CheckinIntegrationEvent, CheckinItem, CheckinItemRevision, CheckinItemSortMode, CheckinKind, CheckinPriority, CheckinSchedule, CheckinStore, CheckinTimeSlot, CompletionSource, ScheduleType, TomatoValueMode, TodayRootContext, UserTemplate} from "./types";
 import type {CustomSummaryRange, SummaryRange, EventRangeSummary, EventRangeSummaryOptions} from "./analytics";
@@ -183,6 +183,14 @@ import {
     saveWereadSecretToHost,
     stripWereadSecretFromPreferences,
 } from "./features/weread-secret";
+import {
+    createCheckinVaultAdapter,
+    mergeCheckinVaultPreferences,
+    mergeCustomIconsForVault,
+    mergeOccasionStoresForVault,
+    mergeUserTemplatesForVault,
+    type ExtractedCheckinVaultData,
+} from "./features/snapshot-vault";
 import {bindYeguifMappings} from "./render/yeguif-mappings";
 import {bindProjectChoices} from "./render/project-choice";
 import {buildLifelogTimeline} from "./features/lifelog-timeline";
@@ -503,6 +511,8 @@ export default class CheckinPlugin extends Plugin {
     private lvThemeCleanups = new Map<HTMLElement, () => void>();
     private noticeHubCleaner?: () => void;
     private backupCleaner?: () => void;
+    private vaultCleaner?: () => void;
+    private restoringFromVault = false;
     private launchpadCleaner?: () => void;
     private launchpadItem?: LvLaunchpadItem;
     private topBarElement?: HTMLElement;
@@ -1375,6 +1385,7 @@ export default class CheckinPlugin extends Plugin {
                 this.journalIntegrationPref = integration;
                 this.lastPersistedJournalTemplates = templates.map((entry) => ({...entry, questions: entry.questions.map((question) => ({...question}))}));
                 this.lastPersistedJournalIntegration = {...integration};
+                this.scheduleVaultBackup();
             } catch (error) {
                 this.journalCustomTemplates = previousTemplates;
                 this.journalIntegrationPref = previousIntegration;
@@ -3324,6 +3335,7 @@ private reviewCompatibilitySnapshot?: {
             try {
                 await this.saveData(USER_TEMPLATES_NAME, merged);
                 this.userTemplates = merged;
+                this.scheduleVaultBackup();
             } catch {
                 this.userTemplates = previous;
                 throw t("msg.saveDataFail", {error: "user-templates"});
@@ -3343,6 +3355,7 @@ private reviewCompatibilitySnapshot?: {
             try {
                 await this.saveData(CUSTOM_ICON_LIBRARY_NAME, merged);
                 this.customIconLibrary = merged;
+                this.scheduleVaultBackup();
             } catch {
                 this.customIconLibrary = previous;
                 throw t("msg.saveDataFail", {error: "custom-icon-library"});
@@ -3530,6 +3543,11 @@ private reviewCompatibilitySnapshot?: {
         this.disposer.add(() => { this.mobileEntryCleaner?.(); this.mobileEntryCleaner = undefined; });
         this.disposer.add(() => { this.noticeHubCleaner?.(); this.noticeHubCleaner = undefined; });
         this.disposer.add(() => { this.backupCleaner?.(); this.backupCleaner = undefined; });
+        this.disposer.add(() => {
+            this.vaultCleaner?.();
+            this.vaultCleaner = undefined;
+            lvSnapshotVault.unregister("siyuan-checkin");
+        });
         this.disposer.add(() => { this.omnisearchCleaner?.(); this.omnisearchCleaner = undefined; });
         this.disposer.add(() => { this.autoRuleCleaner?.(); this.autoRuleCleaner = undefined; });
         this.disposer.add(() => this.cancelTier2Schedule());
@@ -3773,6 +3791,36 @@ private reviewCompatibilitySnapshot?: {
             "siyuan-checkin",
             async () => this.dumpData(),
             async (data) => this.restoreData(data)
+        );
+        this.vaultCleaner = lvSnapshotVault.register(
+            createCheckinVaultAdapter({
+                getSnapshotInput: async () => {
+                    await this.ensureTier2Loaded();
+                    let mirrorJournal: unknown;
+                    try {
+                        const disk = await this.mirrorJsonIO.read(this.mirrorJournalPath);
+                        mirrorJournal = readMirrorJournal(disk.kind === "missing" ? null : disk.value);
+                    } catch {
+                        mirrorJournal = undefined;
+                    }
+                    return {
+                        pluginVersion: PLUGIN_VERSION,
+                        exportedAt: new Date().toISOString(),
+                        store: this.cloneStore(),
+                        occasionStore: this.occasionStore,
+                        userTemplates: this.userTemplates,
+                        customIconLibrary: this.customIconLibrary,
+                        journalData: {templates: this.journalCustomTemplates, integration: this.journalIntegrationPref},
+                        mirrorJournal,
+                        viewPreferences: this.collectViewPreferences(),
+                    };
+                },
+                getCurrentState: () => ({
+                    store: this.store,
+                    occasionStore: this.occasionStore,
+                }),
+                applyMerge: async (incoming) => this.applyVaultMerge(incoming),
+            })
         );
         this.registerLaunchpadEntry();
         this.omnisearchCleaner = lvOmnisearch.registerProvider(
@@ -4536,6 +4584,85 @@ private reviewCompatibilitySnapshot?: {
             }
             return false;
         }
+        });
+    }
+
+    private scheduleVaultBackup(): void {
+        if (this.disposed || this.disposing || !this.storageReady || this.restoringFromVault) return;
+        lvSnapshotVault.scheduleAutoBackup("siyuan-checkin");
+    }
+
+    private async applyVaultMerge(incoming: ExtractedCheckinVaultData): Promise<boolean> {
+        if (this.disposed || this.disposing || !this.storageReady) return false;
+        await this.ensureTier2Loaded();
+        return withOccasionMirrorLock(async () => {
+            this.restoringFromVault = true;
+            try {
+                const previousStore = this.cloneStore(this.store);
+                const previousOccasions = this.occasionStore;
+                const previousTemplates = this.userTemplates;
+                const previousIcons = this.customIconLibrary;
+                const previousJournalTemplates = this.journalCustomTemplates;
+                const previousJournalIntegration = this.journalIntegrationPref;
+                const previousPreferences = this.collectViewPreferences();
+
+                try {
+                    if (incoming.store) {
+                        this.store = mergeNormalizedStores(this.store, incoming.store);
+                        invalidateStoreIndex(this.store);
+                        await this.persist();
+                    }
+                    if (incoming.occasionStore) {
+                        const mergedOccasions = mergeOccasionStoresForVault(this.occasionStore, incoming.occasionStore);
+                        this.occasionStore = mergedOccasions;
+                        await this.persistOccasions(mergedOccasions);
+                    }
+                    if (incoming.userTemplates) {
+                        const mergedTemplates = mergeUserTemplatesForVault(this.userTemplates, incoming.userTemplates);
+                        await this.persistUserTemplates(mergedTemplates);
+                    }
+                    if (incoming.customIconLibrary) {
+                        const mergedIcons = mergeCustomIconsForVault(this.customIconLibrary, incoming.customIconLibrary);
+                        await this.persistCustomIconLibrary(mergedIcons);
+                    }
+                    if (incoming.journalData && Array.isArray(incoming.journalData.templates)) {
+                        const incomingJournalTemplates = normalizeCustomJournalTemplates(incoming.journalData.templates);
+                        const tplMap = new Map(this.journalCustomTemplates.map((tpl) => [tpl.id, tpl]));
+                        for (const tpl of incomingJournalTemplates) {
+                            if (!tplMap.has(tpl.id)) tplMap.set(tpl.id, tpl);
+                        }
+                        this.journalCustomTemplates = Array.from(tplMap.values());
+                        if (incoming.journalData.integration) {
+                            this.journalIntegrationPref = normalizeJournalIntegration(incoming.journalData.integration);
+                        }
+                        await this.saveJournalData();
+                    }
+                    if (incoming.viewPreferences) {
+                        const mergedPrefs = mergeCheckinVaultPreferences(this.collectViewPreferences(), incoming.viewPreferences);
+                        this.applyViewPreferences(mergedPrefs);
+                        await this.persistViewPreferences();
+                    }
+                    clearAnchorResolveCache();
+                    this.currentStreaks = this.computeStreaks();
+                    this.invalidateSummary();
+                    this.refreshLaunchpadBadge();
+                    this.renderBackgroundUpdate();
+                    return true;
+                } catch {
+                    this.store = previousStore;
+                    invalidateStoreIndex(this.store);
+                    this.occasionStore = previousOccasions;
+                    this.userTemplates = previousTemplates;
+                    this.customIconLibrary = previousIcons;
+                    this.journalCustomTemplates = previousJournalTemplates;
+                    this.journalIntegrationPref = previousJournalIntegration;
+                    this.applyViewPreferences(previousPreferences);
+                    try { await this.persist(); } catch { /* rollback best effort */ }
+                    return false;
+                }
+            } finally {
+                this.restoringFromVault = false;
+            }
         });
     }
 
@@ -9193,11 +9320,18 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 : `<li class="is-empty">${escapeHtml(t("set.diagPreviewDetailEmpty"))}</li>`;
             const diagHostClass = this.isMobileFrontend ? "lc-checkin-dialog-host lc-checkin-modal-host--mobile" : "lc-checkin-dialog-host";
             const opener = (document.activeElement as HTMLElement | null) || null;
+            const diagSurfaceId = "checkin-diagnostics-dialog";
+            let unregisterDiagSurface: (() => void) | null = null;
+            let unbindDiagViewport: (() => void) | null = null;
             const dialog = new Dialog({
                 title: t("set.diagnosticsPreviewTitle"),
                 content: `<div class="${diagHostClass}"><div class="lc-checkin__diag-preview" data-diagnostics-preview>${this.isMobileFrontend ? `<div class="lc-checkin__mobile-modal-header"><strong class="lc-checkin__mobile-modal-title">${escapeHtml(t("set.diagnosticsPreviewTitle"))}</strong><button type="button" class="lc-checkin__mobile-modal-close" data-diag-close aria-label="${t("common.close")}">✕</button></div>` : ""}<p class="lc-checkin__journal-hint" role="note">${t("set.diagnosticsBoundary")}</p><table class="lc-checkin__diag-table"><thead><tr><th scope="col">${t("set.diagPreviewCode")}</th><th scope="col">${t("set.diagPreviewCount")}</th></tr></thead><tbody>${codeRows || `<tr><td colspan="2">${t("msg.diagnosticsEmpty")}</td></tr>`}</tbody></table><p class="lc-checkin__diag-range">${t("set.diagnosticsRange", {range: rangeText})}</p><section class="lc-checkin__diag-details"><h4>${t("set.diagPreviewDetail")}</h4><ul data-diagnostics-detail-preview>${detailRows}</ul></section><div class="lc-checkin__journal-actions"><button type="button" class="b3-button" data-diag-cancel>${t("journal.cancel")}</button><button type="button" class="b3-button" data-diag-copy>${t("set.diagnosticsCopy")}</button><button type="button" class="b3-button b3-button--text" data-diag-confirm>${t("common.confirm")}</button></div></div></div>`,
                 width: this.isMobileFrontend ? "92vw" : "min(480px, 94vw)",
                 destroyCallback: () => {
+                    unregisterDiagSurface?.();
+                    unregisterDiagSurface = null;
+                    unbindDiagViewport?.();
+                    unbindDiagViewport = null;
                     if (opener?.isConnected) opener.focus();
                     else (root.querySelector<HTMLElement>("[data-action='export-diagnostics'], [data-action='preview-diagnostics']") || root).focus?.();
                 },
@@ -9209,9 +9343,15 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             if (this.isMobileFrontend) {
                 dialog.element.classList?.add?.("lc-checkin-subdialog-root");
                 diagContainer?.classList?.add?.("lc-checkin-modal-container--mobile", "lc-checkin-dialog--custom-header");
+                unbindDiagViewport = bindVisualViewportInset(diagContainer, {maxHeightProp: "--lc-vv-h"});
             } else {
                 dialog.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
             }
+            unregisterDiagSurface = lvSurfaceStack?.push?.({
+                id: diagSurfaceId,
+                type: "dialog",
+                dismiss: () => { dialog.destroy(); return true; },
+            }) ?? null;
             dialog.element.addEventListener("click", (event) => {
                 const target = event.target as HTMLElement | null;
                 if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {
@@ -9225,7 +9365,13 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 const last = focusable[focusable.length - 1] || null;
                 const current = (document.activeElement as HTMLElement | null) || null;
                 const action = evaluateModalKeydown(event, {first, last, current});
-                if (action === "close") { event.preventDefault(); dialog.destroy(); }
+                if (action === "close") {
+                    const top = lvSurfaceStack?.top?.();
+                    if (top && top.id !== diagSurfaceId) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    dialog.destroy();
+                }
                 else if (action === "trap-first") { event.preventDefault(); first?.focus(); }
                 else if (action === "trap-last") { event.preventDefault(); last?.focus(); }
             });
@@ -9302,6 +9448,29 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 console.error("[siyuan-checkin] 导出全生态总备份失败:", err);
                 showMessage("导出全生态总备份失败");
             }
+        }));
+        root.querySelector<HTMLElement>("[data-action='vault-backup-now']")?.addEventListener("click", (event) => runSettingsAction(event.currentTarget as HTMLElement, async () => {
+            try {
+                const res = await lvSnapshotVault.runBackupNow("siyuan-checkin", {force: true});
+                if (res?.ok) {
+                    const msg = t("set.vaultBackupSuccess", {
+                        count: Number(res.recordCount ?? 0),
+                        rev: Number(res.snapshotRevision ?? 1),
+                    });
+                    lvNotify.capsule({source: t("dock.title"), message: msg, level: "success"});
+                    settingsFeedback(msg);
+                } else {
+                    const msg = t("set.vaultBackupFail", {reason: String(res?.reason || t("msg.saveFailedShort"))});
+                    lvNotify.capsule({source: t("dock.title"), message: msg, level: "warn"});
+                    settingsFeedback(msg);
+                }
+            } catch (err) {
+                const msg = t("set.vaultBackupFail", {reason: safeUserErrorDetail(err)});
+                settingsFeedback(msg);
+            }
+        }));
+        root.querySelector<HTMLElement>("[data-action='vault-restore-wizard']")?.addEventListener("click", (event) => runSettingsAction(event.currentTarget as HTMLElement, async () => {
+            await lvSnapshotVault.openRestoreWizardDialog();
         }));
         root.querySelector<HTMLInputElement>("[data-import-json]")?.addEventListener("change", async (event) => {
             const input = event.currentTarget as HTMLInputElement;
@@ -10117,6 +10286,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             todayAiPolishedSummary: this.todayAiPolishedSummary,
             todayAiPolishLoading: this.todayAiPolishLoading,
             todayAiPolishGuide: this.todayAiPolishGuide,
+            aiDestinationLabel: typeof resolveCheckinAiDestinationInfo === "function" ? resolveCheckinAiDestinationInfo().label : undefined,
             taskHorizonTodayTasks: this.taskHorizonTodayTasks,
             taskHorizonAvailable: isTaskHorizonAvailable(),
         });
@@ -10282,6 +10452,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             aiCoachAdvice: this.aiCoachAdvice,
             aiCoachLoading: this.aiCoachLoading,
             aiCoachGuide: this.aiCoachGuide,
+            aiDestinationLabel: typeof resolveCheckinAiDestinationInfo === "function" ? resolveCheckinAiDestinationInfo().label : undefined,
             summaryProviderNames: [...this.summaryProviders.values()].map(provider => typeof provider.name === "string" ? provider.name.slice(0, 200) : provider.id),
             reportSections: this.reportSections,
             reportSource: this.reportSource,
@@ -10302,20 +10473,22 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             trustThresholds: ([
                 {source: "weread", itemId: this.wereadIntegration?.itemId, value: this.wereadIntegration?.thresholdMinutes},
             ] as Array<{source: string; itemId?: string; value?: number}>).filter((entry): entry is {source: string; itemId: string; value: number} => Boolean(entry.itemId) && typeof entry.value === "number" && entry.value > 0),
-            /* T-1541 / T-1884 LifeLog 时间轴投影：融合区间内 yeguif 与全部打卡事实。 */
-            lifelogTimeline: buildLifelogTimeline(
-                getEventsInDateRange(this.store, context.startDate, dateKey(new Date(calendarDateFromKey(context.endDate).getTime() + 86_400_000)))
-                    .map((event) => ({
-                        occurredAt: event.occurredAt,
-                        value: event.value,
-                        unit: event.unit,
-                        kind: event.kind,
-                        source: event.source,
-                        note: event.note,
-                        itemId: event.itemId,
-                    })),
-                new Map(this.store.items.map((entry) => [entry.id, entry.name])),
-            ),
+            /* T-1541 / T-1884 LifeLog 时间轴投影：仅在 lifelog 工作区构建，避免热力图/总览等页签重复全范围遍历。 */
+            lifelogTimeline: review.reviewWorkspace === "lifelog"
+                ? buildLifelogTimeline(
+                    getEventsInDateRange(this.store, context.startDate, dateKey(new Date(calendarDateFromKey(context.endDate).getTime() + 86_400_000)))
+                        .map((event) => ({
+                            occurredAt: event.occurredAt,
+                            value: event.value,
+                            unit: event.unit,
+                            kind: event.kind,
+                            source: event.source,
+                            note: event.note,
+                            itemId: event.itemId,
+                        })),
+                    new Map(this.store.items.map((entry) => [entry.id, entry.name])),
+                )
+                : [],
             analyticsSnapshot: snapshot,
         });
     }
@@ -12385,6 +12558,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const appearance = this.resolvedAppearance();
         const palette = this.palette || "lavender";
         const repairHostClass = this.isMobileFrontend ? "lc-checkin lc-checkin-dialog-host lc-checkin-modal-host--mobile" : "lc-checkin lc-checkin-dialog-host";
+        const repairSurfaceId = "checkin-streak-repair-dialog";
+        let unregisterRepairSurface: (() => void) | null = null;
+        let unbindRepairViewport: (() => void) | null = null;
         let trap: ReturnType<typeof createFocusTrap> | null = null;
         const dialog = new Dialog({
             title: escapeHtml(t("today.streakRepairTitle", {name: item.name})),
@@ -12402,6 +12578,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             </div>`,
             width: this.isMobileFrontend ? "92vw" : "min(420px, 94vw)",
             destroyCallback: () => {
+                unregisterRepairSurface?.();
+                unregisterRepairSurface = null;
+                unbindRepairViewport?.();
+                unbindRepairViewport = null;
                 trap?.release();
                 trap = null;
             },
@@ -12416,9 +12596,15 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (this.isMobileFrontend) {
             dialog.element.classList?.add?.("lc-checkin-subdialog-root");
             repairContainer?.classList?.add?.("lc-checkin-modal-container--mobile", "lc-checkin-dialog--custom-header");
+            unbindRepairViewport = bindVisualViewportInset(repairContainer, {maxHeightProp: "--lc-vv-h"});
         } else {
             dialog.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
         }
+        unregisterRepairSurface = lvSurfaceStack?.push?.({
+            id: repairSurfaceId,
+            type: "dialog",
+            dismiss: () => { dialog.destroy(); return true; },
+        }) ?? null;
         dialog.element.addEventListener("click", (event) => {
             const target = event.target as HTMLElement | null;
             if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {
@@ -12431,6 +12617,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 return;
             }
             if (event.key === "Escape") {
+                const top = lvSurfaceStack?.top?.();
+                if (top && top.id !== repairSurfaceId) return;
                 event.preventDefault();
                 event.stopPropagation();
                 dialog.destroy();
@@ -12511,6 +12699,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         };
 
         const freezeHostClass = this.isMobileFrontend ? "lc-checkin lc-checkin-dialog-host lc-checkin-modal-host--mobile" : "lc-checkin lc-checkin-dialog-host";
+        const freezeSurfaceId = "checkin-streak-freeze-dialog";
+        let unregisterFreezeSurface: (() => void) | null = null;
+        let unbindFreezeViewport: (() => void) | null = null;
         let trap: ReturnType<typeof createFocusTrap> | null = null;
         const dialog = new Dialog({
             title: t("set.streakFreezeTitle"),
@@ -12537,6 +12728,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             </div>`,
             width: this.isMobileFrontend ? "92vw" : "min(440px, 94vw)",
             destroyCallback: () => {
+                unregisterFreezeSurface?.();
+                unregisterFreezeSurface = null;
+                unbindFreezeViewport?.();
+                unbindFreezeViewport = null;
                 trap?.release();
                 trap = null;
             },
@@ -12551,15 +12746,23 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (this.isMobileFrontend) {
             dialog.element.classList?.add?.("lc-checkin-subdialog-root");
             freezeContainer?.classList?.add?.("lc-checkin-modal-container--mobile", "lc-checkin-dialog--custom-header");
+            unbindFreezeViewport = bindVisualViewportInset(freezeContainer, {maxHeightProp: "--lc-vv-h"});
         } else {
             dialog.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
         }
+        unregisterFreezeSurface = lvSurfaceStack?.push?.({
+            id: freezeSurfaceId,
+            type: "dialog",
+            dismiss: () => { dialog.destroy(); return true; },
+        }) ?? null;
         dialog.element.addEventListener("keydown", (event: KeyboardEvent) => {
             if (event.isComposing || event.keyCode === 229) {
                 event.stopPropagation();
                 return;
             }
             if (event.key === "Escape") {
+                const top = lvSurfaceStack?.top?.();
+                if (top && top.id !== freezeSurfaceId) return;
                 event.preventDefault();
                 event.stopPropagation();
                 dialog.destroy();
@@ -12723,6 +12926,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.lastPersistedStore = this.cloneStore(persistedSnapshot);
             if (this.saveState === "saving") this.saveState = "idle";
             this.renderBackgroundUpdate();
+            this.scheduleVaultBackup();
         }, () => undefined);
         return write;
     }
@@ -12783,7 +12987,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             occasions: merged.occasions.map((item) => ({...item, completedDates: [...item.completedDates]})),
             ...(merged.tombstones?.length ? {tombstones: merged.tombstones.map((tombstone) => ({...tombstone}))} : {}),
         };
-        const write = this.saveQueue.catch(() => undefined).then(() => this.saveData(OCCASIONS_STORAGE_NAME, snapshot).then(() => undefined));
+        const write = this.saveQueue.catch(() => undefined).then(() => this.saveData(OCCASIONS_STORAGE_NAME, snapshot).then(() => { this.scheduleVaultBackup(); }));
         this.saveQueue = write.catch((error) => {
             if (!surfaceRoot || this.isCurrentOccasionSurface(surfaceRoot)) showMessage(t("msg.occasionPersistFail", {error: safeUserErrorDetail(error)}));
         });
@@ -15424,7 +15628,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.auxiliarySaveQueue = write.catch((error) => {
             showMessage(t("msg.prefPersistFail", {error: safeUserErrorDetail(error)}));
         });
-        return write.then(() => { this.rememberInitialSurfacePreferences(preferences); });
+        return write.then(() => { this.rememberInitialSurfacePreferences(preferences); this.scheduleVaultBackup(); });
     }
 
     private rememberInitialSurfacePreferences(preferences: CheckinViewPreferences): void {

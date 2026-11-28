@@ -1,6 +1,6 @@
 /* 回顾页视图：从 index.ts 外置；依赖以 ReviewViewContext 显式传入。 */
 import {t, getPluginLocale} from "../i18n";
-import {dateKey, getEventDateKey, getEventsInDateRange, getEventsForDate, getItemRevisionForDate, isSkipEvent, getItemById, isComplete, isItemAvailableOnDate, isScheduledToday, isDateInFreezePeriods} from "../model";
+import {dateKey, getEventDateKey, getEventsInDateRange, getEventsForDate, getItemRevisionForDate, getStoreIndex, isSkipEvent, getItemById, isComplete, isItemAvailableOnDate, isScheduledToday, isDateInFreezePeriods} from "../model";
 import {calendarDateFromKey, currentCalendarDate, escapeHtml, formatHistoryDate, formatNumber, renderRecordNote, renderIconMarkup, safeAttachmentUrl} from "../shared";
 import {filterHistoryRecords, type HistorySortOrder, type HistoryChannelFilter, type HistoryMeteringFilter} from "../features/history-filter";
 import {buildCustomSummaryContext, buildMultiYearCalendarAggregate, buildSummaryContext, diagnoseWeakestDayOfWeek, summarizeEnergyFlow, summarizeSkipFriction, type SummaryRange, type ItemSummary, type SummaryContext} from "../analytics";
@@ -28,6 +28,32 @@ import {buildReviewPrompt} from "../features/review-assistant";
 import {uiIcon} from "../ui/icons";
 
 const calendarWeekdays = (): string[] => [1, 2, 3, 4, 5, 6, 0].map((index) => t(`date.wd${index}`));
+
+interface HeatmapRenderCacheEntry {
+    eventsRef: readonly CheckinEvent[];
+    eventsLen: number;
+    multiYearByScope: Map<string, ReturnType<typeof buildMultiYearCalendarAggregate>>;
+    yearHeatmapByScope: Map<string, ReturnType<typeof buildYearHeatmap>>;
+    quantHeatmapByScope: Map<string, ReturnType<typeof buildQuantitativeHeatmap>>;
+}
+
+const heatmapRenderCache = new WeakMap<object, HeatmapRenderCacheEntry>();
+
+function getHeatmapRenderCache(store: CheckinStore): HeatmapRenderCacheEntry {
+    const keyObj: object = typeof getStoreIndex === "function" ? getStoreIndex(store) : store;
+    let entry = heatmapRenderCache.get(keyObj);
+    if (!entry || entry.eventsRef !== store.events || entry.eventsLen !== store.events.length) {
+        entry = {
+            eventsRef: store.events,
+            eventsLen: store.events.length,
+            multiYearByScope: new Map(),
+            yearHeatmapByScope: new Map(),
+            quantHeatmapByScope: new Map(),
+        };
+        heatmapRenderCache.set(keyObj, entry);
+    }
+    return entry;
+}
 
 /* T-1621：提醒中心标题 id 按渲染次序唯一化（settings settingsViewId 同法）——
    多 root（dock+页签+弹窗）同屏时 aria-labelledby 不再跨表面交叉命中。 */
@@ -119,9 +145,12 @@ export interface ReviewViewContext {
     aiCoachAdvice?: string;
     aiCoachLoading?: boolean;
     aiCoachGuide?: string;
+    aiDestinationLabel?: string;
 }
 
 export function renderReviewView(ctx: ReviewViewContext): string {
+    const storeIndex = typeof getStoreIndex === "function" ? getStoreIndex(ctx.store) : undefined;
+    const hmCache = getHeatmapRenderCache(ctx.store);
     const analyticsSummary = summarizeAnalyticsSnapshot(ctx.analyticsSnapshot);
     const asOf = calendarDateFromKey(ctx.analyticsSnapshot.asOf);
     const itemNames = new Map(ctx.store.items.map(item => [item.id, item.name]));
@@ -548,13 +577,48 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         const remainingQuota = quotaItems.slice(8);
         return `<h3 class="review-section-heading">${t("review.balanceDaily")}</h3><section class="lc-checkin__balance">${groupBars || t("review.emptyProjects")}</section>${quotaItems.length ? `<h3 class="review-section-heading">${t("review.balanceQuota")}</h3><div class="lc-checkin__review-project-list">${visibleQuota}</div>${remainingQuota.length ? `<details class="review-quota-more"><summary>${t("review.expandAll", {n: quotaItems.length})}</summary><div class="lc-checkin__review-project-list">${remainingQuota.map(renderProjectRow).join("")}</div></details>` : ""}` : ""}`;
     };
+    const getScopedStore = (): {scopeKey: string; store: CheckinStore} => {
+        if (focusedItem) {
+            const itemEvents = storeIndex?.byItem.get(focusedItem.id) ?? ctx.store.events.filter((e) => e.itemId === focusedItem.id);
+            return {
+                scopeKey: `item:${focusedItem.id}`,
+                store: {...ctx.store, items: [focusedItem], events: itemEvents},
+            };
+        }
+        if (filterGroupId) {
+            return {
+                scopeKey: `group:${filterGroupId}`,
+                store: {...ctx.store, items: candidateGroupItems, events: ctx.store.events.filter((e) => candidateGroupItemIds.has(e.itemId))},
+            };
+        }
+        return {scopeKey: "all", store: ctx.store};
+    };
+    const getCachedYearHeatmap = (scopeKey: string, targetStore: CheckinStore, year: number): ReturnType<typeof buildYearHeatmap> => {
+        const key = `${scopeKey}:${year}`;
+        let cached = hmCache.yearHeatmapByScope.get(key);
+        if (!cached) {
+            cached = buildYearHeatmap(targetStore, year);
+            hmCache.yearHeatmapByScope.set(key, cached);
+        }
+        return cached;
+    };
+    const getCachedQuantHeatmap = (item: NonNullable<typeof focusedItem>, targetVal: number, year: number, unitLabel: string, sourceEvents: readonly CheckinEvent[]): ReturnType<typeof buildQuantitativeHeatmap> => {
+        const key = `${item.id}:${year}:${targetVal}:${unitLabel}:${item.direction || ""}`;
+        let cached = hmCache.quantHeatmapByScope.get(key);
+        if (!cached) {
+            cached = buildQuantitativeHeatmap(sourceEvents, targetVal, year, {unit: unitLabel, itemId: item.id, direction: item.direction});
+            hmCache.quantHeatmapByScope.set(key, cached);
+        }
+        return cached;
+    };
     const renderHeatmap = (): string => {
         const heatmapYear = Number(ctx.analyticsSnapshot.asOf.slice(0, 4)) + ctx.heatmapYearOffset;
         if (focusedItem) {
             const rev = getItemRevisionForDate(focusedItem, asOf);
             const targetVal = rev.kind === "binary" ? 1 : rev.target;
             const unitLabel = rev.unit || t("heat.unit");
-            const quant = buildQuantitativeHeatmap(ctx.store.events, targetVal, heatmapYear, {unit: unitLabel, itemId: focusedItem.id, direction: focusedItem.direction});
+            const itemEvents = storeIndex?.byItem.get(focusedItem.id) ?? ctx.store.events;
+            const quant = getCachedQuantHeatmap(focusedItem, targetVal, heatmapYear, unitLabel, itemEvents);
             const quantSvg = renderQuantitativeHeatmap(quant, {
                 ariaLabel: t("review.quantHeatmapAria", {year: heatmapYear, name: focusedItem.name, completed: quant.completedDays, total: formatNumber(quant.totalValue), unit: unitLabel}),
                 monthLabel: month => t("review.heatmapMonth", {n: month}),
@@ -563,10 +627,8 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             });
             return `<section class="lc-checkin__year-heatmap"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button></div><div class="lc-checkin__yearheatmap-scroll">${quantSvg}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${escapeHtml(t("review.quantHeatmapTotal", {year: heatmapYear, completed: quant.completedDays, total: formatNumber(quant.totalValue), unit: unitLabel}))}</small></div></section>`;
         }
-        const scopedStore = filterGroupId
-            ? {...ctx.store, items: candidateGroupItems, events: ctx.store.events.filter(e => candidateGroupItemIds.has(e.itemId))}
-            : ctx.store;
-        const heatmap = buildYearHeatmap(scopedStore, heatmapYear);
+        const scoped = getScopedStore();
+        const heatmap = getCachedYearHeatmap(scoped.scopeKey, scoped.store, heatmapYear);
         return `<section class="lc-checkin__year-heatmap"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button></div><div class="lc-checkin__yearheatmap-scroll">${renderYearHeatmap(heatmap, {ariaLabel: t("review.heatmapAria", {year: heatmapYear, n: heatmap.total}), monthLabel: month => t("review.heatmapMonth", {n: month}), weekdayLabel: offset => t(`date.wd${(offset + 1) % 7}`), dayLabel: day => day.skip ? t("review.heatmapDaySkip", {date: day.date}) : t("review.heatmapDayRecords", {date: day.date, n: day.count})})}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${t("review.heatmapTotal", {year: heatmapYear, n: heatmap.total})}</small></div><details class="lc-checkin__heatmap-weekly"><summary>${t("review.heatmapWeeklyTitle")}</summary><div class="lc-checkin__yearheatmap-scroll">${renderWeeklyHeatmap(heatmap, {ariaLabel: t("review.heatmapWeeklyLabel"), weekLabel: week => t("review.heatmapWeekAria", {start: week.start, end: week.end, records: week.records, days: week.active})})}</div><small>${t("review.heatmapWeeklyHint")}</small></details></section>`;
     };
     const renderTrends = (): string => {
@@ -681,7 +743,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 <div>
                     <strong>🤖 ${t("review.aiCoachTitle")}</strong>
                     <p>${t("review.aiCoachDesc")}</p>
-                    <p class="lc-checkin__ai-privacy-note" data-ai-coach-privacy>🔒 仅发送脱敏后的近 30 天习惯统计摘要（自动遮蔽隐私信息），不上传日记原文。</p>
+                    <p class="lc-checkin__ai-privacy-note" data-ai-coach-privacy>🔒 仅发送脱敏后的近 30 天习惯统计摘要（自动遮蔽隐私信息），不上传日记原文${ctx.aiDestinationLabel ? ` · 当前去向：${escapeHtml(ctx.aiDestinationLabel)}` : ""}。</p>
                 </div>
                 <button type="button" class="lc-checkin__primary-button" data-action="generate-ai-coach" ${ctx.aiCoachLoading ? "disabled aria-busy=\"true\"" : ""}>
                     ${ctx.aiCoachLoading ? "⏳ 正在生成教练指南..." : t("review.generateAiCoach")}
@@ -903,12 +965,14 @@ export function renderReviewView(ctx: ReviewViewContext): string {
     /* T-1985（用户实测反馈）：LifeLog 时间轴与人生热力图从「分析」折叠块提升为独立工作区页签；
        独立页签内直接平铺渲染（不再套折叠壳），沿用分析页多维筛选下钻与跨年度热力穿透。 */
     const renderLifeHeatmapWorkspace = (): string => {
-        const scopedStore = focusedItem
-            ? {...ctx.store, items: [focusedItem], events: ctx.store.events.filter((e) => e.itemId === focusedItem.id)}
-            : filterGroupId
-            ? {...ctx.store, items: candidateGroupItems, events: ctx.store.events.filter((e) => candidateGroupItemIds.has(e.itemId))}
-            : ctx.store;
-        const multiYear = buildMultiYearCalendarAggregate(scopedStore.events, asOf);
+        const scoped = getScopedStore();
+        const scopedStore = scoped.store;
+        const multiYearCacheKey = `${scoped.scopeKey}:${ctx.analyticsSnapshot.asOf}`;
+        let multiYear = hmCache.multiYearByScope.get(multiYearCacheKey);
+        if (!multiYear) {
+            multiYear = buildMultiYearCalendarAggregate(scopedStore.events, asOf);
+            hmCache.multiYearByScope.set(multiYearCacheKey, multiYear);
+        }
         const baseYear = Number(ctx.analyticsSnapshot.asOf.slice(0, 4));
         const heatmapYear = baseYear + ctx.heatmapYearOffset;
         const currentYearSummary = multiYear.yearSummaries[heatmapYear] || { totalEvents: 0, activeDays: 0, maxDayCount: 0 };
@@ -916,7 +980,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         const selectedMonth = Math.min(12, Math.max(1, ctx.heatmapSelectedMonth || (asOf.getMonth() + 1)));
         const intensityFilter = ctx.heatmapFilterIntensity || "all";
         const availableYears = multiYear.years.length > 0 ? multiYear.years : [baseYear];
-        const heatmap = buildYearHeatmap(scopedStore, heatmapYear);
+        const heatmap = getCachedYearHeatmap(scoped.scopeKey, scopedStore, heatmapYear);
 
         let quant: ReturnType<typeof buildQuantitativeHeatmap> | undefined;
         let unitLabel = t("heat.unit");
@@ -924,7 +988,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             const rev = getItemRevisionForDate(focusedItem, asOf);
             const targetVal = rev.kind === "binary" ? 1 : rev.target;
             unitLabel = rev.unit || t("heat.unit");
-            quant = buildQuantitativeHeatmap(scopedStore.events, targetVal, heatmapYear, {unit: unitLabel, itemId: focusedItem.id, direction: focusedItem.direction});
+            quant = getCachedQuantHeatmap(focusedItem, targetVal, heatmapYear, unitLabel, scopedStore.events);
         }
 
         const allDaysList = quant ? quant.days : heatmap.days;
@@ -994,7 +1058,9 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         let dayInsightHtml = "";
         if (selectedDate && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
             const scopedEvents = focusedItem
-                ? ctx.store.events.filter((e) => e.itemId === focusedItem.id)
+                ? (storeIndex?.byItemDate.get(`${focusedItem.id}:${selectedDate}`) ?? ctx.store.events.filter((e) => e.itemId === focusedItem.id))
+                : storeIndex
+                ? (storeIndex.byDate.get(selectedDate) ?? []).filter((e) => !filterGroupId || candidateGroupItemIds.has(e.itemId))
                 : scopedStore.events;
             const dayEvents = scopedEvents.filter((e) => e.localDate === selectedDate);
             const remainingCount = Math.max(0, dayEvents.length - 8);

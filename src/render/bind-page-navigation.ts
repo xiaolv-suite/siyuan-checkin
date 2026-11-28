@@ -19,7 +19,7 @@ import {evaluateModalKeydown} from "../features/a11y-focus-announcer";
 import {bindResponsiveCharts} from "../ui/responsive-charts";
 import {readSurfaceContext, type InsightsRootContext, type ReviewRootContext} from "./page-shell";
 import type {SaveOutcome} from "../download";
-import {lvNotify} from "./lv-notice-kit";
+import {bindVisualViewportInset, lvNotify, lvSurfaceStack} from "./lv-notice-kit";
 
 export interface BindPageNavigationHost {
     openReviewAgent(): boolean;
@@ -1723,11 +1723,18 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         const appearanceAttr = safe(pageSurface?.dataset.appearance || "light");
         const paletteAttr = safe(pageSurface?.dataset.palette || "lavender");
         const opener = (document.activeElement as HTMLElement | null) || null;
+        const historySurfaceId = "checkin-analysis-history-dialog";
+        let unregisterHistorySurface: (() => void) | null = null;
+        let unbindHistoryViewport: (() => void) | null = null;
         const dialog = new Dialog({
             title: t("agent.historyTitle"),
             content: `<div class="lc-checkin lc-checkin-dialog-host" data-appearance="${appearanceAttr}" data-palette="${paletteAttr}" style="min-height:0;height:auto;padding:12px"><div class="lc-checkin__agent-preview"><div class="lc-agent-compare-select"><label>${t("agent.historyBase")}<select data-analysis-base aria-label="${t("agent.historyBase")}" ${canCompare ? "" : "disabled"}>${options}</select></label><label>${t("agent.historyTarget")}<select data-analysis-target aria-label="${t("agent.historyTarget")}" ${canCompare ? "" : "disabled"}>${targetOptions}</select></label><button class="b3-button lc-checkin__text-button" type="button" data-analysis-swap aria-label="${t("agent.historySwap")}" ${canCompare ? "" : "disabled"}>${t("agent.historySwap")}</button><button class="b3-button lc-checkin__text-button" type="button" data-analysis-compare ${canCompare ? "" : "disabled"}>${t("agent.historyCompare")}</button><button class="b3-button lc-checkin__text-button" type="button" data-analysis-close aria-label="${t("common.close")}">${t("common.close")}</button></div><ul class="lc-agent-suggestion-changes">${list || `<li>${t("agent.historyEmpty")}</li>`}</ul><p data-analysis-compare-status aria-live="polite">${t("agent.historyReadOnly")}</p><div data-analysis-compare-result hidden></div></div></div>`,
             width: "min(520px, 94vw)",
                 destroyCallback: () => {
+                    unregisterHistorySurface?.();
+                    unregisterHistorySurface = null;
+                    unbindHistoryViewport?.();
+                    unbindHistoryViewport = null;
                     if (opener?.isConnected) opener.focus();
                     else (root.querySelector<HTMLElement>("[data-action='view-analysis-history'], [data-action='open-analysis-history']") || root).focus?.();
                 },
@@ -1737,6 +1744,14 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         historyContainer?.classList?.add?.("lc-checkin-dialog");
         if (appearanceAttr === "dark") historyContainer?.classList?.add?.("lc-checkin-dialog--dark");
         dialog.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
+        if (root.closest?.(".lc-checkin-host--mobile") || (typeof window !== "undefined" && window.innerWidth <= 600)) {
+            unbindHistoryViewport = bindVisualViewportInset?.(historyContainer, {maxHeightProp: "--lc-vv-h"}) ?? null;
+        }
+        unregisterHistorySurface = lvSurfaceStack?.push?.({
+            id: historySurfaceId,
+            type: "dialog",
+            dismiss: () => { dialog.destroy(); return true; },
+        }) ?? null;
         dialog.element.addEventListener("click", (event) => {
             const target = event.target as HTMLElement | null;
             if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {
@@ -1750,7 +1765,13 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             const last = focusable[focusable.length - 1] || null;
             const current = (document.activeElement as HTMLElement | null) || null;
             const action = evaluateModalKeydown(event, {first, last, current});
-            if (action === "close") { event.preventDefault(); dialog.destroy(); }
+            if (action === "close") {
+                const top = lvSurfaceStack?.top?.();
+                if (top && top.id !== historySurfaceId) return;
+                event.preventDefault();
+                event.stopPropagation();
+                dialog.destroy();
+            }
             else if (action === "trap-first") { event.preventDefault(); first?.focus(); }
             else if (action === "trap-last") { event.preventDefault(); last?.focus(); }
         });
@@ -1794,11 +1815,18 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         const appearanceAttr = (pageSurface?.dataset.appearance || "light").replace(/["<>]/g, "");
         const paletteAttr = (pageSurface?.dataset.palette || "lavender").replace(/["<>]/g, "");
         const opener = button;
+        const previewSurfaceId = "checkin-agent-preview-dialog";
+        let unregisterPreviewSurface: (() => void) | null = null;
+        let unbindPreviewViewport: (() => void) | null = null;
         const preview = new Dialog({
             title: t("agent.previewTitle"),
             content: `<div class="lc-checkin lc-checkin-dialog-host" data-appearance="${appearanceAttr}" data-palette="${paletteAttr}" style="min-height:0;height:auto;padding:12px">${renderAgentPreviewContent(item?.name || "", rate, changes)}<div class="lc-checkin__agent-preview-actions"><button class="b3-button lc-checkin__text-button" type="button" data-agent-preview-close>${t("agent.previewDefer")}</button><button class="b3-button lc-checkin__primary-button" type="button" data-agent-preview-apply ${suggestion ? "" : "disabled"} title="${suggestion ? t("agent.previewApplyTitle") : t("agent.previewUnavailableTitle")}">${t("agent.previewApplyButton")}</button></div></div>`,
             width: "min(520px, 94vw)",
             destroyCallback: () => {
+                unregisterPreviewSurface?.();
+                unregisterPreviewSurface = null;
+                unbindPreviewViewport?.();
+                unbindPreviewViewport = null;
                 if (opener?.isConnected) opener.focus();
                 else root.focus?.();
             },
@@ -1808,6 +1836,14 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         previewContainer?.classList?.add?.("lc-checkin-dialog");
         if (appearanceAttr === "dark") previewContainer?.classList?.add?.("lc-checkin-dialog--dark");
         preview.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
+        if (root.closest?.(".lc-checkin-host--mobile") || (typeof window !== "undefined" && window.innerWidth <= 600)) {
+            unbindPreviewViewport = bindVisualViewportInset?.(previewContainer, {maxHeightProp: "--lc-vv-h"}) ?? null;
+        }
+        unregisterPreviewSurface = lvSurfaceStack?.push?.({
+            id: previewSurfaceId,
+            type: "dialog",
+            dismiss: () => { preview.destroy(); return true; },
+        }) ?? null;
         preview.element.addEventListener("click", (event) => {
             const target = event.target as HTMLElement | null;
             if (target === preview.element || target?.classList?.contains("b3-dialog__scrim")) {
@@ -1821,7 +1857,13 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             const last = focusable[focusable.length - 1] || null;
             const current = (document.activeElement as HTMLElement | null) || null;
             const action = evaluateModalKeydown(event, {first, last, current});
-            if (action === "close") { event.preventDefault(); preview.destroy(); }
+            if (action === "close") {
+                const top = lvSurfaceStack?.top?.();
+                if (top && top.id !== previewSurfaceId) return;
+                event.preventDefault();
+                event.stopPropagation();
+                preview.destroy();
+            }
             else if (action === "trap-first") { event.preventDefault(); first?.focus(); }
             else if (action === "trap-last") { event.preventDefault(); last?.focus(); }
         });

@@ -1,4 +1,4 @@
-import {lunarToSolar, solarToLunar} from "../../lunar";
+import {lunarToSolarWithShortMonthFallback, solarToLunar} from "../../lunar";
 import {t} from "../../i18n";
 import {addDays, daysBetweenHalfOpen} from "../../date-keys";
 import type {
@@ -164,7 +164,7 @@ function annualLunarOccurrence(item: Occasion, localDate: string): string | unde
     const leapCandidates = isLeap ? [true, false] as const : [false] as const;
     for (const candidateYear of [year - 1, year, year + 1, year + 2]) {
         for (const leapFlag of leapCandidates) {
-            const solar = lunarToSolar(candidateYear, lunar.month, lunar.day, leapFlag);
+            const solar = lunarToSolarWithShortMonthFallback(candidateYear, lunar.month, lunar.day, leapFlag);
             if (!solar) continue;
             const key = toLocalDateKey(solar);
             if (key >= localDate && key >= item.date) return key;
@@ -700,8 +700,8 @@ export function parseQuickOccasionInput(raw: string, baseDateKey: string): Quick
         const d = parseChineseDayOrNumber(mdDateMatch[2]);
         if (m && d) {
             if (calendar === "lunar") {
-                const solarThis = lunarToSolar(baseYear, m, d, lunarLeap);
-                const solarNext = lunarToSolar(baseYear + 1, m, d, lunarLeap);
+                const solarThis = lunarToSolarWithShortMonthFallback(baseYear, m, d, lunarLeap);
+                const solarNext = lunarToSolarWithShortMonthFallback(baseYear + 1, m, d, lunarLeap);
                 const keyThis = solarThis ? toLocalDateKey(solarThis) : undefined;
                 const keyNext = solarNext ? toLocalDateKey(solarNext) : undefined;
                 resolvedDate = (keyThis && keyThis >= baseDateKey ? keyThis : (keyNext || keyThis)) || baseDateKey;

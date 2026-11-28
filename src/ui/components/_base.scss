@@ -6488,3 +6488,31 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
         }
     }
 }
+
+.lc-checkin__swipe-hint {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 4;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    pointer-events: none;
+    white-space: nowrap;
+    background: var(--lc-checkin-surface);
+    color: var(--lc-checkin-text);
+    border: 1px solid var(--lc-checkin-border-strong);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    &[data-swipe-hint="left"] {
+        right: 10px;
+    }
+    &[data-swipe-hint="right"] {
+        left: 10px;
+    }
+    &[data-swipe-ready="true"] {
+        background: var(--lc-checkin-accent-fill);
+        color: var(--lc-checkin-accent-contrast);
+        border-color: transparent;
+    }
+}

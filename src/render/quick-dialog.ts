@@ -3,7 +3,7 @@
 import {t} from "../i18n";
 import { getFrontend, Dialog } from "siyuan";
 import { showMessage } from "./notice";
-import {lvLaunchpad} from "./lv-notice-kit";
+import {lvLaunchpad, lvSurfaceStack} from "./lv-notice-kit";
 import type {DialogSizeMode} from "../view-preferences";
 import type {EditorRootContext} from "../types";
 import {disposeResponsiveCharts} from "../ui/responsive-charts";
@@ -182,6 +182,19 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
     host.quickDialog = dialog;
     host.quickDialogElement = root;
     host.quickDialogFullscreen = false;
+    const quickSurfaceId = "checkin-quick-dialog";
+    lvSurfaceStack?.push?.({
+        id: quickSurfaceId,
+        type: "dialog",
+        dismiss: () => {
+            if (host.quickDialog !== dialog) return false;
+            if (shouldProtectQuickDialogDraft(host, root) && !window.confirm(t("msg.quickCloseEditingConfirm"))) {
+                return "keep";
+            }
+            closeQuickDialogFor(host);
+            return true;
+        },
+    });
     /* T-1597 + T-1621：会话页只落在弹窗自己的 root——重开回放，其余表面不动。 */
     host.applyNavigation(root, nextPage);
     bindQuickDialogViewportFor(host, dialog);
@@ -221,6 +234,8 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
         const current = (document.activeElement as HTMLElement | null) || null;
         const action = evaluateModalKeydown(event, {first, last, current});
         if (action === "close") {
+            const top = lvSurfaceStack?.top?.();
+            if (top && top.id !== quickSurfaceId) return;
             if (shouldProtectQuickDialogDraft(host, root) && !window.confirm(t("msg.quickCloseEditingConfirm"))) {
                 event.stopImmediatePropagation();
                 event.preventDefault();
@@ -435,6 +450,7 @@ function markQuickDialogDraftAccepted(root: HTMLElement): void {
 
 export function handleQuickDialogDestroyedFor(host: QuickDialogHost, dialog: Dialog): void {
     if (host.quickDialog !== dialog) return;
+    try { lvSurfaceStack?.pop?.("checkin-quick-dialog"); } catch {}
     const root = host.quickDialogElement;
     const closingPage = host.quickDialogElement ? host.pageOfRoot(host.quickDialogElement) : host.currentPage;
     if (root) disposeResponsiveCharts(root);
@@ -543,8 +559,10 @@ export function bindQuickDialogViewportFor(host: QuickDialogHost, dialog: Dialog
             container.style.maxHeight = `${height}px`;
             const vvHeight = Math.max(280, rawVh);
             container.style.setProperty("--lc-vv-h", `${vvHeight}px`);
+            container.style.setProperty("--lv-vv-h", `${vvHeight}px`);
             const hostEl = container.querySelector<HTMLElement>(".lc-checkin-dialog-host--mobile");
             hostEl?.style.setProperty("--lc-vv-h", `${vvHeight}px`);
+            hostEl?.style.setProperty("--lv-vv-h", `${vvHeight}px`);
             const refHeight = Math.max(baseHeight, window.innerHeight || 0);
             const keyboardOpen = refHeight > 0 && refHeight - rawVh > 110;
             if (keyboardOpen) {

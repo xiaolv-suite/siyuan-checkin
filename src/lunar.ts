@@ -135,6 +135,17 @@ export function lunarToSolar(year: number, month: number, day: number, leap = fa
     return undefined;
 }
 
+/** 农历 → 公历（小月顺延兜底）：若某农历月当年只有 29 天而锚点为初三十，
+    仅在当年度顺延至廿九（绝不改写原始锚点日期）。 */
+export function lunarToSolarWithShortMonthFallback(year: number, month: number, day: number, leap = false): Date | undefined {
+    const exact = lunarToSolar(year, month, day, leap);
+    if (exact) return exact;
+    if (day === 30) {
+        return lunarToSolar(year, month, 29, leap);
+    }
+    return undefined;
+}
+
 function utcDaysToDate(days: number): Date {
     const utc = new Date(Date.UTC(1900, 0, 31) + days * 86400000);
     return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate());

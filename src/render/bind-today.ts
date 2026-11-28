@@ -561,9 +561,50 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
             let touchActive = false;
             let isSwiping = false;
 
+            let swipeHintEl: HTMLElement | null = null;
+            const clearSwipeHint = () => {
+                if (swipeHintEl) {
+                    try { swipeHintEl.remove(); } catch { /* ignore */ }
+                    swipeHintEl = null;
+                }
+            };
+            const updateSwipeHint = (dx: number) => {
+                if (typeof document === "undefined" || typeof element.appendChild !== "function") return;
+                const currentItem = getItemById(host.store, itemId);
+                if (!currentItem) {
+                    clearSwipeHint();
+                    return;
+                }
+                if (dx < -15 && currentItem.direction === "atMost") {
+                    clearSwipeHint();
+                    return;
+                }
+                const direction = dx < -15 ? "left" : dx > 15 ? "right" : "";
+                if (!direction) {
+                    clearSwipeHint();
+                    return;
+                }
+                const ready = direction === "left" ? dx <= -48 : dx >= 60;
+                if (!swipeHintEl) {
+                    swipeHintEl = document.createElement("span");
+                    swipeHintEl.className = "lc-checkin__swipe-hint";
+                    swipeHintEl.setAttribute("aria-hidden", "true");
+                    element.appendChild(swipeHintEl);
+                }
+                swipeHintEl.dataset.swipeHint = direction;
+                swipeHintEl.dataset.swipeReady = ready ? "true" : "false";
+                if (direction === "left") {
+                    swipeHintEl.textContent = t("today.swipeBackfillHint");
+                } else {
+                    const skippedNow = getEventsForDay(host.store, currentItem.id, currentCalendarDate()).some((ev) => isSkipEvent(ev));
+                    swipeHintEl.textContent = skippedNow ? t("today.swipeUnskipHint") : t("today.swipeSkipHint");
+                }
+            };
+
             const resetSwipe = () => {
                 touchActive = false;
                 isSwiping = false;
+                clearSwipeHint();
                 if (element.style) {
                     element.style.transform = "";
                     element.style.transition = "";
@@ -600,6 +641,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                 if (isSwiping && element.style) {
                     element.style.transform = `translateX(${Math.max(-60, Math.min(60, dx))}px)`;
                     element.style.transition = "none";
+                    updateSwipeHint(dx);
                 }
             }, {passive: true});
 
@@ -610,11 +652,16 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
             element.addEventListener("touchend", async (e: TouchEvent) => {
                 if (!touchActive) {
                     isSwiping = false;
+                    clearSwipeHint();
                     return;
                 }
                 touchActive = false;
-                if (!isSwiping) return;
+                if (!isSwiping) {
+                    clearSwipeHint();
+                    return;
+                }
                 isSwiping = false;
+                clearSwipeHint();
                 if (element.style) {
                     element.style.transform = "";
                     element.style.transition = "";
