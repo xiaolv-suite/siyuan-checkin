@@ -67,9 +67,13 @@ module.exports = (env, argv) => {
                 {from: "README_en.md", to: "./README_en.md"},
                 {from: "LICENSE", to: "./LICENSE.txt"},
                 {from: "i18n", to: "./i18n"},
+                {from: "public/lv-kit-*.js", to: "./[name][ext]"},
+                {from: "public/lv-sponsor-card.png", to: "./[name][ext]"},
                 {from: pluginManifest.icon, to: `./${pluginManifest.icon}`},
                 ...(pluginManifest.preview ? [{from: pluginManifest.preview, to: `./${pluginManifest.preview}`}] : []),
             ] : [
+                {from: "public/lv-kit-*.js", to: "./[name][ext]"},
+                {from: "public/lv-sponsor-card.png", to: "./[name][ext]"},
                 {from: pluginManifest.icon, to: `./${pluginManifest.icon}`},
                 ...(pluginManifest.preview ? [{from: pluginManifest.preview, to: `./${pluginManifest.preview}`}] : []),
             ],
@@ -84,6 +88,7 @@ module.exports = (env, argv) => {
                 // package already ships LICENSE.txt, so duplicating it in CSS
                 // needlessly adds about 1 KiB to every build.
                 include: /\.js$/,
+                exclude: /^lv-kit-/,
             }),
         );
         // Validation builds share production output without creating an installable archive.
