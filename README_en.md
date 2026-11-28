@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 18.46.7**
+**Current version: 18.46.8**
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -18,11 +18,11 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v18.46.7 (2026-11-27 Maintenance Release)
+## 🚀 What's New in v18.46.8 (2026-11-28 V2 Release)
 
-- **Flat Airy Life Heatmap & WCAG Contrast**: Redesigned the single-palette airy flat Life Heatmap, removed the broken theme switcher, and enforced WCAG `>=5:1` dark-ink contrast on L4 completion cells;
-- **Walkthrough & UI Polish**: Fixed modal focus traps, async confirm deduplication, Esc guards, flex-column stretch on `editor-columns` to eliminate preview overlap, plus `390×844` mobile gesture, dark micro-reflection, numeric card, and export safety refinements;
-- **Ecosystem `lv-kit` Alignment**: Synced zero-Protyle-DOM-residue fixes and Batch 1 A1–A4 updates with zero `:has(` and zero heavy blur.
+- **Shared `lv-kit` v200 Slimming & Litheness Compass Icon**: Adopted deterministic 5-chunk on-demand loading, unified Block Assistant governance (off by default, native menu integration), and restored SiYuan 3.8+ `litheness` 24×24 outline compass icon with `fill:none!important` guards across all inline outline SVGs;
+- **Cross-Device Vault & AI Privacy Gate**: Integrated `lvSnapshotVault` disaster recovery with WeRead secret redaction (fail-closed pointer validation + cancelable idle warmup) and enforced `lvAiGate` privacy checks across AI workflows;
+- **Wave 2 Polish**: Refined check-in feedback, empty states, and mobile touch targets while keeping zero `:has(` and zero heavy blur.
 
 ---
 
@@ -190,14 +190,19 @@ Lv Check-in adheres strictly to local-first privacy:
 
 ## 📝 Recent Updates
 
-### v18.46.7 (Latest)
+### v18.46.8 (Latest)
+
+- **V2 Release & Marketplace Sync**: Bumped version to `v18.46.8` with synchronized bilingual READMEs, release digest, and SHA-256 verification.
+- **Ecosystem `lv-kit` v200 & Litheness Icon**: Deterministic 5-chunk split, unified Block Assistant governance, restored SiYuan `litheness` 24×24 outline compass icon, `lvSnapshotVault` disaster recovery with WeRead redaction, and `lvAiGate` privacy guard.
+
+<details>
+<summary>View Previous Release Highlights (18.46.7 and earlier)</summary>
+
+### v18.46.7
 
 - **Patch Release & Marketplace Sync**: Bumped version to `v18.46.7` with synchronized bilingual READMEs, release digest, and SHA-256 verification.
 - **Life Heatmap & UI Polish**: Single-palette airy flat heatmap with WCAG `>=5:1` L4 contrast, `editor-columns` stretch fix, focus-trap/Esc/await-dedup guards, and `390×844` mobile/dark polish.
 - **Shared `lv-kit` Sync**: Zero Protyle DOM residue cleanup and Batch 1 A1–A4 alignment.
-
-<details>
-<summary>View Previous Release Highlights (18.46.6 and earlier)</summary>
 
 ### v18.46.6
 

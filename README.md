@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：18.46.7** ｜ [English Documentation](README_en.md)
+**当前版本：18.46.8** ｜ [English Documentation](README_en.md)
 
 > **小驴全生态矩阵**：与小驴管家、小驴人脉、小驴拾遗、小驴闪卡、小驴考试、小驴常用、小驴雷切共用统一通知中枢、AI 路由与无感灾备底座。欢迎通过交流 QQ 群 **871707735** 反馈问题或提交建议。
 
@@ -27,14 +27,16 @@
 
 ---
 
-## 🚀 本次更新要点（v18.46.7 · 2026-11-27 稳定优化版）
+## 🚀 本次更新要点（v18.46.8 · 2026-11-28 第二版正式版）
 
-- **人生热力图轻盈扁平重塑与高对比度**：采用全新单色板轻盈扁平人生热力图，移除冗余主题切换器，L4 强完成格深墨文字达到 WCAG `>=5:1` 对比度；
-- **走查盲区与 UI 专项全量修清**：修复弹窗焦点陷阱、确认防重连击、Esc 关闭守卫、`editor-columns` 纵向拉伸防预览重叠，打磨 `390×844` 移动端手势、深色微反思、数值卡及导出安全体验；
-- **全生态公共底座合龙**：同步最新 `lv-kit` 零 Protyle DOM 残留治理与 Batch 1 A1–A4 规范，严格保持零 `:has(` 与零高模糊 60fps 渲染。
+- **全生态底座 v200 瘦身与原生罗盘图标**：接入 5 件根平铺确定性分包按需加载与唯一块助手收编（默认关闭、原生菜单融合、400ms 点选防抖），恢复小驴罗盘思源 3.8+ `litheness` 24×24 线性四宫格图标并全量加固内联线性 SVG；
+- **跨机容灾与 AI 隐私统一闸门**：接入 `lvSnapshotVault` 联合灾备向导并严格剥离微信读书 Cookie/Token/API Key 明文，全链路 AI 功能通过 `lvAiGate` 隐私确认与可取消等待守卫；
+- **Wave 2 交互与视觉精修**：优化极速打卡反馈、空状态引导与移动端触控热区，严格保持零 `:has(` 与零高模糊 60fps 渲染。
 
 <details>
-<summary>展开查看历史版本更新记录（v18.46.6 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v18.46.7 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v18.46.7**：人生热力图轻盈扁平单色板重塑（WCAG L4 `>=5:1`）、多轮走查盲区与 UI 专项修清及 `lv-kit` 零 Protyle DOM 残留治理。
 
 - **v18.46.6**：全生态大重构里程碑正式版，融合三大共享中枢、`#### 🐴 小驴记录` 四级折叠日记区、`.lv-ai-thinking` AI 等待与取消、防重复日记三态互斥与 60fps 极速性能。
 - **v18.46.5**：微反思与复盘矩阵闭环、`.lv-ai-thinking` AI 等待生命周期治理、防重复日记三态互斥与启动存储减负。
@@ -184,7 +186,7 @@
 
 - **最低思源笔记版本**：`思源 v3.8.4`（全面兼容桌面端、移动端与侧栏 Dock）。
 - **自动化测试链**：本地运行 `pnpm test`、`pnpm run test:ui`、`pnpm run test:v18` 与全量测试套件。
-- **详细文档与路线**：详见 [完整更新日志](CHANGELOG.md)、[v18.46.7 变更详情](docs/v18.46.7-change-log.md)、[UI 变更记录](docs/v4.0-ui-change-log.md)、[UI 路线归档](docs/archive/ui-product-roadmap.md)、[导入导出格式](docs/export-formats.md)、[数据身份与合并](docs/identity-and-merge.md)、[v2.0 变更记录](docs/v2.0-change-log.md)、[v2.0 迁移说明](docs/v2.0-migration-notes.md) 与 [旧版 UI 路线](docs/archive/ui-redesign-roadmap.md)。
+- **详细文档与路线**：详见 [完整更新日志](CHANGELOG.md)、[v18.46.8 变更详情](docs/v18.46.8-change-log.md)、[UI 变更记录](docs/v4.0-ui-change-log.md)、[UI 路线归档](docs/archive/ui-product-roadmap.md)、[导入导出格式](docs/export-formats.md)、[数据身份与合并](docs/identity-and-merge.md)、[v2.0 变更记录](docs/v2.0-change-log.md)、[v2.0 迁移说明](docs/v2.0-migration-notes.md) 与 [旧版 UI 路线](docs/archive/ui-redesign-roadmap.md)。
 
 ---
 
