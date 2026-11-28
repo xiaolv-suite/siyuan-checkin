@@ -8,4 +8,4 @@
 
 存储向前兼容，最低思源版本为 3.8.4。
 
-**SHA-256**：`9ca51db17113e1c9ceb3eacccae47ea99897cadeaa13c3bc6c2e4ded570bce95`
+**SHA-256**：`4c398c83a9292fa3a4eb49e43133b073efb92bd0e8cde13e1e3cea2d0ca9659c`
