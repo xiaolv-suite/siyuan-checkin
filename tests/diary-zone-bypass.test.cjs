@@ -8,6 +8,17 @@ const root = path.resolve(__dirname, "..");
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "lc-diary-zone-bypass-"));
 
 try {
+    globalThis.require = globalThis.require || require;
+    globalThis.__LV_KIT_CHUNKS__ = globalThis.__LV_KIT_CHUNKS__ || {};
+    const publicDir = path.join(root, "public");
+    if (fs.existsSync(publicDir)) {
+        for (const chunkFile of fs.readdirSync(publicDir).filter((f) => /^lv-kit-.*\.js$/.test(f)).sort()) {
+            const chunkName = chunkFile.replace(/\.js$/, "");
+            const chunkMod = require(path.join(publicDir, chunkFile));
+            if (chunkMod) globalThis.__LV_KIT_CHUNKS__[chunkName] = chunkMod;
+        }
+    }
+
     const transpile = (rel) => {
         const src = fs.readFileSync(path.join(root, rel), "utf8");
         const dest = path.join(outDir, rel.replace(/\.ts$/, ".js"));
