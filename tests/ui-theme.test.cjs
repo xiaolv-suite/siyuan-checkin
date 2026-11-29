@@ -64,7 +64,7 @@ assert.match(source, /surface\.dataset\.appearance = this\.resolvedAppearance\(\
 assert.match(source, /surface\.dataset\.reducedMotion = String\(this\.reducedMotion\)/);
 const settingsSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "settings.ts"), "utf8");
 assert.match(settingsSource, /lc-checkin__settings-nav/);
-assert.match(source, /window\.confirm\(t\("msg\.prefsResetConfirm"\)\)/);
+assert.match(source, /openConfirmDialog\([\s\S]*?t\("msg\.prefsResetConfirm"\)/);
 assert.match(i18n, /"msg\.prefsResetConfirm": "恢复全部显示偏好？.*打卡数据、来源绑定、Key、复盘草稿、保存视图与报告输出设置保留。"/);
 assert.match(liveStyles, /\.lc-checkin\[data-reduced-motion="true"\]:is\([^)]*\.lc-checkin--history/);
 assert.match(fs.readFileSync(path.join(__dirname, "..", "src", "ui", "tokens.scss"), "utf8"), /--lc-checkin-success:/);

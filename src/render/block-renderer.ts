@@ -75,7 +75,16 @@ function readBlockConfigText(block: HTMLElement): string {
 
 function findCodeBlocks(root: HTMLElement): HTMLElement[] {
     const candidates = new Set<HTMLElement>();
+    const isBodyRoot = typeof document !== "undefined" && root === document.body;
     root.querySelectorAll<HTMLElement>(".code-block").forEach((block) => {
+        if (typeof block.closest === "function") {
+            if (block.closest(".b3-dialog, .b3-menu, .search__preview, .protyle-hint, .fn__none, .lc-checkin-dialog-root, .lc-checkin, .b3-card, [data-type='NodeThumbnail']")) {
+                return;
+            }
+            if (isBodyRoot && !block.closest(".protyle-wysiwyg, .protyle-preview")) {
+                return;
+            }
+        }
         if (isCheckinCodeBlock(block)) candidates.add(block);
     });
     return [...candidates];
@@ -98,11 +107,13 @@ function buildPreviewHtml(config: CheckinBlockConfig, deps: BlockRendererDeps, a
    失败或超时从 requested 集合移出，允许后续重试，卸载时支持代际清理。 */
 const anchorResolveRequested = new Set<string>();
 let lastRenderedConfig = new WeakMap<HTMLElement, string>();
+let previewOwnerIds = new WeakMap<HTMLElement, string>();
 const ANCHOR_RESOLVE_TIMEOUT_MS = 8000;
 
 export function clearAnchorResolveCache(): void {
     anchorResolveRequested.clear();
     lastRenderedConfig = new WeakMap<HTMLElement, string>();
+    previewOwnerIds = new WeakMap<HTMLElement, string>();
 }
 
 interface RenderCheckinBlocksOptions {
@@ -119,12 +130,14 @@ export function renderCheckinBlocksIn(protyleElement: HTMLElement, deps: BlockRe
     for (const block of blocks) {
         const configText = readBlockConfigText(block).trim();
         /* T-1293:预览按源块归属(唯一标记),相邻渲染块互不干扰——
-           否则相邻两个渲染块的预览/加载占位会被互相当成旧预览删掉。 */
-        if (!block.dataset.checkinBlockId) {
+           否则相邻两个渲染块的预览/加载占位会被互相当成旧预览删掉。
+           使用 WeakMap 存归属标记，严禁写入 .protyle-wysiwyg 块节点 dataset。 */
+        let ownerMarker = previewOwnerIds.get(block);
+        if (!ownerMarker) {
             previewBlockSeq += 1;
-            block.dataset.checkinBlockId = `cb-${previewBlockSeq}`;
+            ownerMarker = `cb-${previewBlockSeq}`;
+            previewOwnerIds.set(block, ownerMarker);
         }
-        const ownerMarker = block.dataset.checkinBlockId;
         const previous = block.nextElementSibling;
         const previousIsOurs = previous?.getAttribute(PREVIEW_OWNER_FLAG) === ownerMarker;
         const previousIsAnyPreview = previous?.getAttribute(PREVIEW_FLAG) === "true";

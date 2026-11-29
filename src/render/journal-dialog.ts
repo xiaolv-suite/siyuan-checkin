@@ -280,10 +280,18 @@ export function openJournalDialogFor(deps: JournalDialogDeps): void {
         dismiss: () => { dialog.destroy(); return true; },
     }) ?? null;
     dialog.element.querySelector<HTMLElement>(".b3-dialog__body")?.classList?.add?.("lc-checkin__journal-body");
-    // 点击遮罩背景快速关闭
+    // 点击遮罩背景快速关闭（仅起止均命中遮罩才关闭，防拖选误关）
+    let journalScrimDown = false;
+    dialog.element.addEventListener("pointerdown", (event) => {
+        const target = event.target as HTMLElement | null;
+        journalScrimDown = target === dialog.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+    });
     dialog.element.addEventListener("click", (event) => {
         const target = event.target as HTMLElement | null;
-        if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {
+        const upOnScrim = target === dialog.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+        const startedOnScrim = journalScrimDown;
+        journalScrimDown = false;
+        if (startedOnScrim && upOnScrim) {
             dialog.destroy();
         }
     });

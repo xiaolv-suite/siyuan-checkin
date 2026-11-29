@@ -20,7 +20,7 @@ import {buildNameInference, inferFieldsFromName} from "../features/name-inferenc
 import {formSignatureFromData} from "../features/editor-draft";
 import {sanitizeDiagnosticDetail} from "../features/diagnostics";
 import { fetchSyncPost } from "siyuan";
-import { showMessage } from "./notice";
+import { showMessage, openConfirmDialog } from "./notice";
 import {cleanAnchorBlockId, validateAnchorBlockId} from "../features/note-anchor";
 import {buildAnchorDocumentPath, filterAnchorChoices} from "../features/note-anchor-picker";
 import {describeEditorPreviewActions, describeEditorPreviewMeta} from "./editor";
@@ -503,13 +503,14 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         if (input) input.value = customIcon;
         updateEditorPreview();
     };
-    const applyLocalIcon = (icon: string, storageLabel: string) => {
+    const applyLocalIcon = async (icon: string, storageLabel: string) => {
         if (icon.length > MAX_CUSTOM_ICON_BYTES) {
             showMessage(t("msg.iconTooLarge", {action: storageLabel, kb: Math.round(MAX_CUSTOM_ICON_BYTES / 1024)}));
             return;
         }
         const sizeKb = Math.max(1, Math.round(icon.length * 0.75 / 1024));
-        if (!window.confirm(t("msg.iconSaveConfirm", {kb: sizeKb}))) return;
+        if (!await openConfirmDialog({ title: t("editor.customIcon") || "自定义图标", message: t("msg.iconSaveConfirm", {kb: sizeKb}) })) return;
+        if (!isCurrentSession()) return;
         selectIcon(icon);
         const input = root.querySelector<HTMLInputElement>("[data-custom-icon-input]");
         if (input) input.value = icon;
@@ -536,7 +537,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         try {
             const icon = await readImageBlob(file);
             if (!isCurrentSession()) return;
-            applyLocalIcon(icon, t("msg.upload"));
+            await applyLocalIcon(icon, t("msg.upload"));
         } catch (error) {
             if (!isCurrentSession()) return;
             showMessage(`[小驴打卡] ${safeEditorErrorDetail(error)}`);
@@ -553,7 +554,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
             if (!blob.type.startsWith("image/")) throw new Error(t("editor.errNotImage"));
             const icon = await readImageBlob(blob);
             if (!isCurrentSession()) return;
-            applyLocalIcon(icon, t("msg.download"));
+            await applyLocalIcon(icon, t("msg.download"));
         } catch (error) {
             if (!isCurrentSession()) return;
             showMessage(t("msg.iconDownloadFail", {error: safeEditorErrorDetail(error)}));
@@ -576,7 +577,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
             const added = merged.length - host.customIconLibrary.length;
             if (!added) throw new Error(t("editor.errNoNewIcons"));
             const sizeKb = Math.max(1, Math.round(merged.reduce((sum, icon) => sum + icon.length, 0) * 0.75 / 1024));
-            if (!window.confirm(t("msg.iconImportConfirm", {n: added, kb: sizeKb}))) return;
+            if (!await openConfirmDialog({ title: t("common.confirm"), message: t("msg.iconImportConfirm", {n: added, kb: sizeKb}) })) return;
             const previous = host.customIconLibrary;
             try {
                 await host.persistCustomIconLibrary(merged);
@@ -1141,10 +1142,21 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         collapseTemplateDisclosure();
         ensureEditorVisible(root.querySelector<HTMLInputElement>("input[name='name']"));
     }));
-    root.querySelectorAll<HTMLButtonElement>("[data-user-template-delete]").forEach((button) => button.addEventListener("click", () => {
+    root.querySelectorAll<HTMLButtonElement>("[data-user-template-delete]").forEach((button) => button.addEventListener("click", async () => {
+        if (button.disabled) return;
         const id = button.dataset.userTemplateDelete;
         const template = host.userTemplates.find((candidate) => candidate.id === id);
-        if (!id || !template || !window.confirm(t("msg.templateDeleteConfirm", {name: template.name}))) return;
+        if (!id || !template) return;
+        button.disabled = true;
+        const confirmed = await openConfirmDialog({
+            title: t("common.delete"),
+            message: t("msg.templateDeleteConfirm", {name: template.name}),
+            danger: true,
+        });
+        if (!confirmed || !isCurrentSession()) {
+            if (button.isConnected) button.disabled = false;
+            return;
+        }
         const nextTemplates = deleteUserTemplate(host.userTemplates, id);
         const previousTemplates = host.userTemplates;
         void host.persistUserTemplates(nextTemplates).then(() => {
@@ -1152,6 +1164,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
             host.render();
         }).catch(() => {
             host.userTemplates = previousTemplates;
+            if (button.isConnected) button.disabled = false;
             if (isCurrentSession()) showMessage(t("msg.templateDeleteFail"));
         });
     }));
@@ -1387,7 +1400,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
             editorFormEl.addEventListener("input", clearInvalidOnInput);
             editorFormEl.addEventListener("change", clearInvalidOnInput);
         }
-        root.querySelector<HTMLFormElement>("form")?.addEventListener("submit", (event) => {
+        root.querySelector<HTMLFormElement>("form")?.addEventListener("submit", async (event) => {
             event.preventDefault();
             const form = event.currentTarget as HTMLFormElement;
             form.dataset.submitBound = "true";
@@ -1444,7 +1457,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
                     if (diff.changed) {
                         renderRuleChangeDiff(ruleChangeHost, diff);
                         ruleChangeHost.hidden = false;
-                        if (!window.confirm(t("editor.ruleChangeConfirm", {added: diff.addedDays.length, removed: diff.removedDays.length}))) {
+                        if (!await openConfirmDialog({ title: t("editor.ruleChangeTitle") || "规则变更确认", message: t("editor.ruleChangeConfirm", {added: diff.addedDays.length, removed: diff.removedDays.length}) })) {
                             resetSubmitting();
                             return;
                         }

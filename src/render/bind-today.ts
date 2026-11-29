@@ -430,10 +430,13 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
         const item = getActiveItemById(host.store, button.dataset.manageEdit || "");
         if (item) host.showEditor(item, undefined, root);
     }));
-    root.querySelectorAll<HTMLElement>("[data-manage-archive]").forEach((button) => button.addEventListener("click", async () => {
+    root.querySelectorAll<HTMLButtonElement>("[data-manage-archive]").forEach((button) => button.addEventListener("click", async () => {
+        if (button.disabled) return;
         const id = button.dataset.manageArchive || "";
         const item = getActiveItemById(host.store, id);
         if (id && item) {
+            button.disabled = true;
+            button.setAttribute("aria-busy", "true");
             try {
                 const ok = await Promise.resolve(host.archiveItems?.([id]));
                 if (ok) {
@@ -443,6 +446,11 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                 }
             } catch {
                 showMessage(t("msg.saveFailedShort"));
+            } finally {
+                if (button.isConnected) {
+                    button.disabled = false;
+                    button.removeAttribute("aria-busy");
+                }
             }
         }
     }));
@@ -859,7 +867,11 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                         showMessage(t(DOCK_TOMATO_MESSAGE_KEYS[inspectDockTomatoProvider().state]));
                         return;
                     }
-                    const started = await host.startFocus(itemId, DOCK_TOMATO_ADAPTER_ID).catch(() => false);
+                    const started = await host.startFocus(itemId, DOCK_TOMATO_ADAPTER_ID).catch((err) => {
+                        console.warn("[小驴打卡] 启动番茄专注失败:", err);
+                        showMessage(t("focus.saveFailed"), 3500, "error");
+                        return false;
+                    });
                     if (started) {
                         lvNotify.inline(button, "🍅 专注已开启");
                     }

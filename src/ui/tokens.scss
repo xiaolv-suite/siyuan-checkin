@@ -7,6 +7,7 @@
 
 .lc-checkin__daily-reminder-notice,
 .lc-reflection-dialog-host,
+.lc-checkin__renderblock-host,
 .lc-checkin {
     /* ---- Epoch 6 Lv Ecosystem Tokens ---- */
     --lv-brand: #6366F1; /* 经典长春花紫 */
@@ -218,6 +219,8 @@
     color-scheme: light;
 }
 
+:where([data-theme-mode="dark"], [data-theme="dark"], body.body--dark, body.b3-theme-dark, .b3-theme-dark) .lc-checkin__renderblock-host,
+.lc-checkin__renderblock-host[data-appearance="dark"],
 .lc-checkin__daily-reminder-notice[data-appearance="dark"],
 .lc-reflection-dialog-host[data-appearance="dark"],
 .lc-checkin[data-appearance="dark"] {

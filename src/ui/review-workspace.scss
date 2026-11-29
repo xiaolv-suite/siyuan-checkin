@@ -1251,6 +1251,13 @@
             cursor: pointer;
             transition: all var(--lc-checkin-motion-fast);
 
+            @media (max-width: 768px), (pointer: coarse) {
+                width: 36px;
+                height: 36px;
+                min-width: 36px;
+                min-height: 36px;
+            }
+
             &:hover:not(:disabled) {
                 color: var(--lc-checkin-accent-text);
                 border-color: var(--lc-checkin-accent);
@@ -1396,8 +1403,8 @@
                     }
                     select {
                         width: 100% !important;
-                        height: 32px !important;
-                        min-height: 32px !important;
+                        height: 36px !important;
+                        min-height: 36px !important;
                         font-size: 12px !important;
                         border-radius: 8px !important;
                         box-sizing: border-box !important;
@@ -1406,8 +1413,8 @@
 
                 .lc-checkin__heatmap-filter-select {
                     width: 100% !important;
-                    height: 32px !important;
-                    min-height: 32px !important;
+                    height: 36px !important;
+                    min-height: 36px !important;
                     font-size: 12px !important;
                     border-radius: 8px !important;
                     box-sizing: border-box !important;
@@ -1416,8 +1423,8 @@
                 .lc-checkin__heatmap-reset-btn {
                     grid-column: 1 / -1 !important;
                     width: 100% !important;
-                    height: 32px !important;
-                    min-height: 32px !important;
+                    height: 36px !important;
+                    min-height: 36px !important;
                     text-align: center !important;
                     border-radius: 8px !important;
                 }
@@ -1469,8 +1476,8 @@
                     }
                     select {
                         width: 100% !important;
-                        height: 32px !important;
-                        min-height: 32px !important;
+                        height: 36px !important;
+                        min-height: 36px !important;
                         font-size: 12px !important;
                         border-radius: 8px !important;
                         box-sizing: border-box !important;
@@ -1479,8 +1486,8 @@
 
                 .lc-checkin__heatmap-filter-select {
                     width: 100% !important;
-                    height: 32px !important;
-                    min-height: 32px !important;
+                    height: 36px !important;
+                    min-height: 36px !important;
                     font-size: 12px !important;
                     border-radius: 8px !important;
                     box-sizing: border-box !important;
@@ -1489,8 +1496,8 @@
                 .lc-checkin__heatmap-reset-btn {
                     grid-column: 1 / -1 !important;
                     width: 100% !important;
-                    height: 32px !important;
-                    min-height: 32px !important;
+                    height: 36px !important;
+                    min-height: 36px !important;
                     text-align: center !important;
                     border-radius: 8px !important;
                 }

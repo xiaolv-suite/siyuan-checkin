@@ -363,7 +363,7 @@
 
 .lc-checkin--review .lc-checkin__review-subnav {
     margin: 8px 0 10px;
-    background: color-mix(in srgb, var(--lc-checkin-bg) 96%, transparent);
+    background: var(--lc-checkin-bg);
     box-shadow: 0 3px 12px color-mix(in srgb, var(--lc-checkin-text) 7%, transparent);
 }
 
@@ -822,8 +822,9 @@
             /* 四个控件靠在一起，不要把「更多」推到最右侧留出一个空洞。 */
             justify-content: flex-start;
         }
-        :is(.lc-checkin__review-tool-button, .lc-checkin__review-more-menu) {
-            right: 0;
+        .lc-checkin__review-more-menu {
+            left: 0;
+            right: auto;
             min-width: min(190px, calc(100vw - 28px));
         }
         .lc-checkin__review-hero {

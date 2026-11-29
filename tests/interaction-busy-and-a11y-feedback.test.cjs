@@ -62,7 +62,7 @@ console.log("  ✓ Check 6: Quick note chips initial state synchronization verif
 // 4. 验证 bind-page-navigation.ts 周复盘清空前二次确认防误触
 const bindPageNavSource = fs.readFileSync(path.join(__dirname, "../src/render/bind-page-navigation.ts"), "utf8");
 assert.ok(
-    bindPageNavSource.includes("if ((friction.trim() || adjustment.trim()) && !window.confirm(t(\"review.weeklyClearConfirm\"))) return;"),
+    bindPageNavSource.includes("openConfirmDialog") && bindPageNavSource.includes("review.weeklyClearConfirm"),
     "weekly review clear draft must require confirm if friction or adjustment has content"
 );
 console.log("  ✓ Check 7: Weekly review clear draft confirm guard verified");

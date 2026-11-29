@@ -105,6 +105,7 @@ import {
 import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, appendStoreSnapshotHistory, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, invalidateStoreIndex, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, removeEvents, updateEventDetails, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
 import {computeHabitResilience, applyStreakFreezePeriod, canApplyStreakFreeze, getMonthlyStreakFreezeCount, MONTHLY_STREAK_FREEZE_LIMIT} from "./features/habit-resilience";
 import {openMicroReflectionDialog} from "./render/micro-reflection-dialog";
+import {openConfirmDialog} from "./render/notice";
 import {invokeUnifiedAiChat, resolveCheckinAiDestinationInfo, sanitizeCheckinNoteForAi} from "./render/ai-assistant";
 import type {FocusAdapter, SummaryProvider} from "./integrations";
 import type {CheckinEvent, CheckinIntegrationEvent, CheckinItem, CheckinItemRevision, CheckinItemSortMode, CheckinKind, CheckinPriority, CheckinSchedule, CheckinStore, CheckinTimeSlot, CompletionSource, ScheduleType, TomatoValueMode, TodayRootContext, UserTemplate} from "./types";
@@ -3106,9 +3107,16 @@ export default class CheckinPlugin extends Plugin {
     }
 
     private refreshAllRenderBlocks() {
-        /* 全 DOM 扫描（document.body）：不依赖 app.protyles（部分启动时序/版本下为空），
-           渲染器自身按 data-checkin-preview 幂等跳过已有预览。 */
-        renderCheckinBlocksIn(document.body, this.renderBlockDeps(), {force: true});
+        /* 仅扫描可见的正文编辑器与阅读预览区，严禁扫描弹窗/缩略图/插件面板等非正文区域。 */
+        if (typeof document === "undefined") return;
+        const roots = document.querySelectorAll<HTMLElement>(".protyle-wysiwyg:not(.fn__none), .protyle-preview:not(.fn__none)");
+        const deps = this.renderBlockDeps();
+        roots.forEach((editorEl) => {
+            if (editorEl.closest(".b3-dialog, .b3-menu, .search__preview, .lc-checkin-dialog-root, .lc-checkin, .b3-card, [data-type='NodeThumbnail']")) {
+                return;
+            }
+            renderCheckinBlocksIn(editorEl, deps, {force: true});
+        });
     }
 
     /* T-1235：点击渲染块日期 → 跳回顾页并定位该日（无效日期拒绝）。 */
@@ -6524,9 +6532,25 @@ private reviewCompatibilitySnapshot?: {
                 const surface = root.querySelector<HTMLElement>(".lc-checkin--today") ?? root;
                 surface.appendChild(next);
             }
-            next.querySelector<HTMLElement>("[data-action='undo-record']")?.addEventListener("click", () => {
+            next.querySelector<HTMLElement>("[data-action='undo-record']")?.addEventListener("click", (event) => {
+                const undoBtn = event.currentTarget as HTMLButtonElement;
+                if (undoBtn?.disabled || undoBtn?.dataset.actionBusy === "true") return;
+                if (undoBtn) {
+                    undoBtn.disabled = true;
+                    undoBtn.dataset.actionBusy = "true";
+                    undoBtn.setAttribute("aria-busy", "true");
+                }
                 // undoRecentRecord 内部 await enqueueMutation，operation 异常会向上传播；浮空 rejection 静默丢失（2026-11-17 走查）
-                void this.undoRecentRecord().catch((err) => { try { console.warn("[小驴打卡] 撤销打卡失败:", err); } catch { /* ignore */ } });
+                void this.undoRecentRecord().catch((err) => {
+                    try { console.warn("[小驴打卡] 撤销打卡失败:", err); } catch { /* ignore */ }
+                    showMessage(t("msg.undoFail") || "撤销失败，请重试", 3500, "error");
+                }).finally(() => {
+                    if (undoBtn?.isConnected) {
+                        undoBtn.disabled = false;
+                        delete undoBtn.dataset.actionBusy;
+                        undoBtn.removeAttribute("aria-busy");
+                    }
+                });
             });
             /* Local card patches replace the toast without running bindToday;
                rebind the inline fact disclosure here so the success receipt
@@ -8039,16 +8063,24 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             serialize: serializeCustomJournalTemplatesText,
         });
         /* T-1521 变更清单撤回/分节恢复：删除草稿回落已保存值；确认防误触文本丢失。 */
-        root.querySelectorAll<HTMLElement>("[data-revert-setting]").forEach((button) => button.addEventListener("click", () => {
+        root.querySelectorAll<HTMLElement>("[data-revert-setting]").forEach((button) => button.addEventListener("click", async () => {
+            const btn = button as HTMLButtonElement;
             const attribute = button.dataset.revertSetting || "";
-            if (!attribute || !settingsDrafts.has(attribute)) return;
-            if (!window.confirm(t("set.changeRevertConfirm"))) return;
+            if (!attribute || !settingsDrafts.has(attribute) || btn.disabled) return;
+            btn.disabled = true;
+            const ok = await openConfirmDialog({ title: t("common.confirm"), message: t("set.changeRevertConfirm"), danger: true });
+            if (btn.isConnected) btn.disabled = false;
+            if (!ok || !settingsRootOpen()) return;
             this.revertSettingDraft(attribute, root);
         }));
-        root.querySelectorAll<HTMLElement>("[data-revert-section]").forEach((button) => button.addEventListener("click", () => {
+        root.querySelectorAll<HTMLElement>("[data-revert-section]").forEach((button) => button.addEventListener("click", async () => {
+            const btn = button as HTMLButtonElement;
             const sectionId = button.dataset.revertSection || "";
-            if (!sectionId) return;
-            if (!window.confirm(t("set.changeSectionConfirm"))) return;
+            if (!sectionId || btn.disabled) return;
+            btn.disabled = true;
+            const ok = await openConfirmDialog({ title: t("common.confirm"), message: t("set.changeSectionConfirm"), danger: true });
+            if (btn.isConnected) btn.disabled = false;
+            if (!ok || !settingsRootOpen()) return;
             this.revertSettingSection(sectionId, root);
         }));
         /* T-1522 迁移重名冲突：radio 即时更新会话决策；确认前重查目标状态；取消清会话零写入。 */
@@ -8515,7 +8547,8 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     /* T-1558：换绑（旧目标非空且变化）先确认——列旧/新目标、读写范围与保留说明；
                        取消零写入，表单草稿保留。首次绑定不确认；清除走独立 data-target-clear 动作。 */
                     if (confirmKeys && previous && previous !== target.id
-                        && !window.confirm(t("set.rebindConfirm", {point: t(confirmKeys.pointKey), old: previous, new: target.id, scope: t(confirmKeys.scopeKey)}))) return;
+                        && !await openConfirmDialog({ title: t(confirmKeys.pointKey), message: t("set.rebindConfirm", {point: t(confirmKeys.pointKey), old: previous, new: target.id, scope: t(confirmKeys.scopeKey)}) })) return;
+                    if (!button.isConnected || !settingsRootOpen() || this.disposed || this.disposing) return;
                     setId(target.id);
                     try { await this.persistViewPreferences(); }
                     catch { if (getId() === target.id) setId(previous); throw new Error(t("msg.prefSaveFail")); }
@@ -8581,10 +8614,14 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 const button = event.currentTarget as HTMLButtonElement;
                 const docId = card.getId();
                 if (!docId || button.disabled) return;
-                if (!window.confirm(t("set.targetClearConfirm", {point: t(card.titleKey)}))) return;
-                const previous = docId;
                 button.disabled = true;
                 button.setAttribute("aria-busy", "true");
+                if (!await openConfirmDialog({ title: t(card.titleKey), message: t("set.targetClearConfirm", {point: t(card.titleKey)}), danger: true })) {
+                    if (button.isConnected) { button.disabled = false; button.removeAttribute("aria-busy"); }
+                    return;
+                }
+                if (!button.isConnected || !settingsRootOpen() || this.disposed || this.disposing) return;
+                const previous = docId;
                 try {
                     card.setId("");
                     try { await this.persistViewPreferences(); }
@@ -8767,11 +8804,17 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 default: return undefined;
             }
         };
-        root.querySelectorAll<HTMLElement>("[data-disable-binding]").forEach((button) => button.addEventListener("click", () => {
+        root.querySelectorAll<HTMLElement>("[data-disable-binding]").forEach((button) => button.addEventListener("click", async () => {
+            const btn = button as HTMLButtonElement;
             const feature = disableBindingFeature(button.dataset.disableBinding || "");
-            if (!feature || button.getAttribute("aria-busy") === "true") return;
-            if (!window.confirm(t("bind.disableConfirm", {feature: feature.name}))) return;
+            if (!feature || btn.disabled || button.getAttribute("aria-busy") === "true") return;
+            btn.disabled = true;
             button.setAttribute("aria-busy", "true");
+            const ok = await openConfirmDialog({ title: feature.name, message: t("bind.disableConfirm", {feature: feature.name}), danger: true });
+            if (!ok || !button.isConnected || !settingsRootOpen() || this.disposed || this.disposing) {
+                if (button.isConnected) { btn.disabled = false; button.removeAttribute("aria-busy"); }
+                return;
+            }
             feature.disable();
             void this.persistViewPreferences().then(() => {
                 if (feature.source) {
@@ -8783,7 +8826,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 feature.undo();
                 if (button.isConnected) showMessage(t("msg.prefSaveFail"));
             }).finally(() => {
-                button.removeAttribute("aria-busy");
+                if (button.isConnected) { btn.disabled = false; button.removeAttribute("aria-busy"); }
             });
         }));
         root.querySelector<HTMLInputElement>("[data-sireader-toggle]")?.addEventListener("change", (event) => {
@@ -9091,9 +9134,14 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 }
             });
         });
-        root.querySelector<HTMLElement>("[data-action='clear-weread-key']")?.addEventListener("click", () => {
+        root.querySelector<HTMLElement>("[data-action='clear-weread-key']")?.addEventListener("click", async (event) => {
+            const btn = event.currentTarget as HTMLButtonElement;
             const hasKey = Boolean(resolveWereadApiKey(this.wereadIntegration.apiKey, this) || this.wereadIntegration.hasApiKey);
-            if (!hasKey || !window.confirm(t("msg.wereadClearKeyConfirm"))) return;
+            if (!hasKey || btn?.disabled) return;
+            if (btn) btn.disabled = true;
+            const ok = await openConfirmDialog({ title: t("common.confirm"), message: t("msg.wereadClearKeyConfirm"), danger: true });
+            if (btn?.isConnected) btn.disabled = false;
+            if (!ok || !settingsRootOpen()) return;
             this.applyPreference(() => {
                 this.wereadGeneration += 1;
                 this.wereadIntegration = {...this.wereadIntegration, apiKey: "", hasApiKey: false, enabled: false};
@@ -9292,6 +9340,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 docInput.focus({preventScroll: true});
             });
             searchInput.addEventListener("keydown", (event) => {
+                if (event.isComposing || event.keyCode === 229) return;
                 if (event.key === "Escape" && !listBox.hidden) { hideList(); }
             });
         }
@@ -9387,19 +9436,29 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 this.render();
             }));
         }));
-        root.querySelectorAll<HTMLElement>("[data-inbox-undo-skip]").forEach((button) => button.addEventListener("click", (event) => {
+        root.querySelectorAll<HTMLElement>("[data-inbox-undo-skip]").forEach((button) => button.addEventListener("click", async (event) => {
+            const control = event.currentTarget as HTMLButtonElement;
+            if (control.disabled) return;
             const identity = button.dataset.inboxUndoSkip || "";
-            if (!window.confirm(t("msg.dockInboxUndoSkipConfirm"))) return;
-            runSettingsAction(event.currentTarget as HTMLElement, () => this.undoSkipAndRecordDockTomatoInboxEntry(identity).then((ok) => {
-                showMessage(ok ? t("msg.dockInboxUndoSkipDone") : t("msg.dockInboxUndoSkipFail"));
+            control.disabled = true;
+            const ok = await openConfirmDialog({ title: t("common.confirm"), message: t("msg.dockInboxUndoSkipConfirm") });
+            if (control.isConnected) control.disabled = false;
+            if (!ok || !settingsRootOpen()) return;
+            runSettingsAction(control, () => this.undoSkipAndRecordDockTomatoInboxEntry(identity).then((done) => {
+                showMessage(done ? t("msg.dockInboxUndoSkipDone") : t("msg.dockInboxUndoSkipFail"));
                 this.render();
             }));
         }));
-        root.querySelectorAll<HTMLElement>("[data-inbox-discard]").forEach((button) => button.addEventListener("click", (event) => {
+        root.querySelectorAll<HTMLElement>("[data-inbox-discard]").forEach((button) => button.addEventListener("click", async (event) => {
+            const control = event.currentTarget as HTMLButtonElement;
+            if (control.disabled) return;
             const identity = button.dataset.inboxDiscard || "";
-            if (!window.confirm(t("msg.dockInboxDiscardConfirm"))) return;
-            runSettingsAction(event.currentTarget as HTMLElement, () => this.discardDockTomatoInboxEntry(identity).then((ok) => {
-                showMessage(ok ? t("msg.dockInboxDiscarded") : t("msg.dockInboxRetryFail"));
+            control.disabled = true;
+            const ok = await openConfirmDialog({ title: t("common.confirm"), message: t("msg.dockInboxDiscardConfirm"), danger: true });
+            if (control.isConnected) control.disabled = false;
+            if (!ok || !settingsRootOpen()) return;
+            runSettingsAction(control, () => this.discardDockTomatoInboxEntry(identity).then((done) => {
+                showMessage(done ? t("msg.dockInboxDiscarded") : t("msg.dockInboxRetryFail"));
                 this.render();
             }));
         }));
@@ -9410,10 +9469,15 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 this.render();
             }));
         }));
-        root.querySelectorAll<HTMLElement>("[data-pending-discard]").forEach((button) => button.addEventListener("click", (event) => {
+        root.querySelectorAll<HTMLElement>("[data-pending-discard]").forEach((button) => button.addEventListener("click", async (event) => {
+            const control = event.currentTarget as HTMLButtonElement;
+            if (control.disabled) return;
             const id = button.dataset.pendingDiscard || "";
-            if (!window.confirm(t("set.externalPendingDiscardConfirm"))) return;
-            runSettingsAction(event.currentTarget as HTMLElement, () => this.discardExternalPendingEntry(id).then(() => {
+            control.disabled = true;
+            const ok = await openConfirmDialog({ title: t("common.confirm"), message: t("set.externalPendingDiscardConfirm"), danger: true });
+            if (control.isConnected) control.disabled = false;
+            if (!ok || !settingsRootOpen()) return;
+            runSettingsAction(control, () => this.discardExternalPendingEntry(id).then(() => {
                 this.render();
             }));
         }));
@@ -9455,8 +9519,26 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             }));
         });
         /* T-1566：重置视图偏好入重置危险区——确认显示影响范围（显示设置回默认，打卡数据不受影响）。 */
-        root.querySelector<HTMLElement>("[data-action='reset-view-preferences']")?.addEventListener("click", () => { if (!window.confirm(t("msg.viewPrefsResetConfirm"))) return; this.applyPreference(() => { this.applyViewPreferences(resetViewPreferences(this.collectViewPreferences())); }); this.render(); });
-        root.querySelector<HTMLElement>("[data-action='reset-all-preferences']")?.addEventListener("click", () => { if (!window.confirm(t("msg.prefsResetConfirm"))) return; this.applyPreference(() => { this.applyViewPreferences(resetDisplayPreferences(this.collectViewPreferences())); }, () => showMessage(t("msg.prefsReset"))); this.render(); });
+        root.querySelector<HTMLElement>("[data-action='reset-view-preferences']")?.addEventListener("click", async (event) => {
+            const btn = event.currentTarget as HTMLButtonElement;
+            if (btn?.disabled) return;
+            if (btn) btn.disabled = true;
+            const ok = await openConfirmDialog({ title: t("common.confirm"), message: t("msg.viewPrefsResetConfirm"), danger: true });
+            if (btn?.isConnected) btn.disabled = false;
+            if (!ok || !settingsRootOpen()) return;
+            this.applyPreference(() => { this.applyViewPreferences(resetViewPreferences(this.collectViewPreferences())); });
+            this.render();
+        });
+        root.querySelector<HTMLElement>("[data-action='reset-all-preferences']")?.addEventListener("click", async (event) => {
+            const btn = event.currentTarget as HTMLButtonElement;
+            if (btn?.disabled) return;
+            if (btn) btn.disabled = true;
+            const ok = await openConfirmDialog({ title: t("common.confirm"), message: t("msg.prefsResetConfirm"), danger: true });
+            if (btn?.isConnected) btn.disabled = false;
+            if (!ok || !settingsRootOpen()) return;
+            this.applyPreference(() => { this.applyViewPreferences(resetDisplayPreferences(this.collectViewPreferences())); }, () => showMessage(t("msg.prefsReset")));
+            this.render();
+        });
         root.querySelector<HTMLElement>("[data-action='review']")?.addEventListener("click", () => this.showReview(root));
         root.querySelector<HTMLElement>("[data-action='restore-backup']")?.addEventListener("click", (event) => runSettingsAction(event.currentTarget as HTMLElement, () => this.restoreLatestBackup()));
         root.querySelectorAll<HTMLElement>("[data-restore-snapshot]").forEach((button) => button.addEventListener("click", () => {
@@ -9477,9 +9559,13 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 if (outcome === "failed") this.recordDiagnostic("save-failed", "snapshot-export-save-failed");
             });
         });
-        root.querySelector<HTMLElement>("[data-action='clear-snapshots']")?.addEventListener("click", (event) => {
-            if (!window.confirm(t("msg.clearSnapshotsConfirm"))) return;
-            const control = event.currentTarget as HTMLElement;
+        root.querySelector<HTMLElement>("[data-action='clear-snapshots']")?.addEventListener("click", async (event) => {
+            const control = event.currentTarget as HTMLButtonElement;
+            if (control.disabled) return;
+            control.disabled = true;
+            const ok = await openConfirmDialog({ title: t("common.confirm"), message: t("msg.clearSnapshotsConfirm"), danger: true });
+            if (control.isConnected) control.disabled = false;
+            if (!ok || !settingsRootOpen()) return;
             runSettingsAction(control, () => this.clearSnapshotHistory(), "[data-action='clear-snapshots']");
         });
         root.querySelector<HTMLInputElement>("[data-import-snapshots]")?.addEventListener("change", async (event) => {
@@ -9491,7 +9577,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             let importFailurePhase: "parse" | "persist" = "parse";
             try {
                 const history = parseStoreSnapshotHistoryExport(await file.text());
-                if (!window.confirm(t("msg.importSnapshotsConfirm", {count: history.snapshots.length}))) return;
+                if (!await openConfirmDialog({ title: t("common.confirm"), message: t("msg.importSnapshotsConfirm", {count: history.snapshots.length}) })) return;
                 importFailurePhase = "persist";
                 await this.importSnapshotHistory(history);
                 this.render();
@@ -9563,9 +9649,17 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 type: "dialog",
                 dismiss: () => { dialog.destroy(); return true; },
             }) ?? null;
+            let diagScrimDown = false;
+            dialog.element.addEventListener("pointerdown", (event) => {
+                const target = event.target as HTMLElement | null;
+                diagScrimDown = target === dialog.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+            });
             dialog.element.addEventListener("click", (event) => {
                 const target = event.target as HTMLElement | null;
-                if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {
+                const upOnScrim = target === dialog.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+                const startedOnScrim = diagScrimDown;
+                diagScrimDown = false;
+                if (startedOnScrim && upOnScrim) {
                     dialog.destroy();
                 }
             });
@@ -12287,7 +12381,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         /* T-1429 · R-A9：删除前影响预览——外部幂等身份保留、锚点/联动清理、可恢复性显式声明。 */
         const impact = projectLifecycleImpact(collectLifecycleFacts(item, this.store.events), "delete");
         const impactNote = t("editor.deleteImpactExtra", {identities: impact.externalIdentitiesRetained, anchors: impact.anchorsCleared, occasions: impact.occasionLinksCleared});
-        if (!window.confirm(t("editor.deleteItemConfirm", {name: item.name, n: recordCount}) + impactNote)) return false;
+        if (!await openConfirmDialog({ title: t("editor.deleteItem") || "删除打卡项", message: t("editor.deleteItemConfirm", {name: item.name, n: recordCount}) + impactNote, danger: true })) return false;
         return this.enqueueMutation(async () => {
             const current = getItemById(this.store, itemId);
             if (!current) {
@@ -12328,7 +12422,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const ids = new Set(items.map((item) => item.id));
         let recordCount = 0;
         for (const event of this.store.events) if (ids.has(event.itemId)) recordCount += 1;
-        if (!window.confirm(t("today.bulkDeleteConfirm", {n: items.length, records: recordCount}))) return false;
+        if (!await openConfirmDialog({ title: t("today.bulkDelete") || "批量删除", message: t("today.bulkDeleteConfirm", {n: items.length, records: recordCount}), danger: true })) return false;
         return this.enqueueMutation(async () => {
             const currentItems = this.store.items.filter((item) => ids.has(item.id) && !item.archived);
             let currentRecordCount = 0;
@@ -12419,7 +12513,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         /* T-1429 · R-A9：批量删除同样注入生命周期影响汇总（身份保留/锚点/联动/恢复点）。 */
         const impactBatch = projectLifecycleBatch(items.map((item) => collectLifecycleFacts(item, this.store.events)), "delete");
         const impactNote = t("archived.bulkDeleteImpact", {identities: impactBatch.totals.externalIdentitiesRetained, anchors: impactBatch.totals.anchorsCleared, occasions: impactBatch.totals.occasionLinksCleared});
-        if (!window.confirm(t("archived.bulkDeleteConfirm", {n: ids.size, records: recordCount}) + impactNote)) return false;
+        if (!await openConfirmDialog({ title: t("archived.bulkDelete") || "彻底删除归档项", message: t("archived.bulkDeleteConfirm", {n: ids.size, records: recordCount}) + impactNote, danger: true })) return false;
         return this.enqueueMutation(async () => {
             const currentItems = this.store.items.filter((item) => ids.has(item.id) && item.archived);
             let currentRecordCount = 0;
@@ -12906,9 +13000,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             type: "dialog",
             dismiss: () => { dialog.destroy(); return true; },
         }) ?? null;
+        let repairScrimDown = false;
+        dialog.element.addEventListener("pointerdown", (event) => {
+            const target = event.target as HTMLElement | null;
+            repairScrimDown = target === dialog.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+        });
         dialog.element.addEventListener("click", (event) => {
             const target = event.target as HTMLElement | null;
-            if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {
+            const upOnScrim = target === dialog.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+            const startedOnScrim = repairScrimDown;
+            repairScrimDown = false;
+            if (startedOnScrim && upOnScrim) {
                 dialog.destroy();
             }
         });
@@ -13082,9 +13184,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         };
 
         /* 单次事件委托：列表刷新后不再重复绑定 [data-freeze-preset] / [data-freeze-add]。 */
+        let freezeScrimDown = false;
+        dialog.element.addEventListener("pointerdown", (event) => {
+            const target = event.target as HTMLElement | null;
+            freezeScrimDown = target === dialog.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+        });
         dialog.element.addEventListener("click", (event) => {
             const target = event.target as HTMLElement | null;
-            if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim") || target?.closest?.("[data-freeze-close]")) {
+            const upOnScrim = target === dialog.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+            const startedOnScrim = freezeScrimDown;
+            freezeScrimDown = false;
+            if ((startedOnScrim && upOnScrim) || target?.closest?.("[data-freeze-close]")) {
                 dialog.destroy();
                 return;
             }
@@ -14811,7 +14921,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }
         /* 需要用户确认的动作不能从已切走/卸载的旧事项页重新弹确认框。 */
         if (root && !this.isCurrentOccasionSurface(root)) return false;
-        if (!window.confirm(t("msg.occasionToItemConfirm", {name: occasion.name, date: occurrence}))) return false;
+        if (!await openConfirmDialog({ title: t("occ.toItem"), message: t("msg.occasionToItemConfirm", {name: occasion.name, date: occurrence}) })) return false;
+        if (this.disposed || this.disposing || (root && !this.isCurrentOccasionSurface(root))) return false;
         const dayAfter = dateKey(new Date(calendarDateFromKey(occurrence).getFullYear(), calendarDateFromKey(occurrence).getMonth(), calendarDateFromKey(occurrence).getDate() + 1));
         const now = new Date().toISOString();
         const created = normalizeCheckinItem({
@@ -15278,10 +15389,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             return false;
         }
         const duplicates = findSimilarOccasions(this.occasionStore.occasions, draft.name);
-        if (duplicates.length && typeof window !== "undefined" && typeof window.confirm === "function") {
-            if (!window.confirm(t("msg.occasionDuplicate", {names: duplicates.map((item) => item.name).join("、")}))) {
+        if (duplicates.length) {
+            if (!await openConfirmDialog({ title: t("common.confirm"), message: t("msg.occasionDuplicate", {names: duplicates.map((item) => item.name).join("、")}) })) {
                 return false;
             }
+            if (this.disposed || this.disposing || (root && !this.isCurrentOccasionSurface(root))) return false;
         }
         const normalized = normalizeOccasion({
             ...draft,
@@ -15423,32 +15535,46 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }
     }
 
+    private syncOccasionsBookInFlight: Promise<{synced: number; docId: string}> | null = null;
+    private syncBirthdaysInFlight: Promise<{ok: boolean; count: number; reason?: string}> | null = null;
+
     private async syncAllOccasionsToBook(showToast = false): Promise<{synced: number; docId: string}> {
         if (this.disposed || this.disposing || !this.acceptingOperations) return {synced: 0, docId: ""};
-        const list = [...this.occasionStore.occasions];
-        if (!list.length) {
-            if (showToast) showMessage(t("occ.syncBookEmpty"));
-            return {synced: 0, docId: ""};
-        }
-        const notebookId = await this.resolvePrimaryNotebookId();
-        if (!notebookId) {
-            if (showToast) showMessage(t("occ.syncBookFailed"));
-            return {synced: 0, docId: ""};
-        }
-        let docId = "";
-        let synced = 0;
+        if (this.syncOccasionsBookInFlight) return this.syncOccasionsBookInFlight;
+        const run = (async (): Promise<{synced: number; docId: string}> => {
+            const list = [...this.occasionStore.occasions];
+            if (!list.length) {
+                if (showToast) showMessage(t("occ.syncBookEmpty"));
+                return {synced: 0, docId: ""};
+            }
+            const notebookId = await this.resolvePrimaryNotebookId();
+            if (!notebookId) {
+                if (showToast) showMessage(t("occ.syncBookFailed"));
+                return {synced: 0, docId: ""};
+            }
+            let docId = "";
+            let synced = 0;
 
-        for (const item of list) {
-            if (this.disposed || this.disposing) break;
-            let res;
-            try { res = await this.syncCoordinatedOccasion(item.id, notebookId, docId || undefined); }
-            catch (error) { this.recordDiagnostic("save-failed", formatOccasionMirrorDiagnosticDetail(error)); continue; }
-            if (res.bookDocId) docId = res.bookDocId;
-            if (res.ok) synced += 1;
+            for (const item of list) {
+                if (this.disposed || this.disposing) break;
+                let res;
+                try { res = await this.syncCoordinatedOccasion(item.id, notebookId, docId || undefined); }
+                catch (error) { this.recordDiagnostic("save-failed", formatOccasionMirrorDiagnosticDetail(error)); continue; }
+                if (res.bookDocId) docId = res.bookDocId;
+                if (res.ok) synced += 1;
+            }
+            this.renderBackgroundUpdate();
+            if (showToast) showMessage(synced === list.length ? t("occ.syncBookDone", {n: synced}) : t("occ.syncBookPartial", {n: synced, total: list.length}));
+            return {synced, docId};
+        })();
+        this.syncOccasionsBookInFlight = run;
+        try {
+            return await run;
+        } finally {
+            if (this.syncOccasionsBookInFlight === run) {
+                this.syncOccasionsBookInFlight = null;
+            }
         }
-        this.renderBackgroundUpdate();
-        if (showToast) showMessage(synced === list.length ? t("occ.syncBookDone", {n: synced}) : t("occ.syncBookPartial", {n: synced, total: list.length}));
-        return {synced, docId};
     }
 
     private async openOccasionBookDoc(): Promise<void> {
@@ -15583,31 +15709,42 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     private async syncBirthdaysFromContacts(root?: HTMLElement): Promise<{ok: boolean; count: number; reason?: string}> {
         if (this.disposed || this.disposing || !this.acceptingOperations) return {ok: false, count: 0, reason: "宿主未就绪"};
-        const contacts = getBridgeSafely<ContactsBridgeApi>("contacts");
-        if (!contacts || typeof contacts.searchPeople !== "function") {
-            if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.syncContactsUnavailable"));
-            return {ok: false, count: 0, reason: t("occ.syncContactsUnavailable")};
-        }
+        if (this.syncBirthdaysInFlight) return this.syncBirthdaysInFlight;
+        const run = (async (): Promise<{ok: boolean; count: number; reason?: string}> => {
+            const contacts = getBridgeSafely<ContactsBridgeApi>("contacts");
+            if (!contacts || typeof contacts.searchPeople !== "function") {
+                if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.syncContactsUnavailable"));
+                return {ok: false, count: 0, reason: t("occ.syncContactsUnavailable")};
+            }
+            try {
+                const people = await fetchContactsForFederation(contacts);
+                if (!people.length) {
+                    if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.syncContactsNone"));
+                    return {ok: true, count: 0, reason: t("occ.syncContactsNone")};
+                }
+                this.federatedContactsCache = people;
+                this.federatedOccasions = this.occasionFederationEnabled ? this.getActiveFederatedOccasions(30) : [];
+                const fedContactsCount = this.federatedOccasions.filter((entry) => entry.source === "contacts").length;
+                if (this.isCurrentOccasionSurface(root)) {
+                    showMessage(fedContactsCount > 0 ? t("occ.syncContactsDone", {n: fedContactsCount}) : t("occ.syncContactsNone"));
+                    this.render(root);
+                } else {
+                    this.renderBackgroundUpdate();
+                }
+                return {ok: true, count: fedContactsCount};
+            } catch (e) {
+                const reason = (e as Error)?.message || "searchPeople failed";
+                if (this.isCurrentOccasionSurface(root)) showMessage(reason);
+                return {ok: false, count: 0, reason};
+            }
+        })();
+        this.syncBirthdaysInFlight = run;
         try {
-            const people = await fetchContactsForFederation(contacts);
-            if (!people.length) {
-                if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.syncContactsNone"));
-                return {ok: true, count: 0, reason: t("occ.syncContactsNone")};
+            return await run;
+        } finally {
+            if (this.syncBirthdaysInFlight === run) {
+                this.syncBirthdaysInFlight = null;
             }
-            this.federatedContactsCache = people;
-            this.federatedOccasions = this.occasionFederationEnabled ? this.getActiveFederatedOccasions(30) : [];
-            const fedContactsCount = this.federatedOccasions.filter((entry) => entry.source === "contacts").length;
-            if (this.isCurrentOccasionSurface(root)) {
-                showMessage(fedContactsCount > 0 ? t("occ.syncContactsDone", {n: fedContactsCount}) : t("occ.syncContactsNone"));
-                this.render(root);
-            } else {
-                this.renderBackgroundUpdate();
-            }
-            return {ok: true, count: fedContactsCount};
-        } catch (e) {
-            const reason = (e as Error)?.message || "searchPeople failed";
-            if (this.isCurrentOccasionSurface(root)) showMessage(reason);
-            return {ok: false, count: 0, reason};
         }
     }
 

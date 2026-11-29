@@ -198,10 +198,18 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
     /* T-1597 + T-1621：会话页只落在弹窗自己的 root——重开回放，其余表面不动。 */
     host.applyNavigation(root, nextPage);
     bindQuickDialogViewportFor(host, dialog);
-    // 点击遮罩背景快速关闭（统一桌面与移动端人体工程学）
+    // 点击遮罩背景快速关闭（仅起止均命中遮罩才关闭，防拖选误关）
+    let quickScrimDown = false;
+    dialog.element.addEventListener("pointerdown", (event) => {
+        const target = event.target as HTMLElement | null;
+        quickScrimDown = target === dialog?.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+    });
     dialog.element.addEventListener("click", (event) => {
         const target = event.target as HTMLElement | null;
-        if (target === dialog?.element || target?.classList?.contains("b3-dialog__scrim")) {
+        const upOnScrim = target === dialog?.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+        const startedOnScrim = quickScrimDown;
+        quickScrimDown = false;
+        if (startedOnScrim && upOnScrim) {
             if (shouldProtectQuickDialogDraft(host, root) && !window.confirm(t("msg.quickCloseEditingConfirm"))) {
                 return;
             }

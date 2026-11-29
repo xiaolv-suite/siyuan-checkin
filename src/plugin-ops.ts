@@ -251,6 +251,7 @@ export function bindDialogCloseFor(host: PluginOpsHost, root: HTMLElement): void
     if (root !== host.quickDialogElement || root.dataset.escCloseBound === "true") return;
     root.dataset.escCloseBound = "true";
     root.addEventListener("keydown", (event) => {
+        if (event.isComposing || event.keyCode === 229) return;
         if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();

@@ -87,7 +87,7 @@ assert.match(srcIndex, /async applySuggestionRevision\(itemId: string, suggestio
 assert.match(srcIndex, /catch \{ this\.store = previous; showMessage\(t\("msg\.saveFail"\)\); throw new Error\("suggestion-adopt-failed"\); \}/, "持久化失败必须回滚并抛出");
 assert.match(srcIndex, /source: "suggestion-adopt"/, "采纳动作必须留下审计条目");
 assert.match(srcBind, /data-adopt-suggestion/, "建议卡必须渲染采纳按钮");
-assert.match(srcBind, /window\.confirm\(t\("insights\.adoptConfirm"/, "采纳前必须确认生效日期与变更");
+assert.match(srcBind, /openConfirmDialog\([\s\S]*?t\("insights\.adoptConfirm"/, "采纳前必须确认生效日期与变更");
 assert.match(srcBind, /target\.setAttribute\("aria-busy", "true"\)/, "采纳必须单飞并暴露 aria-busy");
 for (const key of ["insights.adoptAction", "insights.adoptConfirm", "insights.adoptDone", "insights.adoptFailed"]) {
     assert.ok(srcI18n.split(`"${key}"`).length - 1 >= 2, `${key} 必须中英双语`);

@@ -546,17 +546,23 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         void host.exportInsightRecordsCsv?.(itemId, root);
     }));
     /* T-1876：采纳行为建议——单飞 + busy 锁定 + 失败反馈，从明日起生效 */
-    root.querySelectorAll<HTMLElement>("[data-adopt-suggestion]").forEach((button) => button.addEventListener("click", (event) => {
-        const target = event.currentTarget as HTMLElement;
+    root.querySelectorAll<HTMLElement>("[data-adopt-suggestion]").forEach((button) => button.addEventListener("click", async (event) => {
+        const target = event.currentTarget as HTMLButtonElement;
         const suggestionId = target.dataset.adoptSuggestion || "";
         const itemId = insightsState?.insightsItemId || host.insightsItemId || "";
         const item = host.store.items.find((candidate) => candidate.id === itemId);
-        if (!suggestionId || !item) return;
+        if (!suggestionId || !item || target.disabled || target.getAttribute("aria-busy") === "true") return;
         if (item.archived) { showMessage(t("insights.adoptArchived")); return; }
-        if (!window.confirm(t("insights.adoptConfirm", {date: target.dataset.adoptEffective || "", weekly: 4, target: item.target}))) return;
-        if (target.getAttribute("aria-busy") === "true") return;
         target.setAttribute("aria-busy", "true");
         target.setAttribute("disabled", "true");
+        const confirmed = await openConfirmDialog({
+            title: t("insights.adoptAction"),
+            message: t("insights.adoptConfirm", {date: target.dataset.adoptEffective || "", weekly: 4, target: item.target}),
+        });
+        if (!confirmed || !isCurrentSurface()) {
+            if (target.isConnected) { target.removeAttribute("aria-busy"); target.removeAttribute("disabled"); }
+            return;
+        }
         void host.applySuggestionRevision(item.id, suggestionId)
             .then((applied) => {
                 if (!isCurrentSurface()) return;
@@ -928,14 +934,25 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             }
         });
     });
-    root.querySelector<HTMLElement>("[data-weekly-clear]")?.addEventListener("click", (event) => {
+    root.querySelector<HTMLElement>("[data-weekly-clear]")?.addEventListener("click", async (event) => {
+        const clearBtn = event.currentTarget as HTMLButtonElement;
+        if (clearBtn?.disabled) return;
         const container = root.querySelector<HTMLElement>("[data-weekly-key]");
         const weekKey = container?.dataset.weeklyKey || "";
         if (!weekKey) return;
         if (!host.clearWeeklyReviewDraft) return;
         const friction = root.querySelector<HTMLTextAreaElement>("[data-weekly-friction]")?.value || "";
         const adjustment = root.querySelector<HTMLTextAreaElement>("[data-weekly-adjustment]")?.value || "";
-        if ((friction.trim() || adjustment.trim()) && !window.confirm(t("review.weeklyClearConfirm"))) return;
+        if (friction.trim() || adjustment.trim()) {
+            if (clearBtn) clearBtn.disabled = true;
+            const confirmed = await openConfirmDialog({
+                title: t("review.weeklyClear") || "清空复盘草稿",
+                message: t("review.weeklyClearConfirm"),
+                danger: true,
+            });
+            if (clearBtn && clearBtn.isConnected) clearBtn.disabled = false;
+            if (!confirmed || !isCurrentSurface()) return;
+        }
         runWeeklyTool(() => host.clearWeeklyReviewDraft?.(weekKey), () => {
             const friction = root.querySelector<HTMLTextAreaElement>("[data-weekly-friction]");
             const adjustment = root.querySelector<HTMLTextAreaElement>("[data-weekly-adjustment]");
@@ -1532,6 +1549,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
     });
     /* 归档搜索框内按 Esc = 清除筛选并回到列表（与清除按钮同一条路径）。 */
     archivedSearch?.addEventListener("keydown", (event) => {
+        if (event.isComposing || event.keyCode === 229) return;
         if (event.key !== "Escape" || !archivedSearch.value) return;
         if (archivedSearchTimer !== undefined) window.clearTimeout(archivedSearchTimer);
         writeArchivedQuery("");
@@ -1752,9 +1770,17 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             type: "dialog",
             dismiss: () => { dialog.destroy(); return true; },
         }) ?? null;
+        let historyScrimDown = false;
+        dialog.element.addEventListener("pointerdown", (event) => {
+            const target = event.target as HTMLElement | null;
+            historyScrimDown = target === dialog.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+        });
         dialog.element.addEventListener("click", (event) => {
             const target = event.target as HTMLElement | null;
-            if (target === dialog.element || target?.classList?.contains("b3-dialog__scrim")) {
+            const upOnScrim = target === dialog.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+            const startedOnScrim = historyScrimDown;
+            historyScrimDown = false;
+            if (startedOnScrim && upOnScrim) {
                 dialog.destroy();
             }
         });
@@ -1844,9 +1870,17 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             type: "dialog",
             dismiss: () => { preview.destroy(); return true; },
         }) ?? null;
+        let previewScrimDown = false;
+        preview.element.addEventListener("pointerdown", (event) => {
+            const target = event.target as HTMLElement | null;
+            previewScrimDown = target === preview.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+        });
         preview.element.addEventListener("click", (event) => {
             const target = event.target as HTMLElement | null;
-            if (target === preview.element || target?.classList?.contains("b3-dialog__scrim")) {
+            const upOnScrim = target === preview.element || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+            const startedOnScrim = previewScrimDown;
+            previewScrimDown = false;
+            if (startedOnScrim && upOnScrim) {
                 preview.destroy();
             }
         });
@@ -1879,7 +1913,9 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                 await host.persistSuggestionWorkflow();
                 await host.handleSuggestionDecision("confirm");
                 preview.destroy();
-            } catch {
+            } catch (err) {
+                console.warn("[小驴打卡] 应用建议失败:", err);
+                showMessage(t("insights.adoptFailed"), 3500, "error");
                 if (target.isConnected) {
                     target.disabled = false;
                     target.removeAttribute("aria-busy");

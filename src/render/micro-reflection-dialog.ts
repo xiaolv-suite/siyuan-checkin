@@ -318,10 +318,18 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         }
     });
 
-    // 点击遮罩背景安全关闭
+    // 点击遮罩背景安全关闭（仅起止均命中遮罩才关闭，防拖选误关）
+    let microScrimDown = false;
+    el.addEventListener("pointerdown", (evt) => {
+        const target = evt.target as HTMLElement | null;
+        microScrimDown = target === el || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+    });
     el.addEventListener("click", (evt) => {
         const target = evt.target as HTMLElement | null;
-        if (target === el || target?.classList?.contains("b3-dialog__scrim")) {
+        const upOnScrim = target === el || Boolean(target?.classList?.contains("b3-dialog__scrim"));
+        const startedOnScrim = microScrimDown;
+        microScrimDown = false;
+        if (startedOnScrim && upOnScrim) {
             closeDialog();
         }
     });

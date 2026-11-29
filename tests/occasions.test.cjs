@@ -415,7 +415,7 @@ for (const key of ["occ.milestoneDays", "occ.milestoneMonthly", "occ.milestoneYe
             if (id === "../features/editor-draft") return editorDraftMod.exports;
             if (id === "../features/occasion-preview") return occPreviewMod.exports;
             if (id === "../i18n") return {t: (k) => k};
-            if (["../model", "../shared", "../lunar", "siyuan", "../features/a11y-focus-announcer", "../date-keys", "./lv-notice-kit", "./notice"].includes(id)) return {dateKey: () => "2026-11-27", currentCalendarDate: () => new Date(2026, 10, 27), escapeHtml: (s) => String(s), isValidLocalDateInput: () => true, showMessage: () => {}, applyOccasionValidationFeedback: () => null, daysBetweenHalfOpen: () => 0, lvNotify: {inline: () => {}, capsule: () => {}, card: () => {}}, lvTicker: {subscribe: () => () => {}, onDateCross: () => () => {}}, withDocLock: (_d, task) => task()};
+            if (["../model", "../shared", "../lunar", "siyuan", "../features/a11y-focus-announcer", "../date-keys", "./lv-notice-kit", "./notice"].includes(id)) return {dateKey: () => "2026-11-27", currentCalendarDate: () => new Date(2026, 10, 27), escapeHtml: (s) => String(s), isValidLocalDateInput: () => true, showMessage: () => {}, openConfirmDialog: ({message}) => Promise.resolve(globalThis.window?.confirm ? Boolean(globalThis.window.confirm(message)) : false), applyOccasionValidationFeedback: () => null, daysBetweenHalfOpen: () => 0, lvNotify: {inline: () => {}, capsule: () => {}, card: () => {}}, lvTicker: {subscribe: () => () => {}, onDateCross: () => () => {}}, withDocLock: (_d, task) => task()};
             throw new Error(`Unexpected dep ${id}`);
         }, mod, mod.exports);
         mod.exports.bindOccasionsHandlers(fakeRoot, {

@@ -114,9 +114,17 @@ export function openPromptDialog(options: PromptDialogOptions): Promise<string |
             type: "dialog",
             dismiss: () => { closeWith(null); return true; },
         }) ?? null;
+        let promptScrimDown = false;
+        el.addEventListener?.("pointerdown", (event: PointerEvent) => {
+            const target = event.target as HTMLElement | null;
+            promptScrimDown = target === el || Boolean(target?.classList?.contains?.("b3-dialog__scrim"));
+        });
         el.addEventListener?.("click", (event: MouseEvent) => {
             const target = event.target as HTMLElement | null;
-            if (target === el || target?.classList?.contains?.("b3-dialog__scrim") || target?.closest?.("[data-prompt-cancel]")) {
+            const upOnScrim = target === el || Boolean(target?.classList?.contains?.("b3-dialog__scrim"));
+            const startedOnScrim = promptScrimDown;
+            promptScrimDown = false;
+            if ((startedOnScrim && upOnScrim) || target?.closest?.("[data-prompt-cancel]")) {
                 closeWith(null);
             } else if (target?.closest?.("[data-prompt-confirm]")) {
                 closeWith(input?.value ?? "");
@@ -148,6 +156,9 @@ export function openPromptDialog(options: PromptDialogOptions): Promise<string |
 
 export function openConfirmDialog(options: ConfirmDialogOptions): Promise<boolean> {
     if (typeof document === "undefined" || typeof Dialog !== "function") {
+        if (typeof window !== "undefined" && typeof window.confirm === "function") {
+            return Promise.resolve(Boolean(window.confirm(options.message)));
+        }
         return Promise.resolve(false);
     }
     const { appearance, palette, isMobile } = resolveDialogTheme(options.appearance, options.palette);
@@ -202,9 +213,17 @@ export function openConfirmDialog(options: ConfirmDialogOptions): Promise<boolea
             type: "dialog",
             dismiss: () => { closeWith(false); return true; },
         }) ?? null;
+        let confirmScrimDown = false;
+        el.addEventListener?.("pointerdown", (event: PointerEvent) => {
+            const target = event.target as HTMLElement | null;
+            confirmScrimDown = target === el || Boolean(target?.classList?.contains?.("b3-dialog__scrim"));
+        });
         el.addEventListener?.("click", (event: MouseEvent) => {
             const target = event.target as HTMLElement | null;
-            if (target === el || target?.classList?.contains?.("b3-dialog__scrim") || target?.closest?.("[data-confirm-cancel]")) {
+            const upOnScrim = target === el || Boolean(target?.classList?.contains?.("b3-dialog__scrim"));
+            const startedOnScrim = confirmScrimDown;
+            confirmScrimDown = false;
+            if ((startedOnScrim && upOnScrim) || target?.closest?.("[data-confirm-cancel]")) {
                 closeWith(false);
             } else if (target?.closest?.("[data-confirm-ok]")) {
                 closeWith(true);

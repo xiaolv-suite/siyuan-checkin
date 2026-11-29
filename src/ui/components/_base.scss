@@ -5276,7 +5276,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     cursor: pointer;
 
     &:focus-visible {
-        outline: 2px solid var(--lc-checkin-focus, var(--lc-checkin-accent));
+        outline: 2px solid var(--lc-checkin-accent);
         outline-offset: 1px;
         z-index: 2;
     }

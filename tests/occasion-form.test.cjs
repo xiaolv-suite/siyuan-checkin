@@ -153,7 +153,7 @@ const makeFixture = ({editingOccasionId, confirmResult, saveDelay}) => {
 
     /* —— 夹具 5：结构钉 + 红证对照（钉修复前提交 546778d）。 —— */
     const bindSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "bind-occasions.ts"), "utf8");
-    assert.match(bindSource, /host\.editingOccasionId && !window\.confirm\(t\("msg\.occasionTemplateOverwrite"\)\)/, "edit-mode template application confirms first");
+    assert.match(bindSource, /openConfirmDialog\([\s\S]*?t\("msg\.occasionTemplateOverwrite"\)/, "edit-mode template application confirms first");
     assert.doesNotMatch(bindSource, /set\("remindBeforeDays", String\(template\.remindBeforeDays\)\);\s*\r?\n\s*host\.editingOccasionId = undefined;/, "template application no longer clears the edit target");
     assert.match(bindSource, /if \(occasionSubmitBusy\) return;/, "in-flight submits are ignored");
     assert.match(bindSource, /occasionSubmitBusy = false;/, "the gate releases after completion");

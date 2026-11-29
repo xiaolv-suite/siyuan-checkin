@@ -344,7 +344,7 @@
   .lc-checkin--today .lc-checkin__item-action .lc-checkin__record-button { box-shadow: none; }
   .lc-checkin__item-progress span { background: var(--lc-checkin-accent); }
   .lc-checkin--today .lc-checkin__group { min-width: 0; contain: layout style; }
-  .lc-checkin--today .lc-checkin__group-header { position: sticky; z-index: 2; top: 56px; background: color-mix(in srgb, var(--lc-checkin-bg) 94%, transparent); backdrop-filter: blur(6px); color: var(--lc-checkin-text); }
+  .lc-checkin--today .lc-checkin__group-header { position: sticky; z-index: 2; top: 56px; background: var(--lc-checkin-bg); color: var(--lc-checkin-text); }
   .lc-checkin--today .lc-checkin__group-items:not([hidden]) { margin-top: 2px; }
   .lc-checkin--today .lc-checkin__completed-section .lc-checkin__group-header { position: static; background: transparent; backdrop-filter: none; }
   .lc-checkin--today .lc-checkin__all-done { font-size: 11px; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--lc-checkin-success-text); border-color: var(--lc-checkin-success-border-soft); }

@@ -9,7 +9,7 @@ import {buildOccurrencePreview} from "../features/occasion-preview";
 import {formSignatureFromData, isEditorFormDirty} from "../features/editor-draft";
 import {formatLunar, solarToLunar} from "../lunar";
 import {applyOccasionValidationFeedback} from "../features/a11y-focus-announcer";
-import { showMessage } from "./notice";
+import { showMessage, openConfirmDialog } from "./notice";
 import {lvNotify} from "./lv-notice-kit";
 import type {Occasion, OccasionCategory, OccasionStore, OccasionTemplateCategory} from "../occasions";
 import {captureOccasionDraftFor, isCurrentOccasionFormSession, isOccasionsRootOpen, nextOccasionFormSession, readOccasionsRootContext, writeOccasionsRootContext, type OccasionsRootContext} from "./occasion-session";
@@ -177,8 +177,28 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
             input.value = "";
         }
     }));
-    root.querySelectorAll<HTMLElement>("[data-action='sync-occasions-book']").forEach((button) => button.addEventListener("click", () => { void host.syncAllOccasionsToBook?.(true); }));
-    root.querySelectorAll<HTMLElement>("[data-action='sync-contacts-birthdays']").forEach((button) => button.addEventListener("click", () => { void host.syncBirthdaysFromContacts?.(root); }));
+    root.querySelectorAll<HTMLButtonElement>("[data-action='sync-occasions-book']").forEach((button) => button.addEventListener("click", () => {
+        if (button.disabled || !host.syncAllOccasionsToBook) return;
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        void host.syncAllOccasionsToBook(true).finally(() => {
+            if (isCurrentSurface() && button.isConnected) {
+                button.disabled = false;
+                button.removeAttribute("aria-busy");
+            }
+        });
+    }));
+    root.querySelectorAll<HTMLButtonElement>("[data-action='sync-contacts-birthdays']").forEach((button) => button.addEventListener("click", () => {
+        if (button.disabled || !host.syncBirthdaysFromContacts) return;
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        void host.syncBirthdaysFromContacts(root).finally(() => {
+            if (isCurrentSurface() && button.isConnected) {
+                button.disabled = false;
+                button.removeAttribute("aria-busy");
+            }
+        });
+    }));
     root.querySelectorAll<HTMLElement>("[data-action='open-butler-reminders']").forEach((button) => button.addEventListener("click", () => { void host.openButlerReminders?.(); }));
     root.querySelectorAll<HTMLElement>("[data-occasion-greet-contact]").forEach((button) => button.addEventListener("click", () => {
         const docId = button.dataset.occasionGreetContact || "";
@@ -380,10 +400,22 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
             if (latest) await host.updateOccasion({...latest, enabled: !latest.enabled}, root);
         }));
     }));
-    root.querySelectorAll<HTMLElement>("[data-occasion-delete]").forEach((button) => button.addEventListener("click", () => {
+    root.querySelectorAll<HTMLElement>("[data-occasion-delete]").forEach((button) => button.addEventListener("click", async () => {
         const id = button.dataset.occasionDelete || "";
         const item = host.occasionStore.occasions.find((candidate) => candidate.id === id);
-        if (!item || !window.confirm(t("msg.occasionDeleteConfirm"))) return;
+        if (!item) return;
+        const currentBefore = currentState();
+        if (currentBefore.deletingOccasionIds.has(id) || (button as HTMLButtonElement).disabled) return;
+        (button as HTMLButtonElement).disabled = true;
+        const confirmed = await openConfirmDialog({
+            title: t("common.delete") || "删除事项",
+            message: t("msg.occasionDeleteConfirm"),
+            danger: true,
+        });
+        if (!confirmed || host.disposed || host.disposing || root.isConnected === false) {
+            if (button.isConnected) (button as HTMLButtonElement).disabled = false;
+            return;
+        }
         const current = currentState();
         if (current.deletingOccasionIds.has(id)) return;
         current.deletingOccasionIds.add(id);
@@ -464,7 +496,7 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
             if (originLabel && dateInput.value) originLabel.textContent = t("occ.moveTo", {from: originDate, to: dateInput.value});
             if (originLabel && !dateInput.value) originLabel.textContent = t("occ.moveFrom", {date: originDate});
         });
-        confirmButton.addEventListener("click", () => {
+        confirmButton.addEventListener("click", async () => {
             const todayKey = dateKey(currentCalendarDate());
             if (!dateInput.value || !isValidLocalDateInput(dateInput.value) || dateInput.value < todayKey) {
                 showMessage(t("occ.moveInvalid"));
@@ -482,7 +514,18 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
             const clash = target && ((target.completedDates || []).includes(dateInput.value)
                 || Object.values(target.overrides || {}).some((override) => override.date === dateInput.value)
                 || Boolean(target.overrides?.[dateInput.value]));
-            if (clash && !window.confirm(t("msg.occasionMoveClash", {date: dateInput.value}))) return;
+            if (clash) {
+                confirmButton.disabled = true;
+                const ok = await openConfirmDialog({
+                    title: t("common.confirm"),
+                    message: t("msg.occasionMoveClash", {date: dateInput.value}),
+                });
+                if (!ok || host.disposed || host.disposing || root.isConnected === false) {
+                    if (confirmButton.isConnected) confirmButton.disabled = false;
+                    return;
+                }
+                confirmButton.disabled = false;
+            }
             const current = currentState();
             writeState({occurrenceMoves: {...current.occurrenceMoves, [id]: {open: false, date: dateInput.value}}});
             if (host.saveOccasionOverride) runOccasionAction(id, confirmButton, () => host.saveOccasionOverride!(id, confirmButton.dataset.occasionMoveOrigin || "", dateInput.value, root));
@@ -490,12 +533,21 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
     });
     /* T-1718：撤销改期——只清本次覆盖（setOccasionOverride 传 undefined），恢复周期
        规则日期；不影响其他周期或历史。 */
-    root.querySelectorAll<HTMLElement>("[data-occasion-move-undo]").forEach((button) => button.addEventListener("click", () => {
+    root.querySelectorAll<HTMLElement>("[data-occasion-move-undo]").forEach((button) => button.addEventListener("click", async () => {
         const id = button.dataset.occasionMoveUndo || "";
         const origin = button.dataset.occasionMoveUndoOrigin || "";
-        if (!id || !origin) return;
+        if (!id || !origin || (button as HTMLButtonElement).disabled) return;
         if (host.occasionActionBusyIds?.has(id) || currentState().occasionActionBusyIds?.has(id)) return;
-        if (!window.confirm(t("msg.occasionMoveUndoConfirm", {origin, next: button.dataset.occasionMoveUndoNext || ""}))) return;
+        (button as HTMLButtonElement).disabled = true;
+        const ok = await openConfirmDialog({
+            title: t("common.confirm"),
+            message: t("msg.occasionMoveUndoConfirm", {origin, next: button.dataset.occasionMoveUndoNext || ""}),
+        });
+        if (!ok || host.disposed || host.disposing || root.isConnected === false) {
+            if (button.isConnected) (button as HTMLButtonElement).disabled = false;
+            return;
+        }
+        (button as HTMLButtonElement).disabled = false;
         if (host.saveOccasionOverride) runOccasionAction(id, button, () => host.saveOccasionOverride!(id, origin, undefined, root));
     }));
 
@@ -550,7 +602,8 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
         writeState({occasionTemplatesOpen: (event.currentTarget as HTMLDetailsElement).open});
     });
 
-    root.querySelectorAll<HTMLButtonElement>("[data-occasion-template]").forEach((button) => button.addEventListener("click", () => {
+    root.querySelectorAll<HTMLButtonElement>("[data-occasion-template]").forEach((button) => button.addEventListener("click", async () => {
+        if (button.disabled) return;
         const template = OCCASION_TEMPLATES[Number(button.dataset.occasionTemplate)];
         if (!template) return;
         const form = root.querySelector<HTMLFormElement>("[data-occasion-form]");
@@ -561,8 +614,15 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
         const activeEditingId = host.occasionStateForRoot
             ? currentState().editingOccasionId
             : (currentState().editingOccasionId ?? host.editingOccasionId);
-        if ((activeEditingId && !window.confirm(t("msg.occasionTemplateOverwrite")))
-            || (!activeEditingId && !host.occasionStateForRoot && host.editingOccasionId && !window.confirm(t("msg.occasionTemplateOverwrite")))) return;
+        if (activeEditingId || (!activeEditingId && !host.occasionStateForRoot && host.editingOccasionId)) {
+            button.disabled = true;
+            const ok = await openConfirmDialog({
+                title: t("common.confirm"),
+                message: t("msg.occasionTemplateOverwrite"),
+            });
+            if (button.isConnected) button.disabled = false;
+            if (!ok || host.disposed || host.disposing || root.isConnected === false) return;
+        }
         /* T-1708：模板程序性覆写表单后清草稿——重绘恢复不得盖回模板之前的值。 */
         host.occasionDraft = undefined;
         const set = (name: string, value: string) => { const field = form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name='${name}']`); if (field) field.value = value; };
@@ -616,7 +676,7 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
         occasionFormEl.addEventListener("input", clearInvalidOnInput);
         occasionFormEl.addEventListener("change", clearInvalidOnInput);
     }
-    root.querySelector<HTMLFormElement>("[data-occasion-form]")?.addEventListener("submit", (event) => {
+    root.querySelector<HTMLFormElement>("[data-occasion-form]")?.addEventListener("submit", async (event) => {
         event.preventDefault();
         const current = currentState();
         if (occasionSubmitBusy) return;
@@ -634,15 +694,25 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
         }
         /* T-1717（D-360）：新建前重复/相似提示——只提示不合并，合法重名（不同人的
            生日）确认后保留；编辑既有事项不查。优先读取 root 状态，兼容旧宿主字段。 */
-        const runDuplicateCheck = () => {
+        const runDuplicateCheck = async (): Promise<boolean> => {
             const duplicates = findSimilarOccasions(host.occasionStore.occasions, String(data.get("name") || ""));
-            return !(duplicates.length && !window.confirm(t("msg.occasionDuplicate", {names: duplicates.map((item) => item.name).join("、")})));
+            if (!duplicates.length) return true;
+            occasionSubmitBusy = true;
+            try {
+                const confirmed = await openConfirmDialog({
+                    title: t("common.confirm"),
+                    message: t("msg.occasionDuplicate", {names: duplicates.map((item) => item.name).join("、")}),
+                });
+                return Boolean(confirmed && !host.disposed && !host.disposing && root.isConnected !== false);
+            } finally {
+                occasionSubmitBusy = false;
+            }
         };
         if (!host.editingOccasionId) {
             const editingOccasionId = host.occasionStateForRoot ? current.editingOccasionId : (current.editingOccasionId ?? host.editingOccasionId);
-            if (!editingOccasionId && !runDuplicateCheck()) return;
+            if (!editingOccasionId && !(findSimilarOccasions(host.occasionStore.occasions, String(data.get("name") || "")).length ? await runDuplicateCheck() : true)) return;
         } else if (host.occasionStateForRoot && !current.editingOccasionId) {
-            if (!runDuplicateCheck()) return;
+            if (!(findSimilarOccasions(host.occasionStore.occasions, String(data.get("name") || "")).length ? await runDuplicateCheck() : true)) return;
         }
         captureOccasionDraftFor(root, current);
         const session = nextOccasionFormSession(current);
