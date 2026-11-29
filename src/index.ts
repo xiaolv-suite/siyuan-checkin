@@ -201,7 +201,7 @@ import {BLOCK_ID_CURSOR_PATTERN, SOURCE_SCAN_MAX_PAGES, blockIdCursorClause, com
 import {normalizeSourceGovernance, settleSegmentsToDays, sourceDayMinutes} from "./features/source-framework";
 import {openTabPageFor, showArchivedFor, showEditorFor, showEditorReturnFor, showInsightsFor, showMoreFor, showOccasionsFor, showReviewFor, showSettingsFor, showTodayFor, setNavigationNotifier, type NavigationHost} from "./navigation";
 import {createRootPageStore, type CheckinPageId, type RootPageStore} from "./features/root-page-store";
-import {bindQuickDialogViewportFor, closeQuickDialogFor, ensureSpeedSwitchQuickActionsFor, handleQuickDialogDestroyedFor, openQuickDialogFor, quickDialogSizeOf, setNextQuickDialogPage, toggleQuickDialogFor, type QuickDialogHost} from "./render/quick-dialog";
+import {bindQuickDialogViewportFor, bindSurfaceViewportFor, closeQuickDialogFor, ensureSpeedSwitchQuickActionsFor, handleQuickDialogDestroyedFor, openQuickDialogFor, quickDialogSizeOf, setNextQuickDialogPage, toggleQuickDialogFor, type QuickDialogHost} from "./render/quick-dialog";
 import {bindBulkModeFor, bindItemContextMenuFor, bindItemDragFor, bindPageKeyboardFor, bindQuickKeyboardFor, type TodayBindingsHost} from "./render/today-bindings";
 import {bindFocusTimerPanelFor, finishFocusTimerFor, openFocusTimerFor, paintFocusTimer, renderFocusMiniStripFor, renderFocusTimerPanelFor, stopFocusTimerFor, tickFocusTimerFor, type FocusTimerHost} from "./render/focus-timer";
 import {canStartWithAdapter, findFocusAdapterFor, releaseFocusAdapterFor, startFocusFor, stopAdapterSilently, stopFocusFor, type FocusAdapterHost} from "./render/focus-adapter";
@@ -509,6 +509,7 @@ export default class CheckinPlugin extends Plugin {
     private quickDialog?: Dialog;
     private quickDialogElement?: HTMLElement;
     private quickDialogViewportCleanup?: () => void;
+    private surfaceViewportCleanups = new Map<HTMLElement, () => void>();
     /* DL2 阶段1 样板间：各 surface 根的 lv-ui 主题通道与偏好自举清理句柄 */
     private lvThemeCleanups = new Map<HTMLElement, () => void>();
     private noticeHubCleaner?: () => void;
@@ -3808,6 +3809,8 @@ private reviewCompatibilitySnapshot?: {
                 plugin.dockElement.style.flexDirection = "column";
                 plugin.dockElement.style.overflow = "hidden";
                 plugin.setPageForRoot("today", plugin.dockElement);
+                plugin.surfaceViewportCleanups.get(plugin.dockElement)?.();
+                plugin.surfaceViewportCleanups.set(plugin.dockElement, bindSurfaceViewportFor(plugin.dockElement));
                 plugin.render(plugin.dockElement);
                 if (plugin.storageReady) {
                     void plugin.ensureTier2Loaded().catch((err) => {
@@ -3821,6 +3824,8 @@ private reviewCompatibilitySnapshot?: {
             destroy: function () {
                 const root = plugin.dockElement;
                 if (root) {
+                    plugin.surfaceViewportCleanups.get(root)?.();
+                    plugin.surfaceViewportCleanups.delete(root);
                     plugin.cancelReviewSummary(root);
                     plugin.destroyRootAiThinkingCards(root);
                     disposeResponsiveCharts(root);
@@ -3846,6 +3851,8 @@ private reviewCompatibilitySnapshot?: {
                 plugin.tabElement = element;
                 plugin.tabInstance = this.tab;
                 plugin.setPageForRoot("today", element);
+                plugin.surfaceViewportCleanups.get(element)?.();
+                plugin.surfaceViewportCleanups.set(element, bindSurfaceViewportFor(element));
                 plugin.render(element);
                 if (plugin.storageReady) {
                     void plugin.ensureTier2Loaded().catch((err) => {
@@ -3860,6 +3867,8 @@ private reviewCompatibilitySnapshot?: {
             },
             destroy: function (this: {element: Element; tab: {close: () => void}}) {
                 const element = this.element as HTMLElement;
+                plugin.surfaceViewportCleanups.get(element)?.();
+                plugin.surfaceViewportCleanups.delete(element);
                 disposeResponsiveCharts(element);
                 if (plugin.tabElement === this.element) {
                     plugin.cancelReviewSummary(element);
@@ -4074,8 +4083,8 @@ private reviewCompatibilitySnapshot?: {
                     stored,
                     rawPreferences,
                 ] = await Promise.all([
-                    this.loadData(STORAGE_NAME),
-                    this.loadData(VIEW_PREFERENCES_NAME),
+                    safeWithSyncRetry(() => this.loadData(STORAGE_NAME)),
+                    safeWithSyncRetry(() => this.loadData(VIEW_PREFERENCES_NAME)),
                 ]);
                 const preferences = normalizeViewPreferences(rawPreferences);
                 if (rawPreferences && typeof rawPreferences === "object" && typeof (rawPreferences as Record<string, unknown>).occasionBookMirror === "boolean") {
@@ -4313,7 +4322,7 @@ private reviewCompatibilitySnapshot?: {
                     analysisSnapshots,
                     storedAiDrafts,
                 ] = await Promise.all([
-                    this.loadData(OCCASIONS_STORAGE_NAME),
+                    safeWithSyncRetry(() => this.loadData(OCCASIONS_STORAGE_NAME)),
                     this.loadData(USER_TEMPLATES_NAME),
                     this.loadData(CUSTOM_ICON_LIBRARY_NAME),
                     this.loadData(REMINDER_ACTIONS_NAME),
@@ -4431,8 +4440,8 @@ private reviewCompatibilitySnapshot?: {
         let shouldRepairSuggestionWorkflow = false;
         try {
             await this.withStorageLock(async () => {
-                const preferences = normalizeViewPreferences(await this.loadData(VIEW_PREFERENCES_NAME));
-                this.occasionStore = normalizeOccasionStore(await this.loadData(OCCASIONS_STORAGE_NAME));
+                const preferences = normalizeViewPreferences(await safeWithSyncRetry(() => this.loadData(VIEW_PREFERENCES_NAME)));
+                this.occasionStore = normalizeOccasionStore(await safeWithSyncRetry(() => this.loadData(OCCASIONS_STORAGE_NAME)));
                 const storedTemplates = await this.loadData(USER_TEMPLATES_NAME);
                 const storedIconLibrary = await this.loadData(CUSTOM_ICON_LIBRARY_NAME);
                 const storedReminderActions = await this.loadData(REMINDER_ACTIONS_NAME);
@@ -4571,6 +4580,8 @@ private reviewCompatibilitySnapshot?: {
             const cleanup = this.settingsNavigationCleanups.get(root);
             cleanup?.();
             this.settingsNavigationCleanups.delete(root);
+            this.surfaceViewportCleanups.get(root)?.();
+            this.surfaceViewportCleanups.delete(root);
         });
         this.quickActionAdapters.clear();
         this.quickActionAdapterTargets.clear();
@@ -7463,11 +7474,17 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         root.classList?.toggle?.("lc-checkin-has-review", page === "review");
         root.classList?.toggle?.("lc-checkin-has-editor", page === "editor");
         root.classList?.toggle?.("lc-checkin-has-mobile-topbar", hasMobileTopbar);
+        const isEditableFocus = (el: Element | null): boolean => {
+            if (!el || !root.contains(el)) return false;
+            const tag = el.tagName?.toUpperCase();
+            if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+            return el.getAttribute?.("contenteditable") === "true" || (el as HTMLElement).isContentEditable === true;
+        };
         if (!this.inputFocusWatcherRoots.has(root) && typeof root.addEventListener === "function") {
             this.inputFocusWatcherRoots.add(root);
             const syncInputFocus = () => {
                 const active = typeof document !== "undefined" ? document.activeElement : null;
-                root.classList?.toggle?.("lc-checkin-input-focused", Boolean(active && active.tagName === "INPUT" && root.contains(active)));
+                root.classList?.toggle?.("lc-checkin-input-focused", isEditableFocus(active));
             };
             root.addEventListener("focusin", syncInputFocus);
             root.addEventListener("focusout", () => {
@@ -7475,7 +7492,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             });
         }
         const activeEl = typeof document !== "undefined" ? document.activeElement : null;
-        root.classList?.toggle?.("lc-checkin-input-focused", Boolean(activeEl && activeEl.tagName === "INPUT" && root.contains(activeEl)));
+        root.classList?.toggle?.("lc-checkin-input-focused", isEditableFocus(activeEl));
         const dialogRoot = root.closest?.<HTMLElement>(".b3-dialog");
         const dialogContainer = root.closest?.<HTMLElement>(".b3-dialog__container");
         const dialogBody = root.closest?.<HTMLElement>(".b3-dialog__body");
@@ -10443,9 +10460,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             : "";
         const trailingAction = page === "occasions"
             ? `<button class="lc-checkin__topbar-context" type="button" data-action="new-occasion" aria-label="${t("occ.newAria")}" title="${t("occ.newAria")}">${uiIcon("add")}</button>${trailingClose}`
-            : page === "today"
-                ? `<button class="lc-checkin__topbar-context" type="button" data-action="add" aria-label="${t("editor.create")}" title="${t("editor.create")}">${uiIcon("add")}</button>`
-                : trailingClose;
+            : trailingClose;
         return `<div class="lc-checkin__mobile-topbar" data-appearance="${this.resolvedAppearance()}" data-palette="${this.palette}" data-page="${page}"><div class="lc-checkin__topbar-leading">${leadingAction}</div><strong class="lc-checkin__topbar-title">${this.getPageTitle(page)}</strong><div class="lc-checkin__topbar-trailing">${progress ? `<span class="lc-checkin__topbar-meta" role="status" aria-label="${t("today.progressAria")}">${progress}</span>` : ""}${trailingAction}</div></div>`;
     }
 
@@ -13401,7 +13416,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
            远端新建事项可被采用；远端读取失败按本地写入。 */
         let merged = store;
         try {
-            const stored = await this.loadData(OCCASIONS_STORAGE_NAME);
+            const stored = await safeWithSyncRetry(() => this.loadData(OCCASIONS_STORAGE_NAME));
             if (stored) merged = mergeOccasionCompletions(store, normalizeOccasionStore(stored));
         } catch {
             /* 远端读取失败不阻断本窗口写入 */
@@ -13412,7 +13427,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             occasions: merged.occasions.map((item) => ({...item, completedDates: [...item.completedDates]})),
             ...(merged.tombstones?.length ? {tombstones: merged.tombstones.map((tombstone) => ({...tombstone}))} : {}),
         };
-        const write = this.saveQueue.catch(() => undefined).then(() => this.saveData(OCCASIONS_STORAGE_NAME, snapshot).then(() => { this.scheduleVaultBackup(); }));
+        const write = this.saveQueue.catch(() => undefined).then(() => safeWithSyncRetry(() => this.saveData(OCCASIONS_STORAGE_NAME, snapshot)).then(() => { this.scheduleVaultBackup(); }));
         this.saveQueue = write.catch((error) => {
             if (!surfaceRoot || this.isCurrentOccasionSurface(surfaceRoot)) showMessage(t("msg.occasionPersistFail", {error: safeUserErrorDetail(error)}));
         });
@@ -13447,7 +13462,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     /* T-1231 / T-1854：内核调用有界超时与卸载阻断——
        卸载期间立即拒绝；超时 10s 竞态兜底，清理定时器；尽力而为旁路，不阻断打卡主路径。 */
-    private kernelPost<T = {code?: number; msg?: string}>(url: string, payload: unknown, timeoutMs = DEFAULT_KERNEL_POST_TIMEOUT_MS): Promise<T> {
+    private async kernelPost<T = {code?: number; msg?: string}>(url: string, payload: unknown, timeoutMs = DEFAULT_KERNEL_POST_TIMEOUT_MS): Promise<T> {
         if (this.disposed || this.disposing) {
             return Promise.reject(new Error("plugin-disposed"));
         }
@@ -13458,16 +13473,35 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 return Promise.resolve({code: -1, msg: "empty-or-invalid-sql", data: []} as unknown as T);
             }
         }
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const timeoutPromise = new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error("kernel-post-timeout")), timeoutMs);
-        });
-        return Promise.race([
-            fetchSyncPost(url, payload) as Promise<T>,
-            timeoutPromise,
-        ]).finally(() => {
-            if (timer) clearTimeout(timer);
-        });
+        const runOnce = (): Promise<T> => {
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const timeoutPromise = new Promise<never>((_, reject) => {
+                timer = setTimeout(() => reject(new Error("kernel-post-timeout")), timeoutMs);
+            });
+            return Promise.race([
+                fetchSyncPost(url, payload) as Promise<T>,
+                timeoutPromise,
+            ]).finally(() => {
+                if (timer) clearTimeout(timer);
+            });
+        };
+        let lastSyncLockResponse: T | undefined;
+        try {
+            return await safeWithSyncRetry(async () => {
+                if (this.disposed || this.disposing) throw new Error("plugin-disposed");
+                const res = await runOnce();
+                if (res && typeof res === "object" && (res as {code?: unknown}).code === -1 && isLvSyncLockError(res)) {
+                    lastSyncLockResponse = res;
+                    throw res;
+                }
+                return res;
+            });
+        } catch (err) {
+            if (lastSyncLockResponse !== undefined && err === lastSyncLockResponse) {
+                return lastSyncLockResponse;
+            }
+            throw err;
+        }
     }
 
     /** 在思源文档指定 Markdown 小节（或默认「#### 🐴 小驴记录」折叠区）下按时间顺序追加块（思源标题块 h 为叶子节点，不可作为 appendBlock 的 parentID）。 */
@@ -16306,7 +16340,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         /* Every write mutation reconciles under the storage lock; skipping a read can let an interleaved window overwrite a peer event. */
         if (this.initializationState === "ready" && this.storageReady) {
             try {
-                const stored = await this.loadData(STORAGE_NAME);
+                const stored = await (typeof safeWithSyncRetry === "function" ? safeWithSyncRetry(() => this.loadData(STORAGE_NAME)) : this.loadData(STORAGE_NAME));
                 const reconciliation = reconcileNormalizedStoreSnapshots(this.lastPersistedStore, this.store, normalizeStore(stored));
                 const {remote, merged: latest, conflict} = reconciliation;
                 const hasLocalChanges = !areNormalizedStoresEqual(this.lastPersistedStore, this.store);
@@ -16322,7 +16356,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 if (reconciliation.remoteNeedsWrite) {
                     await this.persist();
                 }
-                const remoteOccasions = normalizeOccasionStore(await this.loadData(OCCASIONS_STORAGE_NAME));
+                const remoteOccasions = normalizeOccasionStore(await (typeof safeWithSyncRetry === "function" ? safeWithSyncRetry(() => this.loadData(OCCASIONS_STORAGE_NAME)) : this.loadData(OCCASIONS_STORAGE_NAME)));
                 const reconciledOccasions = mergeOccasionCompletions(this.occasionStore, remoteOccasions);
                 if (JSON.stringify(reconciledOccasions) !== JSON.stringify(this.occasionStore)) this.occasionStore = reconciledOccasions;
             } catch (error) {

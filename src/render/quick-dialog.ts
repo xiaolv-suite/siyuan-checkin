@@ -3,7 +3,7 @@
 import {t} from "../i18n";
 import { getFrontend, Dialog } from "siyuan";
 import { showMessage } from "./notice";
-import {lvLaunchpad, lvSurfaceStack} from "./lv-notice-kit";
+import {bindVisualViewportInset, lvLaunchpad, lvSurfaceStack} from "./lv-notice-kit";
 import type {DialogSizeMode} from "../view-preferences";
 import type {EditorRootContext} from "../types";
 import {disposeResponsiveCharts} from "../ui/responsive-charts";
@@ -654,6 +654,41 @@ export function bindQuickDialogViewportFor(host: QuickDialogHost, dialog: Dialog
         container.removeEventListener("touchend", onTouchEnd);
         if (frame) window.cancelAnimationFrame(frame);
         frame = 0;
+    };
+}
+
+/**
+ * 为 Tab / Dock 宿主容器绑定 visualViewport 软键盘视口监听（同步支持 Android adjustResize 基线收缩）：
+ * 实时写入 --lc-vv-h / --lv-vv-h 与 data-keyboard-open="true"，并在销毁时完整解绑。
+ */
+export function bindSurfaceViewportFor(root: HTMLElement | null | undefined): () => void {
+    if (!root || typeof window === "undefined") return () => {};
+    let baseHeight = Math.max(window.innerHeight || 0, Math.round(window.visualViewport?.height || 0));
+    let lastWidth = window.innerWidth || 0;
+    const unbindInset = bindVisualViewportInset(root, {
+        maxHeightProp: "--lc-vv-h",
+        onUpdate: ({viewportHeight}) => {
+            const currentWidth = window.innerWidth || 0;
+            const currentInner = window.innerHeight || 0;
+            const rawVh = Math.round(viewportHeight || currentInner);
+            if (Math.abs(currentWidth - lastWidth) > 80) {
+                lastWidth = currentWidth;
+                baseHeight = Math.max(currentInner, rawVh);
+            } else if (Math.max(currentInner, rawVh) > baseHeight) {
+                baseHeight = Math.max(currentInner, rawVh);
+            }
+            const refHeight = Math.max(baseHeight, currentInner);
+            const keyboardOpen = refHeight > 0 && refHeight - rawVh > 110;
+            root.style?.setProperty?.("--lv-vv-h", `${rawVh}px`);
+            if (keyboardOpen) {
+                root.setAttribute?.("data-keyboard-open", "true");
+            } else {
+                root.removeAttribute?.("data-keyboard-open");
+            }
+        },
+    });
+    return () => {
+        unbindInset();
     };
 }
 

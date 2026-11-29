@@ -250,7 +250,7 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
   .lc-checkin__kind-grid { grid-template-columns: minmax(0, 1fr); gap: 7px; }
   .lc-checkin__kind-option span { min-height: 54px; padding: 8px 10px; border-radius: 8px; }
   .lc-checkin-dialog-host--mobile .lc-checkin__header,
-    .lc-checkin-dialog-host--mobile .lc-checkin__editor-header { position: sticky; z-index: 4; top: 0; padding-top: 6px; background: color-mix(in srgb, var(--lc-checkin-bg) 94%, transparent); backdrop-filter: blur(10px); }
+    .lc-checkin-dialog-host--mobile .lc-checkin__editor-header { position: sticky; z-index: 4; top: 0; padding-top: 6px; background: var(--lc-checkin-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .lc-checkin:not(.lc-checkin--editor) { scroll-padding-top: 70px; scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
   .lc-checkin--editor input[type="date"],
     .lc-checkin--editor input[type="number"] { font-variant-numeric: tabular-nums; }
@@ -259,7 +259,7 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
     .lc-checkin--editor .lc-checkin__field select:focus,
     .lc-checkin--editor .lc-checkin__field textarea:focus { scroll-margin-bottom: 112px; }
   .lc-checkin__mobile-nav,
-    .lc-checkin-dialog-host--mobile .lc-checkin__header { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+    .lc-checkin-dialog-host--mobile .lc-checkin__header { backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 
 @media (max-width: 600px) and (orientation: landscape) {

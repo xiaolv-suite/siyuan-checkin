@@ -119,7 +119,7 @@ assert.equal(saturated.items.length, 40, "capacity 40 is still enforced after me
 /* —— 接线（精确签名） —— */
 assert.match(pluginSource, /const storedActions = await this\.loadData\(REMINDER_ACTIONS_NAME\);[\s\S]{0,220}mergeReminderUserActions\(this\.reminderUserActions, deserializeReminderUserActions\(storedActions\)\)/,
     "reminderUserAction must merge remote actions before applying the local action");
-assert.match(pluginSource, /const stored = await this\.loadData\(OCCASIONS_STORAGE_NAME\);[\s\S]{0,120}mergeOccasionCompletions\(store, normalizeOccasionStore\(stored\)\)/,
+assert.match(pluginSource, /const stored = await (?:safeWithSyncRetry\(\(\) => )?this\.loadData\(OCCASIONS_STORAGE_NAME\)\)?;[\s\S]{0,120}mergeOccasionCompletions\(store, normalizeOccasionStore\(stored\)\)/,
     "persistOccasions must merge completions before writing");
 assert.match(pluginSource, /删除墓碑优先/, "occasion persistence must document tombstone precedence");
 assert.match(pluginSource, /const reconciledOccasions = mergeOccasionCompletions\(this\.occasionStore, remoteOccasions\)/,

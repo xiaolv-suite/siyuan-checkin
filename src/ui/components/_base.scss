@@ -1162,8 +1162,8 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   .lc-checkin__header-actions .lc-checkin__count { flex: 0 0 auto; }
   .lc-checkin__search-field > button { min-width: 32px; min-height: 32px; border-radius: 50%; }
   /* Sixth narrow-surface pass: containment, themed surfaces and compact-height controls. */
-  [data-appearance="dark"] .lc-checkin__mobile-nav { background: color-mix(in srgb, var(--lc-checkin-bg) 96%, #000 4%); }
-  .lc-checkin__mobile-nav { padding-bottom: max(5px, calc(5px + env(safe-area-inset-bottom))); background: color-mix(in srgb, var(--lc-checkin-bg) 94%, transparent); }
+  [data-appearance="dark"] .lc-checkin__mobile-nav { background: var(--lc-checkin-bg); }
+  .lc-checkin__mobile-nav { padding-bottom: max(5px, calc(5px + env(safe-area-inset-bottom))); background: var(--lc-checkin-bg); }
   /* 回顾页：日历选中描边、详情回滚锚点（原 index.scss 视口 600px 块迁移；
        该块中的 density/theme options 是已退役组件的死规则，不迁移） */
 }
@@ -1260,7 +1260,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 /* Fourteenth narrow-surface pass: Today card visual polish and mobile surface hierarchy. */
 
 @container lc5 (max-width: 600px) {
-  .lc-checkin__mobile-nav { min-height: 56px; border-top: 1px solid color-mix(in srgb, var(--lc-checkin-border-strong) 70%, transparent); background: color-mix(in srgb, var(--lc-checkin-bg) 88%, transparent); }
+  .lc-checkin__mobile-nav { min-height: 56px; border-top: 1px solid color-mix(in srgb, var(--lc-checkin-border-strong) 70%, transparent); background: var(--lc-checkin-bg); }
   .lc-checkin__mobile-nav button svg { flex: 0 0 auto; }
   .lc-checkin__mobile-nav button span { line-height: 1; }
   .lc-checkin__mobile-nav button.is-selected { box-shadow: none; }
@@ -1447,11 +1447,12 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     gap: 2px;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--lc-checkin-border);
-    background: color-mix(in srgb, var(--lc-checkin-surface) 92%, transparent);
+    background: var(--lc-checkin-surface);
     backdrop-filter: blur(14px);
 }
 
 @container lc5 (max-width: 719px) {
+  .lc-checkin--today .lc-checkin__header-actions [data-action="add"] { display: none; }
   .lc-checkin__mobile-nav,
     .lc-checkin-tab-host .lc-checkin__mobile-nav { display: grid; }
   .lc-checkin__mobile-nav {
@@ -2530,7 +2531,8 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     bottom: calc(var(--lc-checkin-nav-height) + env(safe-area-inset-bottom) + 12px);
     left: 50%;
     transform: translateX(-50%);
-    background: color-mix(in srgb, var(--lc-checkin-text) 82%, transparent);
+    background: var(--lc-checkin-text);
+    color: var(--lc-checkin-bg);
     font-size: 12px;
 }
 
@@ -3339,6 +3341,8 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 /* 底部导航：窄面板显示；面板拉宽后交给 rail，避免两套导航同时出现 */
 
+.lc-checkin-dock-host .lc-checkin--today .lc-checkin__header-actions [data-action="add"] { display: none; }
+
 .lc-checkin-dock-host > .lc-checkin__mobile-nav {
     display: none;
     position: static;
@@ -3346,7 +3350,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     order: 2;
     margin: 0;
     border-top: 1px solid var(--lc-checkin-border);
-    background: color-mix(in srgb, var(--lc-checkin-bg) 94%, transparent);
+    background: var(--lc-checkin-bg);
 }
 
 @container lc-dock (max-width: 719px) {
@@ -3477,7 +3481,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         margin: 0 0 12px;
         padding: 6px 10px;
         border-bottom: 1px solid var(--lc-checkin-border);
-        background: color-mix(in srgb, var(--lc-checkin-bg) 94%, transparent);
+        background: var(--lc-checkin-bg);
         width: 100%;
         box-sizing: border-box;
         overflow: hidden;

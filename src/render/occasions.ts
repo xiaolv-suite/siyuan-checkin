@@ -238,14 +238,12 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
         agendaGroup("ended", t("occ.agendaEnded"), agendaBuckets.ended),
         agendaGroup("disabled", t("occ.agendaDisabled"), agendaBuckets.disabled),
     ].filter(Boolean).join("");
+    const isFormOpen = ctx.formOpen ?? Boolean(editing);
     const agendaEmpty = `<div class="lc-checkin__empty lc-checkin__occasion-empty" role="status">
         <div class="lc-checkin__empty-mark" aria-hidden="true">${hasActiveFilters ? "⌕" : "◷"}</div>
         <strong class="lc-checkin__empty-title">${hasActiveFilters ? t("occ.searchEmpty") : t("occ.empty")}</strong>
         <p class="lc-checkin__empty-description">${hasActiveFilters ? t("occ.clearFilters") : t("occ.formHint")}</p>
-        <div class="lc-checkin__empty-actions">
-            ${hasActiveFilters ? `<button class="lc-checkin__text-button" type="button" data-occasion-clear-filters>${t("occ.clearFilters")}</button>` : ""}
-            <button class="lc-checkin__primary-button" type="button" data-action="new-occasion">${t("occ.add")}</button>
-        </div>
+        ${hasActiveFilters ? `<div class="lc-checkin__empty-actions"><button class="lc-checkin__text-button" type="button" data-occasion-clear-filters>${t("occ.clearFilters")}</button></div>` : ""}
     </div>`;
     const date = draftValue("date", editing?.date || dateKey(currentCalendarDate()));
     const editLabel = editing ? t("occ.edit") : t("occ.create");
@@ -289,7 +287,6 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
     const weekdayOptions = [0, 1, 2, 3, 4, 5, 6].map((value) => `<option value="${value}"${Number(draftValue("annualWeekday", String(editing?.weekday ?? 0))) === value ? " selected" : ""}>${weekdayName(value)}</option>`).join("");
     const monthOptions = Array.from({length: 12}, (_, index) => `<option value="${index + 1}"${Number(draftValue("annualMonth", String(editing?.month ?? 1))) === index + 1 ? " selected" : ""}>${t("date.monthN", {n: index + 1})}</option>`).join("");
     const nthOptions = [1, 2, 3, 4, 5].map((value) => `<option value="${value}"${Number(draftValue("annualNth", String(editing?.nthWeek ?? 1))) === value ? " selected" : ""}>${t(`occ.nth${value}`)}</option>`).join("");
-    const isFormOpen = ctx.formOpen ?? Boolean(editing);
     /* Keep the controls visible whenever a filter is active.  A select change
        re-renders the root, and the native details state itself is not part of
        the root session; relying on the stale `filtersOpen: false` would hide
@@ -359,7 +356,7 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
             <div class="lc-checkin__occasion-quickbar" data-occasion-quickbar>
                 <div class="lc-checkin__occasion-quickbar-row">
                     <input type="text" data-occasion-quick-input maxlength="160" value="${escapeHtml(quickText)}" placeholder="${escapeHtml(t("occ.quickPlaceholder"))}" aria-label="${escapeHtml(t("occ.quickAria"))}" enterkeyhint="done" autocomplete="off" />
-                    <button class="lc-checkin__primary-button" type="button" data-action="occasion-quick-submit">${t("occ.quickAdd")}</button>
+                    <button class="${isFormOpen ? "lc-checkin__secondary-button" : "lc-checkin__primary-button"}" type="button" data-action="occasion-quick-submit">${t("occ.quickAdd")}</button>
                 </div>
                 <small class="lc-checkin__occasion-quick-preview" data-occasion-quick-preview${quickPreviewText ? "" : " hidden"}>${escapeHtml(quickPreviewText)}</small>
             </div>

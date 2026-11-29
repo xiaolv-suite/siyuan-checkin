@@ -18,7 +18,7 @@
 
 /* Desktop navigation mirrors doc#22 v2's quiet, single-accent restrained bar. */
 :is(.lc-checkin-tab-host, .lc-checkin-dialog-host:not(.lc-checkin-dialog-host--mobile)) {
-    > .lc-checkin__topnav { min-height: 54px; border-bottom: 1px solid var(--lc-checkin-border); background: color-mix(in srgb, var(--lc-checkin-surface) 92%, transparent); backdrop-filter: blur(12px); }
+    > .lc-checkin__topnav { min-height: 54px; border-bottom: 1px solid var(--lc-checkin-border); background: var(--lc-checkin-surface); }
     .lc-checkin__topnav-brand { font-weight: 650; letter-spacing: -.015em; }
     .lc-checkin__topnav-avatar { border: 1px solid color-mix(in srgb, var(--lc-checkin-accent) 22%, transparent); background: var(--lc-checkin-accent-fill); box-shadow: none; }
     .lc-checkin__topnav-tabs { gap: 4px; }
@@ -2339,9 +2339,12 @@
     }
 }
 
-/* ══════════ 移动端键盘弹起：粘底导航避让，输入焦点不被遮挡 ══════════ */
-:is(.lc-mobile, .lc-checkin-dialog-host--mobile).lc-checkin-input-focused .lc-checkin__mobile-nav {
-    visibility: hidden;
+/* ══════════ 移动端键盘弹起：粘底导航隐藏，彻底释放垂直空间防遮挡 ══════════ */
+:is(.lc-mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host, .lc-checkin-dock-host).lc-checkin-input-focused > .lc-checkin__mobile-nav,
+:is(.lc-mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host, .lc-checkin-dock-host)[data-keyboard-open="true"] > .lc-checkin__mobile-nav,
+:is(.lc-mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host, .lc-checkin-dock-host).lc-checkin-input-focused .lc-checkin__mobile-nav,
+:is(.lc-mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host, .lc-checkin-dock-host)[data-keyboard-open="true"] .lc-checkin__mobile-nav {
+    display: none !important;
 }
 
 /* ══════════ 按钮专项：按压反馈 / 忙碌态 / 文字显示 ══════════ */
