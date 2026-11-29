@@ -54,6 +54,8 @@ for (const entry of [
     "features/occasion-federation.ts",
     "render/fragments.ts",
     "render/occasions.ts",
+    "render/review.ts",
+    "charts.ts",
 ]) {
     transpileTree(entry);
 }
@@ -69,6 +71,8 @@ const ics = require(path.join(tmpDir, "features", "occasion-ics.js"));
 const federation = require(path.join(tmpDir, "features", "occasion-federation.js"));
 const fragments = require(path.join(tmpDir, "render", "fragments.js"));
 const occasionsRender = require(path.join(tmpDir, "render", "occasions.js"));
+const reviewRender = require(path.join(tmpDir, "render", "review.js"));
+const charts = require(path.join(tmpDir, "charts.js"));
 
 const mkItem = (overrides = {}) => model.normalizeItem({
     id: "h1",
@@ -185,14 +189,73 @@ console.log("=== 3. 免死金牌单习惯隔离 + 至多类超限态 ===");
     assert.ok(!cardHtml.includes("lc-checkin__item is-complete"), "exceeded atMost item must not render complete state");
     const bindTodaySrc = fs.readFileSync(path.join(srcDir, "render", "bind-today.ts"), "utf8");
     assert.match(bindTodaySrc, /isAtMost[\s\S]*is-atmost-exceeded/, "optimistic UI separates atMost exceedance from completion");
+
+    // 单习惯免死金牌在全局日历/时间轴/今日横幅隔离渲染
+    const singleFreeze = [{startDate: "2026-10-02", endDate: "2026-10-02", reason: "自律免死金牌保护 · 跑步", itemIds: ["habit-a"]}];
+    const cardWithFreeze = fragments.renderItemView(a, new Date(2026, 9, 3, 12), {
+        store: model.createDefaultStore(),
+        currentStreaks: new Map(),
+        bulkMode: false,
+        bulkSelected: new Set(),
+        todaySortMode: "manual",
+        streakFreezePeriods: singleFreeze,
+    });
+    assert.ok(cardWithFreeze.includes("免死保护"), "single-habit freeze badge shows on targeted habit card");
+    const cardWithoutFreeze = fragments.renderItemView(b, new Date(2026, 9, 3, 12), {
+        store: model.createDefaultStore(),
+        currentStreaks: new Map(),
+        bulkMode: false,
+        bulkSelected: new Set(),
+        todaySortMode: "manual",
+        streakFreezePeriods: singleFreeze,
+    });
+    assert.ok(!cardWithoutFreeze.includes("免死保护"), "single-habit freeze badge does NOT leak to other habits");
+
+    const freezeStore = model.createDefaultStore();
+    freezeStore.items = [a, b];
+    const snap = charts.buildAnalyticsSnapshot(freezeStore, new Date(2026, 9, 3, 12));
+    const reviewCtxBase = {
+        store: freezeStore,
+        occasionStore: {version: 1, occasions: []},
+        analyticsSnapshot: snap,
+        summaryRange: "week",
+        reviewWorkspace: "records",
+        reviewProjectPage: 0,
+        reviewProjectOrder: "attention",
+        reviewTrend: "weekly",
+        reviewStrengthItemId: "",
+        reviewAssistantGoal: "summary",
+        heatmapYearOffset: 0,
+        historyMonth: new Date(2026, 9, 1, 12),
+        selectedHistoryDate: "2026-10-02",
+        historyScope: "day",
+        historyQuery: "",
+        historySource: "all",
+        historyOrder: "newest",
+        historyItemId: "",
+        historyPage: 0,
+        historyBatchSelected: new Set(),
+        reviewFoldSections: new Set(),
+        reviewFoldTouched: false,
+        reportSections: viewPrefs.DEFAULT_VIEW_PREFERENCES.reportSections,
+        reportSource: "",
+        appearance: "light",
+        streakFreezePeriods: singleFreeze,
+    };
+    const globalReviewHtml = reviewRender.renderReviewView(reviewCtxBase);
+    assert.ok(!globalReviewHtml.includes('data-history-date="2026-10-02" aria-label') || !globalReviewHtml.includes("is-freeze"), "global review calendar does not mark single-habit freeze as whole-day vacation freeze");
+    const scopedReviewHtml = reviewRender.renderReviewView({...reviewCtxBase, historyItemId: "habit-a"});
+    assert.ok(scopedReviewHtml.includes("is-freeze"), "item-filtered review calendar marks single-habit freeze for that habit");
 }
 
-console.log("=== 4. 跨日补卡日记精准落盘 & 微反思原地更新 ===");
+console.log("=== 4. 跨日补卡日记精准落盘 & 微反思原地更新 & 恢复规范化 ===");
 {
     const indexSrc = fs.readFileSync(path.join(srcDir, "index.ts"), "utf8");
     assert.match(indexSrc, /executeLifelogAppend[\s\S]*?resolveJournalTarget\(this\.journalIntegrationPref,\s*true,\s*event\.localDate\)/, "LifeLog append targets event.localDate");
     assert.match(indexSrc, /writeMicroReflectionToDailyNote[\s\S]*?resolveJournalTarget\(this\.journalIntegrationPref,\s*true,\s*event\.localDate\)/, "micro-reflection targets event.localDate");
     assert.match(indexSrc, /custom-lv-event-id[\s\S]*?updateBlock/, "micro-reflection queries SQL by custom-lv-event-id and updates in place");
+    assert.match(indexSrc, /verifyRow\.root_id !== target\.docId/, "micro-reflection verifies cached block belongs to target.docId");
+    assert.match(indexSrc, /const normalizedCandidate = normalizeStore\(candidateStore\);\s*this\.store = normalizedCandidate;/, "restoreData normalizes store before persist verification");
 }
 
 console.log("=== 5. 今日页无临近事项 0 占用 + 存量老事项兼容 + 联邦与防重 ===");
@@ -294,4 +357,54 @@ console.log("=== 6. 全量 12 桶备份 + ICS 导入导出往返 + 微信读书�
     assert.ok(backSolar?.note.includes("A".repeat(80)), "unfolds folded DESCRIPTION cleanly");
 }
 
-console.log("🎉 v3 Wave 2 checkin optimization checks: ALL PASSED!");
+(async () => {
+    console.log("=== 7. 跨日无日记时严格创建目标日期日记（绝不调用 renderSprig 错落今日） ===");
+    const sf = ts.createSourceFile(path.join(srcDir, "index.ts"), fs.readFileSync(path.join(srcDir, "index.ts"), "utf8"), ts.ScriptTarget.ES2022, true);
+    const pluginCls = sf.statements.find((s) => ts.isClassDeclaration(s));
+    const methodSrc = pluginCls.members.find((m) => m.name?.getText(sf) === "resolveCrossDayDailyNote").getText(sf);
+    const compiled = ts.transpileModule(`class CrossDayHost { ${methodSrc} }`, compilerOptions).outputText;
+    const Host = new Function("withDailyNoteLock", `${compiled}\nreturn CrossDayHost;`)(async (_k, task) => await task());
+    const host = new Host();
+    const apiCalls = [];
+    const createdDocs = new Map();
+    const attrsWritten = [];
+    host.kernelPost = async (url, payload) => {
+        apiCalls.push({url, payload});
+        if (url === "/api/query/sql") {
+            if (payload.stmt.includes("ORDER BY updated DESC LIMIT 10")) {
+                return {code: 0, data: []}; // 目标日 2026-11-28 尚不存在
+            }
+            if (payload.stmt.includes("LIMIT 1")) {
+                return {code: 0, data: [{hpath: "/daily note/2026/11/2026-11-29"}]};
+            }
+            return {code: 0, data: []};
+        }
+        if (url === "/api/notebook/getNotebookConf") {
+            return {code: 0, data: {conf: {dailyNoteSavePath: '/daily note/{{now | date "2006/01/2006-01-02"}}'}}};
+        }
+        if (url === "/api/filetree/getIDsByHPath") {
+            return {code: 0, data: []};
+        }
+        if (url === "/api/filetree/createDocWithMd") {
+            createdDocs.set(payload.path, "20261128000001-yestdoc");
+            return {code: 0, data: "20261128000001-yestdoc"};
+        }
+        if (url === "/api/attr/setBlockAttrs") {
+            attrsWritten.push(payload);
+            return {code: 0};
+        }
+        return {code: 0, data: []};
+    };
+    const missingProbe = await host.resolveCrossDayDailyNote("nb-1", "2026-11-28", false);
+    assert.equal(missingProbe.docId, "", "read-only probe returns empty when target cross-day doc missing");
+    const createdRes = await host.resolveCrossDayDailyNote("nb-1", "2026-11-28", true);
+    assert.equal(createdRes.docId, "20261128000001-yestdoc", "creates target day document explicitly");
+    assert.ok(createdDocs.has("/daily note/2026/11/2026-11-28"), "path targets 2026-11-28 instead of today 2026-11-29");
+    assert.ok(!apiCalls.some((c) => c.url.includes("renderSprig")), "cross-day creation never calls renderSprig");
+    assert.equal(attrsWritten[0].attrs["custom-dailynote-20261128"], "20261128", "sets custom-dailynote-YYYYMMDD attribute on created doc");
+
+    console.log("🎉 v3 Wave 2 checkin optimization checks: ALL PASSED!");
+})().catch((err) => {
+    console.error(err);
+    process.exit(1);
+});

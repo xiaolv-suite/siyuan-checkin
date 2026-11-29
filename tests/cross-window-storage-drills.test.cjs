@@ -55,6 +55,7 @@ const hostMethods = [
     "persistViewPreferences",
     "rememberInitialSurfacePreferences",
     "recordEvent",
+    "runMutationUnlocked",
 ];
 
 const compiledHost = ts.transpileModule(
@@ -154,6 +155,8 @@ function createDrillHarness(sharedStorage = new Map(), sharedLock = new SharedLo
         STREAK_MILESTONES: [],
         computeStreaksValue: () => new Map(),
         lvWithSyncRetry: (operation) => operation(),
+        safeWithSyncRetry: (operation) => operation(),
+        stripWereadSecretFromPreferences: (p) => p,
     };
 
     const DrillHostClass = new Function(
@@ -177,6 +180,8 @@ function createDrillHarness(sharedStorage = new Map(), sharedLock = new SharedLo
             acceptingOperations: true,
             initializationState: "ready",
             storageReady: true,
+            ensureTier2Loaded: async () => {},
+            scheduleVaultBackup: () => {},
             disposed: false,
             disposing: false,
             saveQueue: Promise.resolve(),

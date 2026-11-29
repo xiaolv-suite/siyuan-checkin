@@ -403,10 +403,12 @@ const outcome = await runInVerifiedHermeticSandbox(
       }
       record("7b. 回顾页全部 5 个工作区切换与分析/热力图渲染通过", true, "overview/records/analysis/lifelog/lifeHeatmap");
 
-      await page.locator(".lc-checkin__topnav [data-mobile-nav='occasions']").first().click();
+      await page.locator(".lc-checkin__topnav [data-mobile-nav='more']").first().click();
+      await page.locator(".lc-checkin--more").first().waitFor({ state: "visible", timeout: 10000 });
+      await page.locator("[data-more-action='occasions']").first().click();
       await page.locator(".lc-checkin--occasions").first().waitFor({ state: "visible", timeout: 10000 });
       await snap("05-occasions-light.png");
-      record("7c. 切入「事项」页签正常呈现", true);
+      record("7c. 切入「重要日子」页签正常呈现", true);
 
       // Step 5: 更多 -> 设置全部子页签走查 & 0 DL2 样板泄露硬断言
       await page.locator(".lc-checkin__topnav [data-mobile-nav='more']").first().click();
@@ -468,6 +470,10 @@ const outcome = await runInVerifiedHermeticSandbox(
       const archivedRow = page.locator(".lc-checkin--archived .lc-checkin__history-row").filter({ hasText: "每日晨跑" }).first();
       page.once("dialog", (dlg) => dlg.accept());
       await archivedRow.locator("[data-action='restore-archived']").first().click();
+      const subConfirmOk = page.locator(".lc-checkin-subdialog-root [data-confirm-ok]").first();
+      if (await subConfirmOk.isVisible({ timeout: 2500 }).catch(() => false)) {
+        await subConfirmOk.click();
+      }
       await sleep(500);
 
       await page.locator(".lc-checkin__topnav [data-mobile-nav='today']").first().click();

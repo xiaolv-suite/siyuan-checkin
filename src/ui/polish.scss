@@ -938,25 +938,20 @@
             .lc-checkin__review-subnav {
                 display: flex !important;
                 flex-direction: row !important;
-                flex-wrap: nowrap !important;
-                overflow-x: auto !important;
+                flex-wrap: wrap !important;
+                overflow: visible !important;
                 gap: 4px !important;
-                padding: 3px !important;
+                padding: 4px !important;
                 min-height: 44px !important;
                 margin: 2px 0 6px !important;
-                scrollbar-width: none !important;
-
-                &::-webkit-scrollbar {
-                    display: none !important;
-                }
 
                 > button,
                 button[data-review-workspace],
                 button[data-mobile-nav] {
-                    flex: 1 0 auto !important;
-                    min-height: 38px !important;
-                    height: 38px !important;
-                    padding: 0 12px !important;
+                    flex: 0 1 auto !important;
+                    min-height: 36px !important;
+                    height: 36px !important;
+                    padding: 0 10px !important;
                     font-size: 12.5px !important;
                     white-space: nowrap !important;
                 }
@@ -1849,23 +1844,13 @@
 }
 .lc-checkin__occasion-cat-bar {
     display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    flex-wrap: wrap;
+    overflow: visible;
     gap: 6px;
     margin-bottom: 10px;
     padding-bottom: 4px;
     box-sizing: border-box;
     width: 100%;
-
-    &::-webkit-scrollbar {
-        display: none;
-    }
-
-    @container lc5 (min-width: 720px) {
-        flex-wrap: wrap;
-    }
 }
 .lc-checkin__occasion-cat-chip {
     display: inline-flex;

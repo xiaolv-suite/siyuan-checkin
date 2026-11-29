@@ -16,8 +16,9 @@ test("T-2020~T-2024: 事项 2.0 闪电录入、思源原生任务块属性直通
         await openCheckin(page);
         await openTodayPage(page);
 
-        // 1. 切换至【事项】页
-        await page.locator(".lc-checkin-tab-host [data-mobile-nav='occasions'], .lc-checkin-tab-host [data-topnav='occasions']").first().click();
+        // 1. 切换至【重要日子】页（4-tab 统一从「更多」入口进入）
+        await page.locator(".lc-checkin-tab-host [data-mobile-nav='more']").first().click();
+        await page.locator(".lc-checkin-tab-host [data-more-action='occasions']").first().click();
         await page.waitForSelector(".lc-checkin-tab-host .lc-checkin--occasions", {timeout: 15000});
 
         // 2. 在顶部闪电录入框输入一句话并验证实时解析预览
@@ -109,8 +110,9 @@ test("T-2029~T-2035: 事项全高顺畅滚动、7大语义分类胶囊筛选、�
         expect(apiCheck.parsed?.priority).toBe("high");
         expect(apiCheck.quickRes?.ok).toBe(true);
 
-        // 2. 切换至【事项】页
-        await page.locator(".lc-checkin-tab-host [data-mobile-nav='occasions'], .lc-checkin-tab-host [data-topnav='occasions']").first().click();
+        // 2. 切换至【重要日子】页
+        await page.locator(".lc-checkin-tab-host [data-mobile-nav='more']").first().click();
+        await page.locator(".lc-checkin-tab-host [data-more-action='occasions']").first().click();
         await page.waitForSelector(".lc-checkin-tab-host .lc-checkin--occasions", {timeout: 15000});
 
         // 3. 验证滚动未被剪裁 (T-2029 / T-2030)

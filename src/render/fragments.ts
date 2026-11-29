@@ -343,6 +343,13 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
     const exactLabel = t(canFocus ? manualLabelKey : isBinary ? "item.noteEntry" : "item.exact");
     const stepText = formatNumber(recordStep);
     const resilience = computeHabitResilience(ctx.store, item, date, ctx.streakFreezePeriods);
+    const todayKeyStr = dateKey(date);
+    const yesterdayDate = new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1, 12);
+    const yesterdayStr = dateKey(yesterdayDate);
+    const singleItemFrozen = (ctx.streakFreezePeriods || []).some((p) => Array.isArray(p.itemIds) && p.itemIds.includes(item.id) && ((todayKeyStr >= p.startDate && todayKeyStr <= p.endDate) || (yesterdayStr >= p.startDate && yesterdayStr <= p.endDate)));
+    const singleFreezeBadge = singleItemFrozen
+        ? `<span class="lc-checkin__item-tag is-freeze" title="${escapeHtml(t("today.singleFreezeHint"))}">🛡️ ${escapeHtml(t("today.singleFreezeTag"))}</span>`
+        : "";
     const resilienceBadge = resilience.score > 0
         ? `<span class="lc-checkin__resilience-badge is-${resilience.grade.toLowerCase()}" title="${escapeHtml(`习惯韧性指数: ${resilience.score}% (${resilience.label}) · ${resilience.hint}`)}">🛡️ ${resilience.score}%</span>`
         : "";
@@ -381,6 +388,7 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
                         ? `<span class="lc-checkin__streak-badge">🔥 ${ctx.currentStreaks.get(item.id)}</span>`
                         : `<button class="lc-checkin__streak-badge" type="button" data-streak-insights="${item.id}" title="${t("item.insightsTitle")}">🔥 ${ctx.currentStreaks.get(item.id)}</button>` : ""}
                     ${resilienceBadge}
+                    ${singleFreezeBadge}
                     ${skipToday ? `<span class="lc-checkin__item-tag is-skip-tag" title="${escapeHtml(t("today.skipBadge"))}">${t("today.skipBadge")}</span>` : ""}
                     ${atMost && !lapseExists ? `<span class="lc-checkin__item-tag is-avoided" title="${escapeHtml(t("today.avoided"))}">${t("today.avoided")}</span>` : ""}
                     ${abstinence && abstinence.cleanDays >= 1 ? `<span class="lc-checkin__item-tag is-milestone" title="${escapeHtml(abstinence.achieved > 0 ? t("item.milestoneTitle", {achieved: abstinence.achieved, next: abstinence.next ?? 0}) : t("today.abstinenceNext", {n: abstinence.next ?? 0}))}">${t("today.abstinenceDay", {n: abstinence.cleanDays})}${abstinence.next ? ` · ${t("today.abstinenceNext", {n: abstinence.next})}` : ""}</span>` : ""}
@@ -625,9 +633,13 @@ function renderTodayDashboardStrip(
                 </div>
             </div>
             <div class="lc-checkin__next-hero-actions">
-                <button type="button" class="lc-checkin__hero-btn-primary" data-hero-record="${escapeHtml(nextItem.id)}" aria-label="${escapeHtml(t("item.checkin") + " · " + nextItem.name)}">
-                    ${uiIcon("check")}<span>${t("item.checkin")}</span>
-                </button>
+                ${nextItem.direction === "atMost"
+                    ? `<button type="button" class="lc-checkin__hero-btn-secondary" data-hero-scroll="${escapeHtml(nextItem.id)}" aria-label="${escapeHtml(t("today.atMostHeroView") + " · " + nextItem.name)}">
+                        <span>⚠️ ${escapeHtml(t("today.atMostHeroView"))}</span>
+                    </button>`
+                    : `<button type="button" class="lc-checkin__hero-btn-primary" data-hero-record="${escapeHtml(nextItem.id)}" aria-label="${escapeHtml(t("item.checkin") + " · " + nextItem.name)}">
+                        ${uiIcon("check")}<span>${t("item.checkin")}</span>
+                    </button>`}
                 ${isFocusable ? `<button type="button" class="lc-checkin__hero-btn-secondary" data-overview-focus="${escapeHtml(nextItem.id)}" aria-label="${escapeHtml(t("item.focus") + " · " + nextItem.name)}">
                     ${uiIcon("timer")}<span>${t("item.focus")}</span>
                 </button>` : ""}
@@ -822,7 +834,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
         }).join("")}</section>`
         : "";
     const todayStr = dateKey(now);
-    const activeFreeze = (ctx.streakFreezePeriods || []).find((p) => p.startDate && p.endDate && todayStr >= p.startDate && todayStr <= p.endDate);
+    const activeFreeze = (ctx.streakFreezePeriods || []).find((p) => p.startDate && p.endDate && todayStr >= p.startDate && todayStr <= p.endDate && (!p.itemIds || p.itemIds.length === 0));
     const freezeBanner = activeFreeze
         ? `<div class="lc-checkin__freeze-banner" role="status"><span class="lc-checkin__freeze-icon" aria-hidden="true">🧊</span><div class="lc-checkin__freeze-text"><strong>${t("today.freezeBannerTitle")}</strong><span>${t("today.freezeBannerDesc", {start: activeFreeze.startDate, end: activeFreeze.endDate, reason: activeFreeze.reason ? ` · ${escapeHtml(activeFreeze.reason)}` : ""})}</span></div></div>`
         : "";

@@ -652,7 +652,13 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
         submitButton?.setAttribute("aria-busy", "true");
         writeState({submitting: true});
         renderRoot();
-        void host.enqueueMutation(() => host.saveOccasionForm(data, root)).catch(() => {
+        void host.enqueueMutation(() => host.saveOccasionForm(data, root)).then(() => {
+            try {
+                root.scrollTop = 0;
+                const inner = root.querySelector<HTMLElement>(".lc-checkin");
+                if (inner) inner.scrollTop = 0;
+            } catch { /* ignore */ }
+        }).catch(() => {
             if (isCurrentOccasionFormSession(host, root, session)) {
                 writeState({submitting: false});
                 renderRoot();

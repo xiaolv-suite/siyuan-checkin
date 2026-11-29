@@ -87,17 +87,28 @@ function cancelSummary(host: NavigationHost, root?: HTMLElement): void {
     }
 }
 
+function scrollSurfaceToTop(root?: HTMLElement): void {
+    if (!root) return;
+    try {
+        root.scrollTop = 0;
+        const inner = root.querySelector<HTMLElement>(".lc-checkin");
+        if (inner) inner.scrollTop = 0;
+    } catch { /* ignore */ }
+}
+
 export function showTodayFor(host: NavigationHost, root?: HTMLElement): void {
     if (!setPage(host, "today", root)) return;
     cancelSummary(host, root);
     clearEditor(host, root);
     host.render(root);
+    scrollSurfaceToTop(root);
 }
 
 export function showReviewFor(host: NavigationHost, root?: HTMLElement): void {
     if (!setPage(host, "review", root)) return;
     clearEditor(host, root);
     host.render(root);
+    scrollSurfaceToTop(root);
 }
 
 export function showArchivedFor(host: NavigationHost, root?: HTMLElement): void {
@@ -108,6 +119,7 @@ export function showArchivedFor(host: NavigationHost, root?: HTMLElement): void 
     cancelSummary(host, root);
     clearEditor(host, root);
     host.render(root);
+    scrollSurfaceToTop(root);
 }
 
 export function showOccasionsFor(host: NavigationHost, root?: HTMLElement): void {
@@ -118,6 +130,7 @@ export function showOccasionsFor(host: NavigationHost, root?: HTMLElement): void
     cancelSummary(host, root);
     clearEditor(host, root);
     host.render(root);
+    scrollSurfaceToTop(root);
 }
 
 export function showSettingsFor(host: NavigationHost, root?: HTMLElement): void {
@@ -128,6 +141,7 @@ export function showSettingsFor(host: NavigationHost, root?: HTMLElement): void 
     cancelSummary(host, root);
     clearEditor(host, root);
     host.render(root);
+    scrollSurfaceToTop(root);
 }
 
 export function showMoreFor(host: NavigationHost, root?: HTMLElement): void {
@@ -135,6 +149,7 @@ export function showMoreFor(host: NavigationHost, root?: HTMLElement): void {
     cancelSummary(host, root);
     clearEditor(host, root);
     host.render(root);
+    scrollSurfaceToTop(root);
 }
 
 export function showEditorFor(host: NavigationHost, item?: CheckinItem, returnTo?: NavigationHost["editorReturnPage"], root?: HTMLElement): void {
@@ -144,6 +159,7 @@ export function showEditorFor(host: NavigationHost, item?: CheckinItem, returnTo
     setEditor(host, root, {editingId: item?.id, editingFingerprint: item ? host.itemFingerprint(item) : undefined,
         editorReturnPage: returnTo === "review" || returnTo === "insights" || returnTo === "more" ? returnTo : "today", appliedTemplateNote: undefined, pendingProjectDraft: undefined, templateImportSession: undefined, submitting: false}, true);
     host.render(root);
+    scrollSurfaceToTop(root);
 }
 
 /** T-1599：编辑器返回——回放 editorReturnPage（洞察入口回放同一项目），回放后清除。 */

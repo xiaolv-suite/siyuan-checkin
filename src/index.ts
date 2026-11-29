@@ -1,5 +1,5 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
-import {bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findOrCreateTodayDailyNoteDocId, findTodayDailyNoteProbe, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDocLock, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
+import {bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findOrCreateTodayDailyNoteDocId, findTodayDailyNoteProbe, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
@@ -1559,6 +1559,12 @@ export default class CheckinPlugin extends Plugin {
             const notebook = notebooks.find((entry) => entry.id === integration.notebookId)?.id || (!integration.notebookId ? defaultEntry.id : "");
             if (!notebook) return {docId: "", docName: "", reason: "notebook-not-found"};
 
+            const realTodayKey = dateKey(currentCalendarDate());
+            if (resolvedDateKey && resolvedDateKey !== realTodayKey) {
+                const crossRes = await this.resolveCrossDayDailyNote(notebook, resolvedDateKey, create);
+                return crossRes.docId ? cacheAndReturn(crossRes) : crossRes;
+            }
+
             const kitOpts = {
                 postFn: (endpoint: string, payload: Record<string, unknown>) =>
                     this.kernelPost(endpoint, payload) as Promise<{code?: number; msg?: string; data?: any}>,
@@ -1601,6 +1607,127 @@ export default class CheckinPlugin extends Plugin {
         });
         inFlightMap.set(cacheKey, promise);
         return promise;
+    }
+
+    private async resolveCrossDayDailyNote(
+        notebook: string,
+        targetDateKey: string,
+        create: boolean,
+    ): Promise<{docId: string; docName: string; reason?: string}> {
+        if (!notebook || !/^\d{4}-\d{2}-\d{2}$/.test(targetDateKey)) {
+            return {docId: "", docName: "", reason: "invalid-cross-day-target"};
+        }
+        const [yyyy, mm, dd] = targetDateKey.split("-");
+        const ymd = `${yyyy}${mm}${dd}`;
+        const escapedBox = notebook.replace(/'/g, "''");
+        const isRowCompatible = (row: {id?: string; hpath?: string; ial?: string}): boolean => {
+            const ial = String(row.ial || "");
+            const ialMatches = [...ial.matchAll(/custom-dailynote-(\d{8})/g)];
+            if (ialMatches.some((m) => m[1] !== ymd)) return false;
+            const hpath = String(row.hpath || "");
+            const dateTail = hpath.match(/(\d{4}-\d{2}-\d{2})(?:\.[^/]+)?$/);
+            if (dateTail && dateTail[1] !== targetDateKey) return false;
+            return true;
+        };
+        const findExisting = async (): Promise<string | undefined> => {
+            const sqlRes = await this.kernelPost("/api/query/sql", {
+                stmt: `SELECT id, hpath, ial FROM blocks WHERE type='d' AND box='${escapedBox}' AND (ial LIKE '%custom-dailynote-${ymd}%' OR hpath LIKE '%/${targetDateKey}') ORDER BY updated DESC LIMIT 10`,
+            }).catch(() => undefined);
+            const rows = Array.isArray((sqlRes as {data?: unknown[]})?.data)
+                ? (sqlRes as {data: Array<{id?: string; hpath?: string; ial?: string}>}).data
+                : [];
+            for (const row of rows) {
+                if (!row?.id || !isRowCompatible(row)) continue;
+                const ial = String(row.ial || "");
+                const hpath = String(row.hpath || "");
+                if (ial.includes(`custom-dailynote-${ymd}`) || hpath.endsWith(`/${targetDateKey}`)) {
+                    return String(row.id);
+                }
+            }
+            return undefined;
+        };
+
+        const existing = await findExisting();
+        if (existing) return {docId: existing, docName: targetDateKey};
+        if (!create) return {docId: "", docName: "", reason: "not-written"};
+
+        return await withDailyNoteLock(`${notebook}:${ymd}`, async () => {
+            const insideExisting = await findExisting();
+            if (insideExisting) return {docId: insideExisting, docName: targetDateKey};
+
+            const expandGoDateLayout = (layout: string): string => layout.replace(/2006|01|02|\b1\b|\b2\b/g, (tok) => {
+                if (tok === "2006") return yyyy;
+                if (tok === "01") return mm;
+                if (tok === "02") return dd;
+                if (tok === "1") return String(Number(mm));
+                if (tok === "2") return String(Number(dd));
+                return tok;
+            });
+
+            let targetHPath = "";
+            try {
+                const confRes = await this.kernelPost("/api/notebook/getNotebookConf", {notebook}).catch(() => undefined);
+                const savePath = String((confRes as {data?: {conf?: {dailyNoteSavePath?: unknown}}})?.data?.conf?.dailyNoteSavePath || "").trim();
+                if (savePath) {
+                    const expanded = savePath.replace(/\{\{([\s\S]*?)\}\}/g, (full, expr: string) => {
+                        const quoted = expr.match(/["']([^"']+)["']/);
+                        if (quoted) return expandGoDateLayout(quoted[1]);
+                        return full;
+                    }).trim();
+                    if (expanded && !expanded.includes("{{") && !expanded.includes("}}")) {
+                        targetHPath = expanded.startsWith("/") ? expanded : `/${expanded}`;
+                    }
+                }
+            } catch { /* fallback below */ }
+
+            if (!targetHPath) {
+                const sampleRes = await this.kernelPost("/api/query/sql", {
+                    stmt: `SELECT hpath FROM blocks WHERE type='d' AND box='${escapedBox}' AND (ial LIKE '%custom-dailynote-%' OR hpath LIKE '%/daily note/%') ORDER BY updated DESC LIMIT 1`,
+                }).catch(() => undefined);
+                const sampleHPath = String(((sampleRes as {data?: Array<{hpath?: string}>})?.data?.[0]?.hpath) || "").trim();
+                if (sampleHPath) {
+                    const replaced = sampleHPath
+                        .replace(/\d{4}\/\d{2}\/\d{4}-\d{2}-\d{2}$/, `${yyyy}/${mm}/${targetDateKey}`)
+                        .replace(/\d{4}-\d{2}-\d{2}$/, targetDateKey);
+                    if (replaced.endsWith(targetDateKey)) targetHPath = replaced;
+                }
+            }
+            if (!targetHPath) targetHPath = `/daily note/${yyyy}/${mm}/${targetDateKey}`;
+
+            const byHPathRes = await this.kernelPost("/api/filetree/getIDsByHPath", {notebook, path: targetHPath}).catch(() => undefined);
+            const hpathIds = Array.isArray((byHPathRes as {data?: unknown[]})?.data) ? (byHPathRes as {data: unknown[]}).data.map(String).filter(Boolean) : [];
+            if (hpathIds.length > 0) {
+                const candidateId = hpathIds[0];
+                const verifyRes = await this.kernelPost("/api/query/sql", {
+                    stmt: `SELECT id, hpath, ial FROM blocks WHERE id='${candidateId.replace(/'/g, "''")}' LIMIT 1`,
+                }).catch(() => undefined);
+                const row = ((verifyRes as {data?: Array<{id?: string; hpath?: string; ial?: string}>})?.data || [])[0];
+                if (!row || isRowCompatible(row)) {
+                    await this.kernelPost("/api/attr/setBlockAttrs", {
+                        id: candidateId,
+                        attrs: {[`custom-dailynote-${ymd}`]: ymd},
+                    }).catch(() => undefined);
+                    return {docId: candidateId, docName: targetDateKey};
+                }
+            }
+
+            const createRes = await this.kernelPost("/api/filetree/createDocWithMd", {
+                notebook,
+                path: targetHPath,
+                markdown: "",
+            }).catch(() => undefined);
+            const createdDocId = typeof (createRes as {data?: unknown})?.data === "string"
+                ? String((createRes as {data: string}).data).trim()
+                : "";
+            if (!createdDocId) {
+                return {docId: "", docName: "", reason: "cross-day-create-failed"};
+            }
+            await this.kernelPost("/api/attr/setBlockAttrs", {
+                id: createdDocId,
+                attrs: {[`custom-dailynote-${ymd}`]: ymd},
+            }).catch(() => undefined);
+            return {docId: createdDocId, docName: targetDateKey};
+        });
     }
 
     /** 幂等写入：标记命中（含内存乐观回执缓存防 SQLite 索引延迟重复追加）→ updateBlock 更新插件自写块；否则 appendBlock 追加。 */
@@ -4578,7 +4705,8 @@ private reviewCompatibilitySnapshot?: {
             ? normalizeCustomIconLibrary(data.customIconLibrary)
             : undefined;
 
-        this.store = candidateStore;
+        const normalizedCandidate = normalizeStore(candidateStore);
+        this.store = normalizedCandidate;
         invalidateStoreIndex(this.store);
         try {
             await this.persist();
@@ -12859,16 +12987,22 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const periods = [...this.streakFreezePeriods];
         const appearance = this.resolvedAppearance();
         const palette = this.palette || "lavender";
+        const itemNameById = new Map(this.store.items.map((entry) => [entry.id, entry.name]));
         const renderListHtml = () => {
             if (periods.length === 0) {
                 return `<p style="margin:8px 0;font-size:12px;color:var(--lc-checkin-muted);">${t("set.streakFreezeEmpty")}</p>`;
             }
-            return `<ul style="list-style:none;padding:0;margin:0 0 12px;display:grid;gap:6px;">${periods.map((p, idx) => `
+            return `<ul style="list-style:none;padding:0;margin:0 0 12px;display:grid;gap:6px;">${periods.map((p, idx) => {
+                const scopeTag = p.itemIds?.length
+                    ? ` <small class="lc-checkin__item-tag">🛡️ 仅限: ${escapeHtml(p.itemIds.map((id) => itemNameById.get(id) || id).join("、"))}</small>`
+                    : ` <small class="lc-checkin__item-tag">🧊 全局</small>`;
+                return `
                 <li style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;background:var(--lc-checkin-muted-surface);border-radius:var(--lc-checkin-radius-sm,6px);font-size:12px;">
-                    <span><strong>${escapeHtml(p.startDate)} ~ ${escapeHtml(p.endDate)}</strong>${p.reason ? ` <small style="color:var(--lc-checkin-muted);">(${escapeHtml(p.reason)})</small>` : ""}</span>
+                    <span><strong>${escapeHtml(p.startDate)} ~ ${escapeHtml(p.endDate)}</strong>${scopeTag}${p.reason ? ` <small style="color:var(--lc-checkin-muted);">(${escapeHtml(p.reason)})</small>` : ""}</span>
                     <button type="button" class="lc-checkin__text-button lc-checkin__freeze-del" data-freeze-del="${idx}" style="min-height:28px;padding:2px 8px;color:var(--lc-checkin-danger-text);font-size:12px;">${t("common.delete")}</button>
                 </li>
-            `).join("")}</ul>`;
+            `;
+            }).join("")}</ul>`;
         };
 
         const freezeHostClass = this.isMobileFrontend ? "lc-checkin lc-checkin-dialog-host lc-checkin-modal-host--mobile" : "lc-checkin lc-checkin-dialog-host";
@@ -13826,6 +13960,16 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         attachment: event.attachment,
                     });
                     let existingBlockId = this.recentLifelogBlocks.get(event.id);
+                    if (existingBlockId) {
+                        const verifyRes = await this.kernelPost("/api/query/sql", {
+                            stmt: `SELECT id, root_id FROM blocks WHERE id = '${existingBlockId.replace(/'/g, "''")}' LIMIT 1`,
+                        }).catch(() => undefined);
+                        const verifyRow = ((verifyRes as {data?: Array<{id?: string; root_id?: string}>})?.data || [])[0];
+                        if (!verifyRow || verifyRow.root_id !== target.docId) {
+                            this.recentLifelogBlocks.delete(event.id);
+                            existingBlockId = undefined;
+                        }
+                    }
                     if (!existingBlockId) {
                         const escapedDocId = target.docId.replace(/'/g, "''");
                         const escapedEventId = event.id.replace(/'/g, "''");

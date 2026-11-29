@@ -142,6 +142,13 @@ function setupMockDom({ location, onScriptAppend }) {
         const scripts1 = setupMockDom({
             location: { protocol: "http:", pathname: "/stage/build/desktop/", origin: "http://127.0.0.1:6806" },
             onScriptAppend(script) {
+                const base = path.basename(script.src);
+                if (base.startsWith("lv-kit-")) {
+                    assert.ok(script.src.startsWith("/plugins/siyuan-checkin/"), `HTTP 桌面端加载 lv-kit 必须指向 /plugins/siyuan-checkin/，实际为: ${script.src}`);
+                    require(path.join(distDir, base));
+                    if (script.onload) setTimeout(script.onload, 0);
+                    return;
+                }
                 assert.equal(
                     script.src,
                     "/plugins/siyuan-checkin/review-view.chunk.js",
@@ -169,7 +176,7 @@ function setupMockDom({ location, onScriptAppend }) {
         p1.onload();
         const loaded1 = await mod1.loadReviewModule();
         assert.ok(loaded1 && typeof loaded1.renderReviewView === "function", "HTTP 模式下应成功加载 review-view.chunk.js");
-        assert.equal(scripts1.length, 1);
+        assert.ok(scripts1.includes("/plugins/siyuan-checkin/review-view.chunk.js"));
         console.log("✓ 1. HTTP/HTTPS 宿主 publicPath 与 subpath 解析验证通过");
 
         console.log("=== 2. 验证 chunk 加载失败后退出加载占位、展示错误重试态且可重试恢复 ===");
@@ -179,6 +186,11 @@ function setupMockDom({ location, onScriptAppend }) {
             location: { protocol: "http:", pathname: "/stage/build/desktop/", origin: "http://127.0.0.1:6806" },
             onScriptAppend(script) {
                 const fileName = path.basename(script.src);
+                if (fileName.startsWith("lv-kit-")) {
+                    require(path.join(distDir, fileName));
+                    if (script.onload) setTimeout(script.onload, 0);
+                    return;
+                }
                 if (shouldFail) {
                     setTimeout(() => script.onerror && script.onerror({ type: "error", target: script }), 0);
                     return;

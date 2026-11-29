@@ -35,7 +35,7 @@ const makeItem = (overrides = {}) => ({
 /* 执行生产批量入口和实际 mutation 队列；持久化与宿主反馈为可控内存边界。 */
 const indexAst = ts.createSourceFile("index.ts", fs.readFileSync(path.join(root, "src", "index.ts"), "utf8"), ts.ScriptTarget.Latest, true);
 const pluginClass = indexAst.statements.find((node) => ts.isClassDeclaration(node));
-const compiledHost = ts.transpileModule(`class BatchHost {${["recordEventsBatch", "enqueueMutation", "withStorageLock"].map((name) => {
+const compiledHost = ts.transpileModule(`class BatchHost {${["recordEventsBatch", "enqueueMutation", "runMutationUnlocked", "withStorageLock"].map((name) => {
     const method = pluginClass.members.find((node) => node.name?.getText(indexAst) === name);
     assert.ok(method, `${name} must exist`);
     return method.getText(indexAst);

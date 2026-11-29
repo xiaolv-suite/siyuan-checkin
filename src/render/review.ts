@@ -234,7 +234,10 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             const skipOnly = skipCount > 0 && completed === 0 && eventCount === 0;
             const rate = scheduled.length ? completed / scheduled.length : 0;
             const level = rate >= 1 ? 4 : rate >= .66 ? 3 : rate > 0 ? 2 : eventCount ? 1 : 0;
-            const inFreeze = isDateInFreezePeriods(key, ctx.streakFreezePeriods);
+            const scopedRecordFreezes = ctx.historyItemId
+                ? ctx.streakFreezePeriods
+                : (ctx.streakFreezePeriods || []).filter((p) => !p.itemIds || !p.itemIds.length);
+            const inFreeze = isDateInFreezePeriods(key, scopedRecordFreezes, ctx.historyItemId || undefined);
             const future = key > today;
             const classes = [
                 "lc-checkin__calendar-day",
@@ -886,8 +889,11 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             daysMap.get(dateStr)!.push(entry);
         }
 
+        const scopedLifelogFreezes = filterItemId
+            ? ctx.streakFreezePeriods
+            : (ctx.streakFreezePeriods || []).filter((p) => !p.itemIds || !p.itemIds.length);
         const daySections = [...daysMap.entries()].map(([dateStr, dayEntries]) => {
-            const inFreeze = isDateInFreezePeriods(dateStr, ctx.streakFreezePeriods);
+            const inFreeze = isDateInFreezePeriods(dateStr, scopedLifelogFreezes, filterItemId || undefined);
             const freezeTag = inFreeze ? `<span class="lc-checkin__item-tag is-freeze" title="${escapeHtml(t("set.streakFreezeTitle"))}">🧊 ${t("set.streakFreezeTitle")}</span>` : "";
             const rows = dayEntries.map((entry) => {
                 const badgeText = entry.durationLabel || t("review.lifelogMinutes", {n: entry.minutes});

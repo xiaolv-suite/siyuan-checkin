@@ -14,6 +14,10 @@
     }
 }
 
+:is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host.lc-checkin-has-mobile-topbar) .lc-checkin--settings {
+    padding-top: 10px;
+}
+
 .lc-checkin--settings .lc-checkin__field > label,
 .lc-checkin--settings .lc-checkin__field > legend {
     color: var(--lc-checkin-muted);

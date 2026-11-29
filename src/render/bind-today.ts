@@ -239,6 +239,10 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
         const item = getActiveItemById(host.store, button.dataset.streakInsights);
         if (item) host.showInsights(item, root);
     }));
+    root.querySelectorAll<HTMLElement>("[data-hero-scroll]").forEach((button) => button.addEventListener("click", () => {
+        const itemId = button.dataset.heroScroll;
+        if (itemId) revealPriorityTarget(itemId, button);
+    }));
     root.querySelectorAll<HTMLElement>("[data-hero-record]").forEach((button) => button.addEventListener("click", () => {
         const itemId = button.dataset.heroRecord;
         if (!itemId) return;
