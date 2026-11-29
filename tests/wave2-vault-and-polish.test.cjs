@@ -273,7 +273,13 @@ function cleanupTemp() {
         const backupRes = await mockVaultRuntime.runBackupNow("siyuan-checkin");
         assert.equal(backupRes.ok, true, "lvSnapshotVault.runBackupNow 应成功写入压缩资产");
         assert.equal(backupRes.recordCount, 5);
-        assert.ok(mockFiles.has("/data/assets/xiaolv-vault-siyuan-checkin.lvsnap.gz"));
+        assert.ok(
+            Array.from(mockFiles.keys()).some((filePath) =>
+                filePath.startsWith("/data/storage/petal/xiaolv-suite/vault/devices/") &&
+                filePath.endsWith("/siyuan-checkin.lvsnap.gz")
+            ),
+            "v210 快照必须写入当前设备分片路径"
+        );
 
         // 验证空库永不覆盖非空远端快照
         currentTestStore = normalizeStore({version: 3, items: [], events: []});
