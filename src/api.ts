@@ -52,7 +52,7 @@ export interface CheckinApi {
     getTodayOccasions: () => VisibleOccasion[];
     completeOccasion: (id: string, occurrenceDate: string, completed: boolean) => Promise<boolean>;
     parseQuickOccasion: (text: string, baseDateKey?: string) => QuickOccasionDraft | undefined;
-    addOccasionQuick: (text: string, baseDateKey?: string) => Promise<{ok: boolean; occasion?: Occasion; reason?: string}>;
+    addOccasionQuick: (text: string, baseDateKey?: string) => Promise<{ok: boolean; occasion?: Occasion; alreadyExisted?: boolean; reason?: string}>;
     createItemFromBlock: (options: CreateItemFromBlockOptions) => Promise<CreateItemFromBlockResult>;
     syncBirthdaysFromContacts: () => Promise<{ok: boolean; count: number; reason?: string}>;
     getSummaryContext: (range: SummaryRange) => ReturnType<typeof buildSummaryContext>;
@@ -117,7 +117,7 @@ export interface CheckinApiHost {
     invalidateSummary(): void;
     renderBackgroundUpdate(): void;
     suggestionWorkflow?: SuggestionWorkflowState;
-    createOccasionQuick?: (rawText: string) => Promise<{ok: boolean; occasion?: Occasion; reason?: string}>;
+    createOccasionQuick?: (rawText: string, baseDateKey?: string) => Promise<{ok: boolean; occasion?: Occasion; alreadyExisted?: boolean; reason?: string}>;
     createItemFromBlock?: (options: CreateItemFromBlockOptions) => Promise<CreateItemFromBlockResult>;
     syncBirthdaysFromContacts?: () => Promise<{ok: boolean; count: number; reason?: string}>;
     openDefaultEntry?: () => void;
@@ -302,11 +302,16 @@ export function createCheckinApi(host: CheckinApiHost): CheckinApi {
             const todayKey = baseDateKey && isValidLocalDateInput(baseDateKey) ? baseDateKey : dateKey(currentCalendarDate());
             return parseQuickOccasionInput(text, todayKey);
         },
-        addOccasionQuick: (text) => {
+        addOccasionQuick: (text, baseDateKey) => {
             if (!host.acceptingOperations || host.disposed || host.disposing || host.initializationState !== "ready" || !host.createOccasionQuick) {
                 return Promise.resolve({ok: false, reason: "打卡插件宿主未就绪"});
             }
-            return host.createOccasionQuick(text);
+            if (typeof text !== "string" || !text.trim()) {
+                return Promise.resolve({ok: false, reason: "一句话格式无法识别"});
+            }
+            const cleanBase = typeof baseDateKey === "string" && isValidLocalDateInput(baseDateKey) ? baseDateKey : undefined;
+            return host.enqueueMutation(() => host.createOccasionQuick!(text, cleanBase))
+                .then((result) => result ?? {ok: false, reason: "打卡插件宿主未就绪"});
         },
         createItemFromBlock: async (options) => {
             if (host.disposed) return {ok: false, reason: "host_disposed"};

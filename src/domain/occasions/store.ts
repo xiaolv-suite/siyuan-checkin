@@ -167,6 +167,19 @@ export function markOccasionCompleted(store: OccasionStore, id: string, occurren
     return changed ? {version: OCCASIONS_STORE_VERSION, occasions, ...(store.tombstones?.length ? {tombstones: store.tombstones} : {})} : store;
 }
 
+export function findMatchingQuickOccasion(occasions: readonly Occasion[], candidate: Occasion): Occasion | undefined {
+    const targetName = candidate.name.trim().toLocaleLowerCase();
+    if (!targetName) return undefined;
+    const targetCalendar = candidate.calendar || "solar";
+    return occasions.find((item) =>
+        item.name.trim().toLocaleLowerCase() === targetName
+        && item.date === candidate.date
+        && item.kind === candidate.kind
+        && item.recurrence === candidate.recurrence
+        && (item.calendar || "solar") === targetCalendar
+    );
+}
+
 export function upsertOccasion(store: OccasionStore, occasion: Occasion): OccasionStore {
     if (store.tombstones?.some((tombstone) => tombstone.occasionId === occasion.id)) return store;
     const exists = store.occasions.some((item) => item.id === occasion.id);

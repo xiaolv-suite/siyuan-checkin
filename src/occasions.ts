@@ -93,6 +93,7 @@ export const getMissedOccurrence = DomainOccasions.getMissedOccurrence;
 export const setOccasionOverride = DomainOccasions.setOccasionOverride;
 export const findOverrideOriginFor = DomainOccasions.findOverrideOriginFor;
 export const findSimilarOccasions = DomainOccasions.findSimilarOccasions;
+export const findMatchingQuickOccasion = DomainOccasions.findMatchingQuickOccasion;
 export const markOccasionCompleted = DomainOccasions.markOccasionCompleted;
 export const upsertOccasion = DomainOccasions.upsertOccasion;
 export const deleteOccasion = DomainOccasions.deleteOccasion;

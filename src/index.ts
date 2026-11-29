@@ -315,7 +315,7 @@ import {applySuggestion, createSuggestionWorkflow, decideSuggestion, deserialize
 import {createSuggestionDecisionToken} from "./agent-suggestions";
 import {mergeUserTemplates, normalizeUserTemplate, upsertUserTemplate, deleteUserTemplate, recordRecentTemplate} from "./features/templates";
 import type {CheckinAppearance, FocusTimerProvider, PluginLanguageSetting, TodayGroupMode} from "./view-preferences";
-import {applyOccasionTemplate, cleanOccasionBlockRef, createDefaultOccasionStore, deleteOccasion, describeOccasionMilestone, describeRecurrence, findSimilarOccasions, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, markOccasionCompleted, mergeOccasionCompletions, nextOccasionMilestones, normalizeOccasion, normalizeOccasionStore, OCCASION_TEMPLATES, occasionTemplateName, parseQuickOccasionInput, resolveOccasionCategory, setOccasionOverride, upsertOccasion, weekdayName, type MonthlySubtype} from "./occasions";
+import {applyOccasionTemplate, cleanOccasionBlockRef, createDefaultOccasionStore, deleteOccasion, describeOccasionMilestone, describeRecurrence, findMatchingQuickOccasion, findSimilarOccasions, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, markOccasionCompleted, mergeOccasionCompletions, nextOccasionMilestones, normalizeOccasion, normalizeOccasionStore, OCCASION_TEMPLATES, occasionTemplateName, parseQuickOccasionInput, resolveOccasionCategory, setOccasionOverride, upsertOccasion, weekdayName, type MonthlySubtype} from "./occasions";
 import type {Occasion, OccasionCategory, OccasionKind, OccasionRecurrence, OccasionStore, VisibleOccasion} from "./occasions";
 import {ensureOccasionBookDoc, reconcileOccasionsFromSiyuanBlocks, removeOccasionMirroredBlock, syncOccasionToSiyuanBlock} from "./features/occasion-siyuan-sync";
 import {buildFederatedEntries, federatedBirthdayGreetKey, fetchContactsForFederation, readHomeRemindersForFederation, sendContactsBirthdayGreetedReceipt, type FederatedContactPerson, type FederatedHomeBridge, type FederatedOccasionEntry} from "./features/occasion-federation";
@@ -15748,9 +15748,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }
     }
 
-    private async createOccasionQuick(rawText: string): Promise<{ok: boolean; occasion?: Occasion; reason?: string}> {
+    private async createOccasionQuick(rawText: string, baseDateKey?: string): Promise<{ok: boolean; occasion?: Occasion; alreadyExisted?: boolean; reason?: string}> {
         if (this.disposed || this.disposing || !this.acceptingOperations) return {ok: false, reason: "打卡插件未就绪"};
-        const todayKey = dateKey(currentCalendarDate());
+        const todayKey = baseDateKey && isValidLocalDateInput(baseDateKey) ? baseDateKey : dateKey(currentCalendarDate());
         const draft = parseQuickOccasionInput(rawText, todayKey);
         if (!draft) return {ok: false, reason: "一句话格式无法识别"};
         const normalized = normalizeOccasion({
@@ -15761,6 +15761,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             updatedAt: new Date().toISOString(),
         });
         if (!normalized) return {ok: false, reason: "事项数据校验失败"};
+        const existing = findMatchingQuickOccasion(this.occasionStore.occasions, normalized);
+        if (existing) {
+            return {ok: true, occasion: {...existing, completedDates: [...existing.completedDates]}, alreadyExisted: true};
+        }
         const previous = this.occasionStore;
         this.occasionStore = upsertOccasion(previous, normalized);
         try {
@@ -15771,7 +15775,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }
         void this.mirrorSingleOccasionToBook(normalized);
         this.renderBackgroundUpdate();
-        return {ok: true, occasion: normalized};
+        return {ok: true, occasion: normalized, alreadyExisted: false};
     }
 
     /**
