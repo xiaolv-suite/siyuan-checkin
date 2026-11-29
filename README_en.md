@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 18.46.8**
+**Current version: 18.46.9**
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -18,11 +18,11 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v18.46.8 (2026-11-28 V2 Release)
+## 🚀 What's New in v18.46.9 (2026-11-29 V3 Release)
 
-- **Shared `lv-kit` v200 Slimming & Litheness Compass Icon**: Adopted deterministic 5-chunk on-demand loading, unified Block Assistant governance (off by default, native menu integration), and restored SiYuan 3.8+ `litheness` 24×24 outline compass icon with `fill:none!important` guards across all inline outline SVGs;
-- **Cross-Device Vault & AI Privacy Gate**: Integrated `lvSnapshotVault` disaster recovery with WeRead secret redaction (fail-closed pointer validation + cancelable idle warmup) and enforced `lvAiGate` privacy checks across AI workflows;
-- **Wave 2 Polish**: Refined check-in feedback, empty states, and mobile touch targets while keeping zero `:has(` and zero heavy blur.
+- **V3 Core Rules & Occasions Purification**: Unified 4-tab navigation and occasions model, fixed interval/non-scheduled streak bridging, single-habit freeze isolation, cross-day `localDate` LifeLog idempotency, full 12-bucket backup, and ICS import/export;
+- **Shared `lv-kit` v210 & R3 UI/Block-Assistant Fixes**: Synced `lv-kit` v210 (native `block_skill` semantics, Block Assistant outside-margin zero-occlusion & quiet rest icon, trigger-button anchor, strict `.protyle-wysiwyg` scope, 3-tier Esc surface stack), fixed modal `pointerdown` scrim safety, IME guards, and `>=36px` mobile touch targets;
+- **Ecosystem Alignment**: Aligned with contacts multi-dimensional search & full 3,237 China GB/T 2260 region federation while keeping zero `:has(` and 60fps performance.
 
 ---
 
@@ -190,13 +190,18 @@ Lv Check-in adheres strictly to local-first privacy:
 
 ## 📝 Recent Updates
 
-### v18.46.8 (Latest)
+### v18.46.9 (Latest)
+
+- **V3 Release & Marketplace Sync**: Bumped version to `v18.46.9` with synchronized bilingual READMEs, release digest, and SHA-256 verification.
+- **V3 Core & R3 UI/Block-Assistant Fixes**: Purified occasions & 4-tab nav, fixed habit streak/freeze/cross-day lifelog/12-bucket backup/ICS, synced `lv-kit` v210 (`block_skill`, Block Assistant zero-occlusion/trigger anchor/wysiwyg-only scope), and resolved all R3 P0/P1 UI findings.
+
+<details>
+<summary>View Previous Release Highlights (18.46.8 and earlier)</summary>
+
+### v18.46.8
 
 - **V2 Release & Marketplace Sync**: Bumped version to `v18.46.8` with synchronized bilingual READMEs, release digest, and SHA-256 verification.
 - **Ecosystem `lv-kit` v200 & Litheness Icon**: Deterministic 5-chunk split, unified Block Assistant governance, restored SiYuan `litheness` 24×24 outline compass icon, `lvSnapshotVault` disaster recovery with WeRead redaction, and `lvAiGate` privacy guard.
-
-<details>
-<summary>View Previous Release Highlights (18.46.7 and earlier)</summary>
 
 ### v18.46.7
 
