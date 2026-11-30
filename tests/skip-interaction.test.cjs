@@ -12,6 +12,19 @@ const fragmentsSource = read("render", "fragments.ts");
 const indexSource = read("index.ts");
 
 /* 结构守门：菜单项、原因输入、批量按钮与宿主边界齐全。 */
+const todayScss = read("ui", "components", "_today.scss");
+const workbenchScss = read("ui", "workbench.scss");
+assert.doesNotMatch(todayScss, /:has\(/, "_today.scss must stay free of :has(");
+assert.doesNotMatch(workbenchScss, /:has\(/, "workbench.scss must stay free of :has(");
+assert.match(todayScss, /\.lc-checkin--today\s+\.lc-checkin__item-action\s+\.lc-checkin__skip-action\s*\{[^}]*width:\s*auto;[^}]*min-width:\s*44px;[^}]*padding:\s*0 10px;[^}]*font-size:\s*12px;[^}]*white-space:\s*nowrap;[^}]*flex-shrink:\s*0;/s, "_today.scss must keep skip-action single-line and auto-width");
+assert.match(workbenchScss, /\.lc-checkin__item-action\s*>\s*\.lc-checkin__skip-action\s*\{[^}]*width:\s*auto;[^}]*min-width:\s*44px;[^}]*padding:\s*0 10px;[^}]*font-size:\s*12px;[^}]*white-space:\s*nowrap;[^}]*flex-shrink:\s*0;/s, "workbench.scss must keep skip-action single-line and auto-width");
+const distCssPath = path.join(root, "dist", "index.css");
+if (fs.existsSync(distCssPath)) {
+    const distCss = fs.readFileSync(distCssPath, "utf8");
+    assert.doesNotMatch(distCss, /:has\(/, "dist/index.css must stay free of :has(");
+    assert.match(distCss, /\.lc-checkin__skip-action\{[^}]*white-space:nowrap/, "compiled dist/index.css must preserve white-space:nowrap on skip-action");
+}
+
 assert.match(bindingsSource, /data-menu-action="skip"/, "card menu offers skip for scheduled unfinished items");
 assert.match(bindingsSource, /data-menu-action="unskip"/, "card menu offers undo skip for skipped items");
 assert.match(bindingsSource, /openPromptDialog\([\s\S]*?t\("today\.skipPrompt"\)/, "skip asks for an optional reason via non-blocking dialog");

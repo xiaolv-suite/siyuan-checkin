@@ -12,7 +12,8 @@
 
 ### v4.0.1 底座开关思源磁盘持久化与块助手资产库「超级块制卡」上架
 - **底座开关思源磁盘持久化（防动态端口重启复位）**：同步最新 `lv-kit`，块助手与生态开关持久化落盘至 `/data/storage/petal/lv-kit-prefs.json`（配 `explicitWriteEpoch` 竞态防线与离线静默降级），彻底防止动态端口重启清空 `localStorage` 后开关复位；
-- **块助手资产库上架「超级块制卡」**：同步 `make-superblock-card` 动作目录（含默认启用与 `exam` 预设、只读拦截与批量支持），保持 `disabledInPublish: false` 与 0 `:has(`。
+- **块助手资产库上架「超级块制卡」**：同步 `make-superblock-card` 动作目录（含默认启用与 `exam` 预设、只读拦截与批量支持），保持 `disabledInPublish: false` 与 0 `:has(`；
+- **今日视图「跳过 / 恢复」按钮单行自适应修复**：放开 `.lc-checkin__skip-action` 宽度限制（`width: auto; min-width: 44px; padding: 0 10px; white-space: nowrap; flex-shrink: 0; font-size: 12px`），修复被 `.lc-checkin__small-button` 28px 挤压导致的“跳/过”竖排折行，桌面宽/窄容器、390×844 移动端及深浅双色主题均单行居中对齐且保持 0 `:has(`。
 
 ---
 
