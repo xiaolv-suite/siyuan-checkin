@@ -8,6 +8,15 @@
 
 ---
 
+## [v18.46.11] - 2026-11-30
+
+### 第四版（v4.0）主包大瘦身 -1.04 MB、清零同步 confirm、Task Horizon 兼容与底座安全升级
+- **主包净瘦身 > 1.0 MB 与全确定性分包**：引入 `lv-ui-lite`（移至 `src/render/lv-ui-lite.ts` 与 `sync-kit` 隔离）并拆出 `editor-view`/`occasions-view`/`settings-view` 等 8 个 `0 require` 确定性动态 chunk，主包 `dist/index.js` 净减 **1.04 MB**（`3.15 MiB -> 2.14 MiB`），缺失 chunk 显式展示错误与一键重试；
+- **体验与写入安全升级**：彻底清零全仓 17 处同步 `window.confirm`（统一迁入异步非阻塞 `openConfirmDialog`）；`occasion-siyuan-sync.ts` 已有任务块增量同步强制 Fail-Closed，严防覆写 Task Horizon 优先级/备注/子块；
+- **v4.0 全生态底座同步**：同步最新 `lv-kit`（`lv-notice-kit` 压缩至 `172.73 KiB`、`ui/lv-ui.ts` 瘦身至 `14.65 KB`、Task Horizon 3 项兼容修复、块助手右槽 `8px` 悬停安全走廊与 BA 延迟卸载竞态防护）；保持 `disabledInPublish: false` 与 0 `:has(`。
+
+---
+
 ## [v18.46.10] - 2026-11-30
 
 ### v3.1 止血与体验闭环：跨插件生日/连击校验、底座块助手方案 B 与真机/桌面窄屏全量清零

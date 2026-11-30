@@ -4,7 +4,7 @@ import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
 import {watchSiYuanTheme} from "./render/lv-theme";
-import {setupLvUiRoot, lvxSkeleton} from "./render/ui/lv-ui-lite";
+import {setupLvUiRoot, lvxSkeleton} from "./render/lv-ui-lite";
 import {createPollerRegistry, LvPollerRegistry} from "./render/lv-ticker-kit";
 import {createFocusTrap} from "./render/lv-focus-trap";
 

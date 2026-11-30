@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 18.46.10**
+**Current version: 18.46.11**
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -18,11 +18,11 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v18.46.10 (2026-11-30 v3.1 Release)
+## 🚀 What's New in v18.46.11 (2026-11-30 v4.0 Release)
 
-- **Cross-Plugin Bridge Closure & Marketplace Compliance**: Verified `getStreaks` dual-track contract and idempotent contacts birthday/anniversary receiver, compressed `icon.png <= 20KB`, and aligned ecosystem matrix;
-- **Shared `lv-kit` Plan B Block Assistant**: Synced `lv-kit` v210 (desktop `26×26px` hover icon with clearance auto-hide, zero mobile capsule falling back to native `#keyboardToolbar`/breadcrumb/block menu, Android readonly root-fix, `lvKernelPost` sync-lock retries, and error sanitization);
-- **Android & Desktop-Mirror Fixes**: Made bottom/top bars 100% opaque, hid bottom bar on soft-keyboard/editable focus, deduplicated primary CTAs, synced `@container lc5` & Dock `+` button hiding, and added `kernelPost` sync-lock backoff with zero `:has(`.
+- **Main Bundle Slimmed by >1.04 MB**: Isolated `lv-ui-lite` and split heavy views into 8 deterministic `0-require` dynamic chunks with explicit error & retry UI;
+- **Zero Synchronous `window.confirm` & Fail-Closed Sync**: Migrated all 17 `window.confirm` calls to async confirmation dialogs; enforced Fail-Closed incremental task-block sync preserving Task Horizon metadata;
+- **v4.0 Shared `lv-kit` Upgrade**: Synced slimmed `lv-kit` (`172.73 KiB` entry, `14.65 KB` `ui/lv-ui.ts`, Task Horizon 3-item compatibility, Block Assistant 8px right-slot hover corridor) with `disabledInPublish: false` and zero `:has(`.
 
 ---
 
