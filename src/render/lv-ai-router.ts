@@ -1317,13 +1317,27 @@ function resolveAiGateBridge(): {
         const map = getToggles().aiSharedKeyAllowedPlugins;
         return Object.prototype.hasOwnProperty.call(map, pid) ? map[pid] !== false : true;
     };
+    const isSafeSiyuanRelativeAiPath = (rawUrl?: string | null): boolean => {
+        const text = String(rawUrl || "").trim();
+        if (!text || !text.startsWith("/") || text.startsWith("//")) return false;
+        return text.startsWith("/api/ai/") && !text.includes("..") && !text.includes("\\");
+    };
+    const isSafeSiyuanChannel = (ch: string, rawUrl?: string | null): boolean => {
+        if (ch === "rule_fallback") return true;
+        const text = String(rawUrl || "").trim();
+        if (ch === "siyuan" || ch === "siyuan_editor" || ch === "siyuan_legacy") {
+            return !text || isSafeSiyuanRelativeAiPath(text);
+        }
+        return !ch && isSafeSiyuanRelativeAiPath(text);
+    };
     return {
         getLvEcosystemToggles: getToggles,
         isLvPluginSharedKeyAllowed: isAllowed,
         assertLvAiChannelAllowed: (ctx) => {
             const t = getToggles();
             const ch = String(ctx?.channel || "").trim().toLowerCase();
-            const isSiyuan = ch === "siyuan" || ch === "siyuan_editor" || ch === "siyuan_legacy" || ch === "rule_fallback";
+            const rawUrl = String(ctx?.url || ctx?.endpoint || "").trim();
+            const isSiyuan = isSafeSiyuanChannel(ch, rawUrl);
             if (t.aiSiyuanOnly && !isSiyuan) {
                 const err = new Error("已开启「仅允许思源本体 AI」隐私保护，已拦截外部 AI 外发请求") as Error & { code?: string };
                 err.name = "LvAiPolicyBlockedError";
@@ -1336,9 +1350,9 @@ function resolveAiGateBridge(): {
                 err.code = "ai_shared_key_denied";
                 throw err;
             }
-            if (ctx?.expectedOrigin && !isSiyuan && ctx?.endpoint) {
+            if (ctx?.expectedOrigin && !isSiyuan && rawUrl) {
                 let actualOrigin = "";
-                try { actualOrigin = new URL(ctx.endpoint).origin; } catch { /* ignore */ }
+                try { actualOrigin = new URL(rawUrl).origin; } catch { /* ignore */ }
                 if (!actualOrigin || actualOrigin !== ctx.expectedOrigin) {
                     const err = new Error("外部 AI 目标域名与预检确认不一致") as Error & { code?: string };
                     err.name = "LvAiPolicyBlockedError";

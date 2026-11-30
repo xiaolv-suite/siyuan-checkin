@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：18.46.12** ｜ [English Documentation](README_en.md)
+**当前版本：2026.11.1** ｜ [English Documentation](README_en.md)
 
 > **小驴全生态矩阵**：与小驴管家、小驴人脉、小驴拾遗、小驴闪卡、小驴考试、小驴常用、小驴雷切共用统一通知中枢、AI 路由与无感灾备底座。欢迎通过交流 QQ 群 **871707735** 反馈问题或提交建议。
 
@@ -27,13 +27,18 @@
 
 ---
 
-## 🚀 本次更新要点（v18.46.12 · 2026-11-30 v4.0.1 正式版）
+## 🚀 本次更新要点（v2026.11.1 · 2026-11-30 生态 v4.1 统一日历版）
 
-- **底座开关思源磁盘持久化（防动态端口重启复位）**：同步最新 `lv-kit`，块助手与生态开关落盘至 `/data/storage/petal/lv-kit-prefs.json`（配 `explicitWriteEpoch` 竞态防线），动态端口重启清空 `localStorage` 后不再复位；
-- **块助手资产库上架「超级块制卡」**：同步 `make-superblock-card` 动作目录（支持只读拦截与批量），保持 `disabledInPublish: false` 与 0 `:has(`。
+> 全生态 8 款插件自本版起统一启用 `YYYY.M.N` 日历版本号。
+
+- **任务块勾选并发锁与规则封顶**：`handleProtyleTaskCheckboxClick` 接入 `enqueueMutation` 写锁防竞态；统一冷冻上限封顶口径，专注时长换算兼容中英文与枚举 `unit`；
+- **跳过标签语义键国际化**：写入 `#skip/time` / `#skip/health` / `#skip/rest` 语义键并双向兼容历史中文标签，完美适配中英文统计与展示；
+- **外链协议白名单与 v4.1 底座同步**：`lv-ai-router` 收紧 `openExternalUrl` 仅放行 `http/https` 并移除全局 `window` 挂载，同步 v4.1 `lv-kit` 全仓防重入加固，保持 `disabledInPublish: false` 与 0 `:has(`。
 
 <details>
-<summary>展开查看历史版本更新记录（v18.46.11 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v18.46.12 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v18.46.12**：v4.0.1 底座开关思源磁盘持久化（防动态端口重启复位）、块助手资产库上架「超级块制卡」与今日「跳过/恢复」按钮单行自适应。
 
 - **v18.46.11**：第四版（v4.0）主包大瘦身 -1.04 MB、清零同步 `window.confirm`、Fail-Closed 增量同步与 `lv-kit` 底座升级。
 

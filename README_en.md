@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 18.46.12**
+**Current version: 2026.11.1**
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -18,10 +18,13 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v18.46.12 (2026-11-30 v4.0.1 Release)
+## 🚀 What's New in v2026.11.1 (2026-11-30 Ecosystem v4.1 CalVer Milestone)
 
-- **Shared `lv-kit` Disk Persistence for Ecosystem & Block Assistant Toggles**: Persists toggle states to `/data/storage/petal/lv-kit-prefs.json` (with `explicitWriteEpoch` race guard), preventing resets after dynamic-port restarts wipe `localStorage`;
-- **Block Assistant `make-superblock-card` Action**: Added `make-superblock-card` to the Block Assistant action catalog (with readonly guard & batch support), keeping `disabledInPublish: false` and zero `:has(`.
+> All 8 Xiaolv ecosystem plugins adopt unified `YYYY.M.N` calendar versioning starting from this release.
+
+- **Mutation-Locked Task Toggles & Rule Hardening**: Wrapped `handleProtyleTaskCheckboxClick` in `enqueueMutation`, unified streak-freeze caps, and supported bilingual/enum focus-timer `unit` conversion;
+- **Semantic Skip Keys & Bilingual Display**: Normalized quick-skip tags to `#skip/time`, `#skip/health`, and `#skip/rest` with full backward compatibility for legacy Chinese tags;
+- **External URL Allowlist & v4.1 `lv-kit` Upgrade**: Restricted `openExternalUrl` to `http/https`, removed global `window.openExternalUrl`, and synced v4.1 `lv-kit` hardening while keeping `disabledInPublish: false` and zero `:has(`.
 
 ---
 
