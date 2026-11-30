@@ -159,16 +159,39 @@ export function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: 
     });
 }
 
+const SKIP_REASON_TAG_I18N: Readonly<Record<string, string>> = {
+    "#skip/time": "review.frictionTime",
+    "#时间冲突": "review.frictionTime",
+    "#skip/health": "review.frictionHealth",
+    "#身体不适": "review.frictionHealth",
+    "#skip/rest": "review.frictionRest",
+    "#主动休息": "review.frictionRest",
+    "#skip/environment": "review.frictionEnvironment",
+    "#环境受限": "review.frictionEnvironment",
+    "#skip/reschedule": "review.frictionReschedule",
+    "#日程顺延": "review.frictionReschedule",
+};
+
+/** Localize canonical #skip/* tags and legacy Chinese skip tags for display without mutating stored data. */
+export function formatSkipNoteDisplay(note: string): string {
+    if (!note || typeof note !== "string") return "";
+    return note.replace(/(^|\s)(#skip\/(?:time|health|rest|environment|reschedule)|#(?:时间冲突|身体不适|主动休息|环境受限|日程顺延))(?=$|\s)/gi, (full, prefix: string, tag: string) => {
+        const i18nKey = SKIP_REASON_TAG_I18N[tag.toLowerCase()] || SKIP_REASON_TAG_I18N[tag];
+        return i18nKey ? `${prefix}#${t(i18nKey)}` : full;
+    });
+}
+
 export function renderRecordNote(note: string): string {
-    const spans = extractSiyuanBlockLinkSpans(note);
-    if (!spans.length) return escapeHtml(note);
+    const localized = formatSkipNoteDisplay(note);
+    const spans = extractSiyuanBlockLinkSpans(localized);
+    if (!spans.length) return escapeHtml(localized);
     let cursor = 0;
     return spans.map((span) => {
-        const prefix = escapeHtml(note.slice(cursor, span.start));
+        const prefix = escapeHtml(localized.slice(cursor, span.start));
         const link = `<a href="${escapeHtml(span.url)}" title="${escapeHtml(t("anchor.openBlock"))}" target="_blank" rel="noreferrer">${escapeHtml(span.label)}</a>`;
         cursor = span.end;
         return prefix + link;
-    }).join("") + escapeHtml(note.slice(cursor));
+    }).join("") + escapeHtml(localized.slice(cursor));
 }
 
 export function matchesSearch(value: string, query: string): boolean {

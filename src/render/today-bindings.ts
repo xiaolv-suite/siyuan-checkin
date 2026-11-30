@@ -309,9 +309,9 @@ export function bindItemContextMenuFor(host: TodayBindingsHost, root: HTMLElemen
             ...(scheduledToday && !completeToday ? [skippedToday
                 ? `<button type="button" role="menuitem" data-menu-action="unskip">${t("today.unskipToday")}</button>`
                 : `<button type="button" role="menuitem" data-menu-action="skip">${t("today.skipToday")}</button>
-                   <button type="button" role="menuitem" data-menu-action="skip-quick" data-skip-reason="#时间冲突" class="lc-checkin__menu-quick-skip">⏰ ${escapeHtml(t("item.skipReasonMorning"))}</button>
-                   <button type="button" role="menuitem" data-menu-action="skip-quick" data-skip-reason="#身体不适" class="lc-checkin__menu-quick-skip">🤒 ${escapeHtml(t("item.skipReasonHealth"))}</button>
-                   <button type="button" role="menuitem" data-menu-action="skip-quick" data-skip-reason="#主动休息" class="lc-checkin__menu-quick-skip">🛌 ${escapeHtml(t("item.skipReasonRest"))}</button>`] : []),
+                   <button type="button" role="menuitem" data-menu-action="skip-quick" data-skip-reason="#skip/time" class="lc-checkin__menu-quick-skip">⏰ ${escapeHtml(t("item.skipReasonMorning"))}</button>
+                   <button type="button" role="menuitem" data-menu-action="skip-quick" data-skip-reason="#skip/health" class="lc-checkin__menu-quick-skip">🤒 ${escapeHtml(t("item.skipReasonHealth"))}</button>
+                   <button type="button" role="menuitem" data-menu-action="skip-quick" data-skip-reason="#skip/rest" class="lc-checkin__menu-quick-skip">🛌 ${escapeHtml(t("item.skipReasonRest"))}</button>`] : []),
             `<button type="button" role="menuitem" data-menu-action="archive">${item.archived ? t("editor.restore") : t("today.bulkArchive")}</button>`,
             `<button type="button" role="menuitem" data-menu-action="delete" class="is-danger">${t("editor.deleteItem")}</button>`,
         ];

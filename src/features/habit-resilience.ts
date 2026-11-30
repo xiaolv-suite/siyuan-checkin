@@ -6,6 +6,7 @@
  */
 
 import {dateKey, getItemRevisionForDate, isComplete, type StreakFreezePeriod} from "../model";
+import {MONTHLY_STREAK_FREEZE_LIMIT} from "../rules";
 import type {CheckinItem, CheckinStore} from "../types";
 import {buildHabitScoreSeries, collectHabitScoreDays, scheduleFrequency, scoreMultiplier, type HabitScoreDayInput, type HabitScoreFrequency} from "./habit-score";
 
@@ -26,7 +27,7 @@ export interface HabitResilienceResult {
     inResilienceBuffer: boolean;
 }
 
-export const MONTHLY_STREAK_FREEZE_LIMIT = 2;
+export {MONTHLY_STREAK_FREEZE_LIMIT};
 
 export interface HabitStrengthInputEntry {
     date?: string;

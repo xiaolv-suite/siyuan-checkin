@@ -42,6 +42,8 @@ export function getItemRevisionForDate(item: CheckinItem, date = new Date()): Ch
     };
 }
 
+export const MONTHLY_STREAK_FREEZE_LIMIT = 2;
+
 export type RuleDirection = "atLeast" | "atMost";
 
 /** T-1766：当日有效方向——完成判定/连击/统计/投影的唯一方向来源。

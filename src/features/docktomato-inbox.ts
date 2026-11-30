@@ -41,12 +41,22 @@ export const DOCKTOMATO_INBOX_CAPACITY = 200;
 /** 暂时性失败的自动重试节奏：1s/5s/30s，之后保持待处理等待手动恢复。 */
 export const INBOX_RETRY_DELAYS_MS: readonly number[] = [1000, 5000, 30000];
 
+export function isHourDurationUnit(unit: string | undefined): boolean {
+    const clean = (unit || "").trim().toLowerCase();
+    return clean === "小时" || clean === "时" || clean === "h" || clean === "hr" || clean === "hrs" || clean === "hour" || clean === "hours";
+}
+
+export function isMinuteDurationUnit(unit: string | undefined): boolean {
+    const clean = (unit || "").trim().toLowerCase();
+    return clean === "分钟" || clean === "分" || clean === "min" || clean === "mins" || clean === "minute" || clean === "minutes";
+}
+
 /** 完成值计算单一边界：计次项目记 1 次；小时项目按 60 分钟折算；其余按分钟。
     写入端必须用完成日期的项目修订（单位/模式）来调用,不能用今天的项目配置。 */
 export function dockTomatoCompletionValue(itemUnit: string, tomatoMode: "minutes" | "sessions", durationMinutes: number): number | undefined {
     if (!Number.isFinite(durationMinutes) || durationMinutes <= 0 || durationMinutes > 1440) return undefined;
     if (tomatoMode === "sessions") return 1;
-    return itemUnit === "小时" ? durationMinutes / 60 : durationMinutes;
+    return isHourDurationUnit(itemUnit) ? durationMinutes / 60 : durationMinutes;
 }
 
 export function normalizeValidIsoTimestamp(value: unknown): string | undefined {

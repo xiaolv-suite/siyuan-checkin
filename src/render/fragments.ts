@@ -6,7 +6,7 @@ import {buildTodayDashboard, type TodayDashboard} from "../features/today-dashbo
 import {buildTodayItemFact} from "../features/today-fact";
 import {abstinenceMilestones} from "../features/pace-projection";
 import {dateKey, evaluateItemRule, getEventById, getEventDateKey, getEventsForDay, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, sortCheckinItems} from "../model";
-import {currentCalendarDate, escapeHtml, formatHistoryDate, formatNumber, parseLocalDateKey, renderIconMarkup, getRecordStep, formatScheduleLabel, safeAttachmentUrl} from "../shared";
+import {currentCalendarDate, escapeHtml, formatHistoryDate, formatNumber, formatSkipNoteDisplay, parseLocalDateKey, renderIconMarkup, getRecordStep, formatScheduleLabel, safeAttachmentUrl} from "../shared";
 import {describeOccasionMilestone, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, nextOccasionMilestones} from "../occasions";
 import {buildThisDayHistory} from "../features/this-day-history";
 import {buildWeekLoadPreview} from "../features/week-load";
@@ -513,10 +513,12 @@ export function renderCheckinLogView(events: readonly CheckinEvent[], items: rea
                 /* T-1490 信任层：自动完成在日志行呈现来源徽标（原因与撤销在回顾页历史行）。 */
                 const trust = buildRecordTrust(event);
                 const badge = trust.auto ? ` · <span class="lc-checkin__source-badge">${escapeHtml(t(trust.sourceKey))}</span>` : "";
-                return `<div class="lc-checkin__log-row${event.attachment ? " has-thumb" : ""}">${thumb}<span class="lc-checkin__log-icon" aria-hidden="true">${renderIconMarkup(icon)}</span><div class="lc-checkin__log-main"><strong>${escapeHtml(name)}</strong><small>${time(event)}${badge}${event.note ? " · " + escapeHtml(event.note) : ""}</small></div><span class="lc-checkin__log-value">${escapeHtml(formatNumber(total))}${escapeHtml(first.unit)}</span></div>`;
+                const displayNote = event.note ? (typeof formatSkipNoteDisplay === "function" ? formatSkipNoteDisplay(event.note) : event.note) : "";
+                return `<div class="lc-checkin__log-row${event.attachment ? " has-thumb" : ""}">${thumb}<span class="lc-checkin__log-icon" aria-hidden="true">${renderIconMarkup(icon)}</span><div class="lc-checkin__log-main"><strong>${escapeHtml(name)}</strong><small>${time(event)}${badge}${displayNote ? " · " + escapeHtml(displayNote) : ""}</small></div><span class="lc-checkin__log-value">${escapeHtml(formatNumber(total))}${escapeHtml(first.unit)}</span></div>`;
             }
             const eventRows = events.map((event) => {
-                return `<div class="lc-checkin__log-subrow${event.attachment ? " has-thumb" : ""}">${safeAttachmentUrl(event.attachment) ? `<img class="lc-checkin__log-thumb" src="${safeAttachmentUrl(event.attachment)}" alt="${t("review.logPhotoAlt")}" width="28" height="28" loading="lazy" decoding="async" />` : ""}<time>${time(event)}</time><span>${event.note ? escapeHtml(event.note) : t("review.logNoNote")}</span><strong>${escapeHtml(formatNumber(event.value))}${escapeHtml(event.unit)}</strong></div>`;
+                const displayNote = event.note ? (typeof formatSkipNoteDisplay === "function" ? formatSkipNoteDisplay(event.note) : event.note) : "";
+                return `<div class="lc-checkin__log-subrow${event.attachment ? " has-thumb" : ""}">${safeAttachmentUrl(event.attachment) ? `<img class="lc-checkin__log-thumb" src="${safeAttachmentUrl(event.attachment)}" alt="${t("review.logPhotoAlt")}" width="28" height="28" loading="lazy" decoding="async" />` : ""}<time>${time(event)}</time><span>${displayNote ? escapeHtml(displayNote) : t("review.logNoNote")}</span><strong>${escapeHtml(formatNumber(event.value))}${escapeHtml(event.unit)}</strong></div>`;
             });
             return `<details class="lc-checkin__log-group"><summary><span class="lc-checkin__log-icon" aria-hidden="true">${renderIconMarkup(icon)}</span><span class="lc-checkin__log-main"><strong>${escapeHtml(name)}</strong><small>${t("review.logEntries", {n: events.length})} · ${time(events[0])}–${time(events[events.length - 1])}</small></span><span class="lc-checkin__log-value">${escapeHtml(formatNumber(total))}${escapeHtml(first.unit)}</span><i aria-hidden="true">⌄</i></summary><div class="lc-checkin__log-group-events">${renderRowBatches(eventRows, "review.logMoreEntries")}</div></details>`;
         });

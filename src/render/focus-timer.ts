@@ -293,6 +293,11 @@ export function renderFocusMiniStripFor(host: FocusTimerHost): string {
     return `<div class="lc-checkin__focus-mini" data-focus-mini data-focus-mini-state="${focusMiniState(state)}" role="status" aria-label="${t("focus.miniAria")}"><span class="lc-checkin__focus-mini-icon" aria-hidden="true">⏱</span><strong title="${escapeHtml(name)}">${escapeHtml(name)}</strong><span class="lc-checkin__focus-mini-time" data-focus-mini-remaining>${focusTimeText(state.remainingSec)}</span><small data-focus-mini-status ${focusStatusText(state, true) ? "" : "hidden"}>${escapeHtml(focusStatusText(state, true))}</small><button class="lc-checkin__text-button" type="button" data-focus-mini-back>${t("focus.miniBack")}</button></div>`;
 }
 
+function isHourDurationUnit(unit: string | undefined): boolean {
+    const clean = (unit || "").trim().toLowerCase();
+    return clean === "小时" || clean === "时" || clean === "h" || clean === "hr" || clean === "hrs" || clean === "hour" || clean === "hours";
+}
+
 export function finishFocusTimerFor(host: FocusTimerHost, complete: boolean): Promise<void> {
     const state = host.focusTimerState;
     if (!state || host.disposed) return Promise.resolve();
@@ -328,7 +333,7 @@ export function finishFocusTimerFor(host: FocusTimerHost, complete: boolean): Pr
             const fingerprint = host.revisionFingerprint(item, date);
             const revision = getItemRevisionForDate(item, date);
             session.settlement = {
-                item: {...item}, value: revision.unit === "小时" ? elapsedMinutes / 60 : elapsedMinutes,
+                item: {...item}, value: isHourDurationUnit(revision.unit) ? elapsedMinutes / 60 : elapsedMinutes,
                 moment, fingerprint, note: t("focus.noteMinutes", {n: elapsedMinutes}),
             };
         }

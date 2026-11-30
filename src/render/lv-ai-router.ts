@@ -426,7 +426,17 @@ export const AI_TIER_DESCRIPTIONS: AiTierDescription[] = [
  * 安全呼起外部链接（优先通过 Electron shell.openExternal，降级使用 window.open）
  */
 export function openExternalUrl(url: string): void {
-    if (!url) return;
+    if (!url || typeof url !== "string") return;
+    const trimmed = url.trim();
+    if (!/^https?:\/\//i.test(trimmed)) return;
+    let safeUrl: string;
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return;
+        safeUrl = parsed.href;
+    } catch {
+        return;
+    }
     let launched = false;
     try {
         let electron: any = null;
@@ -436,11 +446,11 @@ export function openExternalUrl(url: string): void {
         if (globalReq && typeof globalReq === "function") {
             try { electron = globalReq("electron"); } catch { /* ignore */ }
         }
-        const shell = electron?.shell || ((window as any)?.require ? (window as any).require("electron")?.shell : null);
+        const shell = electron?.shell || ((typeof window !== "undefined" && (window as any)?.require) ? (window as any).require("electron")?.shell : null);
         if (shell && typeof shell.openExternal === "function") {
-            shell.openExternal(url).catch(() => {
+            shell.openExternal(safeUrl).catch(() => {
                 if (typeof window !== "undefined") {
-                    window.open(url, "_blank", "noopener,noreferrer");
+                    window.open(safeUrl, "_blank", "noopener,noreferrer");
                 }
             });
             launched = true;
@@ -450,7 +460,7 @@ export function openExternalUrl(url: string): void {
     }
     if (!launched && typeof window !== "undefined") {
         try {
-            window.open(url, "_blank", "noopener,noreferrer");
+            window.open(safeUrl, "_blank", "noopener,noreferrer");
         } catch {
             // ignore
         }
@@ -3089,6 +3099,5 @@ if (typeof window !== "undefined") {
     (window as any).ensureSharedAiHubMounted = ensureSharedAiHubMounted;
     (window as any).AI_PROVIDER_REFERRALS = AI_PROVIDER_REFERRALS;
     (window as any).AI_TIER_DESCRIPTIONS = AI_TIER_DESCRIPTIONS;
-    (window as any).openExternalUrl = openExternalUrl;
     ensureSharedAiHubMounted();
 }

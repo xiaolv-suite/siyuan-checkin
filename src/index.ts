@@ -1121,11 +1121,17 @@ export default class CheckinPlugin extends Plugin {
         };
         const actionDate = calendarDateFromKey(moment.localDate);
         const fingerprint = this.revisionFingerprint(item, actionDate);
-        const dayEvents = getEventsForDay(this.store, item.id, actionDate);
-        void this.toggleItem(parsed.itemId, moment, parsed.checked, fingerprint, dayEvents).then(() => {
+        void this.enqueueMutation(() => {
+            const currentItem = getItemById(this.store, parsed.itemId);
+            if (!currentItem || currentItem.archived) return Promise.resolve(false);
+            const dayEvents = getEventsForDay(this.store, currentItem.id, actionDate);
+            return this.toggleItem(parsed.itemId, moment, parsed.checked, fingerprint, dayEvents);
+        }).then((ok) => {
+            if (!ok) return;
+            const currentName = getItemById(this.store, parsed.itemId)?.name || item.name;
             lvNotify.capsule({
                 source: "小驴打卡",
-                message: `${item.name}：已${parsed.checked ? "完成打卡" : "撤销打卡"}`,
+                message: `${currentName}：已${parsed.checked ? "完成打卡" : "撤销打卡"}`,
             });
             this.renderBackgroundUpdate();
         }).catch(() => undefined);

@@ -12,9 +12,9 @@ export type ContextToken = "resistance" | "time" | "environment" | "health" | "m
 /** v1 词表：中英关键词小写匹配；命中任一关键词即计入该词元。 */
 export const CONTEXT_TOKEN_KEYWORDS: Readonly<Record<Exclude<ContextToken, "other">, readonly string[]>> = Object.freeze({
     resistance: Object.freeze(["阻力", "不想", "拖延", "懒", "抗拒", "resistance", "procrastinat", "lazy", "avoid"]),
-    time: Object.freeze(["时间不足", "没时间", "太忙", "来不及", "加班", "no time", "busy", "overtime"]),
-    environment: Object.freeze(["环境", "天气", "下雨", "出差", "旅行", "停电", "weather", "rain", "travel", "trip"]),
-    health: Object.freeze(["生病", "不舒服", "感冒", "发烧", "受伤", "累", "失眠", "sick", "ill", "injur", "tired", "insomnia", "headache"]),
+    time: Object.freeze(["#skip/time", "时间冲突", "时间不足", "没时间", "太忙", "来不及", "加班", "no time", "busy", "overtime"]),
+    environment: Object.freeze(["#skip/environment", "环境", "天气", "下雨", "出差", "旅行", "停电", "weather", "rain", "travel", "trip"]),
+    health: Object.freeze(["#skip/health", "身体不适", "生病", "不舒服", "感冒", "发烧", "受伤", "累", "失眠", "sick", "ill", "injur", "tired", "insomnia", "headache"]),
     mood: Object.freeze(["心情", "情绪", "烦躁", "焦虑", "压力大", "低落", "mood", "stress", "anxious", "anxiou", "down"]),
 });
 

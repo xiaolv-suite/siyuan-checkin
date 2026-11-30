@@ -462,11 +462,21 @@ function dockTomatoError(code: string): Error & {code: string} {
     return error;
 }
 
+function isMinuteDurationUnit(unit: string | undefined): boolean {
+    const clean = (unit || "").trim().toLowerCase();
+    return clean === "分钟" || clean === "分" || clean === "min" || clean === "mins" || clean === "minute" || clean === "minutes";
+}
+
+function isHourDurationUnit(unit: string | undefined): boolean {
+    const clean = (unit || "").trim().toLowerCase();
+    return clean === "小时" || clean === "时" || clean === "h" || clean === "hr" || clean === "hrs" || clean === "hour" || clean === "hours";
+}
+
 /** item is the effective revision at start; use the full goal, not remaining progress.
  * 非时间单位（如个/次/组）、非标时长或 sessions 模式时安全回退 undefined，由 DockTomato 默认时长托管，绝不报错阻断。 */
 function dockTomatoTargetDurationMinutes(item: CheckinItem): number | undefined {
     if (item.kind !== "duration" || item.tomatoMode === "sessions") return undefined;
-    const multiplier = item.unit === "分钟" ? 1 : item.unit === "小时" ? 60 : undefined;
+    const multiplier = isMinuteDurationUnit(item.unit) ? 1 : isHourDurationUnit(item.unit) ? 60 : undefined;
     if (multiplier === undefined) return undefined;
     const minutes = typeof item.target === "number" ? item.target * multiplier : Number.NaN;
     const wholeMinutes = Math.round(minutes);

@@ -61,10 +61,15 @@ const freezePeriods = [
     { startDate: "2026-11-15", endDate: "2026-11-16", reason: "生病休养" },
 ];
 
-assert.equal(analytics.isDateInFreezePeriods("2026-10-03", freezePeriods), true, "假期内日期应命中冷冻期");
-assert.equal(analytics.isDateInFreezePeriods("2026-10-01", freezePeriods), true, "起始日应命中");
-assert.equal(analytics.isDateInFreezePeriods("2026-10-07", freezePeriods), true, "截止日应命中");
-assert.equal(analytics.isDateInFreezePeriods("2026-10-08", freezePeriods), false, "假期后日期不应命中");
+// 默认单月封顶遵循 MONTHLY_STREAK_FREEZE_LIMIT (2天/月)
+assert.equal(analytics.isDateInFreezePeriods("2026-10-01", freezePeriods), true, "默认上限内第1天应命中");
+assert.equal(analytics.isDateInFreezePeriods("2026-10-02", freezePeriods), true, "默认上限内第2天应命中");
+assert.equal(analytics.isDateInFreezePeriods("2026-10-03", freezePeriods), false, "超出默认单月上限第3天不应命中");
+// 显式放宽上限（长假模式 monthlyFreezeCap=7）
+assert.equal(analytics.isDateInFreezePeriods("2026-10-03", freezePeriods, 7), true, "放宽上限后假期内日期应命中冷冻期");
+assert.equal(analytics.isDateInFreezePeriods("2026-10-01", freezePeriods, 7), true, "起始日应命中");
+assert.equal(analytics.isDateInFreezePeriods("2026-10-07", freezePeriods, 7), true, "截止日应命中");
+assert.equal(analytics.isDateInFreezePeriods("2026-10-08", freezePeriods, 7), false, "假期后日期不应命中");
 assert.equal(analytics.isDateInFreezePeriods("2026-10-03", []), false, "空冷冻期安全返回 false");
 
 /* 3. 弹性连击结合休假冷冻期：连击守护不中断 (calculateFlexibleStreak with Sabbatical Freeze) */
@@ -80,9 +85,10 @@ const holidayHistory = [
 const resWithoutFreeze = analytics.calculateFlexibleStreak(holidayHistory);
 assert.equal(resWithoutFreeze.currentStreak, 1, "未开启冷冻期时，空白日导致连击被无情重置为 1");
 
-// 开启冷冻期选项时：冷冻期内的空白日被自动保护搭桥，连击无缝接续（2 + 1 = 3 天）
+// 开启冷冻期选项且允许 3 天长假额度时：冷冻期内的空白日被自动保护搭桥，连击无缝接续（2 + 1 = 3 天）
 const resWithFreeze = analytics.calculateFlexibleStreak(holidayHistory, {
     freezePeriods: [{ startDate: "2026-10-01", endDate: "2026-10-03", reason: "国庆假期" }],
+    monthlyFreezeCap: 3,
 });
 assert.equal(resWithFreeze.currentStreak, 3, "冷冻期内自然日挂起保护，连击平滑接续至 3");
 assert.equal(resWithFreeze.longestStreak, 3);

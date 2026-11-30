@@ -1,5 +1,5 @@
 import type {CheckinEvent, CheckinItem, CheckinQuota, CheckinSchedule, CheckinStore} from "./types";
-import {evaluateQuotaSchedule, getQuotaPeriodBounds} from "./rules";
+import {evaluateQuotaSchedule, getQuotaPeriodBounds, MONTHLY_STREAK_FREEZE_LIMIT} from "./rules";
 import {addDays as addDaysKey, daysBetweenHalfOpen} from "./date-keys";
 import {dateKey, getEventDateKey, getEventsInDateRange, getSkipDatesForItem, getItemRevisionForDate, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent} from "./model";
 const EVENT_RANGE_LIMITS = {maxDays: 366, maxPoints: 366, maxEvents: 5000} as const;
@@ -631,25 +631,49 @@ export interface StreakFreezePeriod {
     reason?: string;
 }
 
+export {MONTHLY_STREAK_FREEZE_LIMIT};
+
 /**
- * 校验某日期是否处于有效冷冻期内
+ * 校验某日期是否处于有效冷冻期内（按自然月上限 MONTHLY_STREAK_FREEZE_LIMIT 封顶）
  */
 export function isDateInFreezePeriods(
     dateStr: string,
     freezePeriods?: readonly StreakFreezePeriod[],
-    monthlyFreezeCap = 7
+    monthlyFreezeCap = MONTHLY_STREAK_FREEZE_LIMIT
 ): boolean {
-    if (!freezePeriods || freezePeriods.length === 0 || !dateStr) return false;
+    if (!freezePeriods || freezePeriods.length === 0 || !dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+    const cap = Number.isFinite(monthlyFreezeCap) ? Math.max(0, Math.floor(monthlyFreezeCap)) : MONTHLY_STREAK_FREEZE_LIMIT;
+    if (cap <= 0) return false;
+
     const monthPrefix = dateStr.slice(0, 7);
-    let matchedInMonth = 0;
+    const monthStart = `${monthPrefix}-01`;
+    const [year, month] = monthPrefix.split("-").map(Number);
+    const monthEnd = `${monthPrefix}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, "0")}`;
+
+    let dateMatched = false;
+    const frozenDaysInMonth = new Set<string>();
 
     for (const period of freezePeriods) {
-        if (!period.startDate || !period.endDate) continue;
+        if (!period.startDate || !period.endDate || period.startDate > period.endDate) continue;
         if (dateStr >= period.startDate && dateStr <= period.endDate) {
-            return true;
+            dateMatched = true;
+        }
+        if (period.endDate < monthStart || period.startDate > monthEnd) continue;
+        const rangeStart = period.startDate > monthStart ? period.startDate : monthStart;
+        const rangeEnd = period.endDate < monthEnd ? period.endDate : monthEnd;
+        let cur = rangeStart;
+        while (cur <= rangeEnd) {
+            frozenDaysInMonth.add(cur);
+            if (cur === rangeEnd) break;
+            const next = addDaysKey(cur, 1);
+            if (!next) break;
+            cur = next;
         }
     }
-    return false;
+    if (!dateMatched) return false;
+    const orderedDays = [...frozenDaysInMonth].sort();
+    const indexInMonth = orderedDays.indexOf(dateStr);
+    return indexInMonth >= 0 && indexInMonth < cap;
 }
 
 export interface FlexibleStreakEntry {

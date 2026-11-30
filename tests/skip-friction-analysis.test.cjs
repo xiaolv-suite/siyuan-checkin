@@ -53,11 +53,11 @@ assert.ok(srcReview.includes("data-skip-friction-card"), "review.ts must render 
 assert.ok(srcReview.includes("renderSkipFriction"), "review.ts must define renderSkipFriction");
 assert.ok(srcReview.includes("lc-checkin__friction-bar-fill"), "review.ts must use lc-checkin__friction-bar-fill");
 
-// 3. today-bindings.ts 快捷跳过交互
+// 3. today-bindings.ts 快捷跳过交互（写入规范化语义 key，不硬写中文进数据）
 assert.ok(srcTodayBindings.includes('data-menu-action="skip-quick"'), "today-bindings.ts must provide skip-quick menu action");
-assert.ok(srcTodayBindings.includes('data-skip-reason="#时间冲突"'), "today-bindings.ts must include time conflict reason");
-assert.ok(srcTodayBindings.includes('data-skip-reason="#身体不适"'), "today-bindings.ts must include health reason");
-assert.ok(srcTodayBindings.includes('data-skip-reason="#主动休息"'), "today-bindings.ts must include rest reason");
+assert.ok(srcTodayBindings.includes('data-skip-reason="#skip/time"'), "today-bindings.ts must include canonical time conflict key");
+assert.ok(srcTodayBindings.includes('data-skip-reason="#skip/health"'), "today-bindings.ts must include canonical health key");
+assert.ok(srcTodayBindings.includes('data-skip-reason="#skip/rest"'), "today-bindings.ts must include canonical rest key");
 
 // 4. i18n
 assert.ok(srcI18n.includes('"review.skipFrictionTitle": "跳过与阻力归因"'), "zhCN must have review.skipFrictionTitle");
