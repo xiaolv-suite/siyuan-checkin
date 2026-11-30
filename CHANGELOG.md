@@ -8,6 +8,15 @@
 
 ---
 
+## [v18.46.10] - 2026-11-30
+
+### v3.1 止血与体验闭环：跨插件生日/连击校验、底座块助手方案 B 与真机/桌面窄屏全量清零
+- **跨插件桥接闭环与合规升级**：严格验证 `CheckinBridgeApi.getStreaks` 数组与遗留格式双轨协议，加固人脉生日/纪念日推送幂等接收器（防重复建档）；完成集市图标压缩（`icon.png <= 20KB`）并修正 README 生态矩阵；
+- **全生态 `lv-kit` 块助手方案 B 与底座安全升级**：同步最新 `lv-kit` v210（桌面端仅 `pointermove` 悬停触发 `26×26px` 弱化单标与净空退隐、移动端全面取消块级悬浮胶囊并融回原生 `#keyboardToolbar`/面包屑/块标菜单、根治安卓只读误判、`lvKernelPost` 同步锁退避重试与 `sanitizeLvUserError` 报错脱敏）；
+- **安卓真机与桌面窄分栏同类 Bug 全量清零**：将底栏/吸顶顶栏/`.lc-checkin__topnav` 升级为 100% 不透明实体背景彻底消除透字，全表面绑定 `visualViewport`/高度基线监听（`INPUT`/`TEXTAREA`/`SELECT`/`[contenteditable]` 聚焦或键盘弹起即隐底栏），修复事项页单主 CTA 去重、`@container lc5 (max-width: 719px)` 与 `.lc-checkin-dock-host` 同步隐藏今日页头重复 `+` 按钮，补齐 `kernelPost` 同步锁指数退避重试；保持 `disabledInPublish: false` 与 0 `:has(`。
+
+---
+
 ## [v18.46.9] - 2026-11-29
 
 ### 第三版核心升级：事项提纯、习惯规则/免死金牌/跨日日记闭环与全生态三轮 UI/块助手深度清零

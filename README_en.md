@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 18.46.9**
+**Current version: 18.46.10**
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -18,11 +18,11 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v18.46.9 (2026-11-29 V3 Release)
+## 🚀 What's New in v18.46.10 (2026-11-30 v3.1 Release)
 
-- **V3 Core Rules & Occasions Purification**: Unified 4-tab navigation and occasions model, fixed interval/non-scheduled streak bridging, single-habit freeze isolation, cross-day `localDate` LifeLog idempotency, full 12-bucket backup, and ICS import/export;
-- **Shared `lv-kit` v210 & R3 UI/Block-Assistant Fixes**: Synced `lv-kit` v210 (native `block_skill` semantics, Block Assistant outside-margin zero-occlusion & quiet rest icon, trigger-button anchor, strict `.protyle-wysiwyg` scope, 3-tier Esc surface stack), fixed modal `pointerdown` scrim safety, IME guards, and `>=36px` mobile touch targets;
-- **Ecosystem Alignment**: Aligned with contacts multi-dimensional search & full 3,237 China GB/T 2260 region federation while keeping zero `:has(` and 60fps performance.
+- **Cross-Plugin Bridge Closure & Marketplace Compliance**: Verified `getStreaks` dual-track contract and idempotent contacts birthday/anniversary receiver, compressed `icon.png <= 20KB`, and aligned ecosystem matrix;
+- **Shared `lv-kit` Plan B Block Assistant**: Synced `lv-kit` v210 (desktop `26×26px` hover icon with clearance auto-hide, zero mobile capsule falling back to native `#keyboardToolbar`/breadcrumb/block menu, Android readonly root-fix, `lvKernelPost` sync-lock retries, and error sanitization);
+- **Android & Desktop-Mirror Fixes**: Made bottom/top bars 100% opaque, hid bottom bar on soft-keyboard/editable focus, deduplicated primary CTAs, synced `@container lc5` & Dock `+` button hiding, and added `kernelPost` sync-lock backoff with zero `:has(`.
 
 ---
 
