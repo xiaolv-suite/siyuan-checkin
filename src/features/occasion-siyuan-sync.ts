@@ -29,6 +29,10 @@ export const OCCASION_TASK_ID_ATTR = "custom-lv-occasion-id";
 export const OCCASION_CATEGORY_ATTR = "custom-lv-occasion-category";
 export const OCCASION_BOOK_DEFAULT_TITLE = "📅 小驴事项簿";
 
+export class OccasionTaskBlockReadError extends Error {}
+export class OccasionTaskBlockMissingError extends Error {}
+export class OccasionTaskBlockStructureError extends Error {}
+
 export interface OccasionTaskSyncPayload {
     effectiveDate: string;
     done: boolean;
@@ -209,7 +213,7 @@ export async function syncOccasionToSiyuanBlock(
     occasionSyncChains.set(item.id, queue.then(() => taskGate, () => taskGate));
     try {
         await queue;
-        const effectiveBlockId = item.blockId || inMemoryOccasionBlockIds.get(item.id);
+        const effectiveBlockId = item.blockId || (options.allowAppend === false ? undefined : inMemoryOccasionBlockIds.get(item.id));
         const effectiveItem = effectiveBlockId ? {...item, blockId: effectiveBlockId} : item;
         const result = await doSyncOccasionToSiyuanBlock(post, effectiveItem, options);
         if (result.ok && result.blockId) {
@@ -224,92 +228,200 @@ export async function syncOccasionToSiyuanBlock(
     }
 }
 
+interface ExistingTaskBlockRow {
+    id?: string;
+    type?: string;
+    subtype?: string;
+    markdown?: string;
+}
+
+/**
+ * 增量更新已有事项任务块（严格 Fail-Closed）：
+ * 1. 读取块主行与（当正文变化时）首段落子块，任何 SQL 读取故障、空结果、多行或非任务结构一律抛错且 0 写请求；
+ * 2. 仅完成态变化时只调用 updateTaskListItemMarker，绝不整块 updateBlock 覆写用户在 Task Horizon 添加的子块；
+ * 3. 正文变化时只更新首行 NodeParagraph 子块，且 setBlockAttrs 仅写入本插件自有的标识与状态属性，绝不覆写 custom-priority/custom-remark 等 Task Horizon 属性。
+ */
+export async function incrementalUpdateExistingOccasionTaskBlock(
+    post: KernelPost,
+    existingTaskBlockId: string,
+    item: Occasion,
+    options: {todayKey: string; nowMs: number; bookDocId?: string},
+    preloadedRow?: ExistingTaskBlockRow,
+): Promise<{ok: boolean; blockId: string; bookDocId?: string; reason?: string}> {
+    const bookDocId = options.bookDocId || "";
+    let row = preloadedRow;
+    if (!row || typeof row.markdown !== "string") {
+        const res = await safePost(post, "/api/query/sql", {
+            stmt: `SELECT id, type, subtype, markdown FROM blocks WHERE id = '${escapeSql(existingTaskBlockId)}' AND type = 'i' AND subtype = 't' LIMIT 1`,
+        });
+        if (res.code !== 0 || !Array.isArray(res.data)) {
+            throw new OccasionTaskBlockReadError(res.msg || `读取已有事项任务块 ${existingTaskBlockId} 失败，已取消增量同步`);
+        }
+        if (res.data.length === 0) {
+            throw new OccasionTaskBlockMissingError(`事项任务块 ${existingTaskBlockId} 不存在或非任务列表项，已取消增量同步`);
+        }
+        if (res.data.length !== 1) {
+            throw new OccasionTaskBlockReadError(`事项任务块 ${existingTaskBlockId} 查询返回多行，身份不唯一，已取消增量同步`);
+        }
+        row = res.data[0] as ExistingTaskBlockRow;
+    }
+
+    if (!row || row.id !== existingTaskBlockId || row.type !== "i" || row.subtype !== "t" || typeof row.markdown !== "string") {
+        throw new OccasionTaskBlockStructureError(`事项任务块 ${existingTaskBlockId} 返回异常结构，已取消增量同步`);
+    }
+
+    const firstLine = row.markdown.split(/\r?\n/)[0] ?? "";
+    const taskMatch = firstLine.match(/^[-*]\s+\[([ xX-])\]\s*(.*)$/);
+    if (!taskMatch) {
+        throw new OccasionTaskBlockStructureError(`事项任务块 ${existingTaskBlockId} 首行非合法任务列表项结构，已取消增量同步`);
+    }
+
+    const existingMarkerRaw = taskMatch[1];
+    const existingMarker = existingMarkerRaw === "X" ? "x" : existingMarkerRaw;
+    const existingBody = taskMatch[2].trim();
+
+    const initialPayload = buildOccasionTaskSyncPayload(item, options.todayKey, options.nowMs, existingTaskBlockId);
+    const expectedMatch = initialPayload.markdown.match(/^[-*]\s+\[([ xX-])\]\s*(.*)$/);
+    const expectedMarker = expectedMatch ? expectedMatch[1] : (!item.enabled ? "-" : initialPayload.done ? "x" : " ");
+    const expectedBody = (expectedMatch ? expectedMatch[2] : initialPayload.markdown).trim();
+
+    const bodyChanged = existingBody !== expectedBody;
+    const markerChanged = existingMarker !== expectedMarker;
+
+    let firstChildParaId = "";
+    if (bodyChanged) {
+        const childRes = await safePost(post, "/api/query/sql", {
+            stmt: `SELECT id, type FROM blocks WHERE parent_id = '${escapeSql(existingTaskBlockId)}' ORDER BY sort, id`,
+        });
+        if (childRes.code !== 0 || !Array.isArray(childRes.data)) {
+            throw new OccasionTaskBlockReadError(childRes.msg || `读取事项任务块 ${existingTaskBlockId} 子块失败，已取消增量同步`);
+        }
+        if (childRes.data.length === 0) {
+            throw new OccasionTaskBlockStructureError(`事项任务块 ${existingTaskBlockId} 缺失首段落子块，已取消增量同步`);
+        }
+        const firstChild = childRes.data[0] as {id?: unknown; type?: unknown} | undefined;
+        if (!firstChild || firstChild.type !== "p" || typeof firstChild.id !== "string" || !firstChild.id.trim() || firstChild.id === existingTaskBlockId) {
+            throw new OccasionTaskBlockStructureError(`事项任务块 ${existingTaskBlockId} 首子块非有效段落结构，已取消增量同步`);
+        }
+        firstChildParaId = firstChild.id.trim();
+    }
+
+    if (bodyChanged && firstChildParaId) {
+        const updated = await safePost(post, "/api/block/updateBlock", {
+            id: firstChildParaId,
+            data: expectedBody,
+            dataType: "markdown",
+        });
+        if (updated.code !== 0) {
+            return {ok: false, blockId: existingTaskBlockId, ...(bookDocId ? {bookDocId} : {}), reason: updated.msg || "update-result-unknown"};
+        }
+    }
+
+    if (markerChanged) {
+        const markerRes = await safePost(post, "/api/block/updateTaskListItemMarker", {
+            id: existingTaskBlockId,
+            marker: expectedMarker,
+        });
+        if (markerRes.code !== 0) {
+            return {ok: false, blockId: existingTaskBlockId, ...(bookDocId ? {bookDocId} : {}), reason: markerRes.msg || "marker-update-failed"};
+        }
+    }
+
+    const ownedAttrs: Record<string, string> = {
+        [OCCASION_TASK_ID_ATTR]: item.id,
+        [OCCASION_CATEGORY_ATTR]: resolveOccasionCategory(item),
+        "custom-status": initialPayload.attrs["custom-status"],
+    };
+    const attrsResult = await safePost(post, "/api/attr/setBlockAttrs", {
+        id: existingTaskBlockId,
+        attrs: ownedAttrs,
+    });
+    return {
+        ok: attrsResult.code === 0,
+        blockId: existingTaskBlockId,
+        ...(bookDocId ? {bookDocId} : {}),
+        ...(attrsResult.code !== 0 ? {reason: attrsResult.msg || "task-attributes-failed"} : {}),
+    };
+}
+
 async function doSyncOccasionToSiyuanBlock(
     post: KernelPost,
     item: Occasion,
     options: {notebookId: string; todayKey: string; nowMs: number; bookDocId?: string; allowAppend?: boolean; beforeAppend?: () => Promise<void>; onAppended?: (blockId: string, bookDocId: string) => Promise<void>},
 ): Promise<{ok: boolean; blockId?: string; bookDocId?: string; reason?: string}> {
     let existingTaskBlockId = "";
+    let preloadedRow: ExistingTaskBlockRow | undefined;
 
     // 1. 优先检验已绑定的 blockId 是否仍在库中
     if (item.blockId) {
         const check = await safePost(post, "/api/query/sql", {
-            stmt: `SELECT id, type, subtype FROM blocks WHERE id = '${escapeSql(item.blockId)}' LIMIT 1`,
+            stmt: `SELECT id, type, subtype, markdown FROM blocks WHERE id = '${escapeSql(item.blockId)}' LIMIT 1`,
         });
         if (check.code !== 0 || !Array.isArray(check.data)) return {ok: false, blockId: item.blockId, reason: "task-query-unavailable"};
-        const rows = check.code === 0 && Array.isArray(check.data)
-            ? (check.data as Array<{id?: string; type?: string; subtype?: string}>)
-            : [];
+        const rows = check.data as ExistingTaskBlockRow[];
         if (rows.length && rows[0]?.id) {
-            existingTaskBlockId = rows[0].type === "i" && rows[0].subtype === "t"
-                ? String(rows[0].id)
-                : await resolveRealTaskItemBlockId(post, String(rows[0].id));
-        } else if (inMemoryOccasionBlockIds.get(item.id) === item.blockId) {
-            existingTaskBlockId = item.blockId;
+            if (rows[0].type === "i" && rows[0].subtype === "t") {
+                existingTaskBlockId = String(rows[0].id);
+                preloadedRow = rows[0];
+            } else {
+                existingTaskBlockId = await resolveRealTaskItemBlockId(post, String(rows[0].id));
+            }
         }
     }
 
     // 2. 若未命中，按 custom-lv-occasion-id 属性反查防重复建块
     if (!existingTaskBlockId) {
         const byAttr = await safePost(post, "/api/query/sql", {
-            stmt: `SELECT b.id FROM blocks b JOIN attributes a ON a.block_id = b.id WHERE a.name = '${OCCASION_TASK_ID_ATTR}' AND a.value = '${escapeSql(item.id)}' AND b.type = 'i' AND b.subtype = 't' ORDER BY b.updated DESC LIMIT 1`,
+            stmt: `SELECT b.id, b.type, b.subtype, b.markdown FROM blocks b JOIN attributes a ON a.block_id = b.id WHERE a.name = '${OCCASION_TASK_ID_ATTR}' AND a.value = '${escapeSql(item.id)}' AND b.type = 'i' AND b.subtype = 't' ORDER BY b.updated DESC LIMIT 1`,
         });
         if (byAttr.code !== 0 || !Array.isArray(byAttr.data)) return {ok: false, reason: "task-query-unavailable"};
-        const rows = byAttr.code === 0 && Array.isArray(byAttr.data) ? (byAttr.data as Array<{id?: string}>) : [];
+        const rows = byAttr.data as ExistingTaskBlockRow[];
         if (rows.length && rows[0]?.id) {
             existingTaskBlockId = String(rows[0].id);
+            preloadedRow = rows[0];
         }
     }
 
-    // 3. 更新已有块或追加至《📅 小驴事项簿》
-    let bookDocId = options.bookDocId || "";
-    let finalTaskBlockId = existingTaskBlockId;
-    const initialPayload = buildOccasionTaskSyncPayload(item, options.todayKey, options.nowMs, existingTaskBlockId);
-
+    // 3. 已有块严格走增量同步（fail-closed 抛错 0 写请求；绝不覆写 Task Horizon 优先级/备注/子块）
+    const bookDocId = options.bookDocId || "";
     if (existingTaskBlockId) {
-        const updated = await safePost(post, "/api/block/updateBlock", {
-            id: existingTaskBlockId,
-            data: initialPayload.markdown,
-            dataType: "markdown",
-        });
-        if (updated.code === 0) {
-            const updatedId = extractInsertedBlockId(updated.data) || existingTaskBlockId;
-            finalTaskBlockId = await resolveRealTaskItemBlockId(post, updatedId);
-        } else {
-            // A failed response can mean a committed update with a lost receipt.
-            // Keep the known identity; never turn an uncertain update into create.
-            return {ok: false, blockId: existingTaskBlockId, ...(bookDocId ? {bookDocId} : {}), reason: updated.msg || "update-result-unknown"};
-        }
+        return await incrementalUpdateExistingOccasionTaskBlock(
+            post,
+            existingTaskBlockId,
+            item,
+            {todayKey: options.todayKey, nowMs: options.nowMs, bookDocId},
+            preloadedRow,
+        );
     }
 
-    if (!finalTaskBlockId) {
-        if (options.allowAppend === false) return {ok: false, ...(bookDocId ? {bookDocId} : {}), reason: "creation-result-unknown"};
-        if (!bookDocId) {
-            const book = await ensureOccasionBookDoc(post, options.notebookId);
-            if (!book.ok || !book.docId) return {ok: false, reason: book.reason || "book-unavailable"};
-            bookDocId = book.docId;
-        }
-        await options.beforeAppend?.();
-        const appended = await safePost(post, "/api/block/appendBlock", {
-            parentID: bookDocId,
-            data: initialPayload.markdown + `\n{: ${OCCASION_TASK_ID_ATTR}="${item.id.replace(/["\\\r\n]/g, "")}" }`,
-            dataType: "markdown",
-        });
-        if (appended.code !== 0) return {ok: false, bookDocId, reason: appended.msg || "append-failed"};
-        const outerId = extractInsertedBlockId(appended.data);
-        if (!outerId) return {ok: false, bookDocId, reason: "missing-inserted-id"};
-        finalTaskBlockId = await resolveRealTaskItemBlockId(post, outerId);
-        await options.onAppended?.(finalTaskBlockId, bookDocId);
+    // 4. 新建任务块追加至《📅 小驴事项簿》并写入初始 Task Horizon 标准属性
+    const initialPayload = buildOccasionTaskSyncPayload(item, options.todayKey, options.nowMs, "");
+    let finalBookDocId = bookDocId;
+    if (options.allowAppend === false) return {ok: false, ...(finalBookDocId ? {bookDocId: finalBookDocId} : {}), reason: "creation-result-unknown"};
+    if (!finalBookDocId) {
+        const book = await ensureOccasionBookDoc(post, options.notebookId);
+        if (!book.ok || !book.docId) return {ok: false, reason: book.reason || "book-unavailable"};
+        finalBookDocId = book.docId;
     }
+    await options.beforeAppend?.();
+    const appended = await safePost(post, "/api/block/appendBlock", {
+        parentID: finalBookDocId,
+        data: initialPayload.markdown + `\n{: ${OCCASION_TASK_ID_ATTR}="${item.id.replace(/["\\\r\n]/g, "")}" }`,
+        dataType: "markdown",
+    });
+    if (appended.code !== 0) return {ok: false, bookDocId: finalBookDocId, reason: appended.msg || "append-failed"};
+    const outerId = extractInsertedBlockId(appended.data);
+    if (!outerId) return {ok: false, bookDocId: finalBookDocId, reason: "missing-inserted-id"};
+    const finalTaskBlockId = await resolveRealTaskItemBlockId(post, outerId);
+    await options.onAppended?.(finalTaskBlockId, finalBookDocId);
 
-    // 4. 在真实任务列表项（type='i', subtype='t'）上写入 Task Horizon 标准属性
     const finalPayload = buildOccasionTaskSyncPayload(item, options.todayKey, options.nowMs, finalTaskBlockId);
     const attrsResult = await safePost(post, "/api/attr/setBlockAttrs", {
         id: finalTaskBlockId,
         attrs: finalPayload.attrs,
     });
 
-    return {ok: attrsResult.code === 0, blockId: finalTaskBlockId, ...(bookDocId ? {bookDocId} : {}), ...(attrsResult.code !== 0 ? {reason: attrsResult.msg || "task-attributes-failed"} : {})};
+    return {ok: attrsResult.code === 0, blockId: finalTaskBlockId, ...(finalBookDocId ? {bookDocId: finalBookDocId} : {}), ...(attrsResult.code !== 0 ? {reason: attrsResult.msg || "task-attributes-failed"} : {})};
 }
 
 /**

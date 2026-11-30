@@ -25,7 +25,12 @@ const options = {notebookId:'notebook',todayKey:'2026-11-09',nowMs:Date.now(),bo
         const calls = [];
         const result = await sync.syncOccasionToSiyuanBlock(async (url, body) => {
             calls.push(url);
-            if (url === '/api/query/sql') return {code:0,data:[{id:item.blockId,type:'i',subtype:'t'}]};
+            if (url === '/api/query/sql') {
+                if (body && typeof body.stmt === 'string' && body.stmt.includes('WHERE parent_id =')) {
+                    return {code:0,data:[{id:'20261109090000-childp1',type:'p'}]};
+                }
+                return {code:0,data:[{id:item.blockId,type:'i',subtype:'t',markdown:'- [ ] 📌 old-audit'}]};
+            }
             if (url === '/api/block/updateBlock') return {code:failure==='update'?-1:0,data:[],msg:'unknown update result'};
             if (url === '/api/attr/setBlockAttrs') return {code:-1,msg:'disk failure'};
             return {code:0,data:[]};

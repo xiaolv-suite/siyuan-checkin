@@ -195,7 +195,7 @@ function behaviorHarness() {
             getItemRevisionForDate: (entry) => ({...entry, unit: entry.effectiveUnit ?? entry.unit}),
         },
         "siyuan": {showMessage: (text) => messages.push(text)},
-        "./notice": {showMessage: (text) => messages.push(text)},
+        "./notice": {showMessage: (text) => messages.push(text), openConfirmDialog: ({message}) => { confirmations.push(message); return Promise.resolve(confirmResult); }},
         "../features/focus": {
             FocusSessionStateMachine: class {
                 static resolveConnectedSurface(cur, cand) {
@@ -636,7 +636,7 @@ async function behaviorCheck(name, run) {
         assert.equal(host.focusTimerState, undefined);
         assert.equal(harness.markers.size, 0);
     });
-    await behaviorCheck("preset cancel preserves time and pause; confirmation resets time while keeping pause", () => {
+    await behaviorCheck("preset cancel preserves time and pause; confirmation resets time while keeping pause", async () => {
         const harness = behaviorHarness();
         const {host} = harness.makeHost();
         harness.focus.openFocusTimerFor(host, "read");
@@ -645,15 +645,18 @@ async function behaviorCheck(name, run) {
         panel.controls["[data-action='focus-toggle']"].click();
         harness.setConfirmResult(false);
         panel.presets[2].click();
+        await Promise.resolve();
         assert.equal(host.focusTimerState.remainingSec, 1425);
         assert.equal(host.focusTimerState.running, false);
         assert.equal(host.focusTimerMinutes, 25);
         assert.match(harness.confirmations[0], /"elapsed":75/);
         panel.presets[1].click();
+        await Promise.resolve();
         assert.equal(harness.confirmations.length, 1);
         assert.equal(host.focusTimerState.remainingSec, 1425);
         harness.setConfirmResult(true);
         panel.presets[2].click();
+        await Promise.resolve();
         assert.equal(host.focusTimerState.totalSec, 2700);
         assert.equal(host.focusTimerState.remainingSec, 2700);
         assert.equal(host.focusTimerState.running, false);
@@ -700,6 +703,7 @@ async function behaviorCheck(name, run) {
         attachSurface(harness, host, replacement, "quickDialogElement");
         dock.panels[0].controls["[data-action='focus-toggle']"].click();
         replacement.panels[0].presets[0].click();
+        await Promise.resolve();
         assert.equal(host.focusTimerState.totalSec, 900);
         for (const panel of dock.panels) assert.equal(panel.presets[0].getAttribute("aria-pressed"), "true");
         harness.progress(61000, host);

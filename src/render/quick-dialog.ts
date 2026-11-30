@@ -2,7 +2,7 @@
    含窗口尺寸偏好、移动端 topbar 按钮与「小驴速切」快捷动作注册。 */
 import {t} from "../i18n";
 import { getFrontend, Dialog } from "siyuan";
-import { showMessage } from "./notice";
+import { openConfirmDialog, showMessage } from "./notice";
 import {bindVisualViewportInset, lvLaunchpad, lvSurfaceStack} from "./lv-notice-kit";
 import type {DialogSizeMode} from "../view-preferences";
 import type {EditorRootContext} from "../types";
@@ -102,7 +102,14 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
     if (host.disposed || host.disposing) return;
     if (host.quickDialog) {
         const currentRoot = host.quickDialogElement;
-        if (currentRoot && shouldProtectQuickDialogDraft(host, currentRoot) && !window.confirm(t("msg.quickCloseEditingConfirm"))) return;
+        if (currentRoot && shouldProtectQuickDialogDraft(host, currentRoot)) {
+            void confirmQuickDialogEditorLeave(host, currentRoot).then((confirmed) => {
+                if (!confirmed || host.disposed || host.disposing || host.quickDialogElement !== currentRoot) return;
+                markQuickDialogDraftAccepted(currentRoot);
+                openQuickDialogFor(host);
+            });
+            return;
+        }
         if (currentRoot) {
             /* applyNavigation has its own generic draft guard. Once this
                entry point already confirmed the quick-dialog copy, refresh
@@ -188,7 +195,8 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
         type: "dialog",
         dismiss: () => {
             if (host.quickDialog !== dialog) return false;
-            if (shouldProtectQuickDialogDraft(host, root) && !window.confirm(t("msg.quickCloseEditingConfirm"))) {
+            if (shouldProtectQuickDialogDraft(host, root)) {
+                void confirmAndCloseQuickDialog(host, dialog, root);
                 return "keep";
             }
             closeQuickDialogFor(host);
@@ -210,7 +218,8 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
         const startedOnScrim = quickScrimDown;
         quickScrimDown = false;
         if (startedOnScrim && upOnScrim) {
-            if (shouldProtectQuickDialogDraft(host, root) && !window.confirm(t("msg.quickCloseEditingConfirm"))) {
+            if (shouldProtectQuickDialogDraft(host, root)) {
+                void confirmAndCloseQuickDialog(host, dialog, root);
                 return;
             }
             dialog?.destroy();
@@ -221,9 +230,10 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
     dialog.element.addEventListener("click", (event) => {
         const target = event.target as HTMLElement | null;
         if (!target || !target.closest(".b3-dialog__close")) return;
-        if (shouldProtectQuickDialogDraft(host, root) && !window.confirm(t("msg.quickCloseEditingConfirm"))) {
+        if (shouldProtectQuickDialogDraft(host, root)) {
             event.stopImmediatePropagation();
             event.preventDefault();
+            void confirmAndCloseQuickDialog(host, dialog, root);
             return;
         }
     }, true);
@@ -244,9 +254,10 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
         if (action === "close") {
             const top = lvSurfaceStack?.top?.();
             if (top && top.id !== quickSurfaceId) return;
-            if (shouldProtectQuickDialogDraft(host, root) && !window.confirm(t("msg.quickCloseEditingConfirm"))) {
+            if (shouldProtectQuickDialogDraft(host, root)) {
                 event.stopImmediatePropagation();
                 event.preventDefault();
+                void confirmAndCloseQuickDialog(host, dialog, root);
                 return;
             }
             event.preventDefault();
@@ -427,11 +438,16 @@ export function toggleQuickDialogFullscreenFor(host: QuickDialogHost, root?: HTM
     if (root) host.renderInto(root);
 }
 
+const dirtyConfirmPendingRoots = new WeakMap<HTMLElement, Promise<boolean>>();
+
 export function closeQuickDialogFor(host: QuickDialogHost, force = false): void {
     const dialog = host.quickDialog;
     if (!dialog) return;
     const root = host.quickDialogElement;
-    if (!force && root && shouldProtectQuickDialogDraft(host, root) && !window.confirm(t("msg.quickCloseEditingConfirm"))) return;
+    if (!force && root && shouldProtectQuickDialogDraft(host, root)) {
+        void confirmAndCloseQuickDialog(host, dialog, root);
+        return;
+    }
     dialog.destroy();
     // SiYuan currently invokes destroyCallback synchronously; retain a
     // fallback so a future asynchronous implementation cannot leave stale refs.
@@ -439,9 +455,28 @@ export function closeQuickDialogFor(host: QuickDialogHost, force = false): void 
 }
 
 /** Keep every close/reopen entry point on the same editor-draft guard. */
-function confirmQuickDialogEditorLeave(host: QuickDialogHost, root: HTMLElement): boolean {
-    if (!shouldProtectQuickDialogDraft(host, root)) return true;
-    return window.confirm(t("msg.quickCloseEditingConfirm"));
+function confirmQuickDialogEditorLeave(host: QuickDialogHost, root: HTMLElement): Promise<boolean> {
+    if (!shouldProtectQuickDialogDraft(host, root)) return Promise.resolve(true);
+    const pending = dirtyConfirmPendingRoots.get(root);
+    if (pending) return pending;
+    const task = openConfirmDialog({
+        title: t("common.confirm"),
+        message: t("msg.quickCloseEditingConfirm"),
+        danger: true,
+    }).finally(() => {
+        if (dirtyConfirmPendingRoots.get(root) === task) {
+            dirtyConfirmPendingRoots.delete(root);
+        }
+    });
+    dirtyConfirmPendingRoots.set(root, task);
+    return task;
+}
+
+async function confirmAndCloseQuickDialog(host: QuickDialogHost, dialog: Dialog, root: HTMLElement): Promise<void> {
+    const confirmed = await confirmQuickDialogEditorLeave(host, root);
+    if (!confirmed || host.disposed || host.disposing || host.quickDialog !== dialog) return;
+    markQuickDialogDraftAccepted(root);
+    closeQuickDialogFor(host, true);
 }
 
 function shouldProtectQuickDialogDraft(host: QuickDialogHost, root: HTMLElement): boolean {

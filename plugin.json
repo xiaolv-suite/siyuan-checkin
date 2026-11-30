@@ -6,6 +6,24 @@
   "minAppVersion": "3.8.4",
   "settingsWindow": true,
   "disabledInPublish": false,
+  "publish": {
+    "resources": [
+      "archived-view.chunk.js",
+      "editor-view.chunk.js",
+      "occasions-view.chunk.js",
+      "review-view.chunk.js",
+      "settings-view.chunk.js",
+      "source-sandbox.chunk.js",
+      "weread-adapter.chunk.js",
+      "yeguif-adapter.chunk.js",
+      "lv-kit-ai-hub.js",
+      "lv-kit-ba-store.js",
+      "lv-kit-compass.js",
+      "lv-kit-reconcile.js",
+      "lv-kit-vault.js",
+      "lv-sponsor-card.png"
+    ]
+  },
   "backends": [
     "all"
   ],

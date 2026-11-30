@@ -156,9 +156,6 @@ export function openPromptDialog(options: PromptDialogOptions): Promise<string |
 
 export function openConfirmDialog(options: ConfirmDialogOptions): Promise<boolean> {
     if (typeof document === "undefined" || typeof Dialog !== "function") {
-        if (typeof window !== "undefined" && typeof window.confirm === "function") {
-            return Promise.resolve(Boolean(window.confirm(options.message)));
-        }
         return Promise.resolve(false);
     }
     const { appearance, palette, isMobile } = resolveDialogTheme(options.appearance, options.palette);

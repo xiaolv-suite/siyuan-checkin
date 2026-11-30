@@ -36,7 +36,7 @@ assert.match(
 );
 assert.match(
     timerSource,
-    /if \(session\.clock\.elapsedMs > 0 && !window\.confirm\(t\("focus\.presetResetConfirm"/,
+    /if \(session\.clock\.elapsedMs > 0\) \{\s*const confirmed = await openConfirmDialog\([\s\S]*?t\("focus\.presetResetConfirm"/,
     "T-1780: preset switch confirms when elapsed time > 0",
 );
 assert.match(

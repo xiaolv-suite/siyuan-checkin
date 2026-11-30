@@ -7,7 +7,7 @@ const item={id:'a',name:'a',kind:'scheduled',date:'2026-11-09',recurrence:'once'
 const opts={bookDocId:'book',notebookId:'notebook',todayKey:'2026-11-09',nowMs:Date.now()};
 (async()=>{
  let appended=0,journal=null,current={...item},failBind=true;
- const post=async(url,body)=>{if(url==='/api/query/sql'){if(body.stmt.includes("WHERE id ="))return{code:0,data:[{id:current.blockId||'task',type:'i',subtype:'t'}]};if(body.stmt.includes('WITH RECURSIVE'))return{code:0,data:[{id:'task'}]};return{code:0,data:[]};}if(url==='/api/block/appendBlock'){appended++;return{code:0,data:[{doOperations:[{id:'task'}]}]};}return{code:0,data:[]};};
+ const post=async(url,body)=>{if(url==='/api/query/sql'){if(body.stmt.includes("WHERE id ="))return{code:0,data:[{id:current.blockId||'task',type:'i',subtype:'t',markdown:'- [ ] 📌 a'}]};if(body.stmt.includes("WHERE parent_id ="))return{code:0,data:[{id:'task-p',type:'p'}]};if(body.stmt.includes('WITH RECURSIVE'))return{code:0,data:[{id:'task'}]};return{code:0,data:[]};}if(url==='/api/block/appendBlock'){appended++;return{code:0,data:[{doOperations:[{id:'task'}]}]};}return{code:0,data:[]};};
  const deps={post,lock:withOccasionMirrorLock,freshItem:async()=>({...current}),readJournal:async()=>journal,saveJournal:async value=>{journal=structuredClone(value);},bind:async(_,id)=>{if(failBind)throw Error('disk');current.blockId=id;}};
  const run=createOccasionMirrorCoordinator(deps);
  const first=await run('a',opts);assert.equal(first.reason,'binding-persist-not-confirmed');assert.equal(appended,1);assert.equal(journal.entries[0].blockId,'task');

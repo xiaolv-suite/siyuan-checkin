@@ -762,8 +762,18 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
                     if (field) field.value = value;
                 }
             };
-            if (remoteChanged && !window.confirm(t("msg.occasionDraftConflict"))) {
-                host.occasionDraft = undefined;
+            if (remoteChanged) {
+                void openConfirmDialog({
+                    title: t("common.confirm"),
+                    message: t("msg.occasionDraftConflict"),
+                }).then((keepDraft) => {
+                    if (host.disposed || host.disposing) return;
+                    if (keepDraft) {
+                        applyDraft();
+                        showMessage(t("msg.occasionDraftRestored"));
+                    }
+                    host.occasionDraft = undefined;
+                });
             } else {
                 applyDraft();
                 showMessage(t("msg.occasionDraftRestored"));

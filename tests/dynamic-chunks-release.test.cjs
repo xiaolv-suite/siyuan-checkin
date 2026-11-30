@@ -18,7 +18,10 @@ const expectedChunks = [
     "weread-adapter.chunk.js",
     "yeguif-adapter.chunk.js",
     "archived-view.chunk.js",
+    "editor-view.chunk.js",
+    "occasions-view.chunk.js",
     "review-view.chunk.js",
+    "settings-view.chunk.js",
     "source-sandbox.chunk.js",
 ];
 

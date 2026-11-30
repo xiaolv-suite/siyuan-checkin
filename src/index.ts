@@ -4,7 +4,7 @@ import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
 import {watchSiYuanTheme} from "./render/lv-theme";
-import {setupLvUiRoot, lvxSkeleton} from "./render/ui/lv-ui";
+import {setupLvUiRoot, lvxSkeleton} from "./render/ui/lv-ui-lite";
 import {createPollerRegistry, LvPollerRegistry} from "./render/lv-ticker-kit";
 import {createFocusTrap} from "./render/lv-focus-trap";
 
@@ -73,7 +73,7 @@ import {selectInsightRecords, serializeInsightRecordsCsv} from "./features/insig
 import {buildOccasionsIcsCalendar, parseOccasionsFromIcs} from "./features/occasion-ics";
 import {AI_DRAFT_HISTORY_STORAGE_NAME, clearAllAiDraftHistory, createEmptyAiDraftHistoryBucket, deleteAiDraftHistoryEntry, normalizeAiDraftHistoryBucket, reconcileCrossWindowAiDraftBuckets, recordAiDraftHistoryEntry, updateAiDraftHistoryStatus, type AiDraftHistoryBucket, type AiDraftHistoryEntry} from "./features/ai-draft-governance";
 import type {OccasionDraft} from "./features/natural-language-draft";
-import {buildShareCardModel, drawShareCard, shareCardSize, type ShareCardCanvas} from "./features/share-card";
+import type {ShareCardCanvas} from "./features/share-card";
 import {saveGeneratedFile, setDownloadNotifier, type SaveOutcome} from "./download";
 import {formatLunar, solarToLunar} from "./lunar";
 import {getPluginLocale, setPluginLanguage, t} from "./i18n";
@@ -81,7 +81,7 @@ import {uiIcon, type UiIconName} from "./ui/icons";
 import {PRIORITY_LABELS, TIME_SLOT_LABELS, SORT_LABELS, SCHEDULE_LABELS, KIND_LABELS} from "./ui/labels";
 import {escapeHtml, normalizeCustomIconLibrary, withTimeout, renderIconMarkup, formatNumber, captureActionMoment, nextItemUpdatedAt, currentCalendarDate, calendarDateFromKey, isValidLocalDateInput, storeNeedsMigration, getRecordStep, formatHistoryDate, type ActionMoment} from "./shared";
 import {assessJsonMigration, buildCheckinCsvTemplate, buildRecoveryAuditDetails, classifyJsonRecoveryError, dumpCheckinData, parseCheckinCsv, preflightJsonRecovery, restoreCheckinData, summarizeJsonBackup} from "./export";
-import {createBackupEnvelopeFromBuckets, preflightUnifiedBackup, type BackupEnvelope, type UnifiedBackupPreflight} from "./backup-envelope";
+import type {BackupEnvelope, UnifiedBackupPreflight} from "./backup-envelope";
 import {PLUGIN_VERSION} from "./version";
 import {buildHabitInsights} from "./features/insights";
 import {buildCoachingSuggestions} from "./features/coaching";
@@ -147,23 +147,23 @@ import {scanStreakRepairOpportunities, getMonthlyStreakRepairCount, MONTHLY_STRE
 const OVERVIEW_CHANNELS = new Set(Object.keys(OVERVIEW_CHANNEL_FEATURE));
 import {renderCheckinLogView, renderItemView, renderOccasionBannerView, renderRecentRecordView, renderSaveStatusView, renderSyncNoticeView, renderTodayView, renderUpcomingOccasionsView} from "./render/fragments";
 import {bindTodayHandlers, type BindTodayHost} from "./render/bind-today";
-import {bindOccasionsHandlers, type BindOccasionsHost} from "./render/bind-occasions";
-import {bindEditorHandlers, cleanupEditorFor, type BindEditorHost} from "./render/bind-editor";
+import type {BindOccasionsHost} from "./render/bind-occasions";
+import type {BindEditorHost} from "./render/bind-editor";
 import {bindPageNavigationHandlers, type BindPageNavigationHost} from "./render/bind-page-navigation";
 import {bindMoreNavigationFor, renderMoreView, type MoreNavigationHost} from "./render/more";
-import {saveEditorForm, type SaveFormHost} from "./render/save-form";
+import type {SaveFormHost} from "./render/save-form";
 import {cloneItemForDateValue, cloneItemValue, cloneStoreValue, computeStreaksValue, getSummaryEventsValue, itemFingerprintValue, makeEventValue, revisionFingerprintValue} from "./model-helpers";
 import {persistNormalizedStoreWithVerification, persistStoreWithReconciliation, projectLocalStoreChanges, reconcileNormalizedStoreSnapshots} from "./storage-transaction";
 import {createTeardownDeadline, createTeardownWriteGate, TEARDOWN_DRAIN_BUDGET_MS, TEARDOWN_FLUSH_BUDGET_MS, waitWithinDeadline} from "./teardown";
 import {bindDialogCloseFor, bindMobileNavFor, changeHistoryMonthFor, downloadBackupEnvelopeFor, downloadDiagnosticsFor, downloadDockTomatoDiagnosticsFor, downloadExportFor, downloadLoopExportFor, downloadReportMarkdownFor, downloadSnapshotHistoryFor, downloadStoreAuditFor, downloadSuggestionAuditFor, focusTodaySearchFor, getQuickTodayItems, importCsvRowsInto, downloadObsidianExportFor, importLoopPlanInto, importObsidianHabitsInto, invalidateSummaryFor, renderBackgroundUpdateFor, restoreItemFor, settleReadyFor, showSyncNoticeFor, type ImportConflictDisposition, type PluginOpsHost} from "./plugin-ops";
-import {buildLoopImportPlan, type LoopImportPlan} from "./features/loop-csv";
+import type {LoopImportPlan} from "./features/loop-csv";
 import {ANCHOR_ATTR_KEY, appendAnchorNote, buildAnchorAttrValue, buildAnchorNoteMarkdown, clearAnchorAttr, resolveAnchorBlock, validateAnchorBlockId, withBoundedRetry, writeAnchorAttr} from "./features/note-anchor";
 import { normalizeAnchorDocumentTitle } from "./features/note-anchor-picker";
 import {buildDailySummaryLine, buildSummaryDuplicateQuery, extractSummaryRows} from "./features/summary-resident";
 import {buildCorrelationInsights as computeCorrelationInsights, type CorrelationInsight, type CorrelationItemSeries} from "./features/correlation-insights";
 import {JOURNAL_BUILTIN_TEMPLATES, JOURNAL_DATA_NAME, buildJournalEntryMarkdown, buildJournalEventNote, buildJournalLookupQuery, normalizeCustomJournalTemplates, normalizeJournalIntegration, parseCustomJournalTemplatesText, resolveJournalTemplate, serializeCustomJournalTemplatesText, type JournalIntegration, type JournalTemplateDef, type ResolvedJournalTemplate} from "./features/journal-templates";
 import {collectNoteBindings, groupBindingTargets, mergeBindingHealth, resolveBindingDocument, bindingTargetLabel, type BindingBlockMetadata} from "./features/note-bindings";
-import {openJournalDialogFor, bindJournalBuilder, bindDocumentTargetPickerFor, type DocumentTargetChoice} from "./render/journal-dialog";
+import type {DocumentTargetChoice} from "./render/journal-dialog";
 import {SireaderFocusTracker, buildSireaderExternalRef, type SireaderLifecycleType, type SireaderSegment} from "./features/sireader-adapter";
 import {formatDailyAchievementCardMarkdown, formatLifelogEntry, formatLifelogMarkdownBlock, formatTimeOnly, parseProtyleCheckboxMutation, previewTodayLifelogMarkdown, type DailyAchievementItem} from "./features/lifelog-append";
 import {CHECKIN_TEMPLATES, TEMPLATE_PACKS, templateName, templateNameAliases} from "./catalog";
@@ -192,7 +192,7 @@ import {
     mergeUserTemplatesForVault,
     type ExtractedCheckinVaultData,
 } from "./features/snapshot-vault";
-import {bindYeguifMappings} from "./render/yeguif-mappings";
+// bindYeguifMappings loaded dynamically via settings-view chunk
 import {bindProjectChoices} from "./render/project-choice";
 import {buildLifelogTimeline} from "./features/lifelog-timeline";
 import {NOTE_QUERY_INTERVAL_MS, NOTE_QUERY_MAX_ROWS, buildNoteQuerySql, isNoteQueryPreferenceReady, normalizeNoteQueryPreference, noteQueryCursorFromRows, noteQueryIngestDecision, parseNoteQueryRows, getNoteQueryFingerprint, type NoteQueryPreference, type NoteQueryRow} from "./features/note-query";
@@ -283,8 +283,93 @@ export async function loadReviewModule(): Promise<typeof import("./render/review
     return await _reviewModulePromise;
 }
 
-const renderChunkFallbackView = (kind: "review" | "archived", state: DynamicChunkLoadState): string => {
-    const rootClass = kind === "review" ? "lc-checkin lc-checkin--review" : "lc-checkin lc-checkin--history lc-checkin--archived";
+let _editorModulePromise: Promise<typeof import("./render/editor-chunk") | null> | null = null;
+let _editorModule: typeof import("./render/editor-chunk") | null = null;
+let _editorModuleState: DynamicChunkLoadState = "idle";
+export function getEditorModuleState(): DynamicChunkLoadState {
+    return _editorModule ? "ready" : _editorModuleState;
+}
+export async function loadEditorModule(): Promise<typeof import("./render/editor-chunk") | null> {
+    if (_editorModule) {
+        _editorModuleState = "ready";
+        return _editorModule;
+    }
+    if (!_editorModulePromise) {
+        _editorModuleState = "loading";
+        _editorModulePromise = import(/* webpackChunkName: "editor-view" */ "./render/editor-chunk").then((m) => {
+            _editorModule = m;
+            _editorModuleState = "ready";
+            return m;
+        }).catch((err) => {
+            console.error("[Checkin] Failed to load editor-view chunk (offline fallback):", err);
+            _editorModulePromise = null;
+            _editorModuleState = "error";
+            return null;
+        });
+    }
+    return await _editorModulePromise;
+}
+
+let _occasionsModulePromise: Promise<typeof import("./render/occasions-chunk") | null> | null = null;
+let _occasionsModule: typeof import("./render/occasions-chunk") | null = null;
+let _occasionsModuleState: DynamicChunkLoadState = "idle";
+export function getOccasionsModuleState(): DynamicChunkLoadState {
+    return _occasionsModule ? "ready" : _occasionsModuleState;
+}
+export async function loadOccasionsModule(): Promise<typeof import("./render/occasions-chunk") | null> {
+    if (_occasionsModule) {
+        _occasionsModuleState = "ready";
+        return _occasionsModule;
+    }
+    if (!_occasionsModulePromise) {
+        _occasionsModuleState = "loading";
+        _occasionsModulePromise = import(/* webpackChunkName: "occasions-view" */ "./render/occasions-chunk").then((m) => {
+            _occasionsModule = m;
+            _occasionsModuleState = "ready";
+            return m;
+        }).catch((err) => {
+            console.error("[Checkin] Failed to load occasions-view chunk (offline fallback):", err);
+            _occasionsModulePromise = null;
+            _occasionsModuleState = "error";
+            return null;
+        });
+    }
+    return await _occasionsModulePromise;
+}
+
+let _settingsModulePromise: Promise<typeof import("./render/settings-chunk") | null> | null = null;
+let _settingsModule: typeof import("./render/settings-chunk") | null = null;
+let _settingsModuleState: DynamicChunkLoadState = "idle";
+export function getSettingsModuleState(): DynamicChunkLoadState {
+    return _settingsModule ? "ready" : _settingsModuleState;
+}
+export async function loadSettingsModule(): Promise<typeof import("./render/settings-chunk") | null> {
+    if (_settingsModule) {
+        _settingsModuleState = "ready";
+        return _settingsModule;
+    }
+    if (!_settingsModulePromise) {
+        _settingsModuleState = "loading";
+        _settingsModulePromise = import(/* webpackChunkName: "settings-view" */ "./render/settings-chunk").then((m) => {
+            _settingsModule = m;
+            _settingsModuleState = "ready";
+            return m;
+        }).catch((err) => {
+            console.error("[Checkin] Failed to load settings-view chunk (offline fallback):", err);
+            _settingsModulePromise = null;
+            _settingsModuleState = "error";
+            return null;
+        });
+    }
+    return await _settingsModulePromise;
+}
+
+const renderChunkFallbackView = (kind: "review" | "archived" | "editor" | "occasions" | "settings", state: DynamicChunkLoadState): string => {
+    const rootClass = kind === "review" ? "lc-checkin lc-checkin--review"
+        : kind === "editor" ? "lc-checkin lc-checkin--editor"
+        : kind === "occasions" ? "lc-checkin lc-checkin--occasions"
+        : kind === "settings" ? "lc-checkin lc-checkin--settings"
+        : "lc-checkin lc-checkin--history lc-checkin--archived";
     if (state === "error") {
         return `<div class="${rootClass}" data-chunk-state="error"><div class="lc-checkin__empty" role="alert"><div class="lc-checkin__empty-mark">▱</div><div class="lc-checkin__empty-title">${t("chunk.failed")}</div><div class="lc-checkin__empty-description">${t("chunk.failedHint")}</div><div class="lc-checkin__empty-actions"><button class="lc-checkin__text-button" type="button" data-action="retry-chunk" data-chunk="${kind}">${t("init.retry")}</button></div></div></div>`;
     }
@@ -299,12 +384,7 @@ import {deserializeReminderUserActions, mergeReminderUserActions, normalizeRemin
 import {REMINDER_DELIVERY_STORAGE_NAME, ensureReminderNoticePlacementFor, maybeSendDailyReminderFor, refreshReminderDeliveryStateFor, stopReminderDeliveryFor, syncPriorityReminderAnnouncementFor, isDailyReminderMutedTodayFor, getDailyReminderPlanPreviewFor, unmuteDailyReminderTodayFor, type ReminderDeliveryHost} from "./render/reminder-delivery";
 import "./ui/reminder-delivery.scss";
 import "./ui/polish.scss";
-import {renderOccasionsView} from "./render/occasions";
 import {captureOccasionDraftFor, createOccasionsRootContext, isOccasionsRootOpen, restoreOccasionDraftFor, type OccasionsRootContext} from "./render/occasion-session";
-import {renderSettingsView} from "./render/settings";
-import {bindSettingsNavigationFor} from "./render/settings-navigation";
-import {openAvatarEditor} from "./render/avatar-editor";
-import {renderEditorView} from "./render/editor";
 import {getScrollTopKey, renderPageShellHead} from "./render/page-shell";
 import type {PageId, EditorRootContext, InsightsRootContext, ReviewRootContext, ReviewSummarySession, RootContext, SettingsRootContext} from "./render/page-shell";
 import {captureEditorDraft, restoreEditorDraft, restoreEditorFocus} from "./render/editor-session";
@@ -332,7 +412,7 @@ import {normalizeWeeklyReviewDrafts, upsertWeeklyReviewDraft, buildWeeklyReviewM
 import {planImportDecisions, type ImportDecision} from "./features/template-import";
 import {buildSettingsChangeList, SETTINGS_FIELD_REGISTRY, type SettingsChangeSection} from "./features/settings-change-list";
 import {planBatchRecord, type BatchEntryResult} from "./features/api-v5";
-import {buildObsidianImportPlan, obsidianHabitName, parseObsidianHabitFile, type ObsidianImportPlan} from "./features/obsidian-habits";
+import type {ObsidianImportPlan} from "./features/obsidian-habits";
 import {planImportConflicts, type ImportConflictDecision} from "./features/import-conflicts";
 import type {SandboxOutcome, SandboxSource} from "./features/source-sandbox";
 import {toDocumentChoiceRows} from "./features/diary-search";
@@ -723,6 +803,10 @@ export default class CheckinPlugin extends Plugin {
     private pendingFocusByRoot = new WeakMap<HTMLElement, string>();
     private pendingReviewRenderRoots = new WeakSet<HTMLElement>();
     private pendingArchivedRenderRoots = new WeakSet<HTMLElement>();
+    private pendingEditorRenderRoots = new WeakSet<HTMLElement>();
+    private pendingOccasionsRenderRoots = new WeakSet<HTMLElement>();
+    private pendingSettingsRenderRoots = new WeakSet<HTMLElement>();
+    private dirtyLeaveConfirmRoots = new WeakSet<HTMLElement>();
     private pendingLocalItemId?: string;
     /* 仅当变更发生在当前日时才尝试 Today 局部刷新；跨日事件必须走完整投影。 */
     private pendingLocalItemDate?: string;
@@ -1804,7 +1888,12 @@ export default class CheckinPlugin extends Plugin {
                 alreadyWritten = (Array.isArray((lookup as {data?: unknown[]})?.data) ? (lookup as {data: unknown[]}).data : []).length > 0;
             }
         } catch { /* 预检尽力而为，失败按未填写处理 */ }
-        openJournalDialogFor({
+        const settingsMod = _settingsModule ?? await loadSettingsModule();
+        if (!settingsMod) {
+            showMessage(t("chunk.failed"));
+            return;
+        }
+        settingsMod.openJournalDialogFor({
             template,
             localDate,
             integration: this.journalIntegrationPref,
@@ -3232,7 +3321,10 @@ export default class CheckinPlugin extends Plugin {
         if (root && page !== "editor" && this.pageOfRoot(root) === "editor") {
             const form = root.querySelector("form");
             const baseline = root.dataset.editorDraftBaseline;
-            if (isEditorFormDirty(form ? new FormData(form) : undefined, baseline) && !window.confirm(t("editor.dirtyLeaveConfirm"))) return false;
+            if (isEditorFormDirty(form ? new FormData(form) : undefined, baseline)) {
+                void this.confirmDirtyEditorLeave(root, page);
+                return false;
+            }
         }
         /* 全局兼容入口（root 未传）也必须同步已注册 rootContexts；新注册的
            surface 保留 today 初始页，避免一个旧的无 root 调用污染后来打开的
@@ -3252,6 +3344,27 @@ export default class CheckinPlugin extends Plugin {
                 }
             });
         }
+        if (page === "editor" && !_editorModule) {
+            void loadEditorModule().then(() => {
+                if (root ? (root.isConnected && this.pageOfRoot(root) === "editor") : this.currentPage === "editor") {
+                    this.render(root);
+                }
+            });
+        }
+        if (page === "occasions" && !_occasionsModule) {
+            void loadOccasionsModule().then(() => {
+                if (root ? (root.isConnected && this.pageOfRoot(root) === "occasions") : this.currentPage === "occasions") {
+                    this.render(root);
+                }
+            });
+        }
+        if (page === "settings" && !_settingsModule) {
+            void loadSettingsModule().then(() => {
+                if (root ? (root.isConnected && this.pageOfRoot(root) === "settings") : this.currentPage === "settings") {
+                    this.render(root);
+                }
+            });
+        }
         // 洞察年度网格默认定位到最右端（当月最新数据），免去每次手动滑到最右；
         // rAF 双保险：layout 完成后 scrollWidth 才真实，同步 scrollTo 在首帧会滚到 0
         if (page === "insights") {
@@ -3261,6 +3374,29 @@ export default class CheckinPlugin extends Plugin {
             });
         }
         return true;
+    }
+    private async confirmDirtyEditorLeave(root: HTMLElement, page: CheckinPageId): Promise<void> {
+        if (this.dirtyLeaveConfirmRoots.has(root)) return;
+        this.dirtyLeaveConfirmRoots.add(root);
+        try {
+            const confirmed = await openConfirmDialog({
+                title: t("common.confirm"),
+                message: t("editor.dirtyLeaveConfirm"),
+                danger: true,
+            });
+            if (!confirmed || this.disposed || this.disposing || !root.isConnected || this.pageOfRoot(root) !== "editor") return;
+            delete root.dataset.editorDraftBaseline;
+            const navHost = this as unknown as NavigationHost;
+            if (page === "today") showTodayFor(navHost, root);
+            else if (page === "review") showReviewFor(navHost, root);
+            else if (page === "archived") showArchivedFor(navHost, root);
+            else if (page === "insights") showInsightsFor(navHost, undefined, root);
+            else if (page === "occasions") showOccasionsFor(navHost, root);
+            else if (page === "settings") showSettingsFor(navHost, root);
+            else if (page === "more") showMoreFor(navHost, root);
+        } finally {
+            this.dirtyLeaveConfirmRoots.delete(root);
+        }
     }
     public pageOfRoot(root: HTMLElement): CheckinPageId { return this.surfaceRegistry.get(root)?.page ?? this.rootContexts.get(root)?.page ?? this.rootPages.pageOf(root); }
     private destroyRootAiThinkingCards(root: HTMLElement): void {
@@ -4298,6 +4434,18 @@ private reviewCompatibilitySnapshot?: {
         return await loadArchivedModule();
     }
 
+    public async loadEditorModule() {
+        return await loadEditorModule();
+    }
+
+    public async loadOccasionsModule() {
+        return await loadOccasionsModule();
+    }
+
+    public async loadSettingsModule() {
+        return await loadSettingsModule();
+    }
+
     private async loadTier2Storage(): Promise<void> {
         if (this.disposed || this.disposing) return;
         if (typeof performance !== "undefined" && typeof performance.mark === "function") {
@@ -4576,7 +4724,7 @@ private reviewCompatibilitySnapshot?: {
             this.cancelReviewSummary(root);
             this.destroyRootAiThinkingCards(root);
             disposeResponsiveCharts(root);
-            cleanupEditorFor(root);
+            _editorModule?.cleanupEditorFor(root);
             const cleanup = this.settingsNavigationCleanups.get(root);
             cleanup?.();
             this.settingsNavigationCleanups.delete(root);
@@ -5012,11 +5160,13 @@ private reviewCompatibilitySnapshot?: {
                 this.openReviewEntry("lifeHeatmap");
                 break;
             case "导出打卡数据明细": {
+                const settingsMod = _settingsModule ?? await loadSettingsModule();
+                if (!settingsMod) { showMessage(t("chunk.failed")); break; }
                 const [reminderDeliveryRaw, focusDiagnosticsRaw] = await Promise.all([
                     this.loadData(REMINDER_DELIVERY_STORAGE_NAME).catch(() => undefined),
                     this.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME).catch(() => undefined),
                 ]);
-                const envelope = createBackupEnvelopeFromBuckets({
+                const envelope = settingsMod.createBackupEnvelopeFromBuckets({
                     pluginVersion: PLUGIN_VERSION,
                     store: this.cloneStore(),
                     viewPreferences: this.collectViewPreferences(),
@@ -6010,6 +6160,11 @@ private reviewCompatibilitySnapshot?: {
     /* R-18.1 · R-A18：年度分享图——本地 canvas 生成 PNG（网格+统计），经既有保存通道落地。
        调色板取自当前主题 token（双主题自动适配）；图片仅本地生成，零网络零遥测。 */
     async downloadShareCard(): Promise<void> {
+        const shareMod = _settingsModule ?? await loadSettingsModule();
+        if (!shareMod) {
+            showMessage(t("chunk.failed"));
+            return;
+        }
         const year = new Date().getFullYear();
         const asOf = new Date();
         const heatmap = buildYearHeatmap(this.store, year);
@@ -6017,9 +6172,9 @@ private reviewCompatibilitySnapshot?: {
         for (const value of computeLongestStreaks(this.store, asOf).values()) maxStreak = Math.max(maxStreak, value);
         let activeDays = 0;
         for (const day of heatmap.days) if (day.count > 0) activeDays += 1;
-        const model = buildShareCardModel({year, days: heatmap.days, total: heatmap.total, maxStreak, activeDays});
+        const model = shareMod.buildShareCardModel({year, days: heatmap.days, total: heatmap.total, maxStreak, activeDays});
         const canvas = document.createElement("canvas");
-        const size = shareCardSize(model);
+        const size = shareMod.shareCardSize(model);
         canvas.width = size.width;
         canvas.height = size.height;
         const ctx = canvas.getContext("2d");
@@ -6036,7 +6191,7 @@ private reviewCompatibilitySnapshot?: {
             accent: token("--lc-checkin-accent", "#8b7fd6"),
             track: token("--lc-checkin-muted-surface", "#ece9f6"),
         };
-        drawShareCard(ctx as unknown as ShareCardCanvas, model, palette, {
+        shareMod.drawShareCard(ctx as unknown as ShareCardCanvas, model, palette, {
             title: t("share.cardTitle", {year}),
             stats: t("share.cardStats", {total: model.total, days: model.activeDays, streak: model.maxStreak}),
             footer: t("share.cardFooter"),
@@ -6650,7 +6805,7 @@ private reviewCompatibilitySnapshot?: {
                 this.settingsNavigationCleanups.delete(root);
             }
             disposeResponsiveCharts(root);
-            cleanupEditorFor(root);
+            _editorModule?.cleanupEditorFor(root);
             this.hostThemeSignatures.delete(root);
         });
         return context;
@@ -7362,7 +7517,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             const stateAttrs = loading ? 'role="status"' : 'role="alert"';
             const busyAttr = loading ? ' aria-busy="true"' : "";
             root.innerHTML = `<div class="lc-checkin" data-appearance="${this.resolvedAppearance()}" data-palette="${this.palette}"><div class="lc-checkin__empty" ${stateAttrs}${busyAttr}>${loading
-                ? /* DL2 阶段3：初始化骨架屏（加载指示域，lvx 白名单纪律） */ `<div class="lc-checkin__init-skeleton">${lvxSkeleton({ variant: "title", width: "42%", ariaLabel: t("init.loading") })}${lvxSkeleton({ variant: "text", lines: 3, ariaLabel: t("init.loading") })}</div>`
+                ? /* DL2 阶段3：初始化骨架屏（加载指示域，lvx 白名单纪律） */ `<div class="lc-checkin__init-skeleton">${lvxSkeleton({ variant: "title", width: "42%", ariaLabel: t("init.loading") }).outerHTML || ""}${lvxSkeleton({ variant: "text", lines: 3, ariaLabel: t("init.loading") }).outerHTML || ""}</div>`
                 : `<div class="lc-checkin__empty-mark">▱</div><div class="lc-checkin__empty-title">${t("init.failed")}</div>`}${loading ? "" : `<div class="lc-checkin__empty-description">${t("init.failedHint")}</div><div class="lc-checkin__empty-actions"><button class="lc-checkin__text-button" type="button" data-action="retry-init">${t("init.retry")}</button><button class="lc-checkin__text-button" type="button" data-action="copy-init-diagnostics">${t("init.copyDiagnostics")}</button></div>`}</div></div>`;
             if (!loading) {
                 const retryButton = root.querySelector<HTMLButtonElement>("[data-action=\"retry-init\"], [data-action=\"retry-initialization\"]");
@@ -7416,6 +7571,27 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             void loadArchivedModule().then(() => {
                 this.pendingArchivedRenderRoots.delete(root);
                 if (root.isConnected && this.pageOfRoot(root) === "archived") this.render(root);
+            });
+        }
+        if (page === "editor" && !_editorModule && getEditorModuleState() !== "error" && !this.pendingEditorRenderRoots.has(root)) {
+            this.pendingEditorRenderRoots.add(root);
+            void loadEditorModule().then(() => {
+                this.pendingEditorRenderRoots.delete(root);
+                if (root.isConnected && this.pageOfRoot(root) === "editor") this.render(root);
+            });
+        }
+        if (page === "occasions" && !_occasionsModule && getOccasionsModuleState() !== "error" && !this.pendingOccasionsRenderRoots.has(root)) {
+            this.pendingOccasionsRenderRoots.add(root);
+            void loadOccasionsModule().then(() => {
+                this.pendingOccasionsRenderRoots.delete(root);
+                if (root.isConnected && this.pageOfRoot(root) === "occasions") this.render(root);
+            });
+        }
+        if (page === "settings" && !_settingsModule && getSettingsModuleState() !== "error" && !this.pendingSettingsRenderRoots.has(root)) {
+            this.pendingSettingsRenderRoots.add(root);
+            void loadSettingsModule().then(() => {
+                this.pendingSettingsRenderRoots.delete(root);
+                if (root.isConnected && this.pageOfRoot(root) === "settings") this.render(root);
             });
         }
         root.innerHTML = page === "editor" ? this.renderEditor(root)
@@ -7577,6 +7753,21 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                         if (root.isConnected && this.pageOfRoot(root) === "archived") this.render(root);
                     });
                     if (root.isConnected && this.pageOfRoot(root) === "archived") this.render(root);
+                } else if (chunk === "editor") {
+                    void loadEditorModule().then(() => {
+                        if (root.isConnected && this.pageOfRoot(root) === "editor") this.render(root);
+                    });
+                    if (root.isConnected && this.pageOfRoot(root) === "editor") this.render(root);
+                } else if (chunk === "occasions") {
+                    void loadOccasionsModule().then(() => {
+                        if (root.isConnected && this.pageOfRoot(root) === "occasions") this.render(root);
+                    });
+                    if (root.isConnected && this.pageOfRoot(root) === "occasions") this.render(root);
+                } else if (chunk === "settings") {
+                    void loadSettingsModule().then(() => {
+                        if (root.isConnected && this.pageOfRoot(root) === "settings") this.render(root);
+                    });
+                    if (root.isConnected && this.pageOfRoot(root) === "settings") this.render(root);
                 }
             });
         });
@@ -7887,8 +8078,9 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
     }
 
     private renderSettings(root?: HTMLElement, openSourcePanels?: ReadonlySet<string>): string {
+        if (!_settingsModule) return renderChunkFallbackView("settings", getSettingsModuleState());
         const settings = root ? this.settingsStateForRoot(root) : undefined;
-        return renderSettingsView({
+        return _settingsModule.renderSettingsView({
             ecosystemStatusBadgeText: lvEcosystem.getStatusBadgeText(),
             store: this.store,
             targetSummaries: settings?.targetSummaries ?? this.targetSummaries,
@@ -8055,6 +8247,8 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
     }
 
     private bindSettings(root: HTMLElement) {
+        const settingsMod = _settingsModule;
+        if (!settingsMod) return;
         const settings = this.settingsStateForRoot(root);
         const settingsDrafts = settings.drafts;
         const settingsSavedBaselines = settings.savedBaselines;
@@ -8074,7 +8268,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 if (status) status.textContent = settingsDrafts.size ? t("set.draftRetained") : "";
             });
         }
-        bindJournalBuilder(root, {
+        settingsMod.bindJournalBuilder(root, {
             presets: this.resolvedJournalTemplateList().filter(template => JOURNAL_BUILTIN_TEMPLATES.some(preset => preset.id === template.id)),
             parse: parseCustomJournalTemplatesText,
             serialize: serializeCustomJournalTemplatesText,
@@ -8186,7 +8380,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             const field = root.querySelector<HTMLInputElement>(`[${attribute}]`);
             if (!field) continue;
             if (attribute === "data-journal-target-doc") field.setAttribute("aria-label", t("journal.docIdLabel"));
-            bindDocumentTargetPickerFor(field, query => this.searchBindingDocuments(query));
+            settingsMod.bindDocumentTargetPickerFor(field, query => this.searchBindingDocuments(query));
         }
         this.bindDialogClose(root);
         this.bindMobileNav(root);
@@ -9194,7 +9388,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             }
             this.render();
         });
-        if (root.querySelector("[data-yeguif-mappings]")) bindYeguifMappings(root, {
+        if (root.querySelector("[data-yeguif-mappings]")) settingsMod.bindYeguifMappings(root, {
             mappings: this.yeguifIntegration.mappings || [],
             readMappings: () => this.yeguifIntegration.mappings || [],
             targets: this.store.items.map(item => ({id: item.id, name: item.name, available: !item.archived && this.hasMinuteTarget(item.id)})),
@@ -9523,12 +9717,12 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             input.value = "";
             if (!file) return;
             this.closeAvatarEditor?.();
-            this.closeAvatarEditor = openAvatarEditor(file, root, (image) => this.saveAvatarImage(image));
+            this.closeAvatarEditor = settingsMod.openAvatarEditor(file, root, (image) => this.saveAvatarImage(image));
         });
         root.querySelector<HTMLElement>("[data-setting-avatar-edit]")?.addEventListener("click", () => {
             if (!this.avatarImage) return;
             this.closeAvatarEditor?.();
-            this.closeAvatarEditor = openAvatarEditor(this.avatarImage, root, (image) => this.saveAvatarImage(image));
+            this.closeAvatarEditor = settingsMod.openAvatarEditor(this.avatarImage, root, (image) => this.saveAvatarImage(image));
         });
         root.querySelector<HTMLElement>("[data-setting-avatar-clear]")?.addEventListener("click", (event) => {
             runSettingsAction(event.currentTarget as HTMLElement, () => this.saveAvatarImage(undefined).catch(() => {
@@ -9724,7 +9918,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 this.loadData(REMINDER_DELIVERY_STORAGE_NAME).catch(() => undefined),
                 this.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME).catch(() => undefined),
             ]);
-            const envelope = createBackupEnvelopeFromBuckets({
+            const envelope = settingsMod.createBackupEnvelopeFromBuckets({
                 pluginVersion: PLUGIN_VERSION,
                 store: this.cloneStore(),
                 viewPreferences: stripWereadSecretFromPreferences(this.collectViewPreferences()),
@@ -9812,7 +10006,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             settingsBusy.add(input); input.disabled = true; input.setAttribute("aria-busy", "true");
             try {
                 const text = await file.text();
-                const preflight = preflightUnifiedBackup(text, {normalizeStore, preflightLegacy: preflightJsonRecovery}, summarizeJsonBackup(this.store));
+                const preflight = settingsMod.preflightUnifiedBackup(text, {normalizeStore, preflightLegacy: preflightJsonRecovery}, summarizeJsonBackup(this.store));
                 if (preflight.validationErrors.length) {
                     this.auditEntries = appendStoreAudit(this.auditEntries, {
                         type: "migration",
@@ -9846,7 +10040,13 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                         `包含的存储桶与恢复策略：\n${bucketList}${warningLabel}${reviewLabel}\n\n确认导入并应用上述存储桶吗？`;
                 }
 
-                if (!window.confirm(confirmMessage)) { input.value = ""; return; }
+                if (!(await openConfirmDialog({
+                    title: t("common.confirm"),
+                    message: confirmMessage,
+                    danger: true,
+                    appearance: this.resolvedAppearance(),
+                    palette: this.palette,
+                }))) { input.value = ""; return; }
 
                 try {
                     await this.ensureTier2Loaded();
@@ -10115,7 +10315,12 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     const detail = parsed.errors.slice(0, 5).map((e) => t("msg.csvErrorLine", e)).join("；");
                     settingsFeedback(t("msg.csvErrorDetail", {count: parsed.invalid, detail}) + (parsed.invalid > 5 ? "…" : ""));
                 }
-                if (!window.confirm(t("msg.csvConfirm", {items: names.length, events: parsed.rows.length, skipped: skip}))) { input.value = ""; return; }
+                if (!(await openConfirmDialog({
+                    title: t("common.confirm"),
+                    message: t("msg.csvConfirm", {items: names.length, events: parsed.rows.length, skipped: skip}),
+                    appearance: this.resolvedAppearance(),
+                    palette: this.palette,
+                }))) { input.value = ""; return; }
                 importFailurePhase = "persist";
                 const report = await this.enqueueMutation(async () => {
                     const previousStore = this.store;
@@ -10155,7 +10360,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 const habitsCsv = texts.find((text) => firstCell(text) === "POSITION");
                 const checkmarksCsv = texts.find((text) => firstCell(text) === "DATE");
                 if (!checkmarksCsv && !habitsCsv) { showMessage(t("msg.loopBadHeader")); return; }
-                const plan = buildLoopImportPlan(habitsCsv, checkmarksCsv || "");
+                const plan = settingsMod.buildLoopImportPlan(habitsCsv, checkmarksCsv || "");
                 if (!plan.habits.length) { showMessage(t("msg.loopNoItems")); return; }
                 /* T-1427 · R-30.4：应用前统一预览——重名合并与语义损耗先行声明。 */
                 const loopPreview = summarizeImportPreview(buildLoopImportPreview(plan, this.store.items.filter((item) => !item.archived).map((item) => item.name)));
@@ -10173,7 +10378,12 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     this.render(root);
                     return;
                 }
-                if (!window.confirm(t("msg.loopConfirm", {habits: plan.habits.length, events: plan.rows.length, numerical: plan.measurableNames.length, skipDays: plan.skipDays}) + loopWarn)) { input.value = ""; return; }
+                if (!(await openConfirmDialog({
+                    title: t("common.confirm"),
+                    message: t("msg.loopConfirm", {habits: plan.habits.length, events: plan.rows.length, numerical: plan.measurableNames.length, skipDays: plan.skipDays}) + loopWarn,
+                    appearance: this.resolvedAppearance(),
+                    palette: this.palette,
+                }))) { input.value = ""; return; }
                 importFailurePhase = "persist";
                 const report = await this.enqueueMutation(async () => {
                     const previousStore = this.store;
@@ -10213,7 +10423,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 const habits = [];
                 let skipped = 0;
                 for (const {file, text} of parsed) {
-                    const result = parseObsidianHabitFile(text, file.name);
+                    const result = settingsMod.parseObsidianHabitFile(text, file.name);
                     if (result.ok) habits.push(result.habit);
                     else skipped += 1;
                 }
@@ -10222,13 +10432,13 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     if (skipped) showMessage(t("msg.obsidianSkippedFiles", {n: skipped}));
                     return;
                 }
-                const plan = buildObsidianImportPlan(habits);
+                const plan = settingsMod.buildObsidianImportPlan(habits);
                 /* T-1427 · R-30.4：应用前统一预览——重名合并与语义损耗先行声明。 */
                 const obsidianPreview = summarizeImportPreview(buildObsidianImportPreview(plan, this.store.items.filter((item) => !item.archived).map((item) => item.name)));
                 const obsidianWarn = (obsidianPreview.conflictCount ? t("msg.importConflictsWarn", {n: obsidianPreview.conflictCount}) : "") + (obsidianPreview.lossyCount ? t("msg.importLossyNote", {n: obsidianPreview.lossyCount}) : "");
                 /* T-1522 重名冲突主动选择：有同名冲突时先出逐项决策面板，不再直接确认导入。 */
                 const conflictDecisions = planImportConflicts(
-                    plan.habits.map((habit) => ({name: obsidianHabitName(habit), kind: "binary", unit: "次", dateCount: habit.dates.length})),
+                    plan.habits.map((habit) => ({name: settingsMod.obsidianHabitName(habit), kind: "binary", unit: "次", dateCount: habit.dates.length})),
                     this.store.items.map((item) => ({id: item.id, name: item.name, kind: item.kind, unit: item.unit, archived: item.archived})),
                 );
                 if (conflictDecisions.length) {
@@ -10237,7 +10447,12 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     this.render(root);
                     return;
                 }
-                if (!window.confirm(t("msg.obsidianConfirm", {habits: plan.habits.length, events: plan.totalDates}) + obsidianWarn)) { input.value = ""; return; }
+                if (!(await openConfirmDialog({
+                    title: t("common.confirm"),
+                    message: t("msg.obsidianConfirm", {habits: plan.habits.length, events: plan.totalDates}) + obsidianWarn,
+                    appearance: this.resolvedAppearance(),
+                    palette: this.palette,
+                }))) { input.value = ""; return; }
                 importFailurePhase = "persist";
                 const report = await this.enqueueMutation(async () => {
                     const previousStore = this.store;
@@ -10333,7 +10548,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
 
         /* 分类栏与右侧卡片双向同步：桌面纵向 rail、移动端横向 sticky
            rail 共用同一绑定，并在下次重渲染前由 renderInto 释放。 */
-        this.settingsNavigationCleanups.set(root, bindSettingsNavigationFor(root, {
+        this.settingsNavigationCleanups.set(root, settingsMod.bindSettingsNavigationFor(root, {
             reducedMotion: this.reducedMotion,
             searchSession: this.settingsStateForRoot(root).searchSession,
         }));
@@ -10927,8 +11142,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (this.storageReady && !this.disposed && !this.disposing && Date.now() - this.taskHorizonLastRefreshAt > 6000) {
             void this.refreshOccasionsAndTaskHorizonBridge();
         }
+        if (!_occasionsModule) return renderChunkFallbackView("occasions", getOccasionsModuleState());
         const state = root ? this.occasionStateForRoot(root) : this.createOccasionsRootContext();
-        return renderOccasionsView({
+        return _occasionsModule.renderOccasionsView({
             occasionStore: this.occasionStore,
             sharedActionBusyIds: this.occasionActionBusyIds,
             reminderUserActions: this.reminderUserActions,
@@ -10966,8 +11182,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     /* 方法体外置于 render/editor.ts（T-022）。 */
     private renderEditor(root?: HTMLElement): string {
+        if (!_editorModule) return renderChunkFallbackView("editor", getEditorModuleState());
         const editor = root ? this.editorStateForRoot(root) : this.createEditorRootContext();
-        return renderEditorView({
+        return _editorModule.renderEditorView({
             store: this.store,
             appliedTemplateNote: editor.appliedTemplateNote,
             userTemplates: this.userTemplates,
@@ -11000,7 +11217,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     /* 方法体外置于 render/bind-occasions.ts（T-022）。 */
     private bindOccasions(root: HTMLElement) {
-        bindOccasionsHandlers(root, this as unknown as BindOccasionsHost);
+        _occasionsModule?.bindOccasionsHandlers(root, this as unknown as BindOccasionsHost);
     }
 
     private syncOccasionLunarHint(form: HTMLFormElement | null) {
@@ -11082,7 +11299,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const eventCount = backup.events.length;
         const review = assessment.requiresReview ? `\n\n${assessment.reasons.join("；")}` : "";
         const captured = snapshot.capturedAt ? `\n${t("msg.snapshotCapturedAt", {time: new Date(snapshot.capturedAt).toLocaleString()})}` : "";
-        if (!window.confirm(`${t("msg.snapshotConfirm", {items: itemCount, events: eventCount})}${captured}${review}`)) return;
+        if (!(await openConfirmDialog({
+            title: t("common.confirm"),
+            message: `${t("msg.snapshotConfirm", {items: itemCount, events: eventCount})}${captured}${review}`,
+            danger: true,
+            appearance: this.resolvedAppearance(),
+            palette: this.palette,
+        }))) return;
         try {
             const restored = await this.enqueueMutation(async () => {
                 const current = this.cloneStore(this.store);
@@ -11923,17 +12146,22 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     /* 方法体外置于 render/bind-editor.ts（T-022）；宿主成员经 BindEditorHost 接口声明。 */
     private bindEditor(root: HTMLElement) {
-        bindEditorHandlers(root, this as unknown as BindEditorHost);
+        _editorModule?.bindEditorHandlers(root, this as unknown as BindEditorHost);
     }
 
     /* 方法体外置于 render/save-form.ts（T-022）。 */
     private async saveForm(data: FormData, editingId: string | undefined, submittedAt: ActionMoment, expectedFingerprint?: string, continueCreation?: boolean, root?: HTMLElement): Promise<string | undefined> {
+        const editorMod = _editorModule ?? await loadEditorModule();
+        if (!editorMod) {
+            showMessage(t("chunk.failed"));
+            return undefined;
+        }
         const editor = root ? this.editorStateForRoot(root) : undefined;
         /* T-1231：解绑时清除旧锚点块上的本插件属性（尽力而为，不阻断保存）。 */
         const previousAnchor = editingId ? getItemById(this.store, editingId)?.noteAnchor : undefined;
         /* T-1486：联动预接线计划随表单提交；仅在条目真实落盘后消费（失败路径零副作用）。 */
         const plan = String(data.get("linkagePlan") || "");
-        const savedItemId = await this.enqueueMutation(() => saveEditorForm(this as unknown as SaveFormHost, data, editingId, submittedAt, expectedFingerprint, {continueCreation, stayOnPage: Boolean(root), root}));
+        const savedItemId = await this.enqueueMutation(() => editorMod.saveEditorForm(this as unknown as SaveFormHost, data, editingId, submittedAt, expectedFingerprint, {continueCreation, stayOnPage: Boolean(root), root}));
         if (!savedItemId) return undefined;
         if (!editingId) this.advanceFirstSuccess("item-created");
         const newAnchor = editingId ? getItemById(this.store, editingId)?.noteAnchor : undefined;

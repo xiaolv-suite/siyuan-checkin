@@ -35,6 +35,8 @@ const transpileTo = (relPath) => {
 };
 transpileTo("render/bind-occasions.ts");
 fs.writeFileSync(path.join(dir, "siyuan-stub.js"), "module.exports = {showMessage: () => {}};\n");
+const noticeMod = require(path.join(dir, "render", "notice.js"));
+noticeMod.openConfirmDialog = () => Promise.resolve(Boolean(globalThis.__testOccasionDraftConfirm));
 const bindOccasions = require(path.join(dir, "render", "bind-occasions.js"));
 
 class StubFormData {
@@ -43,11 +45,11 @@ class StubFormData {
     forEach(callback) { for (const [name, value] of this.entries) callback(value, name); }
 }
 globalThis.FormData = StubFormData;
-globalThis.window = {confirm: () => true};
+globalThis.__testOccasionDraftConfirm = true;
 
 const FIELD_NAMES = ["name", "date", "kind", "recurrence", "calendar", "remindBeforeDays", "note"];
 const makeFixture = ({editingOccasionId, existingUpdatedAt, confirmResult}) => {
-    globalThis.window.confirm = () => confirmResult;
+    globalThis.__testOccasionDraftConfirm = confirmResult;
     const store = {version: 1, occasions: editingOccasionId ? [
         {id: editingOccasionId, name: "远端名", kind: "scheduled", date: "2026-09-15", recurrence: "weekly", weekday: 2, enabled: true, completedDates: [], overrides: {}, updatedAt: existingUpdatedAt || "2026-09-01T00:00:00.000Z"},
     ] : []};
@@ -104,6 +106,7 @@ const makeFixture = ({editingOccasionId, existingUpdatedAt, confirmResult}) => {
     const conflictFields = new Map(FIELD_NAMES.map((name) => [`[name='${name}']`, {value: "远端新名", addEventListener() {}}]));
     const conflictForm = {handlers: new Map(), addEventListener() {}, formDataEntries: [], querySelector: (selector) => conflictFields.get(selector) || null, querySelectorAll: () => []};
     bindOccasions.bindOccasionsHandlers({querySelector: (selector) => selector === "[data-occasion-form]" ? conflictForm : null, querySelectorAll: () => []}, conflictAccept.host);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(conflictFields.get("[name='name']").value, "我的草稿", "accepting the conflict keeps the user draft");
     assert.equal(conflictAccept.host.occasionDraft, undefined, "the conflict draft is consumed after the choice");
 
@@ -112,6 +115,7 @@ const makeFixture = ({editingOccasionId, existingUpdatedAt, confirmResult}) => {
     const rejectFields = new Map(FIELD_NAMES.map((name) => [`[name='${name}']`, {value: "远端新名", addEventListener() {}}]));
     const rejectForm = {handlers: new Map(), addEventListener() {}, formDataEntries: [], querySelector: (selector) => rejectFields.get(selector) || null, querySelectorAll: () => []};
     bindOccasions.bindOccasionsHandlers({querySelector: (selector) => selector === "[data-occasion-form]" ? rejectForm : null, querySelectorAll: () => []}, conflictReject.host);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(rejectFields.get("[name='name']").value, "远端新名", "rejecting the conflict loads the remote data");
     assert.equal(conflictReject.host.occasionDraft, undefined, "the rejected draft is discarded");
 

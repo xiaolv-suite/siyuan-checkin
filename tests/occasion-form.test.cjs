@@ -35,6 +35,7 @@ const transpileTo = (relPath) => {
 };
 transpileTo("render/bind-occasions.ts");
 fs.writeFileSync(path.join(dir, "siyuan-stub.js"), "module.exports = {showMessage: () => {}};\n");
+const noticeMod = require(path.join(dir, "render", "notice.js"));
 const bindOccasions = require(path.join(dir, "render", "bind-occasions.js"));
 
 /* Node 的 FormData 不接受自造 form 元素——最小垫片（submit 校验用 get，T-1708 签名用 forEach）。 */
@@ -113,8 +114,7 @@ const makeFixture = ({editingOccasionId, confirmResult, saveDelay}) => {
     };
     for (const name of ["bindDialogClose", "bindMobileNav", "createOccasionLinkedItem", "updateOccasion", "deleteOccasion"]) host[name] = () => Promise.resolve();
     let confirmCalls = 0;
-    const previousConfirm = globalThis.window?.confirm;
-    globalThis.window = {confirm: () => { confirmCalls += 1; return confirmResult; }};
+    noticeMod.openConfirmDialog = async () => { confirmCalls += 1; return confirmResult; };
     bindOccasions.bindOccasionsHandlers(root, host);
     return {host, form, card, templateButton, submitButton, confirmCount: () => confirmCalls};
 };
@@ -123,6 +123,7 @@ const makeFixture = ({editingOccasionId, confirmResult, saveDelay}) => {
     /* —— 夹具 1（T-1702）：编辑态套模板，确认后覆写表单且保留编辑目标。 —— */
     const editing = makeFixture({editingOccasionId: "occ-1", confirmResult: true});
     editing.templateButton.fire();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(editing.host.editingOccasionId, "occ-1", "the edit target survives template application");
     assert.ok(editing.confirmCount() === 1, "edit-mode template application consults the confirm dialog");
 
@@ -130,6 +131,7 @@ const makeFixture = ({editingOccasionId, confirmResult, saveDelay}) => {
     const cancelled = makeFixture({editingOccasionId: "occ-1", confirmResult: false});
     const nameBefore = cancelled.card.querySelector("[name='name']").value;
     cancelled.templateButton.fire();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(cancelled.host.editingOccasionId, "occ-1", "cancelling keeps the edit target");
     assert.equal(cancelled.card.querySelector("[name='name']").value, nameBefore, "cancelling leaves the form untouched (zero writes)");
 

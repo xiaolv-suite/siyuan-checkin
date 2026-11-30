@@ -2,7 +2,7 @@
    倒计时状态由宿主持有，本模块负责渲染、秒级刷新与面板内交互绑定。 */
 import {t} from "../i18n";
 import {captureActionMoment, calendarDateFromKey, escapeHtml, renderIconMarkup} from "../shared";
-import { showMessage } from "./notice";
+import { openConfirmDialog, showMessage } from "./notice";
 import type {CheckinEvent, CheckinItem, CheckinStore} from "../types";
 import {getActiveItemById, getItemById, getItemRevisionForDate} from "../model";
 import {advanceFocusClock, createFocusClock, focusRemainingSec, type FocusClock, type FocusClockSample} from "../focus-clock";
@@ -450,16 +450,22 @@ export function bindFocusTimerPanelFor(host: FocusTimerHost, root: HTMLElement):
     });
     panel.querySelector<HTMLElement>("[data-action='focus-finish']")?.addEventListener("click", () => void finishFocusTimerFor(host, true));
     panel.querySelector<HTMLElement>("[data-action='focus-abandon']")?.addEventListener("click", () => void finishFocusTimerFor(host, false));
-    panel.querySelectorAll<HTMLButtonElement>("[data-focus-timer-minutes]").forEach((button) => button.addEventListener("click", () => {
+    panel.querySelectorAll<HTMLButtonElement>("[data-focus-timer-minutes]").forEach((button) => button.addEventListener("click", async () => {
         const minutes = Number(button.dataset.focusTimerMinutes);
         const state = host.focusTimerState;
         if (!state || state.saveStatus || ![15, 25, 45, 60].includes(minutes) || state.totalSec === minutes * 60) return;
         const session = refreshFocusClock(state);
-        if (session.clock.elapsedMs > 0 && !window.confirm(t("focus.presetResetConfirm", {n: minutes, elapsed: Math.floor(session.clock.elapsedMs / 1000)}))) {
-            refreshFocusClock(state);
-            paintFocusRoots(host, state);
-            if (state.running && state.remainingSec <= 0) void finishFocusTimerFor(host, true);
-            return;
+        if (session.clock.elapsedMs > 0) {
+            const confirmed = await openConfirmDialog({
+                title: t("common.confirm"),
+                message: t("focus.presetResetConfirm", {n: minutes, elapsed: Math.floor(session.clock.elapsedMs / 1000)}),
+            });
+            if (!confirmed) {
+                refreshFocusClock(state);
+                paintFocusRoots(host, state);
+                if (state.running && state.remainingSec <= 0) void finishFocusTimerFor(host, true);
+                return;
+            }
         }
         if (host.focusTimerState !== state || host.disposed || host.disposing || state.saveStatus) return;
         host.focusTimerMinutes = minutes;

@@ -255,6 +255,8 @@ function setupMockDom({ location, onScriptAppend }) {
             assert.ok(!distJs.includes(forbidden), `生产构建 dist/index.js 严禁包含样板间泄露文本: ${forbidden}`);
         }
 
+        const loadedSettings = await p2.loadSettingsModule();
+        assert.ok(loadedSettings && typeof loadedSettings.renderSettingsView === "function", "settings-view.chunk.js 必须成功载入");
         const renderedSettings = p2.renderSettings(mockRoot);
         for (const realControl of ["data-setting-appearance", "data-setting-language", "data-setting-motion", "data-setting-haptic", "data-setting-palette"]) {
             assert.ok(renderedSettings.includes(realControl), `设置页「外观与操作」必须保留真实设置项: ${realControl}`);
