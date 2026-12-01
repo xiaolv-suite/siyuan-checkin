@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.11.1**
+**Current version: 2026.12.0**
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -18,13 +18,10 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.11.1 (2026-11-30 Ecosystem v4.1 CalVer Milestone)
+## 🚀 What's New in v2026.12.0 (2026-12-01 Safety Hemostasis & Kit Consistency Release)
 
-> All 8 Xiaolv ecosystem plugins adopt unified `YYYY.M.N` calendar versioning starting from this release.
-
-- **Mutation-Locked Task Toggles & Rule Hardening**: Wrapped `handleProtyleTaskCheckboxClick` in `enqueueMutation`, unified streak-freeze caps, and supported bilingual/enum focus-timer `unit` conversion;
-- **Semantic Skip Keys & Bilingual Display**: Normalized quick-skip tags to `#skip/time`, `#skip/health`, and `#skip/rest` with full backward compatibility for legacy Chinese tags;
-- **External URL Allowlist & v4.1 `lv-kit` Upgrade**: Restricted `openExternalUrl` to `http/https`, removed global `window.openExternalUrl`, and synced v4.1 `lv-kit` hardening while keeping `disabledInPublish: false` and zero `:has(`.
+- **Sync Boundary & P0/P1 Safety Regressions**: Hardened `occasion-siyuan-sync.ts`, `index.ts`, and `bind-editor.ts` guards with regression coverage and strict `/api/notebook/lsNotebooks` test mocks;
+- **Shared `lv-kit` Alignment**: Synced `lv-kit-compass.js` (`listOpenNotebooksStrict` fail-closed notebook probe), `lv-kit-reconcile.js`, `lv-notice-kit.ts`, and `lv-ai-router.ts` while keeping `disabledInPublish: false` and zero `:has(`.
 
 ---
 

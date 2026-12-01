@@ -19,10 +19,24 @@ const fakeWindow = new FakeWindow();
 global.window = fakeWindow;
 const source = fs.readFileSync("src/dock-tomato.ts", "utf8");
 const compiled = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
+const loadTsLocal = (file, stubs) => {
+    const src = fs.readFileSync(file, "utf8");
+    const compiledSrc = ts.transpileModule(src, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
+    const mod = {exports: {}};
+    new Function("require", "module", "exports", compiledSrc)((id) => {
+        if (stubs[id]) return stubs[id];
+        throw new Error(`Unexpected dependency: ${id}`);
+    }, mod, mod.exports);
+    return mod.exports;
+};
+const focusTypes = loadTsLocal("src/features/focus/types.ts", {});
+const focusStateMachine = loadTsLocal("src/features/focus/state-machine.ts", {"./types": focusTypes});
+const focusModule = loadTsLocal("src/features/focus/index.ts", {"./types": focusTypes, "./state-machine": focusStateMachine});
 const moduleUnderTest = {exports: {}};
 new Function("require", "module", "exports", compiled)((id) => {
     if (id === "./integrations") return {DOCK_TOMATO_ADAPTER_ID: "siyuan-plugin-docktomato"};
     if (id === "./types") return {};
+    if (id === "./features/focus") return focusModule;
     if (id === "./features/docktomato-inbox") return {
         completionClock: (value) => {
             if (typeof value !== "string" || !value || !Number.isFinite(Date.parse(value))) return undefined;

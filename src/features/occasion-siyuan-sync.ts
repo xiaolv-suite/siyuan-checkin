@@ -144,56 +144,112 @@ async function resolveRealTaskItemBlockId(post: KernelPost, candidateBlockId: st
     return candidateBlockId;
 }
 
+function extractCreatedDocId(data: unknown): string {
+    if (typeof data === "string") return data.replace(/^"|"$/g, "").trim();
+    if (data && typeof data === "object") {
+        const obj = data as Record<string, unknown>;
+        const raw = obj.id ?? obj.rootID ?? obj.rootId ?? obj.docId ?? obj.docID ?? obj.data;
+        if (typeof raw === "string") return raw.replace(/^"|"$/g, "").trim();
+    }
+    return "";
+}
+
+const occasionBookInFlight = new Map<string, Promise<{ok: boolean; docId: string; reason?: string}>>();
+
 /**
- * 零配置定位或幂等创建《📅 小驴事项簿》文档。
+ * 零配置定位或幂等创建《📅 小驴事项簿》文档（single-flight 并发防重 + 返回值归一化 + 未知结果同本只读回查）。
  */
 export async function ensureOccasionBookDoc(
     post: KernelPost,
     notebookId: string,
     docTitle = OCCASION_BOOK_DEFAULT_TITLE,
 ): Promise<{ok: boolean; docId: string; reason?: string}> {
-    const byAttr = await safePost(post, "/api/query/sql", {
-        stmt: `SELECT id FROM blocks WHERE type = 'd' AND ial LIKE '%${OCCASION_BOOK_DOC_ATTR}="1"%' ORDER BY id ASC LIMIT 1`,
-    });
-    if (byAttr.code !== 0 || !Array.isArray(byAttr.data)) return {ok: false, docId: "", reason: "book-query-unavailable"};
-    if (byAttr.code === 0 && Array.isArray(byAttr.data) && byAttr.data.length) {
-        const hit = (byAttr.data[0] as {id?: string})?.id;
-        if (hit) return {ok: true, docId: String(hit)};
-    }
-
-    if (!notebookId) return {ok: false, docId: "", reason: "no-notebook"};
     const safeTitle = docTitle.replace(/[\\/]/g, "／").trim() || OCCASION_BOOK_DEFAULT_TITLE;
-    const hubBranchPath = `/01-小驴打卡/${safeTitle}`;
-    const legacyHPath = `/${safeTitle}`;
-    const byPath = await safePost(post, "/api/query/sql", {
-        stmt: `SELECT id FROM blocks WHERE type = 'd' AND box = '${escapeSql(notebookId)}' AND (hpath = '${escapeSql(hubBranchPath)}' OR hpath = '${escapeSql(legacyHPath)}' OR hpath = '${escapeSql(safeTitle)}') ORDER BY id ASC LIMIT 1`,
-    });
-    if (byPath.code !== 0 || !Array.isArray(byPath.data)) return {ok: false, docId: "", reason: "book-query-unavailable"};
-    if (byPath.code === 0 && Array.isArray(byPath.data) && byPath.data.length) {
-        const docId = String((byPath.data[0] as {id?: string})?.id || "");
-        if (docId) {
-            const marked = await safePost(post, "/api/attr/setBlockAttrs", {id: docId, attrs: {[OCCASION_BOOK_DOC_ATTR]: "1"}});
-            return {ok: marked.code === 0, docId, ...(marked.code === 0 ? {} : {reason: marked.msg || "book-attributes-failed"})};
-        }
+    const flightKey = `${notebookId || "*"}::${safeTitle}`;
+    const existingFlight = occasionBookInFlight.get(flightKey);
+    if (existingFlight) {
+        return existingFlight;
     }
 
-    const branchCheck = await safePost(post, "/api/query/sql", {
-        stmt: `SELECT id FROM blocks WHERE type = 'd' AND box = '${escapeSql(notebookId)}' AND hpath = '/01-小驴打卡' LIMIT 1`,
-    });
-    if (branchCheck.code !== 0 || !Array.isArray(branchCheck.data)) return {ok: false, docId: "", reason: "book-query-unavailable"};
-    const hasHubBranch = branchCheck.code === 0 && Array.isArray(branchCheck.data) && branchCheck.data.length > 0;
-    const hpath = hasHubBranch ? hubBranchPath : legacyHPath;
+    const run = async (): Promise<{ok: boolean; docId: string; reason?: string}> => {
+        const byAttr = await safePost(post, "/api/query/sql", {
+            stmt: `SELECT id FROM blocks WHERE type = 'd' AND ial LIKE '%${OCCASION_BOOK_DOC_ATTR}="1"%' ORDER BY id ASC LIMIT 1`,
+        });
+        if (byAttr.code !== 0 || !Array.isArray(byAttr.data)) return {ok: false, docId: "", reason: "book-query-unavailable"};
+        if (byAttr.data.length) {
+            const hit = (byAttr.data[0] as {id?: string})?.id;
+            if (hit) return {ok: true, docId: String(hit)};
+        }
 
-    const intro = `> 本页面由「小驴打卡 · 事项 2.0」自动维护，所有事项均以思源原生任务块呈现，可在 **Task Horizon** 的日历、看板、时间轴与四象限视图中直接查看与勾选。\n`;
-    const created = await safePost(post, "/api/filetree/createDocWithMd", {
-        notebook: notebookId,
-        path: hpath,
-        markdown: intro,
+        if (!notebookId) return {ok: false, docId: "", reason: "no-notebook"};
+        const hubBranchPath = `/01-小驴打卡/${safeTitle}`;
+        const legacyHPath = `/${safeTitle}`;
+        const findByPath = async (): Promise<{ok: boolean; docId: string; reason?: string}> => {
+            const byPath = await safePost(post, "/api/query/sql", {
+                stmt: `SELECT id FROM blocks WHERE type = 'd' AND box = '${escapeSql(notebookId)}' AND (hpath = '${escapeSql(hubBranchPath)}' OR hpath = '${escapeSql(legacyHPath)}' OR hpath = '${escapeSql(safeTitle)}') ORDER BY id ASC LIMIT 1`,
+            });
+            if (byPath.code !== 0 || !Array.isArray(byPath.data)) return {ok: false, docId: "", reason: "book-query-unavailable"};
+            if (byPath.data.length) {
+                const docId = String((byPath.data[0] as {id?: string})?.id || "").trim();
+                if (docId) return {ok: true, docId};
+            }
+            return {ok: true, docId: ""};
+        };
+
+        const pathHit = await findByPath();
+        if (!pathHit.ok) return pathHit;
+        if (pathHit.docId) {
+            const marked = await safePost(post, "/api/attr/setBlockAttrs", {id: pathHit.docId, attrs: {[OCCASION_BOOK_DOC_ATTR]: "1"}});
+            return {ok: marked.code === 0, docId: pathHit.docId, ...(marked.code === 0 ? {} : {reason: marked.msg || "book-attributes-failed"})};
+        }
+
+        const branchCheck = await safePost(post, "/api/query/sql", {
+            stmt: `SELECT id FROM blocks WHERE type = 'd' AND box = '${escapeSql(notebookId)}' AND hpath = '/01-小驴打卡' LIMIT 1`,
+        });
+        if (branchCheck.code !== 0 || !Array.isArray(branchCheck.data)) return {ok: false, docId: "", reason: "book-query-unavailable"};
+        const hasHubBranch = branchCheck.data.length > 0;
+        const hpath = hasHubBranch ? hubBranchPath : legacyHPath;
+
+        const existingByHPath = await safePost(post, "/api/filetree/getIDsByHPath", {notebook: notebookId, path: hpath});
+        if (existingByHPath.code === 0 && Array.isArray(existingByHPath.data)) {
+            const matchedId = existingByHPath.data.find((id): id is string => typeof id === "string" && id.trim().length > 0)?.trim() || "";
+            if (matchedId) {
+                const marked = await safePost(post, "/api/attr/setBlockAttrs", {id: matchedId, attrs: {[OCCASION_BOOK_DOC_ATTR]: "1"}});
+                return {ok: marked.code === 0, docId: matchedId, ...(marked.code === 0 ? {} : {reason: marked.msg || "book-attributes-failed"})};
+            }
+        }
+
+        const intro = `> 本页面由「小驴打卡 · 事项 2.0」自动维护，所有事项均以思源原生任务块呈现，可在 **Task Horizon** 的日历、看板、时间轴与四象限视图中直接查看与勾选。\n`;
+        const created = await safePost(post, "/api/filetree/createDocWithMd", {
+            notebook: notebookId,
+            path: hpath,
+            markdown: intro,
+        });
+        let docId = created.code === 0 ? extractCreatedDocId(created.data) : "";
+        if (!docId) {
+            const recoveredPath = await findByPath();
+            if (recoveredPath.ok && recoveredPath.docId) {
+                docId = recoveredPath.docId;
+            } else {
+                const recoveredTree = await safePost(post, "/api/filetree/getIDsByHPath", {notebook: notebookId, path: hpath});
+                if (recoveredTree.code === 0 && Array.isArray(recoveredTree.data)) {
+                    const matchedId = recoveredTree.data.find((id): id is string => typeof id === "string" && id.trim().length > 0)?.trim() || "";
+                    if (matchedId) docId = matchedId;
+                }
+            }
+        }
+        if (!docId) return {ok: false, docId: "", reason: created.msg || "create-doc-failed"};
+        const marked = await safePost(post, "/api/attr/setBlockAttrs", {id: docId, attrs: {[OCCASION_BOOK_DOC_ATTR]: "1"}});
+        return {ok: marked.code === 0, docId, ...(marked.code === 0 ? {} : {reason: marked.msg || "book-attributes-failed"})};
+    };
+
+    const promise = run().finally(() => {
+        if (occasionBookInFlight.get(flightKey) === promise) {
+            occasionBookInFlight.delete(flightKey);
+        }
     });
-    const docId = created.code === 0 && typeof created.data === "string" ? created.data.trim() : "";
-    if (!docId) return {ok: false, docId: "", reason: created.msg || "create-doc-failed"};
-    const marked = await safePost(post, "/api/attr/setBlockAttrs", {id: docId, attrs: {[OCCASION_BOOK_DOC_ATTR]: "1"}});
-    return {ok: marked.code === 0, docId, ...(marked.code === 0 ? {} : {reason: marked.msg || "book-attributes-failed"})};
+    occasionBookInFlight.set(flightKey, promise);
+    return promise;
 }
 
 const inMemoryOccasionBlockIds = new Map<string, string>();

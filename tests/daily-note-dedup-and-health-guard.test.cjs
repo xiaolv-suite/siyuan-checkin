@@ -6,6 +6,12 @@ const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lc-daily-dedup-"));
+globalThis.require = globalThis.require || require;
+globalThis.__LV_KIT_CHUNKS__ = globalThis.__LV_KIT_CHUNKS__ || {};
+fs.mkdirSync(path.join(tmpDir, "public"), { recursive: true });
+fs.copyFileSync(path.join(root, "public/lv-kit-compass.js"), path.join(tmpDir, "public/lv-kit-compass.js"));
+const compassChunkMod = require(path.join(root, "public/lv-kit-compass.js"));
+if (compassChunkMod) globalThis.__LV_KIT_CHUNKS__["lv-kit-compass"] = compassChunkMod;
 const kitSrc = fs.readFileSync(path.join(root, "src/render/lv-notice-kit.ts"), "utf8");
 const kitJsPath = path.join(tmpDir, "lv-notice-kit.js");
 fs.writeFileSync(
@@ -161,6 +167,17 @@ const HostCls = new Function(
         global.window = { siyuan: { storage: { "local-dailynoteid": "nb-local" } } };
         const usedNotebooks = [];
         host.kernelPost = async (url, payload) => {
+            if (url.includes("lsNotebooks")) {
+                return {
+                    code: 0,
+                    data: {
+                        notebooks: [
+                            { id: "nb-other", name: "工作", closed: false },
+                            { id: "nb-local", name: "日常", closed: false },
+                        ],
+                    },
+                };
+            }
             if (url.includes("getNotebookConf")) {
                 usedNotebooks.push(payload.notebook);
                 return { code: 0, data: { conf: { dailyNoteSavePath: "/2026/11/2026-11-26" } } };
@@ -236,6 +253,7 @@ const HostCls = new Function(
         let createCalls = 0;
         const createPayloads = [];
         host.kernelPost = async (url, payload) => {
+            if (url.includes("lsNotebooks")) return { code: 0, data: { notebooks: [{ id: "nb-main", name: "DailyNote", closed: false }] } };
             if (url.includes("getNotebookConf")) return { code: 0, data: { conf: { dailyNoteSavePath: "/daily/2026-11-26" } } };
             if (url.includes("renderSprig")) return { code: 0, data: "/daily/2026-11-26" };
             if (url.includes("sql")) return { code: 0, data: [] };
@@ -269,6 +287,7 @@ const HostCls = new Function(
         const host = new HostCls();
         let createCalls = 0;
         host.kernelPost = async (url) => {
+            if (url.endsWith("/lsNotebooks")) return { code: 0, data: { notebooks: [{ id: "nb-main", name: "DailyNote", closed: false }] } };
             if (url.endsWith("/getNotebookConf")) return { code: 0, data: { conf: { dailyNoteSavePath: "/Daily/{{now | date \"2006-01-02\"}}" } } };
             if (url.endsWith("/renderSprig")) return { code: 0, data: "/Daily/2026-11-26" };
             if (url.endsWith("/sql")) return { code: 0, data: [] };
@@ -292,6 +311,7 @@ const HostCls = new Function(
         let treeCalls = 0;
         let createCalls = 0;
         host.kernelPost = async (url) => {
+            if (url.endsWith("/lsNotebooks")) return { code: 0, data: { notebooks: [{ id: "nb-main", name: "DailyNote", closed: false }] } };
             if (url.endsWith("/getNotebookConf")) return { code: 0, data: { conf: { dailyNoteSavePath: "/Daily/{{.unsupported}}" } } };
             if (url.endsWith("/renderSprig")) return { code: 0, data: "/Daily/{{.unsupported}}" };
             if (url.endsWith("/sql")) return { code: 0, data: [] };
@@ -319,6 +339,7 @@ const HostCls = new Function(
         let createCalls = 0;
         const checkedPaths = [];
         host.kernelPost = async (url, payload) => {
+            if (url.endsWith("/lsNotebooks")) return { code: 0, data: { notebooks: [{ id: "nb-main", name: "DailyNote", closed: false }] } };
             if (url.endsWith("/getNotebookConf")) return { code: 0, data: { conf: { dailyNoteSavePath: "/Daily/{{now | date \"2006-01-02\"}}" } } };
             if (url.endsWith("/renderSprig")) return { code: 0, data: `/Daily/${activeDay}` };
             if (url.endsWith("/sql")) return { code: 0, data: [] };
@@ -358,6 +379,17 @@ const HostCls = new Function(
         const gateA1 = new Promise((r) => { releaseA1 = r; });
         let countA = 0;
         host.kernelPost = async (url, payload) => {
+            if (url.endsWith("/lsNotebooks")) {
+                return {
+                    code: 0,
+                    data: {
+                        notebooks: [
+                            { id: "nb-A", name: "日记A", closed: false },
+                            { id: "nb-B", name: "日记B", closed: false },
+                        ],
+                    },
+                };
+            }
             if (url.endsWith("/getNotebookConf")) return { code: 0, data: { conf: { dailyNoteSavePath: `/Daily/${payload.notebook}/2026-11-26` } } };
             if (url.endsWith("/renderSprig")) return { code: 0, data: payload.template };
             if (url.endsWith("/sql")) return { code: 0, data: [] };

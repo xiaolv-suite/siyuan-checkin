@@ -92,16 +92,117 @@ const unregister = lvBackup.register(
 );
 
 (async () => {
-    const fullBackup = await lvBackup.exportFull();
-    assert.equal(fullBackup.v, 1);
-    assert.equal(fullBackup.ecosystem, "xiaolv");
-    assert.ok(fullBackup.plugins["siyuan-checkin"], "全生态总包中必须包含 siyuan-checkin 插件数据");
-    assert.equal(fullBackup.plugins["siyuan-checkin"].data.v, 1);
+    const origDocument = global.document;
+    const origEvent = global.Event;
+    const origChunks = global.window.__LV_KIT_CHUNKS__;
+    const origInstances = global.window.__LV_CHUNK_INSTANCES__;
+    const origPromises = global.window.__LV_KIT_CHUNK_PROMISES__;
 
-    const restoreResult = await lvBackup.restoreFull(fullBackup);
-    assert.deepEqual(restoreResult.success, ["siyuan-checkin"], "联合恢复结果必须包含 siyuan-checkin 恢复成功");
-    assert.equal(restoreResult.failed.length, 0);
+    class TestEvent {
+        constructor() {
+            this.isTrusted = true;
+        }
+    }
 
-    unregister();
-    console.log("Ecosystem phase 4 tests passed: lvBackup and lvEcosystem fully verified.");
+    let exportAuth = null;
+    let restoreAuth = null;
+    let fullBackup = null;
+    let restoreResult = null;
+    let receivedFile = null;
+
+    global.Event = TestEvent;
+    global.document = {
+        createElement: () => ({style: {}, setAttribute() {}, appendChild() {}}),
+        body: {appendChild() {}},
+        head: {appendChild() {}},
+        getElementById: () => null,
+        querySelector: () => null,
+    };
+    global.window.__LV_CHUNK_INSTANCES__ = new Map();
+    global.window.__LV_KIT_CHUNK_PROMISES__ = {};
+    global.window.__LV_KIT_CHUNKS__ = {
+        "lv-kit-compass": {
+            protocol: 999,
+            init: () => ({
+                exportBackupFull: async (registry) => {
+                    const plugins = {};
+                    for (const [id, entry] of registry.entries()) {
+                        plugins[id] = {
+                            plugin: id,
+                            version: "latest",
+                            exportedAt: new Date().toISOString(),
+                            data: await entry.backup(),
+                        };
+                    }
+                    return {v: 1, ecosystem: "xiaolv", exportedAt: new Date().toISOString(), plugins};
+                },
+                restoreBackupFull: async (registry, bundle) => {
+                    const success = [];
+                    const failed = [];
+                    for (const [id, entry] of registry.entries()) {
+                        const data = bundle?.plugins?.[id]?.data;
+                        if (!data) continue;
+                        try {
+                            (await entry.restore(data)) ? success.push(id) : failed.push(id);
+                        } catch {
+                            failed.push(id);
+                        }
+                    }
+                    return {success, failed};
+                },
+                openEcosystemBackupExportDialog: async (issueToken, exportWithAuthorization) => {
+                    exportAuth = issueToken(new TestEvent());
+                    fullBackup = await exportWithAuthorization(exportAuth);
+                },
+                openEcosystemRestoreDialog: async (issueToken, restoreWithAuthorization, file) => {
+                    receivedFile = file;
+                    const text = file ? await file.text() : JSON.stringify(fullBackup);
+                    const parsed = JSON.parse(text);
+                    restoreAuth = issueToken(new TestEvent());
+                    restoreResult = await restoreWithAuthorization(parsed, restoreAuth);
+                },
+            }),
+        },
+    };
+
+    try {
+        // 负向断言：无授权与伪造 token 裸调 exportFull / restoreFull 必须拒绝
+        await assert.rejects(() => lvBackup.exportFull(), /需要来自罗盘用户手势/);
+        await assert.rejects(() => lvBackup.exportFull({authorization: {token: "forged-token"}}), /需要来自罗盘用户手势/);
+        await assert.rejects(() => lvBackup.exportFull({authorization: {userGesture: true}}), /需要来自罗盘用户手势/);
+
+        // 通过公开 openExportDialog() 走罗盘授权链导出
+        await lvBackup.openExportDialog();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        assert.ok(fullBackup, "openExportDialog 必须产出全生态总备份包");
+        assert.equal(fullBackup.v, 1);
+        assert.equal(fullBackup.ecosystem, "xiaolv");
+        assert.ok(fullBackup.plugins["siyuan-checkin"], "全生态总包中必须包含 siyuan-checkin 插件数据");
+        assert.equal(fullBackup.plugins["siyuan-checkin"].data.v, 1);
+        await assert.rejects(() => lvBackup.exportFull({authorization: exportAuth}), /需要来自罗盘用户手势/, "导出授权必须一次性失效");
+
+        // 负向断言：无授权或跨操作 token 裸调 restoreFull 必须拒绝
+        await assert.rejects(() => lvBackup.restoreFull(fullBackup), /需要来自罗盘用户手势/);
+        await assert.rejects(() => lvBackup.restoreFull(fullBackup, {authorization: exportAuth}), /需要来自罗盘用户手势/);
+
+        // 通过公开 openRestoreDialog(file) 走罗盘授权链恢复
+        const fakeFile = {text: async () => JSON.stringify(fullBackup)};
+        await lvBackup.openRestoreDialog(fakeFile);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        assert.equal(receivedFile, fakeFile);
+        assert.deepEqual(restoreResult.success, ["siyuan-checkin"], "联合恢复结果必须包含 siyuan-checkin 恢复成功");
+        assert.equal(restoreResult.failed.length, 0);
+        await assert.rejects(() => lvBackup.restoreFull(fullBackup, {authorization: restoreAuth}), /需要来自罗盘用户手势/, "恢复授权必须一次性失效");
+
+        console.log("Ecosystem phase 4 tests passed: lvBackup and lvEcosystem fully verified.");
+    } finally {
+        unregister();
+        global.document = origDocument;
+        global.Event = origEvent;
+        global.window.__LV_KIT_CHUNKS__ = origChunks;
+        global.window.__LV_CHUNK_INSTANCES__ = origInstances;
+        global.window.__LV_KIT_CHUNK_PROMISES__ = origPromises;
+    }
 })();

@@ -96,6 +96,10 @@ function createFakeDom() {
 }
 
 (async () => {
+    globalThis.require = globalThis.require || require;
+    globalThis.__LV_KIT_CHUNKS__ = globalThis.__LV_KIT_CHUNKS__ || {};
+    const aiHubChunk = require(path.join(__dirname, "..", "public", "lv-kit-ai-hub.js"));
+    if (aiHubChunk) globalThis.__LV_KIT_CHUNKS__["lv-kit-ai-hub"] = aiHubChunk;
     const noticeKit = loadTs(path.join(__dirname, "..", "src", "render", "lv-notice-kit.ts"));
     const aiAssistant = loadTs(path.join(__dirname, "..", "src", "render", "ai-assistant.ts"));
     const fragments = loadTs(path.join(__dirname, "..", "src", "render", "fragments.ts"));

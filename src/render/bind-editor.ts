@@ -396,9 +396,34 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         button.disabled = true;
         button.setAttribute("aria-busy", "true");
         try {
-            const response = await fetchSyncPost("/api/filetree/createDocWithMd", {notebook, path, markdown: ""}) as unknown as {code?: number; msg?: string; data?: unknown};
-            const blockId = response.code === 0 && typeof response.data === "string" ? response.data : "";
-            if (!blockId) throw new Error(response.msg || "create-anchor-failed");
+            const extractCreatedId = (data: unknown): string => {
+                if (typeof data === "string") return data.replace(/^"|"$/g, "").trim();
+                if (data && typeof data === "object") {
+                    const obj = data as Record<string, unknown>;
+                    const raw = obj.id ?? obj.rootID ?? obj.rootId ?? obj.docId ?? obj.docID ?? obj.data;
+                    if (typeof raw === "string") return raw.replace(/^"|"$/g, "").trim();
+                }
+                return "";
+            };
+            let blockId = "";
+            let createMsg = "";
+            try {
+                const response = await fetchSyncPost("/api/filetree/createDocWithMd", {notebook, path, markdown: ""}) as unknown as {code?: number; msg?: string; data?: unknown};
+                createMsg = response?.msg || "";
+                if (response?.code === 0) {
+                    blockId = extractCreatedId(response.data);
+                }
+            } catch (createErr) {
+                createMsg = safeEditorErrorDetail(createErr);
+            }
+            if (!blockId) {
+                const recovered = await fetchSyncPost("/api/filetree/getIDsByHPath", {notebook, path}) as unknown as {code?: number; data?: unknown};
+                if (recovered?.code === 0 && Array.isArray(recovered.data)) {
+                    const hit = recovered.data.find((id): id is string => typeof id === "string" && id.trim().length > 0);
+                    if (hit) blockId = hit.trim();
+                }
+            }
+            if (!blockId) throw new Error(createMsg || "create-anchor-failed");
             /* The request may finish after navigation or a same-root rerender. */
             if (!isCurrentSession() || !anchorInput?.isConnected || root.querySelector("input[name='anchorBlockId']") !== anchorInput) return;
             if (anchorInput) anchorInput.value = blockId;

@@ -24,10 +24,14 @@ const localDateKey = (date = new Date()) => {
     return year + "-" + month + "-" + day;
 };
 const inboxModule = loadTs("src/features/docktomato-inbox.ts", {"../model": {dateKey: localDateKey}});
+const focusTypes = loadTs("src/features/focus/types.ts", {});
+const focusStateMachine = loadTs("src/features/focus/state-machine.ts", {"./types": focusTypes});
+const focusModule = loadTs("src/features/focus/index.ts", {"./types": focusTypes, "./state-machine": focusStateMachine});
 const localRequire = (id) => {
     if (id === "./integrations") return {DOCK_TOMATO_ADAPTER_ID: "siyuan-plugin-docktomato"};
     if (id === "./types") return {};
     if (id === "./features/docktomato-inbox") return inboxModule;
+    if (id === "./features/focus") return focusModule;
     throw new Error(`Unexpected dependency: ${id}`);
 };
 new Function("require", "module", "exports", compiled)(localRequire, moduleUnderTest, moduleUnderTest.exports);
@@ -540,6 +544,7 @@ async function verifyDiagnosticTransactions() {
     let remote = JSON.stringify(staleArchive);
     host.storageReady = true;
     host.disposed = false;
+    host.ensureTier2Loaded = async () => {};
     host.render = () => {};
     host.withStorageLock = async callback => callback();
     host.loadData = async () => remote;

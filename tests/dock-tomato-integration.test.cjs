@@ -9,6 +9,7 @@ const focus = fs.readFileSync("src/render/focus-adapter.ts", "utf8");
 const today = fs.readFileSync("src/render/bind-today.ts", "utf8");
 const i18n = fs.readFileSync("src/i18n.ts", "utf8");
 const plugin = fs.readFileSync("src/index.ts", "utf8");
+const storageStore = fs.readFileSync("src/storage/store.ts", "utf8");
 
 assert.match(bridge, /apiVersion !== 1/, "unknown Dock Tomato API versions must be rejected");
 assert.match(bridge, /\["status", "start", "pause", "completion-event"\]/, "declared capabilities must be negotiated when present");
@@ -65,7 +66,7 @@ assert.match(bridge, /ownDataValue\(host, "__dockTomato"\)/, "provider container
 assert.match(bridge, /ownDataValue\(container, "focus"\)/, "provider facade getters must not execute");
 assert.match(bridge, /getStatus\.call\(candidate\)/, "provider status methods must retain their receiver");
 assert.match(bridge, /if \(!status\.readable\) return \{state: "error"/, "unreadable status must remain distinguishable");
-assert.match(bridge, /ownedFocus: OwnedFocusSession \| undefined/, "the bridge must track which provider session it started");
+assert.match(bridge, /const focusStateMachine = new FocusSessionStateMachine\(\);\s*const getOwnedFocus = \(\): OwnedFocusSession \| undefined =>/, "the bridge must track which provider session it started");
 assert.match(bridge, /interface OwnedFocusSession/, "session ownership must be a closed internal shape");
 assert.match(bridge, /bridgeDisposed \|\| boundFacade !== facade \|\| invalidatedFacades\.has\(facade\)/, "a start resolving after unbind or rebind must not claim ownership");
 assert.match(bridge, /if \(!result\) throw new Error\("DOCK_TOMATO_CHECKIN_WRITE_REJECTED"\)/, "an undefined host write result must not be misread as recorded");
@@ -183,7 +184,8 @@ assert.match(inbox, /export function normalizeInboxStore/, "the inbox must have 
 assert.match(inbox, /DOCKTOMATO_INBOX_CAPACITY/, "the inbox must have an explicit capacity");
 assert.match(inbox, /INBOX_RETRY_DELAYS_MS: readonly number\[\] = \[1000, 5000, 30000\]/, "retry pacing must be explicit and bounded");
 assert.match(inbox, /outcome: "conflict"/, "conflicting payloads must not overwrite the first received data");
-assert.match(plugin, /DOCKTOMATO_INBOX_STORAGE_NAME = "checkin-docktomato-inbox"/, "the pending completion inbox must use isolated versioned storage");
+assert.match(storageStore, /DOCKTOMATO_INBOX_STORAGE_NAME = "checkin-docktomato-inbox"/, "the pending completion inbox must use isolated versioned storage");
+assert.match(plugin, /DOCKTOMATO_INBOX_STORAGE_NAME/, "plugin must wire DOCKTOMATO_INBOX_STORAGE_NAME from storage/store");
 assert.match(plugin, /processDockTomatoCompletion: \(entry\) => this\.processDockTomatoCompletion\(entry\)/, "the bridge host must wire the host-owned write channel");
 assert.match(plugin, /dockTomatoTombstonedIdentities: \(\) => this\.collectDockTomatoTombstonedIdentities\(\)/, "the bridge host must expose the tombstone projection");
 assert.match(plugin, /recordDockTomatoCompletionUnlocked/, "the writer must run inside the already-held storage lock");

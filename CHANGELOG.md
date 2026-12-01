@@ -8,6 +8,16 @@
 
 ---
 
+## [v2026.12.0] - 2026-12-01
+
+### 生态 2026.12.0 安全止血与底座一致性升级 · `lv-kit` 严格闭库拦截与对账同步加固
+> 承接 `v2026.11.1` 统一日历版本序列，全生态 8 款插件同步晋级 `2026.12.0`。
+
+- **同步边界与安全止血回归固化**：巩固 `occasion-siyuan-sync.ts`、`index.ts` 与 `bind-editor.ts` 的 P0/P1 安全止血守卫，补齐 `p0-p1-hemostasis-regressions.test.cjs` 与 `/api/notebook/lsNotebooks` 严密测试桩；
+- **全生态 `lv-kit` 底座同步**：同步 `lv-kit-compass.js`（`listOpenNotebooksStrict` 严格 Fail-Closed 闭库拦截）、`lv-kit-reconcile.js`、`lv-notice-kit.ts` 与 `lv-ai-router.ts`，保持 `disabledInPublish: false` 与 0 `:has(`。
+
+---
+
 ## [v2026.11.1] - 2026-11-30
 
 ### 生态 v4.1 统一日历版本里程碑 · 打卡存储锁、跳过标签国际化、冷冻上限封顶、单位换算与外链安全加固

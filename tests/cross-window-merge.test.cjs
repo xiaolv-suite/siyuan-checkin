@@ -188,7 +188,7 @@ assert.match(pluginSource.slice(pluginSource.indexOf("createOccasion: async (cre
 for (const marker of ["this.importCsvRows(parsed.rows)", "this.importLoopPlan(plan)", "importObsidianHabitsInto(this.store, plan)", "this.store = backup.store", "this.store = backup;"]) {
     const markerIndex = pluginSource.indexOf(marker);
     assert.ok(markerIndex >= 0, `store mutation marker ${marker} must remain wired`);
-    const window = pluginSource.slice(Math.max(0, markerIndex - 900), markerIndex + 900);
+    const window = pluginSource.slice(Math.max(0, markerIndex - 1200), markerIndex + 900);
     if (marker === "this.store = backup.store") {
         assert.match(window, /await this\.withStorageLock\(async \(\) => \{[\s\S]*?await this\.enqueueMutationUnlocked\(async \(\) => \{/,
             `${marker} must hold the storage lock once and run enqueueMutationUnlocked to avoid nested navigator.locks deadlock`);

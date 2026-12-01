@@ -56,7 +56,7 @@ const productionWorkflow = loadProduction("features/suggestion-workflow.ts");
 const productionSuggestions = loadProduction("agent-suggestions.ts");
 const sourceAst = ts.createSourceFile("index.ts", indexSource, ts.ScriptTarget.Latest, true);
 const pluginClass = sourceAst.statements.find(node => ts.isClassDeclaration(node));
-const hostMethods = ["enqueueMutation", "withStorageLock", "persist", "restoreLatestBackup", "teardownFinalFlush", "persistSuggestionWorkflow", "persistSuggestionWorkflowUnlocked", "persistViewPreferences", "rememberInitialSurfacePreferences", "handleSuggestionDecision", "undoSuggestionWorkflow", "recordBlockToday", "recordEvent", "openJournalEntry", "saveForm"];
+const hostMethods = ["enqueueMutation", "enqueueMutationUnlocked", "runMutationUnlocked", "withStorageLock", "persist", "restoreLatestBackup", "teardownFinalFlush", "persistSuggestionWorkflow", "persistSuggestionWorkflowUnlocked", "persistViewPreferences", "rememberInitialSurfacePreferences", "handleSuggestionDecision", "undoSuggestionWorkflow", "recordBlockToday", "recordEvent", "openJournalEntry", "saveForm"];
 const compiledHost = ts.transpileModule(`class TransactionHost {${hostMethods.map(name => {
     const member = pluginClass.members.find(node => node.name?.getText(sourceAst) === name);
     assert.ok(member, `${name} must exist`);
@@ -69,15 +69,23 @@ let journalWrites = 0;
 const messages = [];
 const hostEnvironment = {
     ...productionModel, ...loadProduction("storage-transaction.ts"), ...loadProduction("export.ts"), ...productionWorkflow, ...productionSuggestions,
-    ...loadProduction("shared.ts"), ...loadProduction("occasions.ts"),
-    navigator: {}, STORAGE_LOCK_NAME: "test-lock", STORAGE_NAME: "checkin-store", BACKUP_STORAGE_NAME: "checkin-store-backup",
+    ...loadProduction("shared.ts"), ...loadProduction("occasions.ts"), ...loadProduction("features/weread-secret.ts"),
+    navigator: {}, STORAGE_LOCK_NAME: "test-lock", STORAGE_NAME: "checkin-store", OCCASIONS_STORAGE_NAME: "checkin-occasions", BACKUP_STORAGE_NAME: "checkin-store-backup",
     SUGGESTION_WORKFLOW_STORAGE_NAME: "checkin-suggestion-workflow", VIEW_PREFERENCES_NAME: "checkin-view-preferences",
+    safeWithSyncRetry: (fn) => fn(),
     window: {confirm: () => true},
+    openConfirmDialog: async () => true,
     currentCalendarDate: () => new Date(calendarDate),
     safeUserErrorDetail: error => String(error instanceof Error ? error.message : typeof error === "string" ? error : "").replace(/[A-Za-z]:[\\/][^\r\n"'<>]*/g, "<path>").slice(0, 200) || "common.unknownError",
     captureActionMoment: () => ({occurredAt: calendarDate.toISOString(), localDate: productionModel.dateKey(calendarDate)}),
     t: key => key, showMessage: message => messages.push(message),
-    openJournalDialogFor: options => { journalDialog = options; }, buildJournalEventNote: () => "answers",
+    openJournalDialogFor: options => { journalDialog = options; },
+    _settingsModule: { openJournalDialogFor: options => { journalDialog = options; } },
+    loadSettingsModule: async () => ({ openJournalDialogFor: options => { journalDialog = options; } }),
+    _editorModule: { saveEditorForm: async host => { await host.persist(); return "item"; } },
+    loadEditorModule: async () => ({ saveEditorForm: async host => { await host.persist(); return "item"; } }),
+    isSyncLockError: () => false,
+    buildJournalEventNote: () => "answers",
     buildJournalEntryMarkdown: () => "entry",
     saveEditorForm: async host => { await host.persist(); return "item"; },
     clearAnchorResolveCache: () => {},
@@ -114,7 +122,7 @@ function makeHost(initialStore = makeStore(), sharedStorage) {
         revisionFingerprint: modelHelpers.revisionFingerprintValue,
         makeEvent: (item, value, source, unit, note, externalRef, moment, attachment) => ({...moment, id: `test-${eventSequence++}`, itemId: item.id, value, source, unit, ...(note ? {note} : {}), ...(externalRef ? {externalRef} : {}), ...(attachment ? {attachment} : {})}),
         render: () => {}, renderBackgroundUpdate: () => {}, invalidateSummary: () => {}, broadcast: () => {},
-        recordDiagnostic: () => {}, scheduleAuditPersist: () => {}, showSyncNotice: () => {},
+        recordDiagnostic: () => {}, scheduleAuditPersist: () => {}, scheduleVaultBackup: () => {}, showSyncNotice: () => {},
         persistAuditBestEffort: async () => {},
         writebackNoteAnchor: () => Promise.resolve(), writeSummaryResidentForDate: () => Promise.resolve(),
         setRecentRecord: () => {}, maybeAutoArchiveAfterRecord: () => {}, collectViewPreferences: () => ({appearance: "dark", reviewFold: ["records"], reviewFoldTouched: true, lastInsightsItemId: "item"}),
@@ -122,6 +130,7 @@ function makeHost(initialStore = makeStore(), sharedStorage) {
         resolveJournalTarget: async () => ({docId: "doc"}), kernelPost: async () => ({code: 0, data: []}),
         writeJournalEntry: async () => { journalWrites += 1; return {ok: true, docId: "doc", docName: "Daily"}; },
         advanceFirstSuccess: () => {}, suggestionNonce: () => `nonce-${eventSequence++}`,
+        resolvedAppearance: () => "light", palette: "lavender",
         failStoreSave: false, failViewPreferencesSave: false,
         loadData: async key => structuredClone(storage.get(key)),
         saveData: async (key, value) => {
