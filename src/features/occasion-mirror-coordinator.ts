@@ -24,10 +24,95 @@ export function assertMirrorRestore(current: MirrorJournal, incoming: MirrorJour
     }
 }
 let fallback = Promise.resolve();
+const MIRROR_LEASE_STORAGE_KEY = "siyuan-checkin-occasion-mirror-lease-v1";
+const MIRROR_LEASE_CHANNEL_NAME = "siyuan-checkin-occasion-mirror-v1";
+const MIRROR_LEASE_TTL_MS = 10000;
+const MIRROR_LEASE_WAIT_MS = 4000;
+
+function runInLocalQueue<T>(task: () => Promise<T>): Promise<T> {
+    const next = fallback.then(task, task);
+    fallback = next.then(() => undefined, () => undefined);
+    return next;
+}
+
+async function runWithStorageLeaseLock<T>(task: () => Promise<T>): Promise<T> {
+    let storage: Storage | undefined;
+    try {
+        storage = typeof localStorage !== "undefined" ? localStorage : undefined;
+    } catch {
+        storage = undefined;
+    }
+    if (!storage) return task();
+    const owner = `mirror_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const bc = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(MIRROR_LEASE_CHANNEL_NAME) : undefined;
+    const deadline = Date.now() + MIRROR_LEASE_WAIT_MS;
+    let acquired = false;
+    while (Date.now() <= deadline) {
+        const now = Date.now();
+        try {
+            const raw = storage.getItem(MIRROR_LEASE_STORAGE_KEY);
+            let existing: {owner?: string; expiresAt?: number} | undefined;
+            if (raw) {
+                try { existing = JSON.parse(raw) as {owner?: string; expiresAt?: number}; } catch { existing = undefined; }
+            }
+            if (!existing || typeof existing.expiresAt !== "number" || existing.expiresAt <= now || existing.owner === owner) {
+                const candidate = JSON.stringify({owner, expiresAt: now + MIRROR_LEASE_TTL_MS});
+                storage.setItem(MIRROR_LEASE_STORAGE_KEY, candidate);
+                const confirmed = storage.getItem(MIRROR_LEASE_STORAGE_KEY);
+                if (confirmed === candidate) {
+                    acquired = true;
+                    break;
+                }
+            }
+        } catch {
+            // localStorage 不可写时直接退化为本地串行队列（非安全上下文不硬拒绝）
+            bc?.close();
+            return task();
+        }
+        await new Promise<void>((resolve) => {
+            const timer = setTimeout(() => {
+                bc?.removeEventListener("message", onRelease);
+                resolve();
+            }, 40);
+            const onRelease = () => {
+                clearTimeout(timer);
+                bc?.removeEventListener("message", onRelease);
+                resolve();
+            };
+            bc?.addEventListener("message", onRelease);
+        });
+    }
+    try {
+        // 租约竞争超时后仍降级串行执行而不是硬拒绝（非安全上下文 HTTP 局域网可用性优先）
+        return await task();
+    } finally {
+        if (acquired) {
+            try {
+                const current = storage.getItem(MIRROR_LEASE_STORAGE_KEY);
+                if (current && current.includes(owner)) storage.removeItem(MIRROR_LEASE_STORAGE_KEY);
+            } catch { /* ignore */ }
+            try { bc?.postMessage({type: "released", owner}); } catch { /* ignore */ }
+        }
+        try { bc?.close(); } catch { /* ignore */ }
+    }
+}
+
 export function withOccasionMirrorLock<T>(task: () => Promise<T>): Promise<T> {
-    if (typeof navigator !== "undefined" && navigator.locks) return navigator.locks.request("siyuan-checkin-occasion-mirror-v1", task) as Promise<T>;
-    if (typeof window !== "undefined") return Promise.reject(Error("mirror-cross-window-lock-unavailable"));
-    const next = fallback.then(task, task); fallback = next.then(() => {}, () => {}); return next;
+    if (typeof navigator !== "undefined" && navigator.locks && typeof navigator.locks.request === "function") {
+        let invoked = false;
+        try {
+            return (navigator.locks.request("siyuan-checkin-occasion-mirror-v1", () => {
+                invoked = true;
+                return task();
+            }) as Promise<T>).catch((err) => {
+                if (invoked) throw err;
+                return runInLocalQueue(() => runWithStorageLeaseLock(task));
+            });
+        } catch {
+            if (!invoked) return runInLocalQueue(() => runWithStorageLeaseLock(task));
+        }
+    }
+    return runInLocalQueue(() => runWithStorageLeaseLock(task));
 }
 export interface MirrorCoordinatorDeps {
     post: KernelPost;

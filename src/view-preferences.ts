@@ -446,3 +446,69 @@ export function normalizeViewPreferences(value: unknown): CheckinViewPreferences
             : [],
     };
 }
+
+function freezePeriodKey(p: StreakFreezePeriod): string {
+    const ids = Array.isArray(p.itemIds) && p.itemIds.length ? [...p.itemIds].sort().join(",") : "*";
+    return `${p.startDate}~${p.endDate}~${ids}`;
+}
+
+export function mergeStreakFreezePeriods(
+    local: readonly StreakFreezePeriod[] | undefined,
+    remote: readonly StreakFreezePeriod[] | undefined,
+): StreakFreezePeriod[] {
+    const map = new Map<string, StreakFreezePeriod>();
+    for (const p of remote || []) map.set(freezePeriodKey(p), p);
+    for (const p of local || []) map.set(freezePeriodKey(p), p);
+    return Array.from(map.values()).slice(0, 50);
+}
+
+/**
+ * 偏好代际三路合并：基于共同基线 base，比较本机意图 local 与磁盘远端 remote，
+ * 仅覆盖本机本次明确改动过的字段，保留另一窗口/设备对其他偏好字段或集合的增量更新。
+ */
+export function mergeViewPreferencesThreeWay(
+    base: CheckinViewPreferences | undefined,
+    local: CheckinViewPreferences,
+    remote: CheckinViewPreferences | undefined,
+): CheckinViewPreferences {
+    if (!remote) return local;
+    if (!base) return local;
+    const out = {...local} as Record<string, unknown>;
+    const baseRec = base as unknown as Record<string, unknown>;
+    const localRec = local as unknown as Record<string, unknown>;
+    const remoteRec = remote as unknown as Record<string, unknown>;
+    const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+    for (const key of Object.keys(DEFAULT_VIEW_PREFERENCES) as Array<keyof CheckinViewPreferences>) {
+        const bVal = baseRec[key];
+        const lVal = localRec[key];
+        const rVal = remoteRec[key];
+        const localChanged = !eq(lVal, bVal);
+        const remoteChanged = !eq(rVal, bVal);
+        if (!localChanged && remoteChanged) {
+            out[key] = rVal;
+        } else if (localChanged && remoteChanged) {
+            if (key === "streakFreezePeriods") {
+                out[key] = mergeStreakFreezePeriods(local.streakFreezePeriods, remote.streakFreezePeriods);
+            } else if (key === "collapsedGroups") {
+                out[key] = Array.from(new Set([...(remote.collapsedGroups || []), ...(local.collapsedGroups || [])])).slice(0, 200);
+            } else if (key === "recentTemplates") {
+                out[key] = Array.from(new Set([...(local.recentTemplates || []), ...(remote.recentTemplates || [])])).slice(0, RECENT_TEMPLATES_LIMIT);
+            } else if (key === "yeguifPendingBlockIds") {
+                out[key] = Array.from(new Set([...(remote.yeguifPendingBlockIds || []), ...(local.yeguifPendingBlockIds || [])])).slice(0, 100);
+            } else if (key === "savedViews") {
+                const map = new Map((remote.savedViews || []).map((v) => [v.id, v]));
+                for (const v of local.savedViews || []) map.set(v.id, v);
+                out[key] = Array.from(map.values()).slice(0, 10);
+            } else if (key === "weeklyReviewDrafts") {
+                const map = new Map((remote.weeklyReviewDrafts || []).map((d) => [d.weekKey, d]));
+                for (const d of local.weeklyReviewDrafts || []) {
+                    const prev = map.get(d.weekKey);
+                    if (!prev || d.updatedAt >= prev.updatedAt) map.set(d.weekKey, d);
+                }
+                out[key] = normalizeWeeklyReviewDrafts(Array.from(map.values()));
+            }
+        }
+    }
+    return normalizeViewPreferences(out);
+}

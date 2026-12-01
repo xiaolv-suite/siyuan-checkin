@@ -415,7 +415,7 @@ export function parseCheckinCsv(text: string): CsvImportResult {
             errors.push({line, reason: "数值无效"});
             continue;
         }
-        const binary = numeric === 1;
+        const binary = numeric === 1 && (!unit || unit === "次");
         rows.push({name: name.slice(0, 40), date, value: numeric, unit: unit.slice(0, 16), binary});
     }
     if (incompleteRows) errors.push({line: table.length, reason: "CSV 行不完整或引号未闭合"});

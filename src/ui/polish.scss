@@ -1094,7 +1094,7 @@
     }
 
     /* ---- Focus 专注计时器表盘现代化 ---- */
-    .lc-checkin__focus-timer {
+    .lc-checkin__focus-timer:not(.lc-checkin__focus-timer--pill) {
         border-radius: var(--lc-checkin-radius-modal, 24px);
         background: var(--lc-checkin-surface-raised);
         box-shadow: var(--lc-checkin-shadow-3);

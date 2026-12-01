@@ -804,16 +804,21 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
             const data = new FormData(occasionDraftForm);
             const read = (name: string) => String(data.get(name) || "");
             const recurrenceValue = read("recurrence");
+            const weekdayField = recurrenceValue === "monthly" ? "monthlyWeekday" : recurrenceValue === "weekly" ? "weeklyWeekday" : "annualWeekday";
+            const calendarValue = recurrenceValue === "annual" ? read("calendar") || "solar" : "solar";
             const draftInput = {
                 name: read("name") || "预览",
                 kind: read("kind") || "scheduled",
                 date: read("date"),
                 recurrence: ["once", "annual", "monthly", "weekly", "quarterly", "halfyearly", "interval"].includes(recurrenceValue) ? recurrenceValue : "annual",
-                calendar: recurrenceValue === "annual" ? read("calendar") || "solar" : "solar",
+                calendar: calendarValue,
+                lunarLeap: recurrenceValue === "annual" && calendarValue === "lunar"
+                    ? (data.get("lunarLeap") === "1" || data.get("lunarLeap") === "on")
+                    : false,
                 annualSubtype: read("annualSubtype") || "byday",
                 month: Number(read("annualMonth")) || undefined,
                 nthWeek: Number(read("annualNth")) || undefined,
-                weekday: Number(read("weekday")) || 0,
+                weekday: Number(read(weekdayField)) || 0,
                 monthlySubtype: read("monthlySubtype") || "byday",
                 intervalUnit: read("intervalUnit") || "month",
                 intervalCount: Number(read("intervalCount")) || undefined,

@@ -42,14 +42,14 @@
     .lc-checkin__empty .lc-checkin__empty-description { min-height: 0; padding: 0; }
     .lc-checkin__empty-actions button,
     .lc-checkin__today-search-empty button { min-width: 44px; min-height: 44px; white-space: normal; }
-    .lc-checkin__focus-timer { box-sizing: border-box; width: min(100%, 400px); max-width: 100%; padding: 12px; gap: 8px; border-radius: 16px; }
+    .lc-checkin__focus-timer:not(.lc-checkin__focus-timer--pill) { box-sizing: border-box; width: min(100%, 400px); max-width: 100%; padding: 12px; gap: 8px; border-radius: 16px; }
     .lc-checkin__focus-head strong { min-width: 0; }
     .lc-checkin__focus-time { font-size: 30px; line-height: 1.2; }
     .lc-checkin__focus-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
     .lc-checkin__focus-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-    .lc-checkin__focus-timer button { min-width: 0; min-height: 44px; margin: 0; padding: 4px 8px; overflow-wrap: anywhere; white-space: normal; }
+    .lc-checkin__focus-timer:not(.lc-checkin__focus-timer--pill) button { min-width: 0; min-height: 44px; margin: 0; padding: 4px 8px; overflow-wrap: anywhere; white-space: normal; }
     .lc-checkin__focus-actions [data-action="focus-toggle"] { color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); }
-    .lc-checkin__focus-actions [data-action="focus-finish"] { color: var(--b3-theme-on-primary, #ffffff); background: var(--b3-theme-primary); }
+    .lc-checkin__focus-actions [data-action="focus-finish"] { color: var(--lc-checkin-accent-contrast, #ffffff); background: var(--lc-checkin-accent-fill, var(--lc-checkin-accent)); }
 }
 
 @container lc5 (max-width: 719px) {
@@ -70,7 +70,7 @@
         .lc-checkin__exact-entry input.lc-checkin__record-note { grid-column: 1 / -1; width: 100%; min-width: 0; box-sizing: border-box; }
         .lc-checkin__exact-entry .lc-checkin__attach-button { grid-column: 2; }
         .lc-checkin__exact-entry .lc-checkin__record-button { grid-column: 3; }
-        .lc-checkin__focus-timer { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; bottom: 8px; }
+        .lc-checkin__focus-timer:not(.lc-checkin__focus-timer--pill) { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; bottom: 8px; }
         .lc-checkin__focus-time { font-size: 26px; }
         .lc-checkin__focus-progress,
         .lc-checkin__focus-presets,
@@ -79,7 +79,7 @@
 }
 
 @media (max-height: 480px) {
-    .lc-checkin.lc-checkin--today .lc-checkin__focus-timer { position: static; margin-top: 8px; }
+    .lc-checkin.lc-checkin--today .lc-checkin__focus-timer:not(.lc-checkin__focus-timer--pill) { position: static; margin-top: 8px; }
 }
 
 /* T-1563 字段级搜索：键盘选择的当前匹配行（is- 前缀，TS 侧 settings-navigation 引用）。 */

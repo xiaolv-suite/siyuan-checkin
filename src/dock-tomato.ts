@@ -370,6 +370,7 @@ export function resolveDockTomatoCompletionWriteIssue(identity: string): void {
     for (let index = completionIssues.length - 1; index >= 0; index -= 1) {
         const issue = completionIssues[index];
         if (issue.reason === "write-failed" && issue.identity === identity) completionIssues.splice(index, 1);
+        else if (issue.reason === "missing-item" && issue.identity === identity) completionIssues.splice(index, 1);
     }
 }
 
@@ -704,21 +705,24 @@ export function installDockTomatoBridge(api: DockCheckinApi, onProviderStateChan
             const items = [...api.getItems(), ...(api.getArchivedItems?.() ?? [])];
             const decision = evaluateDockTomatoCompletion(detail, items, new Set([...storedIdentities, ...completedIdentities, ...inFlightIdentities]), tombstonedIdentities);
             if (!decision.accepted) {
+                const fallbackIdentity = decision.identity
+                    || exactBoundedText(ownDataValue(detail, "sessionId"), 240)
+                    || exactBoundedText(ownDataValue(detail, "recordId"), 240);
                 if (decision.reason && decision.reason !== "duplicate") {
                     const context = ownDataValue(detail, "context");
-                    appendCompletionIssue(decision.reason, exactBoundedText(ownDataValue(context, "itemId"), 160), exactBoundedText(ownDataValue(detail, "sessionId"), 240));
+                    appendCompletionIssue(decision.reason, exactBoundedText(ownDataValue(context, "itemId"), 160), fallbackIdentity);
                     scheduleProviderRefresh();
                 }
                 /* missing-item:项目可能因 store 未加载而暂时不可见——先入收件箱等重试,不丢弃。 */
-                if (decision.reason === "missing-item" && host.processDockTomatoCompletion) {
+                if (decision.reason === "missing-item" && host.processDockTomatoCompletion && fallbackIdentity) {
                     const context = ownDataValue(detail, "context");
                     const itemId = exactBoundedText(ownDataValue(context, "itemId"), 160);
                     const rawDur = ownDataValue(detail, "durationMinutes");
                     const clock = completionClock(ownDataValue(detail, "completedAt"));
                     if (itemId && clock) {
                         void host.processDockTomatoCompletion({
-                            identity: exactBoundedText(ownDataValue(detail, "sessionId"), 240) || "",
-                            externalRef: `docktomato:${exactBoundedText(ownDataValue(detail, "sessionId"), 240)}`,
+                            identity: fallbackIdentity,
+                            externalRef: `docktomato:${fallbackIdentity}`,
                             itemId,
                             itemUnit: exactBoundedText(ownDataValue(context, "itemUnit"), 80) || "分钟",
                             tomatoMode: exactBoundedText(ownDataValue(context, "tomatoMode"), 24) === "sessions" ? "sessions" : "minutes",

@@ -89,6 +89,7 @@ import {adoptionInputForSuggestion, buildCoachingEvidence, COACHING_EVIDENCE_MIN
 import {buildReviewAnalysisKey, selectReviewAnalysis, type ReviewAssistantGoal} from "./features/review-assistant";
 import {CHECKIN_API_ALIASES, CHECKIN_API_NAME, CHECKIN_EVENT_NAMES, DOCK_TOMATO_ADAPTER_ID, emitIntegrationEvent} from "./integrations";
 import {
+    bindTrustedBridgeCaller,
     fetchTaskHorizonTodayTasks,
     getBridgeSafely,
     isTaskHorizonAvailable,
@@ -96,13 +97,15 @@ import {
     openTaskHorizonViewSafely,
     registerRaikiriModuleSafely,
     setTaskHorizonTaskDoneSafely,
+    unbindTrustedBridgeCaller,
+    type BridgeCallerProof,
     type ContactsBridgeApi,
     type ContactsPerson,
     type HomeBridgeApi,
     type TaskHorizonCompletedEventDetail,
     type TaskHorizonItem,
 } from "./ecosystem-bridge-kit";
-import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, appendStoreSnapshotHistory, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, invalidateStoreIndex, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, removeEvents, updateEventDetails, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
+import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, appendStoreSnapshotHistory, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, findActiveGlobalFreezePeriod, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, invalidateStoreIndex, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, removeEvents, updateEventDetails, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
 import {computeHabitResilience, applyStreakFreezePeriod, canApplyStreakFreeze, getMonthlyStreakFreezeCount, MONTHLY_STREAK_FREEZE_LIMIT} from "./features/habit-resilience";
 import {openMicroReflectionDialog} from "./render/micro-reflection-dialog";
 import {openConfirmDialog} from "./render/notice";
@@ -111,7 +114,7 @@ import type {FocusAdapter, SummaryProvider} from "./integrations";
 import type {CheckinEvent, CheckinIntegrationEvent, CheckinItem, CheckinItemRevision, CheckinItemSortMode, CheckinKind, CheckinPriority, CheckinSchedule, CheckinStore, CheckinTimeSlot, CompletionSource, ScheduleType, TomatoValueMode, TodayRootContext, UserTemplate} from "./types";
 import type {CustomSummaryRange, SummaryRange, EventRangeSummary, EventRangeSummaryOptions} from "./analytics";
 import type {HistorySortOrder, HistorySourceFilter, HistoryChannelFilter, HistoryMeteringFilter} from "./features/history-filter";
-import {DEFAULT_REPORT_SECTIONS, DEFAULT_VIEW_PREFERENCES, normalizeViewPreferences, resetDisplayPreferences, resetViewPreferences, type CheckinPalette, type CheckinViewPreferences, type DialogSizeMode, type HeatmapTheme, type ReportSectionToggles} from "./view-preferences";
+import {DEFAULT_REPORT_SECTIONS, DEFAULT_VIEW_PREFERENCES, mergeViewPreferencesThreeWay, normalizeViewPreferences, resetDisplayPreferences, resetViewPreferences, type CheckinPalette, type CheckinViewPreferences, type DialogSizeMode, type HeatmapTheme, type ReportSectionToggles} from "./view-preferences";
 import {isWithinQuietHours, normalizeReminderQuietHours, normalizeDailyReminderSlots, simulateReminderTimeline, type ReminderQuietHours} from "./features/reminder-preferences";
 import {
     createInitialSourceState,
@@ -435,6 +438,7 @@ import {
     FOCUS_DIAGNOSTICS_STORAGE_NAME,
     DOCKTOMATO_INBOX_STORAGE_NAME,
     EXTERNAL_PENDING_STORAGE_NAME,
+    BYPASS_PENDING_STORAGE_NAME,
     OCCASIONS_STORAGE_NAME,
     STORAGE_LOCK_NAME,
     AUDIT_COALESCE_MS,
@@ -839,10 +843,13 @@ export default class CheckinPlugin extends Plugin {
     private undoneLifelogEventIds = new Set<string>();
     private mountedAliases: string[] = [];
     private unregisterRaikiriModule?: () => void;
-    /* T-1353 摘要驻留（opt-in 默认关）。 */
     summaryResident = {...DEFAULT_VIEW_PREFERENCES.summaryResident};
     private summaryResidentTimer?: ReturnType<typeof setTimeout>;
     private summaryResidentPendingDate?: string;
+    private preferencesGeneration = 0;
+    private lastPersistedPreferences?: CheckinViewPreferences;
+    private pendingPreferenceMergeBase?: CheckinViewPreferences;
+    private bypassPendingLoaded = false;
     /* T-1384 思阅联动（opt-in 默认关）。 */
     sireaderIntegration = {...DEFAULT_VIEW_PREFERENCES.sireaderIntegration};
     /* T-1403 健康收件箱（opt-in 默认关）。 */
@@ -1380,7 +1387,7 @@ export default class CheckinPlugin extends Plugin {
         const isDailyFallback = !this.summaryResident.docId;
         let docId = this.summaryResident.docId;
         if (!docId) {
-            const fallback = await this.resolveJournalTarget();
+            const fallback = await this.resolveJournalTarget(this.journalIntegrationPref, true, localDate);
             docId = fallback.docId;
             if (!docId) return {ok: false, duplicate: false, reason: "no-target"};
         }
@@ -1440,6 +1447,124 @@ export default class CheckinPlugin extends Plugin {
             recordsText: t("summary.residentRecords", {n: summary.totalEvents}),
             sources,
         })}\n`;
+    }
+
+    private restoreBypassPendingState(raw: unknown): void {
+        this.bypassPendingLoaded = true;
+        if (!raw || typeof raw !== "object") return;
+        const payload = raw as {
+            diaryZonePending?: Array<[string, {blockId?: string; beforeIds?: string[]; ambiguousCommit?: boolean; targetNorm?: string}]>;
+            summaryResidentPendingDate?: unknown;
+            pendingLifelogEvents?: Array<{item?: CheckinItem; event?: CheckinEvent}>;
+        };
+        const cacheHolder = this as unknown as {
+            _diaryZonePendingBlocks?: Map<string, {blockId?: string; beforeIds?: Set<string>; ambiguousCommit: boolean; targetNorm: string}>;
+        };
+        if (Array.isArray(payload.diaryZonePending) && payload.diaryZonePending.length > 0) {
+            const map = cacheHolder._diaryZonePendingBlocks || (cacheHolder._diaryZonePendingBlocks = new Map());
+            for (const row of payload.diaryZonePending.slice(0, 100)) {
+                if (!Array.isArray(row) || typeof row[0] !== "string" || !row[1] || typeof row[1] !== "object") continue;
+                const entry = row[1];
+                if (!map.has(row[0])) {
+                    map.set(row[0], {
+                        blockId: typeof entry.blockId === "string" ? entry.blockId : undefined,
+                        beforeIds: Array.isArray(entry.beforeIds) ? new Set(entry.beforeIds.filter((id): id is string => typeof id === "string")) : undefined,
+                        ambiguousCommit: entry.ambiguousCommit === true,
+                        targetNorm: typeof entry.targetNorm === "string" ? entry.targetNorm : "",
+                    });
+                }
+            }
+        }
+        if (typeof payload.summaryResidentPendingDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(payload.summaryResidentPendingDate) && !this.summaryResidentPendingDate) {
+            this.summaryResidentPendingDate = payload.summaryResidentPendingDate;
+        }
+        if (Array.isArray(payload.pendingLifelogEvents)) {
+            for (const row of payload.pendingLifelogEvents.slice(0, 100)) {
+                if (!row?.item?.id || !row?.event?.id) continue;
+                if (!this.pendingLifelogEvents.has(row.event.id) && !this.undoneLifelogEventIds.has(row.event.id)) {
+                    this.pendingLifelogEvents.set(row.event.id, {item: row.item, event: row.event, cancelled: false});
+                }
+            }
+        }
+    }
+
+    private async persistBypassPendingState(): Promise<void> {
+        if (!this.storageReady || typeof this.saveData !== "function") return;
+        const cacheHolder = this as unknown as {
+            _diaryZonePendingBlocks?: Map<string, {blockId?: string; beforeIds?: Set<string>; ambiguousCommit: boolean; targetNorm: string}>;
+        };
+        const diaryZonePending = [...(cacheHolder._diaryZonePendingBlocks?.entries() || [])].slice(0, 100).map(([key, val]) => [
+            key,
+            {
+                ...(val.blockId ? {blockId: val.blockId} : {}),
+                ...(val.beforeIds?.size ? {beforeIds: [...val.beforeIds].slice(0, 200)} : {}),
+                ambiguousCommit: val.ambiguousCommit === true,
+                targetNorm: val.targetNorm || "",
+            },
+        ]);
+        const pendingLifelogEvents = [...this.pendingLifelogEvents.values()]
+            .filter((entry) => !entry.cancelled && !this.undoneLifelogEventIds.has(entry.event.id))
+            .slice(0, 100)
+            .map((entry) => ({item: entry.item, event: entry.event}));
+        const pendingSummaryDate = this.summaryResidentPendingDate;
+        const payload = {
+            version: 1,
+            diaryZonePending,
+            ...(pendingSummaryDate ? {summaryResidentPendingDate: pendingSummaryDate} : {}),
+            pendingLifelogEvents,
+        };
+        try {
+            await this.saveData(BYPASS_PENDING_STORAGE_NAME, payload);
+        } catch {
+            // 旁路 pending 落盘尽力而为，不打断主流程
+        }
+    }
+
+    private async replayBypassPendingWrites(): Promise<void> {
+        if (this.disposed || this.disposing || !this.acceptingOperations || !this.bypassPendingLoaded) return;
+        const pendingSummaryDate = this.summaryResidentPendingDate;
+        if (pendingSummaryDate && this.summaryResident.enabled) {
+            this.summaryResidentPendingDate = undefined;
+            await this.executeSummaryResidentWrite(pendingSummaryDate).catch(() => undefined);
+        }
+        const lifelogEntries = [...this.pendingLifelogEvents.values()].filter((e) => !e.cancelled);
+        for (const entry of lifelogEntries) {
+            if (this.disposed || this.disposing || !this.acceptingOperations) break;
+            if (this.undoneLifelogEventIds.has(entry.event.id)) {
+                this.pendingLifelogEvents.delete(entry.event.id);
+                continue;
+            }
+            const liveItem = getItemById(this.store, entry.item.id) || entry.item;
+            const liveEvent = getEventById(this.store, entry.event.id);
+            if (!liveEvent) {
+                this.pendingLifelogEvents.delete(entry.event.id);
+                continue;
+            }
+            this.lifelogQueue = this.lifelogQueue.then(async () => {
+                if (entry.cancelled || this.undoneLifelogEventIds.has(liveEvent.id) || this.disposed || this.disposing) {
+                    this.pendingLifelogEvents.delete(liveEvent.id);
+                    return;
+                }
+                try {
+                    await this.executeLifelogAppend(liveItem, liveEvent);
+                } finally {
+                    this.pendingLifelogEvents.delete(liveEvent.id);
+                }
+            }).catch(() => undefined);
+        }
+        await this.lifelogQueue.catch(() => undefined);
+        await this.persistBypassPendingState();
+    }
+
+    private async drainSummaryResidentBeforeUnload(deadline: ReturnType<typeof createTeardownDeadline>): Promise<void> {
+        if (this.summaryResidentTimer === undefined) return;
+        clearTimeout(this.summaryResidentTimer);
+        this.summaryResidentTimer = undefined;
+        const pendingSummaryDate = this.summaryResidentPendingDate;
+        if (pendingSummaryDate && this.summaryResident.enabled) {
+            this.summaryResidentPendingDate = undefined;
+            await waitWithinDeadline(this.executeSummaryResidentWrite(pendingSummaryDate).catch(() => undefined), deadline);
+        }
     }
 
     /* ===== T-1465（D-273）问卷式日记打卡 =====
@@ -3876,6 +4001,7 @@ private reviewCompatibilitySnapshot?: {
     private syncNoticeTimer?: number;
     private disposed = false;
     private disposing = false;
+    private bridgeCallerProof?: BridgeCallerProof;
     private acceptingOperations = true;
     private initializationState: "loading" | "ready" | "failed" = "loading";
     private initializationRetryPromise?: Promise<void>;
@@ -3946,6 +4072,11 @@ private reviewCompatibilitySnapshot?: {
 
     onload() {
         syncPluginChunkPublicPath(this.name || "siyuan-checkin");
+        try {
+            this.bridgeCallerProof = bindTrustedBridgeCaller(this);
+        } catch {
+            this.bridgeCallerProof = undefined;
+        }
         registerLockAdapters({
             docLock: withDocLock,
             syncRetry: lvWithSyncRetry,
@@ -4379,6 +4510,7 @@ private reviewCompatibilitySnapshot?: {
                 if (this.disposed || this.disposing) return;
                 this.store = normalizeStore(stored);
                 this.lastPersistedStore = this.cloneStore(this.store);
+                this.lastPersistedPreferences = normalizeViewPreferences(preferences);
                 this.applyViewPreferences(preferences);
                 this.storageReady = true;
                 if (storeNeedsMigration(stored, this.store)) {
@@ -4618,6 +4750,7 @@ private reviewCompatibilitySnapshot?: {
                     audit,
                     analysisSnapshots,
                     storedAiDrafts,
+                    storedBypassPending,
                 ] = await Promise.all([
                     safeWithSyncRetry(() => this.loadData(OCCASIONS_STORAGE_NAME)),
                     this.loadData(USER_TEMPLATES_NAME),
@@ -4632,6 +4765,7 @@ private reviewCompatibilitySnapshot?: {
                     this.loadData(AUDIT_STORAGE_NAME),
                     loadAnalysisSnapshots((key) => this.loadData(key), AGENT_ANALYSIS_CACHE_KEY),
                     this.loadData(AI_DRAFT_HISTORY_STORAGE_NAME),
+                    this.loadData(BYPASS_PENDING_STORAGE_NAME),
                 ]);
 
                 if (this.disposed || this.disposing) return;
@@ -4665,6 +4799,7 @@ private reviewCompatibilitySnapshot?: {
                 /* T-1509：恢复待处理箱并按保留期剪除（到期条目数仅计入会话摘要，不静默丢弃未到期数据）。 */
                 this.externalPendingBox = normalizeExternalPendingBox(storedExternalPending);
                 this.aiDraftHistory = normalizeAiDraftHistoryBucket(storedAiDrafts);
+                this.restoreBypassPendingState(storedBypassPending);
                 const pruned = pruneExternalPending(this.externalPendingBox, dateKey(currentCalendarDate()));
                 this.externalPendingBox = pruned.box;
                 /* T-1622：过期清理发生在初始化存储锁内，必须在释放锁前完成写入。
@@ -4685,6 +4820,7 @@ private reviewCompatibilitySnapshot?: {
             }
             void this.reconcileDockTomatoInbox();
             void this.recoverExternalPendingBox();
+            void this.replayBypassPendingWrites();
             void this.maybeSendDailyReminder();
             if (this.hasMountedVisibleRoot()) {
                 this.renderBackgroundUpdate();
@@ -4730,6 +4866,8 @@ private reviewCompatibilitySnapshot?: {
         const _data = arguments[0];
         const _reason = arguments[1];
         await this.ensureTier2Loaded();
+        void _data;
+        void _reason;
         /* 宿主推送是「另一窗口/另一设备已写入」的唯一信号：强制重读主 Store，
            不能让 3 秒节流把这唯一一次读取静默跳过（漏读没有周期补偿，画面会一直旧）。 */
         await this.reconcileStore({force: true});
@@ -4737,7 +4875,13 @@ private reviewCompatibilitySnapshot?: {
         let shouldRepairSuggestionWorkflow = false;
         try {
             await this.withStorageLock(async () => {
-                const preferences = normalizeViewPreferences(await safeWithSyncRetry(() => this.loadData(VIEW_PREFERENCES_NAME)));
+                const remotePreferences = normalizeViewPreferences(await safeWithSyncRetry(() => this.loadData(VIEW_PREFERENCES_NAME)));
+                const mergedPreferences = mergeViewPreferencesThreeWay(
+                    this.lastPersistedPreferences,
+                    this.collectViewPreferences(),
+                    remotePreferences,
+                );
+                this.lastPersistedPreferences = remotePreferences;
                 this.occasionStore = normalizeOccasionStore(await safeWithSyncRetry(() => this.loadData(OCCASIONS_STORAGE_NAME)));
                 const storedTemplates = await this.loadData(USER_TEMPLATES_NAME);
                 const storedIconLibrary = await this.loadData(CUSTOM_ICON_LIBRARY_NAME);
@@ -4788,7 +4932,7 @@ private reviewCompatibilitySnapshot?: {
                     this.journalIntegrationPref = remoteJournalIntegration;
                     this.lastPersistedJournalIntegration = {...remoteJournalIntegration};
                 }
-                this.applyViewPreferences(preferences);
+                this.applyViewPreferences(mergedPreferences);
                 await refreshReminderDeliveryStateFor(this as unknown as ReminderDeliveryHost);
                 this.invalidateSummary();
                 clearAnchorResolveCache();
@@ -4818,6 +4962,8 @@ private reviewCompatibilitySnapshot?: {
     }
 
     async onunload() {
+        unbindTrustedBridgeCaller(this);
+        this.bridgeCallerProof = undefined;
         this.anchorJumpRequestId += 1;
         /* T-1684：自增所有外部来源代际，阻断已在排队或网络挂起中的迟到片段写入。 */
         this.wereadGeneration += 1;
@@ -4861,6 +5007,7 @@ private reviewCompatibilitySnapshot?: {
         if (this.focusTimerState) void finishFocusTimerFor(this as unknown as FocusTimerHost, true);
         stopFocusTimerFor(this as unknown as FocusTimerHost);
         stopReminderDeliveryFor(this);
+        await this.drainSummaryResidentBeforeUnload(deadline);
         this.acceptingOperations = false;
         this.settleReady(false);
         this.disposer.dispose();
@@ -4900,6 +5047,7 @@ private reviewCompatibilitySnapshot?: {
         this.tabInstance = undefined;
         this.tabElement = undefined;
         await waitWithinDeadline(this.lifelogQueue.catch(() => undefined), deadline);
+        await waitWithinDeadline(this.persistBypassPendingState().catch(() => undefined), deadline);
         this.clearJournalTargetCache();
         this.pendingLifelogEvents.clear();
         this.undoneLifelogEventIds.clear();
@@ -7842,6 +7990,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             if (this.focusTimerState && isFocusRoot) {
                 this.focusTimerRoot = root;
                 layout.insertAdjacentHTML("beforeend", this.renderFocusTimerPanel());
+                this.bindFocusTimerPanel(root);
             } else if (this.focusTimerState) {
                 layout.insertAdjacentHTML("beforeend", renderFocusMiniStripFor(this as unknown as FocusTimerHost));
             }
@@ -13451,7 +13600,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     public freezeTodayDirect(): void {
         const todayKey = dateKey(currentCalendarDate());
-        const exists = this.streakFreezePeriods.some((p) => p.startDate <= todayKey && p.endDate >= todayKey);
+        const exists = Boolean(findActiveGlobalFreezePeriod(this.streakFreezePeriods, todayKey));
         if (exists) {
             lvNotify.capsule({ source: "小驴打卡", message: t("streak.freezeActiveToday") });
             return;
@@ -13481,11 +13630,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     }
 
     public openStreakFreezeDialog(): void {
-        const periods = [...this.streakFreezePeriods];
         const appearance = this.resolvedAppearance();
         const palette = this.palette || "lavender";
         const itemNameById = new Map(this.store.items.map((entry) => [entry.id, entry.name]));
         const renderListHtml = () => {
+            const periods = this.streakFreezePeriods || [];
             if (periods.length === 0) {
                 return `<p style="margin:8px 0;font-size:12px;color:var(--lc-checkin-muted);">${t("set.streakFreezeEmpty")}</p>`;
             }
@@ -13620,10 +13769,16 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const delBtn = target?.closest?.<HTMLElement>("[data-freeze-del]");
             if (delBtn) {
                 const idx = Number(delBtn.dataset.freezeDel);
-                if (Number.isInteger(idx) && idx >= 0 && idx < periods.length) {
-                    periods.splice(idx, 1);
+                const livePeriods = [...(this.streakFreezePeriods || [])];
+                if (Number.isInteger(idx) && idx >= 0 && idx < livePeriods.length) {
+                    livePeriods.splice(idx, 1);
                     this.applyPreference(() => {
-                        this.streakFreezePeriods = [...periods];
+                        this.streakFreezePeriods = livePeriods;
+                    }, () => refreshFreezeList(), () => {
+                        this.currentStreaks = this.computeStreaks();
+                        showMessage(t("msg.prefSaveFail"));
+                        this.renderBackgroundUpdate();
+                        refreshFreezeList();
                     });
                     this.currentStreaks = this.computeStreaks();
                     this.renderBackgroundUpdate();
@@ -13643,17 +13798,23 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     showMessage(t("today.invalidDateFormat"));
                     return;
                 }
+                const livePeriods = [...(this.streakFreezePeriods || [])];
                 if (/免死|金牌|token|shield/i.test(reason || "")) {
                     const monthPrefix = startDate.slice(0, 7);
-                    const used = getMonthlyStreakFreezeCount(periods, monthPrefix);
+                    const used = getMonthlyStreakFreezeCount(livePeriods, monthPrefix);
                     if (used >= MONTHLY_STREAK_FREEZE_LIMIT) {
                         showMessage(`本月自律免死金牌已达上限 (${used}/${MONTHLY_STREAK_FREEZE_LIMIT})`);
                         return;
                     }
                 }
-                periods.push({startDate, endDate, ...(reason ? {reason} : {})});
+                livePeriods.push({startDate, endDate, ...(reason ? {reason} : {})});
                 this.applyPreference(() => {
-                    this.streakFreezePeriods = [...periods];
+                    this.streakFreezePeriods = livePeriods;
+                }, () => refreshFreezeList(), () => {
+                    this.currentStreaks = this.computeStreaks();
+                    showMessage(t("msg.prefSaveFail"));
+                    this.renderBackgroundUpdate();
+                    refreshFreezeList();
                 });
                 this.currentStreaks = this.computeStreaks();
                 this.renderBackgroundUpdate();
@@ -14283,6 +14444,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         ambiguousCommit: true,
                         targetNorm,
                     });
+                    void (this as unknown as {persistBypassPendingState?: () => Promise<void>}).persistBypassPendingState?.();
                     return {ok: false, zoneWritten: false, attrsWritten: false, reason: "zone-insert-ambiguous"};
                 }
 
@@ -14295,6 +14457,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         ambiguousCommit: false,
                         targetNorm,
                     });
+                    void (this as unknown as {persistBypassPendingState?: () => Promise<void>}).persistBypassPendingState?.();
                     const afterChildren = await listZoneChildren(zone.zoneHeadingId, zone.headingLevel);
                     if (afterChildren === null || !afterChildren.some((c) => String(c.id || "") === String(receiptId))) {
                         return {
@@ -14313,6 +14476,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         ambiguousCommit: true,
                         targetNorm,
                     });
+                    void (this as unknown as {persistBypassPendingState?: () => Promise<void>}).persistBypassPendingState?.();
                     targetBlockId = await findExistingInZone(zone, beforeIds, targetNorm);
                     if (!targetBlockId) {
                         return {ok: false, zoneWritten: false, attrsWritten: false, reason: "insert-receipt-missing-unconfirmed"};
@@ -14323,6 +14487,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         ambiguousCommit: false,
                         targetNorm,
                     });
+                    void (this as unknown as {persistBypassPendingState?: () => Promise<void>}).persistBypassPendingState?.();
                 }
             }
         }
@@ -14335,6 +14500,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             ambiguousCommit: false,
             targetNorm: existingPending?.targetNorm || normalizeZoneText(safeMarkdown),
         });
+        void (this as unknown as {persistBypassPendingState?: () => Promise<void>}).persistBypassPendingState?.();
 
         const localDate = lifeLog.date || dateKey(currentCalendarDate());
         const now = new Date();
@@ -14369,6 +14535,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }
 
         pendingBlocks.delete(pendingKey);
+        void (this as unknown as {persistBypassPendingState?: () => Promise<void>}).persistBypassPendingState?.();
         return {ok: true, blockId: String(targetBlockId), zoneWritten: true, attrsWritten: true};
     }
 
@@ -14408,6 +14575,22 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             await withDocLockAdapter(target.docId, async () => {
                 if (this.undoneLifelogEventIds.has(event.id)) {
                     this.undoneLifelogEventIds.delete(event.id);
+                    return;
+                }
+                const knownBlockId = this.recentLifelogBlocks.get(event.id);
+                if (knownBlockId) {
+                    const checkRes = await this.kernelPost("/api/query/sql", {
+                        stmt: `SELECT id FROM blocks WHERE id = '${knownBlockId.replace(/'/g, "''")}' AND root_id = '${target.docId.replace(/'/g, "''")}' LIMIT 1`,
+                    }).catch(() => undefined) as {code?: number; data?: Array<{id?: string}>} | undefined;
+                    if (checkRes?.code === 0 && Array.isArray(checkRes.data) && checkRes.data.length > 0) {
+                        return;
+                    }
+                }
+                const existingSql = await this.kernelPost("/api/query/sql", {
+                    stmt: `SELECT b.id FROM attributes a JOIN blocks b ON a.block_id = b.id WHERE b.root_id = '${target.docId.replace(/'/g, "''")}' AND a.name = 'custom-lv-event-id' AND a.value = '${event.id.replace(/'/g, "''")}' LIMIT 1`,
+                }).catch(() => undefined) as {code?: number; data?: Array<{id?: string}>} | undefined;
+                if (existingSql?.code === 0 && Array.isArray(existingSql.data) && existingSql.data[0]?.id) {
+                    this.recentLifelogBlocks.set(event.id, String(existingSql.data[0].id));
                     return;
                 }
                 const timeStr = formatTimeOnly(event.occurredAt);
@@ -16292,7 +16475,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     private async completeTaskHorizonTodayTask(blockId: string, title: string, _root?: HTMLElement): Promise<boolean> {
         if (!blockId || this.disposed || this.disposing) return false;
-        const ok = await setTaskHorizonTaskDoneSafely(blockId, true);
+        const ok = await setTaskHorizonTaskDoneSafely(blockId, true, { callerProof: this.bridgeCallerProof });
         if (!ok) return false;
         this.taskHorizonTodayTasks = this.taskHorizonTodayTasks.filter((entry) => (entry.blockId || entry.id) !== blockId);
         if (title) showMessage(t("today.thTaskDoneToast", {title}));
@@ -16378,8 +16561,15 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.lifelogQueue = this.lifelogQueue.then(async () => {
             if (this.disposed || this.disposing) return;
             try {
-                const target = await this.resolveJournalTarget();
+                const target = await this.resolveJournalTarget(this.journalIntegrationPref, true, occurrenceDate);
                 if (!target.docId) return;
+                const existingSql = await this.kernelPost("/api/query/sql", {
+                    stmt: `SELECT b.id FROM attributes a JOIN blocks b ON a.block_id = b.id WHERE b.root_id = '${target.docId.replace(/'/g, "''")}' AND a.name = 'custom-lv-event-id' AND a.value = '${lifelogKey.replace(/'/g, "''")}' LIMIT 1`,
+                }).catch(() => undefined) as {code?: number; data?: Array<{id?: string}>} | undefined;
+                if (existingSql?.code === 0 && Array.isArray(existingSql.data) && existingSql.data[0]?.id) {
+                    this.recentOccasionLifelogBlocks.set(lifelogKey, String(existingSql.data[0].id));
+                    return;
+                }
                 const timeStr = formatTimeOnly(new Date().toISOString());
                 const milestone = nextOccasionMilestones(item, occurrenceDate, 1)[0];
                 const milestoneNote = milestone && milestone.daysUntil === 0 ? describeOccasionMilestone(item, milestone) : "";
@@ -16569,9 +16759,14 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     private applyPreference(mutate: () => void, success?: () => void, failure?: () => void): void {
         const snapshot = this.collectViewPreferences();
         mutate();
+        this.preferencesGeneration += 1;
+        const mutationGen = this.preferencesGeneration;
+        this.pendingPreferenceMergeBase = snapshot;
         void this.persistViewPreferences().then(() => { success?.(); }).catch(() => {
             if (this.disposed || this.disposing) return;
-            this.applyViewPreferences(snapshot);
+            if (this.preferencesGeneration === mutationGen) {
+                this.applyViewPreferences(snapshot);
+            }
             this.currentStreaks = this.computeStreaks();
             /* Keep a field-specific failure message when supplied; otherwise
                every preference still gets the generic visible error toast. */
@@ -16655,9 +16850,32 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     private persistViewPreferences(avatarOverride?: {avatarImage: string | undefined}): Promise<void> {
         if (this.disposed || !this.storageReady) return Promise.resolve();
         const preferences = this.collectViewPreferences(avatarOverride);
-        const sanitizedPreferences = stripWereadSecretFromPreferences(preferences);
-        /* D-315：偏好桶明确采用后写者胜；仍通过锁串行化整桶写，避免两个 saveData 同时进行。 */
-        const write = this.auxiliarySaveQueue.catch(() => undefined).then(() => this.withStorageLock(() => this.saveData(VIEW_PREFERENCES_NAME, sanitizedPreferences).then(() => undefined)));
+        const targetGen = this.preferencesGeneration;
+        const basePreferences = this.pendingPreferenceMergeBase ?? this.lastPersistedPreferences;
+        this.pendingPreferenceMergeBase = undefined;
+        /* D-315：偏好桶明确采用后写者胜（字段级代际三路合并）；仍通过锁串行化整桶写，避免两个 saveData 同时进行。 */
+        const write = this.auxiliarySaveQueue.catch(() => undefined).then(() => this.withStorageLock(async () => {
+            const rawRemote = await safeWithSyncRetry(() => this.loadData(VIEW_PREFERENCES_NAME)).catch(() => undefined);
+            const remotePreferences = rawRemote && typeof rawRemote === "object"
+                ? normalizeViewPreferences(rawRemote)
+                : undefined;
+            const mergedPreferences = remotePreferences
+                ? mergeViewPreferencesThreeWay(basePreferences, preferences, remotePreferences)
+                : preferences;
+            const sanitizedPreferences = stripWereadSecretFromPreferences(preferences);
+            if (remotePreferences) {
+                const mergedSanitized = stripWereadSecretFromPreferences(mergedPreferences);
+                for (const key of Object.keys(sanitizedPreferences)) {
+                    delete (sanitizedPreferences as unknown as Record<string, unknown>)[key];
+                }
+                Object.assign(sanitizedPreferences, mergedSanitized);
+            }
+            await this.saveData(VIEW_PREFERENCES_NAME, sanitizedPreferences);
+            this.lastPersistedPreferences = normalizeViewPreferences(mergedPreferences);
+            if (!this.disposed && !this.disposing && targetGen === this.preferencesGeneration && remotePreferences) {
+                this.applyViewPreferences(mergedPreferences);
+            }
+        }));
         this.auxiliarySaveQueue = write.catch((error) => {
             showMessage(t("msg.prefPersistFail", {error: safeUserErrorDetail(error)}));
         });

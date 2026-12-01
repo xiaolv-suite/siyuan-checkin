@@ -183,10 +183,12 @@ export async function ensureOccasionBookDoc(
 
         if (!notebookId) return {ok: false, docId: "", reason: "no-notebook"};
         const hubBranchPath = `/01-小驴打卡/${safeTitle}`;
+        const legacyHubBranchPath = `/02-小驴打卡/${safeTitle}`;
+        const legacyNamedBranchPath = `/小驴打卡/${safeTitle}`;
         const legacyHPath = `/${safeTitle}`;
         const findByPath = async (): Promise<{ok: boolean; docId: string; reason?: string}> => {
             const byPath = await safePost(post, "/api/query/sql", {
-                stmt: `SELECT id FROM blocks WHERE type = 'd' AND box = '${escapeSql(notebookId)}' AND (hpath = '${escapeSql(hubBranchPath)}' OR hpath = '${escapeSql(legacyHPath)}' OR hpath = '${escapeSql(safeTitle)}') ORDER BY id ASC LIMIT 1`,
+                stmt: `SELECT id FROM blocks WHERE type = 'd' AND box = '${escapeSql(notebookId)}' AND (hpath = '${escapeSql(hubBranchPath)}' OR hpath = '${escapeSql(legacyHubBranchPath)}' OR hpath = '${escapeSql(legacyNamedBranchPath)}' OR hpath = '${escapeSql(legacyHPath)}' OR hpath = '${escapeSql(safeTitle)}') ORDER BY id ASC LIMIT 1`,
             });
             if (byPath.code !== 0 || !Array.isArray(byPath.data)) return {ok: false, docId: "", reason: "book-query-unavailable"};
             if (byPath.data.length) {
@@ -204,11 +206,14 @@ export async function ensureOccasionBookDoc(
         }
 
         const branchCheck = await safePost(post, "/api/query/sql", {
-            stmt: `SELECT id FROM blocks WHERE type = 'd' AND box = '${escapeSql(notebookId)}' AND hpath = '/01-小驴打卡' LIMIT 1`,
+            stmt: `SELECT id, hpath FROM blocks WHERE type = 'd' AND box = '${escapeSql(notebookId)}' AND (hpath = '/01-小驴打卡' OR hpath = '/02-小驴打卡' OR hpath = '/小驴打卡') ORDER BY CASE hpath WHEN '/01-小驴打卡' THEN 0 WHEN '/02-小驴打卡' THEN 1 ELSE 2 END ASC LIMIT 1`,
         });
         if (branchCheck.code !== 0 || !Array.isArray(branchCheck.data)) return {ok: false, docId: "", reason: "book-query-unavailable"};
-        const hasHubBranch = branchCheck.data.length > 0;
-        const hpath = hasHubBranch ? hubBranchPath : legacyHPath;
+        const branchRow = branchCheck.data[0] as {id?: string; hpath?: string} | undefined;
+        const hasHubBranch = Boolean(branchRow);
+        const hpath = hasHubBranch
+            ? `${String(branchRow?.hpath || "/01-小驴打卡")}/${safeTitle}`
+            : legacyHPath;
 
         const existingByHPath = await safePost(post, "/api/filetree/getIDsByHPath", {notebook: notebookId, path: hpath});
         if (existingByHPath.code === 0 && Array.isArray(existingByHPath.data)) {

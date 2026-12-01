@@ -20,6 +20,7 @@ export const SUGGESTION_WORKFLOW_STORAGE_NAME = "checkin-suggestion-workflow";
 export const FOCUS_DIAGNOSTICS_STORAGE_NAME = "checkin-focus-diagnostics";
 export const DOCKTOMATO_INBOX_STORAGE_NAME = "checkin-docktomato-inbox";
 export const EXTERNAL_PENDING_STORAGE_NAME = "checkin-external-pending";
+export const BYPASS_PENDING_STORAGE_NAME = "checkin-bypass-pending";
 export { OCCASIONS_STORAGE_NAME } from "../domain/occasions/types";
 
 export const AUDIT_COALESCE_MS = 1500;

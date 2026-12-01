@@ -489,6 +489,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
     const renderStrength = (): string => {
     /* T-1227 强度曲线：近 30 天每项目强度（0~100），与建议引擎共用 habit-score 实现。 */
     const strengthEndExclusive = dateKey(new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate() + 1));
+    const strengthTodayKey = dateKey(asOf);
     const strengthStart = dateKey(new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate() - 29));
     // Strength has its own 30-day scope, including its candidate list. Changing
     // the overview period must not change the mean or invalidate a selection.
@@ -505,7 +506,8 @@ export function renderReviewView(ctx: ReviewViewContext): string {
     strengthItems.filter(entry => !selectedStrength || entry.itemId === selectedStrength.id).forEach((entry) => {
         const storeItem = getItemById(ctx.store, entry.itemId);
         if (!storeItem) return "";
-        const scoreDays = collectHabitScoreDays(ctx.store, storeItem, strengthStart, strengthEndExclusive, ctx.streakFreezePeriods);
+        const itemEndExclusive = isComplete(ctx.store, storeItem, asOf) ? strengthEndExclusive : strengthTodayKey;
+        const scoreDays = collectHabitScoreDays(ctx.store, storeItem, strengthStart, itemEndExclusive, ctx.streakFreezePeriods);
         const freq = scheduleFrequency(getItemRevisionForDate(storeItem, asOf).schedule);
         const series = buildHabitScoreSeries(scoreDays, freq);
         if (!series.length) return "";
@@ -609,19 +611,26 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         return cached;
     };
     const getCachedQuantHeatmap = (item: NonNullable<typeof focusedItem>, targetVal: number, year: number, unitLabel: string, sourceEvents: readonly CheckinEvent[]): ReturnType<typeof buildQuantitativeHeatmap> => {
-        const key = `${item.id}:${year}:${targetVal}:${unitLabel}:${item.direction || ""}:${item.revisions.length}`;
+        const todayKey = ctx.analyticsSnapshot.asOf;
+        const revNow = getItemRevisionForDate(item, asOf);
+        const key = `${item.id}:${year}:${todayKey}:${targetVal}:${unitLabel}:${item.direction || ""}:${revNow.kind}:${item.revisions.length}:${(item.archivePeriods || []).length}`;
         let cached = hmCache.quantHeatmapByScope.get(key);
         if (!cached) {
             cached = buildQuantitativeHeatmap(sourceEvents, targetVal, year, {
                 unit: unitLabel,
                 itemId: item.id,
                 direction: item.direction,
+                kind: revNow.kind,
+                createdDate: item.createdDate,
+                asOf: todayKey,
+                isDayValid: (dayKey) => dayKey <= todayKey && isItemAvailableOnDate(item, calendarDateFromKey(dayKey)),
                 getDayRule: (dayKey) => {
                     const rev = getItemRevisionForDate(item, calendarDateFromKey(dayKey));
                     return {
                         target: rev.kind === "binary" ? 1 : rev.target,
                         unit: rev.unit || unitLabel,
                         direction: rev.direction,
+                        kind: rev.kind,
                     };
                 },
             });

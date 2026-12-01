@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.0** ｜ [English Documentation](README_en.md)
+**当前版本：2026.12.1** ｜ [English Documentation](README_en.md)
 
 > **小驴全生态矩阵**：与小驴管家、小驴人脉、小驴拾遗、小驴闪卡、小驴考试、小驴常用、小驴雷切共用统一通知中枢、AI 路由与无感灾备底座。欢迎通过交流 QQ 群 **871707735** 反馈问题或提交建议。
 
@@ -27,13 +27,15 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.0 · 2026-12-01 安全止血与底座一致性版）
+## 🚀 本次更新要点（v2026.12.1 · 2026-12-02 Wave 1A 生态安全与底座升级版）
 
-- **同步边界与安全止血回归固化**：巩固 `occasion-siyuan-sync.ts`、`index.ts` 与 `bind-editor.ts` 的 P0/P1 安全止血守卫，补齐回归测试与 `/api/notebook/lsNotebooks` 严密测试桩；
-- **全生态 `lv-kit` 底座同步**：同步 `lv-kit-compass.js`（`listOpenNotebooksStrict` 严格 Fail-Closed 闭库拦截）、`lv-kit-reconcile.js`、`lv-notice-kit.ts` 与 `lv-ai-router.ts`，保持 `disabledInPublish: false` 与 0 `:has(`。
+- **不可伪造生态桥凭据与全生态 P0/P1 收口**：接入 `lv-kit` `WeakMap` 绑定式 `callerProof` 与宿主注册表双重鉴权（杜绝裸字符串/伪造对象越权写入），对齐全生态 8 P0 + 75 P1 安全止血与思源 v3.8.12 兼容；
+- **全生态 `lv-kit` 底座升级**：同步可重入跨窗互斥锁与局域网 HTTP 降级策略、目录唯一源与 `12-01` 空日记安全清理向导入口，保持 `disabledInPublish: false` 与 0 `:has(`。
 
 <details>
-<summary>展开查看历史版本更新记录（v2026.11.1 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v2026.12.0 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v2026.12.0**：生态 2026.12.0 安全止血与底座一致性升级 · 巩固 `occasion-siyuan-sync.ts` / `index.ts` / `bind-editor.ts` 守卫与 `listOpenNotebooksStrict` 严格闭库拦截。
 
 - **v2026.11.1**：生态 v4.1 统一日历版本里程碑 · 任务块勾选并发锁、跳过标签语义键国际化、冷冻上限封顶、单位换算与外链安全白名单。
 

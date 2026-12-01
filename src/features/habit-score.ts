@@ -13,6 +13,7 @@
    （计分单一代码路径，T-1226/T-1227 消费同一实现）。 */
 
 import {computeHabitSaturation, dateKey, getEventsForDay, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, isComplete, isDateInFreezePeriods, isItemAvailableOnDate, isScheduledToday, type StreakFreezePeriod} from "../model";
+import {evaluateQuotaSchedule, getQuotaPeriodBounds} from "../rules";
 import type {CheckinEvent, CheckinItem, CheckinSchedule, CheckinStore} from "../types";
 
 export {computeHabitSaturation};
@@ -161,6 +162,7 @@ export function collectHabitScoreDays(
     const start = dateFromKey(startDate);
     const end = dateFromKey(endDateExclusive);
     if (!start || !end || start >= end) return days;
+    const quotaPeriodCompleteCache = new Map<string, boolean>();
     for (let cursor = new Date(start); cursor < end; cursor.setDate(cursor.getDate() + 1)) {
         const key = dateKey(cursor);
         const available = isItemAvailableOnDate(item, cursor);
@@ -168,11 +170,26 @@ export function collectHabitScoreDays(
             days.push({date: key, scheduled: false, skipped: false, completion: 0});
             continue;
         }
-        const scheduled = isScheduledToday(item, cursor);
+        let scheduled = isScheduledToday(item, cursor);
         const revision = getItemRevisionForDate(item, cursor);
         const target = revision.schedule.type === "quota" ? revision.schedule.quota?.amount || revision.target : revision.target;
         const complete = isComplete(store, item, cursor);
         const progress = getProgress(store, item, cursor);
+        const dayEvents = getEventsForDay(store, item.id, cursor);
+        const hasRealEventToday = dayEvents.some((event: CheckinEvent) => event.kind !== "skip");
+        if (scheduled && revision.schedule.type === "quota" && revision.schedule.quota && !hasRealEventToday) {
+            const bounds = getQuotaPeriodBounds(revision.schedule.quota.period, cursor);
+            const quotaUnit = revision.schedule.quota.countMode === "value" ? revision.unit : undefined;
+            const cacheKey = `${bounds.periodKey}:${quotaUnit || ""}:${revision.schedule.quota.amount}:${revision.schedule.quota.countMode}`;
+            let met = quotaPeriodCompleteCache.get(cacheKey);
+            if (met === undefined) {
+                met = Boolean(evaluateQuotaSchedule(revision.schedule, store.events, item.id, cursor, quotaUnit)?.complete);
+                quotaPeriodCompleteCache.set(cacheKey, met);
+            }
+            if (met) {
+                scheduled = false;
+            }
+        }
         /* D-219：at-most 完成日 1 分、破戒日 0 分（无部分完成概念）。
            T-1766：方向按当日修订取值，切换方向不追溯改写旧日得分。 */
         const completion = complete
@@ -180,7 +197,6 @@ export function collectHabitScoreDays(
             : getItemDirectionForDate(item, cursor) === "atMost" || target <= 0
                 ? 0
                 : Math.min(1, Math.max(0, progress / target));
-        const dayEvents = getEventsForDay(store, item.id, cursor);
         const isRepair = dayEvents.some((event: CheckinEvent) => event.repair === true);
         const isFrozen = isDateInFreezePeriods(key, freezePeriods, item.id) && !complete;
         days.push({

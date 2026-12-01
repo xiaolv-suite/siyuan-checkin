@@ -8,6 +8,7 @@ import {
     getEventsForItem as filterEventsForItem,
     getSkipDatesForItem as filterSkipDatesForItem,
 } from "./store-index";
+import {isComplete} from "./completion";
 
 export {StreakFreezePeriod};
 
@@ -16,6 +17,16 @@ function isValidCalendarDateKey(value: unknown): value is string {
     const [year, month, day] = value.split("-").map(Number);
     const utc = new Date(Date.UTC(year, month - 1, day));
     return utc.getUTCFullYear() === year && utc.getUTCMonth() === month - 1 && utc.getUTCDate() === day;
+}
+
+export function findActiveGlobalFreezePeriod(
+    freezePeriods: readonly StreakFreezePeriod[] | undefined,
+    dateStr: string,
+): StreakFreezePeriod | undefined {
+    if (!freezePeriods || freezePeriods.length === 0 || !dateStr) return undefined;
+    return freezePeriods.find(
+        (period) => Boolean(period.startDate && period.endDate && dateStr >= period.startDate && dateStr <= period.endDate && (!period.itemIds || period.itemIds.length === 0)),
+    );
 }
 
 export function isDateInFreezePeriods(dateStr: string, freezePeriods?: readonly StreakFreezePeriod[], itemId?: string): boolean {
@@ -119,8 +130,13 @@ export function computeEventStreaks(store: CheckinStore, asOf = new Date(), free
             const skipped = dayEvents.some((event) => checkIsSkipEvent(event));
             const inFreeze = isDateInFreezePeriods(key, freezePeriods, item.id);
             if (direction === "atMost") {
-                if (hasReal) break;
-                if (!skipped && !inFreeze) streak += 1;
+                if (!checkItemAvailableOnDate(item, check)) {
+                    /* 归档期中性跳过：不累加连击，不断链。 */
+                } else if (hasReal && !isComplete(store, item, check)) {
+                    break;
+                } else if (!skipped && !inFreeze) {
+                    streak += 1;
+                }
             } else if (hasReal) {
                 streak += 1;
                 gap = 0;
@@ -201,7 +217,9 @@ export function computeLongestStreaks(store: CheckinStore, asOf = new Date(), fr
             const hasReal = dayEvents.some((event) => !checkIsSkipEvent(event));
             const skipped = dayEvents.some((event) => checkIsSkipEvent(event));
             if (direction === "atMost") {
-                if (hasReal) {
+                if (!checkItemAvailableOnDate(item, check)) {
+                    /* 归档期中性跳过：不累加连击，不断链。 */
+                } else if (hasReal && !isComplete(store, item, check)) {
                     run = 0;
                     gap = 0;
                 } else if (!skipped && !isDateInFreezePeriods(key, freezePeriods, item.id)) {

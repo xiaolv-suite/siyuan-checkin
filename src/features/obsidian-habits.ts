@@ -204,7 +204,7 @@ export function buildObsidianExportFiles(store: CheckinStore, options: {maxFiles
         const dates = [...done].sort();
         /* T-1633：YAML 标题转义——反斜杠/双引号转义外，剥离换行/制表等控制字符
            （frontmatter 必须单行，换行会截断 frontmatter 注入 entries 区）。 */
-        const safeTitle = target.name.replace(/\\/g, "\\\\").replace(/"/g, "\"").replace(/[\r\n\t\u0000-\u001f]+/g, " ").trim();
+        const safeTitle = target.name.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n\t\u0000-\u001f]+/g, " ").trim();
         const content = `---\ntitle: "${safeTitle}"\nentries:\n${dates.map((date) => `  - ${date}`).join("\n")}\n---\n`;
         files.push({filename, content, entryCount: dates.length});
     }

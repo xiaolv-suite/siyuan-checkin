@@ -2,7 +2,7 @@
    所有统计可从事件与项目配置推导，不引入第三方图表库。 */
 
 import {isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, getSkipDatesForItem, getEventDateKey, dateKey} from "./model";
-import type {CheckinStore} from "./types";
+import type {CheckinKind, CheckinStore} from "./types";
 
 export interface TrendPoint {
     label: string;
@@ -385,12 +385,12 @@ export function buildYearHeatmap(store: CheckinStore, year: number): YearHeatmap
     let max = 0;
     for (const event of store.events) {
         if (!event.localDate.startsWith(prefix)) continue;
-        total += 1;
-        /* T-1221：跳过记录不参与热度层级；仅跳过的日子标记为中性 skip 格。 */
+        /* T-1221：跳过记录不参与热度层级；仅跳过的日子标记为中性 skip 格，且不计入记录总数。 */
         if (isSkipEvent(event)) {
             skips.add(event.localDate);
             continue;
         }
+        total += 1;
         const count = (counts.get(event.localDate) || 0) + 1;
         counts.set(event.localDate, count);
         max = Math.max(max, count);
@@ -464,7 +464,7 @@ export function renderYearHeatmap(heatmap: YearHeatmap, options: YearHeatmapRend
     }).join("")).join("");
     const monthLabels = Array.from({length: 12}, (_, month) => {
         const first = new Date(heatmap.year, month, 1);
-        const week = Math.floor((((first.getTime() - firstDay.getTime()) / 86400000) + leading) / 7);
+        const week = Math.floor((Math.round((first.getTime() - firstDay.getTime()) / 86400000) + leading) / 7);
         const label = options.monthLabel?.(month + 1) || `${month + 1}月`;
         return `<text class="lc-yearheatmap__label lc-yearheatmap__label--month" x="${labelLeft + gap + week * (cell + gap)}" y="11">${escapeChartText(label)}</text>`;
     }).join("");
@@ -581,16 +581,28 @@ export function buildQuantitativeHeatmap(
         unit?: string;
         itemId?: string;
         direction?: "atLeast" | "atMost";
-        getDayRule?: (localDate: string) => {target: number; unit?: string; direction?: "atLeast" | "atMost"};
+        kind?: CheckinKind;
+        createdDate?: string;
+        asOf?: string;
+        isDayValid?: (localDate: string) => boolean;
+        getDayRule?: (localDate: string) => {target: number; unit?: string; direction?: "atLeast" | "atMost"; kind?: CheckinKind};
     } = {},
 ): QuantitativeHeatmap {
     const prefix = `${year}-`;
     const defaultTargetVal = Math.max(0.001, target);
     const defaultUnit = options.unit || "次";
+    const defaultKind = options.kind;
+    const hasValidityScope = Boolean(options.isDayValid || options.createdDate || options.asOf);
+    const isDayValid = (localDate: string): boolean => {
+        if (options.isDayValid) return options.isDayValid(localDate);
+        if (options.createdDate && localDate < options.createdDate) return false;
+        if (options.asOf && localDate > options.asOf) return false;
+        return true;
+    };
     const dayTotals = new Map<string, number>();
     const dayNotes = new Map<string, string>();
     const skips = new Set<string>();
-    const dayRules = new Map<string, {target: number; unit: string; direction: "atLeast" | "atMost"}>();
+    const dayRules = new Map<string, {target: number; unit: string; direction: "atLeast" | "atMost"; kind?: CheckinKind}>();
     const resolveDayRule = (localDate: string) => {
         let cached = dayRules.get(localDate);
         if (!cached) {
@@ -599,6 +611,7 @@ export function buildQuantitativeHeatmap(
                 target: Math.max(0.001, custom?.target ?? defaultTargetVal),
                 unit: custom?.unit ?? defaultUnit,
                 direction: custom?.direction ?? (options.direction || "atLeast"),
+                kind: custom?.kind ?? defaultKind,
             };
             dayRules.set(localDate, cached);
         }
@@ -638,25 +651,39 @@ export function buildQuantitativeHeatmap(
         const isSkipDay = skips.has(key) && value === 0;
 
         let level: 0 | 1 | 2 | 3 | 4 = 0;
-        if (!isSkipDay && value > 0) {
-            totalRecordedDays += 1;
-            totalValue += value;
+        if (!isSkipDay) {
             if (isAtMost) {
-                if (value <= targetVal) {
+                const validDay = hasValidityScope && isDayValid(key);
+                if (value === 0) {
+                    if (validDay) {
+                        level = 4;
+                        completedDays += 1;
+                    }
+                } else {
+                    totalRecordedDays += 1;
+                    totalValue += value;
+                    if (rule.kind === "binary") {
+                        level = 1;
+                    } else if (value <= targetVal) {
+                        completedDays += 1;
+                        level = ratio <= 0.5 ? 4 : 3;
+                    } else {
+                        level = 1;
+                    }
+                }
+            } else if (value > 0) {
+                totalRecordedDays += 1;
+                totalValue += value;
+                if (ratio >= 1.0) {
+                    level = 4;
                     completedDays += 1;
-                    level = ratio <= 0.5 ? 4 : 3;
+                } else if (ratio >= 0.5) {
+                    level = 3;
+                } else if (ratio >= 0.25) {
+                    level = 2;
                 } else {
                     level = 1;
                 }
-            } else if (ratio >= 1.0) {
-                level = 4;
-                completedDays += 1;
-            } else if (ratio >= 0.5) {
-                level = 3;
-            } else if (ratio >= 0.25) {
-                level = 2;
-            } else {
-                level = 1;
             }
         }
 
@@ -742,7 +769,7 @@ export function renderQuantitativeHeatmap(
 
     const monthLabels = Array.from({length: 12}, (_, month) => {
         const first = new Date(resolvedYear, month, 1);
-        const week = Math.floor((((first.getTime() - firstDay.getTime()) / 86400000) + leading) / 7);
+        const week = Math.floor((Math.round((first.getTime() - firstDay.getTime()) / 86400000) + leading) / 7);
         const label = options.monthLabel?.(month + 1) || `${month + 1}月`;
         return `<text class="lc-yearheatmap__label lc-yearheatmap__label--month" x="${labelLeft + gap + week * (cell + gap)}" y="11">${escapeChartText(label)}</text>`;
     }).join("");

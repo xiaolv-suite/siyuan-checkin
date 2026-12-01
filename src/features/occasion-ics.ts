@@ -108,7 +108,9 @@ export function generateOccasionIcsEvent(item: Occasion, options: IcsExportOptio
 
         const leapCandidates = isLeap ? ([true, false] as const) : ([false] as const);
         const unrolledEvents: string[] = [];
-        for (let offset = 0; offset < unrollYears; offset += 1) {
+        const baseFloorDate = `${baseYear}-01-01`;
+        const anchorFloor = item.date > baseFloorDate ? item.date : baseFloorDate;
+        for (let offset = -1; offset < unrollYears; offset += 1) {
             const targetYear = baseYear + offset;
             let solarDate: Date | undefined;
             for (const leapFlag of leapCandidates) {
@@ -118,6 +120,7 @@ export function generateOccasionIcsEvent(item: Occasion, options: IcsExportOptio
             if (!solarDate) continue;
 
             const solarLocalDate = solarDate.getFullYear() + "-" + String(solarDate.getMonth() + 1).padStart(2, "0") + "-" + String(solarDate.getDate()).padStart(2, "0");
+            if (solarLocalDate < anchorFloor) continue;
 
             const subLines: string[] = [
                 "BEGIN:VEVENT",

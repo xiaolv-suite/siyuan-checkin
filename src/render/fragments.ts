@@ -5,7 +5,7 @@ import {daysBetweenHalfOpen} from "../date-keys";
 import {buildTodayDashboard, type TodayDashboard} from "../features/today-dashboard";
 import {buildTodayItemFact} from "../features/today-fact";
 import {abstinenceMilestones} from "../features/pace-projection";
-import {dateKey, evaluateItemRule, getEventById, getEventDateKey, getEventsForDay, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, sortCheckinItems} from "../model";
+import {dateKey, evaluateItemRule, findActiveGlobalFreezePeriod, getEventById, getEventDateKey, getEventsForDay, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, isComplete, isDateInFreezePeriods, isItemAvailableOnDate, isScheduledToday, isSkipEvent, sortCheckinItems} from "../model";
 import {currentCalendarDate, escapeHtml, formatHistoryDate, formatNumber, formatSkipNoteDisplay, parseLocalDateKey, renderIconMarkup, getRecordStep, formatScheduleLabel, safeAttachmentUrl} from "../shared";
 import {describeOccasionMilestone, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, nextOccasionMilestones} from "../occasions";
 import {buildThisDayHistory} from "../features/this-day-history";
@@ -346,7 +346,8 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
     const todayKeyStr = dateKey(date);
     const yesterdayDate = new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1, 12);
     const yesterdayStr = dateKey(yesterdayDate);
-    const singleItemFrozen = (ctx.streakFreezePeriods || []).some((p) => Array.isArray(p.itemIds) && p.itemIds.includes(item.id) && ((todayKeyStr >= p.startDate && todayKeyStr <= p.endDate) || (yesterdayStr >= p.startDate && yesterdayStr <= p.endDate)));
+    const singleItemPeriods = (ctx.streakFreezePeriods || []).filter((p) => Array.isArray(p.itemIds) && p.itemIds.includes(item.id));
+    const singleItemFrozen = isDateInFreezePeriods(todayKeyStr, singleItemPeriods, item.id) || isDateInFreezePeriods(yesterdayStr, singleItemPeriods, item.id);
     const singleFreezeBadge = singleItemFrozen
         ? `<span class="lc-checkin__item-tag is-freeze" title="${escapeHtml(t("today.singleFreezeHint"))}">🛡️ ${escapeHtml(t("today.singleFreezeTag"))}</span>`
         : "";
@@ -836,7 +837,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
         }).join("")}</section>`
         : "";
     const todayStr = dateKey(now);
-    const activeFreeze = (ctx.streakFreezePeriods || []).find((p) => p.startDate && p.endDate && todayStr >= p.startDate && todayStr <= p.endDate && (!p.itemIds || p.itemIds.length === 0));
+    const activeFreeze = findActiveGlobalFreezePeriod(ctx.streakFreezePeriods, todayStr);
     const freezeBanner = activeFreeze
         ? `<div class="lc-checkin__freeze-banner" role="status"><span class="lc-checkin__freeze-icon" aria-hidden="true">🧊</span><div class="lc-checkin__freeze-text"><strong>${t("today.freezeBannerTitle")}</strong><span>${t("today.freezeBannerDesc", {start: activeFreeze.startDate, end: activeFreeze.endDate, reason: activeFreeze.reason ? ` · ${escapeHtml(activeFreeze.reason)}` : ""})}</span></div></div>`
         : "";

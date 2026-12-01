@@ -275,7 +275,10 @@ export function bindMobileNavFor(host: PluginOpsHost, root: HTMLElement): void {
             }
         });
     }
-    root.querySelectorAll<HTMLElement>("[data-mobile-nav]").forEach((button) => button.addEventListener("click", () => {
+    root.querySelectorAll<HTMLElement>("[data-mobile-nav]").forEach((button) => {
+        if (button.dataset.navBound === "true") return;
+        button.dataset.navBound = "true";
+        button.addEventListener("click", () => {
         const page = button.dataset.mobileNav;
         /* T-1621 步骤一：导航只落在发起表面——dock/页签/快速弹窗各自独立切页，互不覆盖。 */
         if (page === "today") host.showToday(root);
@@ -292,7 +295,8 @@ export function bindMobileNavFor(host: PluginOpsHost, root: HTMLElement): void {
             if (host.quickDialogElement === root) host.showEditor(undefined, undefined, root);
             else host.openQuickDialog();
         }
-    }));
+    });
+    });
     bindNavOverflowHintFor(root);
 }
 

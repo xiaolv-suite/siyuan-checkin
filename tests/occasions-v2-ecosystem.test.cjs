@@ -284,7 +284,9 @@ console.log("Starting occasions-v2-ecosystem tests...");
     const listeners = new Map();
     let openedView = "";
     let toggledStatus = null;
+    const testPlugin = {name: "siyuan-checkin", loadData: async () => null, saveData: async () => {}};
     globalThis.window = {
+        siyuan: {ws: {app: {plugins: [testPlugin]}}},
         addEventListener(name, fn) {
             if (!listeners.has(name)) listeners.set(name, new Set());
             listeners.get(name).add(fn);
@@ -318,7 +320,8 @@ console.log("Starting occasions-v2-ecosystem tests...");
     const thToday = await bridgeKit.fetchTaskHorizonTodayTasks(8);
     assert.equal(thToday.length, 2);
 
-    const statusOk = await bridgeKit.setTaskHorizonTaskDoneSafely("20261101140000-thtask1", true);
+    const callerProof = bridgeKit.bindTrustedBridgeCaller(testPlugin);
+    const statusOk = await bridgeKit.setTaskHorizonTaskDoneSafely("20261101140000-thtask1", true, {callerProof});
     assert.equal(statusOk, true);
     assert.deepEqual(toggledStatus, {id: "20261101140000-thtask1", status: "done"});
 

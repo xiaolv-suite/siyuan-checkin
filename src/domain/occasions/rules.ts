@@ -144,7 +144,9 @@ function annualOccurrence(item: Occasion, localDate: string): string | undefined
 
 function annualSolarOccurrence(item: Occasion, localDate: string): string | undefined {
     const monthDay = item.date.slice(5);
-    const year = Number(localDate.slice(0, 4));
+    const allowPreAnchorLeapBirthday = monthDay === "02-29" && item.kind === "birthday";
+    const floor = !allowPreAnchorLeapBirthday && localDate < item.date ? item.date : localDate;
+    const year = Number(floor.slice(0, 4));
     const resolveAnnualDay = (targetYear: number): string | undefined => {
         const exact = `${targetYear}-${monthDay}`;
         if (isValidLocalDate(exact)) return exact;
@@ -152,7 +154,7 @@ function annualSolarOccurrence(item: Occasion, localDate: string): string | unde
         return undefined;
     };
     const current = resolveAnnualDay(year);
-    if (current && current >= localDate) return current;
+    if (current && current >= floor) return current;
     return resolveAnnualDay(year + 1);
 }
 
@@ -247,11 +249,12 @@ function weeklyOccurrence(item: Occasion, localDate: string): string | undefined
     return candidate >= item.date ? candidate : undefined;
 }
 
-function stepMonthlyOccurrence(item: Occasion, localDate: string, step: number): string | undefined {
+function stepMonthlyOccurrence(item: Occasion, localDate: string, step: number, respectStartDate = true): string | undefined {
     const seed = parseLocalDate(item.date);
     const seedMonth = seed.getMonth() + 1;
     const seedDay = seed.getDate();
-    let [year, month] = localDate.split("-").slice(0, 2).map(Number);
+    const floor = respectStartDate && localDate < item.date ? item.date : localDate;
+    let [year, month] = floor.split("-").slice(0, 2).map(Number);
     for (let guard = 0; guard < 12 * 3; guard += 1) {
         const offset = ((month - seedMonth) % step + step) % step;
         if (offset !== 0) {
@@ -259,7 +262,7 @@ function stepMonthlyOccurrence(item: Occasion, localDate: string, step: number):
             while (month > 12) { month -= 12; year += 1; }
         }
         const candidate = monthDate(year, month, seedDay);
-        if (candidate >= localDate) return candidate;
+        if (candidate >= floor) return candidate;
         [year, month] = nextMonthPair(year, month, step);
     }
     return undefined;
@@ -323,9 +326,9 @@ export function getMissedOccurrence(item: Occasion, localDate: string): string |
         }
         default: return undefined;
     }
-    if (!previous || previous >= localDate) return undefined;
+    if (!previous || previous >= localDate || previous < item.date) return undefined;
     const target = resolveOverrideTarget(item, previous);
-    if (!target || target >= localDate) return undefined;
+    if (!target || target >= localDate || target < item.date) return undefined;
     return item.completedDates.includes(target) ? undefined : target;
 }
 
@@ -349,9 +352,13 @@ export function describeRecurrence(item: Occasion): string {
             if (item.annualSubtype === "nthweek") {
                 return t("occ.annualNthweek", {month: item.month ?? 1, week: nth(item.nthWeek ?? 1), weekday: wd(item.weekday ?? 0)});
             }
-            return item.calendar === "lunar"
-                ? t("occ.annualLunar", {leap: item.lunarLeap === true ? t("occ.lunarLeap") : "", month: item.date.slice(5, 7).replace(/^0/, ""), day: Number(item.date.slice(8))})
-                : t("occ.annual");
+            if (item.calendar === "lunar") {
+                const lunar = isValidLocalDate(item.date) ? solarToLunar(parseLocalDate(item.date)) : undefined;
+                const month = lunar ? String(lunar.month) : item.date.slice(5, 7).replace(/^0/, "");
+                const day = lunar ? lunar.day : Number(item.date.slice(8));
+                return t("occ.annualLunar", {leap: item.lunarLeap === true ? t("occ.lunarLeap") : "", month, day});
+            }
+            return t("occ.annual");
         }
         case "monthly": {
             if (item.monthlySubtype === "lastday") return t("occ.monthlyLast");
@@ -435,7 +442,9 @@ export function occasionCycleProgress(item: Occasion, localDate: string): {progr
     if (item.calendar === "lunar" || item.recurrence === "once") return undefined;
     if (item.recurrence === "monthly" && item.monthlySubtype && item.monthlySubtype !== "byday") return undefined;
     if (item.recurrence === "annual" && item.annualSubtype === "nthweek") return undefined;
-    const end = getOccurrenceDate(item, localDate);
+    const end = item.recurrence === "quarterly" || item.recurrence === "halfyearly"
+        ? stepMonthlyOccurrence(item, localDate, item.recurrence === "quarterly" ? 3 : 6, false)
+        : getOccurrenceDate(item, localDate);
     if (!end || end < localDate) return undefined;
     const anchorDay = parseLocalDate(item.date).getDate();
     const shiftMonths = (months: number): string => {

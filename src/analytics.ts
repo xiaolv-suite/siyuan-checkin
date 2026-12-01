@@ -629,6 +629,8 @@ export interface StreakFreezePeriod {
     endDate: string;
     /** 冷冻原因（休假/旅行/生病/不可抗力） */
     reason?: string;
+    /** 可选：仅冻结指定习惯 ID 列表；缺省或空数组表示全局冷冻。 */
+    itemIds?: string[];
 }
 
 export {MONTHLY_STREAK_FREEZE_LIMIT};

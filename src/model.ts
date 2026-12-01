@@ -37,12 +37,13 @@ function loadDomainHabitsModule<T>(relPath: "streaks" | "completion" | "store-in
                                 dateKey: (date = new Date()): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
                             };
                         }
-                        if (id === "./store-index") {
-                            const storeIndexCandidate = path.join(cwd, "src", "domain", "habits", "store-index.ts");
-                            const storeIndexCode = fs.readFileSync(storeIndexCandidate, "utf8");
-                            const storeIndexJs = ts.transpileModule(storeIndexCode, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
+                        if (id === "./store-index" || id === "./completion") {
+                            const subName = id.slice(2);
+                            const subCandidate = path.join(cwd, "src", "domain", "habits", subName + ".ts");
+                            const subCode = fs.readFileSync(subCandidate, "utf8");
+                            const subJs = ts.transpileModule(subCode, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
                             const subM = {exports: {}};
-                            new Function("require", "module", "exports", storeIndexJs)(customRequire, subM, subM.exports);
+                            new Function("require", "module", "exports", subJs)(customRequire, subM, subM.exports);
                             return subM.exports;
                         }
                         if (id.startsWith("../../")) {
@@ -78,6 +79,7 @@ export type DayCompletionInput = DayCompletionInputType;
 export type StoreEventIndex = import("./domain/habits/store-index").StoreEventIndex;
 
 export const isDateInFreezePeriods = DomainStreaks.isDateInFreezePeriods;
+export const findActiveGlobalFreezePeriod = DomainStreaks.findActiveGlobalFreezePeriod;
 export const computeEventStreaks = DomainStreaks.computeEventStreaks;
 export const computeLongestStreaks = DomainStreaks.computeLongestStreaks;
 export const streakToleranceFor = DomainStreaks.streakToleranceFor;
