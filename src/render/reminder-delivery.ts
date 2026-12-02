@@ -1,5 +1,4 @@
 import {t} from "../i18n";
-import {escapeHtml} from "../shared";
 import {dateKey} from "../model";
 import {projectReminderCenter, type ReminderUserAction} from "../reminders";
 import type {CheckinStore} from "../types";
@@ -8,7 +7,7 @@ import {buildReminderDigest, isBannerCoveredReminder} from "../features/reminder
 import {isWithinQuietHours, type DailyReminderPreference, type ReminderQuietHours} from "../features/reminder-preferences";
 import {deserializeReminderDeliveryState, dueReminderDeliverySlots, markReminderDelivered, muteReminderDeliveryToday, unmuteReminderDeliveryToday, emptyReminderDeliveryState, buildReminderPlanPreview, type ReminderDeliveryState, type ReminderPlanPreview} from "../features/reminder-delivery";
 import { showMessage } from "./notice";
-import {lvNotify} from "./lv-notice-kit";
+import {lvNotify, type CardNoticeOptions} from "./lv-notice-kit";
 
 export const REMINDER_DELIVERY_STORAGE_NAME = "checkin-reminder-delivery";
 
@@ -41,19 +40,16 @@ export interface ReminderDeliveryHost {
 
 interface ReminderRuntime {
     state?: ReminderDeliveryState;
-    notice?: HTMLElement;
-    restoreFocus?: HTMLElement;
-    placementObserver?: ResizeObserver;
     retryAt: number;
     failureDate?: string;
     failures: number;
     announcer?: HTMLElement;
     priorityDigest?: string;
     noticeCardId?: string;
+    noticeCardDate?: string;
 }
 
 const runtimes = new WeakMap<object, ReminderRuntime>();
-let reminderNoticeSequence = 0;
 
 function runtimeFor(host: object): ReminderRuntime {
     let runtime = runtimes.get(host);
@@ -64,133 +60,19 @@ function runtimeFor(host: object): ReminderRuntime {
     return runtime;
 }
 
-function syncBodyReminderNoticeClasses(): void {
-    if (typeof document === "undefined" || !document.body) return;
-    const notices = typeof document.querySelectorAll === "function"
-        ? [...document.querySelectorAll<HTMLElement>(".lc-checkin__daily-reminder-notice")]
-        : [];
-    const hasNotice = notices.length > 0;
-    const hasVisible = notices.some((el) => !el.hidden);
-    document.body.classList?.toggle?.("lc-checkin-has-reminder-notice", hasNotice);
-    document.body.classList?.toggle?.("lc-checkin-has-visible-reminder-notice", hasVisible);
-}
-
 function closeReminderNotice(host: object): void {
     const runtime = runtimeFor(host);
-    const focused = runtime.notice?.contains(document.activeElement);
     if (runtime.noticeCardId) {
         const id = runtime.noticeCardId;
         runtime.noticeCardId = undefined;
+        runtime.noticeCardDate = undefined;
         lvNotify.dismiss(id);
     }
-    runtime.notice?.remove();
-    runtime.notice = undefined;
-    syncBodyReminderNoticeClasses();
-    if (focused && runtime.restoreFocus?.isConnected) runtime.restoreFocus.focus({preventScroll: true});
-    runtime.restoreFocus = undefined;
-}
-
-function surfaceIsVisible(surface: HTMLElement | undefined): boolean {
-    if (!surface?.isConnected) return false;
-    try {
-        const rects = typeof surface.getClientRects === "function" ? surface.getClientRects() : undefined;
-        if (rects && rects.length === 0) return false;
-        return typeof getComputedStyle !== "function" || getComputedStyle(surface).display !== "none";
-    } catch {
-        return true;
-    }
-}
-
-function isCompactDock(surface: HTMLElement | undefined): boolean {
-    if (!surface?.classList?.contains("lc-checkin-dock-host")) return false;
-    try {
-        const {width, height} = surface.getBoundingClientRect();
-        /* A wide dock can still be a short landscape surface. Keep the
-           transient notice in the dock flow there as well; a fixed toast
-           would cover the task actions in a 350px-tall workbench. */
-        return width > 0 && (width <= 719 || (height > 0 && height <= 480));
-    } catch {
-        return false;
-    }
-}
-
-function isCompactSurface(surface: HTMLElement | undefined): boolean {
-    if (!surface?.classList) return false;
-    if (isCompactDock(surface)) return true;
-    if (!surface.classList.contains("lc-checkin-tab-host")
-        && !surface.classList.contains("lc-checkin-dialog-host")) return false;
-    try {
-        const width = surface.getBoundingClientRect().width;
-        return width > 0 && width <= 719;
-    } catch {
-        return false;
-    }
-}
-
-function mobileReminderMountFor(host: ReminderDeliveryHost, root?: HTMLElement): {host: HTMLElement; surface: HTMLElement} | undefined {
-    const focusedSurface = typeof document !== "undefined" && document.activeElement instanceof HTMLElement
-        ? (document.activeElement.closest?.<HTMLElement>(".lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host, .lc-checkin-dialog-host") ?? undefined)
-        : undefined;
-    const candidates = [root, focusedSurface, host.activeRoot, host.quickDialogElement, host.tabElement, host.dockElement];
-    const surface = candidates.find((candidate) => {
-        if (!surfaceIsVisible(candidate)) return false;
-        return Boolean(candidate?.classList?.contains("lc-checkin-host--mobile")
-            || candidate?.classList?.contains("lc-checkin-dialog-host--mobile")
-            || candidate?.classList?.contains("lc-checkin-dock-host")
-            || candidate?.classList?.contains("lc-checkin-tab-host")
-            || candidate?.classList?.contains("lc-checkin-dialog-host")
-            || isCompactSurface(candidate)
-            || candidate?.querySelector?.(".lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .lc-checkin__mobile-topbar")
-            || candidate?.querySelector?.(".lc-checkin-tab-host, .lc-checkin-dialog-host"));
-    });
-    if (!surface) return undefined;
-    const page = surface.querySelector<HTMLElement>(".lc-checkin");
-    if (!page || typeof surface.insertBefore !== "function") return undefined;
-    return {host: surface, surface: page};
-}
-
-function watchReminderPlacement(host: ReminderDeliveryHost): void {
-    const runtime = runtimeFor(host);
-    if (runtime.placementObserver || typeof ResizeObserver === "undefined") return;
-    const surfaces = [host.activeRoot, host.dockElement, host.tabElement, host.quickDialogElement]
-        .filter((surface, index, all): surface is HTMLElement => Boolean(surface) && all.indexOf(surface) === index);
-    if (!surfaces.length) return;
-    const observer = new ResizeObserver(() => ensureReminderNoticePlacementFor(host));
-    surfaces.forEach((surface) => observer.observe(surface));
-    runtime.placementObserver = observer;
-}
-
-function isUnifiedNotificationActive(): boolean {
-    return typeof window !== "undefined" && Boolean((window as any).__LV_NOTICE_HUB__);
-}
-
-/** Keep an existing mobile notice in the host flow after a page redraw. */
-export function ensureReminderNoticePlacementFor(host: ReminderDeliveryHost, root?: HTMLElement): void {
-    watchReminderPlacement(host);
-    const notice = runtimeFor(host).notice;
-    if (!notice) return;
-    const mount = mobileReminderMountFor(host, root);
-    if (mount) {
-        notice.classList?.add("lc-checkin__daily-reminder-notice--inline");
-        const layout = mount.surface.querySelector<HTMLElement>(".lc-checkin__layout");
-        if (layout) {
-            if (notice.parentElement !== mount.surface || notice.nextElementSibling !== layout) mount.surface.insertBefore(notice, layout);
-        } else if (notice.parentElement !== mount.host || notice.nextElementSibling !== mount.surface) {
-            mount.host.insertBefore(notice, mount.surface);
-        }
-        syncBodyReminderNoticeClasses();
-        return;
-    }
-    notice.classList?.remove("lc-checkin__daily-reminder-notice--inline");
-    if (!notice.isConnected || !surfaceIsVisible(notice.parentElement ?? undefined)) document.body.appendChild(notice);
-    syncBodyReminderNoticeClasses();
 }
 
 export function stopReminderDeliveryFor(host: object): void {
     closeReminderNotice(host);
     const runtime = runtimeFor(host);
-    runtime.placementObserver?.disconnect();
-    runtime.placementObserver = undefined;
     runtime.announcer?.remove();
     runtimes.delete(host);
 }
@@ -214,7 +96,7 @@ export function syncPriorityReminderAnnouncementFor(host: ReminderDeliveryHost, 
     const digest = card.dataset.priorityDigest;
     if (!digest || runtime.priorityDigest === digest) return;
     runtime.priorityDigest = digest;
-    if (runtime.notice?.isConnected || !shouldAnnouncePriorityRemindersFor(host, now)) return;
+    if (runtime.noticeCardId || !shouldAnnouncePriorityRemindersFor(host, now)) return;
     runtime.announcer.textContent = card.dataset.priorityAnnouncement ?? "";
 }
 
@@ -274,46 +156,6 @@ export function openReminderCenterFor(host: Pick<ReminderDeliveryHost, "openQuic
     center?.scrollIntoView({block: "start"});
     title?.setAttribute("tabindex", "-1");
     title?.focus({preventScroll: true});
-}
-
-function prepareReminderNotice(host: ReminderDeliveryHost, message: string, now: Date): HTMLElement {
-    const notice = document.createElement("aside");
-    const hintId = `lc-daily-reminder-hint-${++reminderNoticeSequence}`;
-    notice.className = "lc-checkin__daily-reminder-notice";
-    notice.dataset.appearance = host.resolvedAppearance();
-    notice.dataset.palette = host.palette;
-    notice.dataset.reducedMotion = String(host.reducedMotion);
-    notice.dataset.dailyReminderNotice = dateKey(now);
-    notice.setAttribute("role", "region");
-    notice.setAttribute("aria-label", t("today.priorityTitle"));
-    notice.setAttribute("aria-describedby", hintId);
-    notice.innerHTML = `<div class="lc-checkin__daily-reminder-message" role="status" aria-live="polite" aria-atomic="true">${escapeHtml(message)}</div><p id="${hintId}">${escapeHtml(t("reminder.noticeHint"))}</p><div class="lc-checkin__daily-reminder-actions"><button class="lc-checkin__text-button" type="button" data-daily-reminder-center>${escapeHtml(t("today.priorityViewAll"))}</button><button class="lc-checkin__text-button" type="button" data-daily-reminder-mute>${escapeHtml(t("reminder.muteToday"))}</button><button class="lc-checkin__text-button" type="button" data-daily-reminder-close>${escapeHtml(t("common.close"))}</button></div><small data-daily-reminder-error role="alert" hidden></small>`;
-    notice.querySelector("[data-daily-reminder-close]")?.addEventListener("click", () => closeReminderNotice(host));
-    notice.querySelector("[data-daily-reminder-center]")?.addEventListener("click", () => {
-        closeReminderNotice(host);
-        openReminderCenterFor(host);
-    });
-    notice.querySelector<HTMLButtonElement>("[data-daily-reminder-mute]")?.addEventListener("click", async (event) => {
-        const button = event.currentTarget as HTMLButtonElement;
-        button.disabled = true;
-        notice.setAttribute("aria-busy", "true");
-        const saved = await muteDailyReminderTodayFor(host);
-        if (!saved && notice.isConnected) {
-            const error = notice.querySelector<HTMLElement>("[data-daily-reminder-error]");
-            if (error) { error.hidden = false; error.textContent = t("reminder.muteFailed"); }
-            button.disabled = false;
-            notice.setAttribute("aria-busy", "false");
-        } else {
-            lvNotify.muteToday("daily-reminder");
-        }
-    });
-    notice.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || event.defaultPrevented) return;
-        event.preventDefault();
-        event.stopPropagation();
-        closeReminderNotice(host);
-    });
-    return notice;
 }
 
 export async function muteDailyReminderTodayFor(host: ReminderDeliveryHost, now = new Date()): Promise<boolean> {
@@ -383,20 +225,20 @@ export async function maybeSendDailyReminderFor(host: ReminderDeliveryHost, trig
         closeReminderNotice(host);
         return;
     }
-    if (lvNotify.isMutedToday("daily-reminder") || lvNotify.isCategorySnoozed?.("daily-reminder")) {
+    if (lvNotify.isMutedToday("daily-reminder") || lvNotify.isCategoryMuted?.("daily-reminder") || lvNotify.isCategorySnoozed?.("daily-reminder")) {
         closeReminderNotice(host);
         return;
     }
     const runtime = runtimeFor(host);
     if (runtime.failureDate !== dateKey(now)) runtime.retryAt = 0;
-    if (runtime.notice && runtime.notice.dataset.dailyReminderNotice !== dateKey(now)) closeReminderNotice(host);
+    if (runtime.noticeCardId && runtime.noticeCardDate && runtime.noticeCardDate !== dateKey(now)) closeReminderNotice(host);
     if (now.getTime() < runtime.retryAt) return;
     try {
         await host.withStorageLock(async () => {
             if (host.disposed || host.disposing || !host.dailyReminder.enabled) return;
             const state = await readReminderDeliveryState(host, now);
             if (host.disposed || host.disposing || !host.storageReady) return;
-            if (state.mutedDates.includes(dateKey(now)) || lvNotify.isMutedToday("daily-reminder") || lvNotify.isCategorySnoozed?.("daily-reminder")) {
+            if (state.mutedDates.includes(dateKey(now)) || lvNotify.isMutedToday("daily-reminder") || lvNotify.isCategoryMuted?.("daily-reminder") || lvNotify.isCategorySnoozed?.("daily-reminder")) {
                 closeReminderNotice(host);
                 return;
             }
@@ -409,66 +251,53 @@ export async function maybeSendDailyReminderFor(host: ReminderDeliveryHost, trig
             if (!digest.total) return;
             const formatNames = (segment: {names: string[]; overflow: number}) => {
                 const names = segment.names.join(t("msg.reminderDigestNameJoin"));
-                return t("msg.reminderDigestNames", {names: segment.overflow ? `${names}${t("msg.reminderDigestOverflow", {n: segment.overflow})}` : names});
+                const summaryText = segment.overflow
+                    ? `${t("msg.reminderDigestIncluding")}${names}${t("msg.reminderDigestOverflow")}`
+                    : names;
+                return t("msg.reminderDigestNames", {names: summaryText});
             };
             const body = [
                 digest.today ? t("msg.reminderDigestToday", {count: digest.today.count, names: formatNames(digest.today)}) : "",
                 digest.overdue ? t("msg.reminderDigestOverdue", {count: digest.overdue.count, names: formatNames(digest.overdue)}) : "",
             ].filter(Boolean).join(t("msg.reminderDigestJoin"));
-            const notice = prepareReminderNotice(host, t("msg.dailyReminder", {body}), now);
             const next = markReminderDelivered(state, today, slots);
             await host.saveData(REMINDER_DELIVERY_STORAGE_NAME, JSON.stringify(next));
             try {
                 if (host.disposed || host.disposing) throw new Error("Reminder host closed");
                 closeReminderNotice(host);
-                runtime.restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-                runtime.notice = notice;
-                /* 若未激活生态通知中心，回退至宿主流内横幅；若已激活，ensureReminderNoticePlacementFor 自动短路，统一由下方的 lvNotify.card 接管 */
-                ensureReminderNoticePlacementFor(host);
                 runtime.state = next;
                 runtime.failures = 0;
                 runtime.retryAt = 0;
-                if (!lvNotify.isMutedToday("daily-reminder") && !lvNotify.isCategoryMuted?.("daily-reminder") && !lvNotify.isCategorySnoozed?.("daily-reminder")) {
-                    const isOverdue = Boolean(digest.overdue && digest.overdue.count > 0);
-                    runtime.noticeCardId = lvNotify.card({
-                        source: "小驴打卡",
-                        category: "daily-reminder",
-                        title: isOverdue ? "⚠️ 逾期习惯与打卡提醒" : t("today.priorityTitle"),
-                        message: t("msg.dailyReminder", {body}),
-                        level: isOverdue ? "warn" : "info",
-                        duration: isOverdue ? 0 : 10000,
-                        firstRun: true,
-                        actions: [
-                            {
-                                label: t("today.priorityViewAll"),
-                                primary: true,
-                                onClick: () => {
-                                    closeReminderNotice(host);
-                                    openReminderCenterFor(host);
-                                },
+                const isOverdue = Boolean(digest.overdue && digest.overdue.count > 0);
+                const cardOptions: CardNoticeOptions & {allowMute?: boolean; startupDigest?: boolean} = {
+                    source: "小驴打卡",
+                    category: "daily-reminder",
+                    title: isOverdue ? "⚠️ 逾期习惯与打卡提醒" : t("today.priorityTitle"),
+                    message: t("msg.dailyReminder", {body}),
+                    level: isOverdue ? "warn" : "info",
+                    duration: isOverdue ? 0 : 10000,
+                    firstRun: true,
+                    allowMute: true,
+                    startupDigest: true,
+                    actions: [
+                        {
+                            label: t("today.priorityViewAll"),
+                            primary: true,
+                            onClick: () => {
+                                closeReminderNotice(host);
+                                openReminderCenterFor(host);
                             },
-                            {
-                                label: t("reminder.muteToday"),
-                                onClick: async () => {
-                                    await muteDailyReminderTodayFor(host, now);
-                                    lvNotify.muteToday("daily-reminder");
-                                },
-                            },
-                        ],
-                        snooze: {
-                            options: [
-                                {label: "15分钟后再提醒", durationMs: 15 * 60 * 1000},
-                                {label: "2小时后再提醒", durationMs: 2 * 3600 * 1000},
-                                {label: "今日免打扰", muteToday: true},
-                                {label: "未来3天不通知", muteDays: 3},
-                                {label: "未来一周不通知", muteDays: 7},
-                            ],
                         },
-                        onDismiss: () => {
-                            runtime.noticeCardId = undefined;
-                        },
-                    });
-                }
+                    ],
+                    onDismiss: () => {
+                        runtime.noticeCardId = undefined;
+                        runtime.noticeCardDate = undefined;
+                    },
+                };
+                const cardId = lvNotify.card(cardOptions);
+                if (!cardId) throw new Error("Reminder card mount rejected");
+                runtime.noticeCardId = cardId;
+                runtime.noticeCardDate = today;
             } catch (error) {
                 /* 身份已先写入；挂载失败时必须回滚，否则下一次启动会误以为提醒已经展示。即使宿主刚卸载，也保留这次持久化修复。 */
                 if (!host.storageReady) return;

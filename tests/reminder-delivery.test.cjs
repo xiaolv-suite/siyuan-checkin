@@ -7,9 +7,11 @@ const root = path.resolve(__dirname, "..");
 const compiledModules = new Map();
 let checks = 0;
 
-function harness(shared = {stored: undefined, queue: Promise.resolve(), writes: []}) {
+function harness(shared = {stored: undefined, queue: Promise.resolve(), writes: [], mutedCategories: new Set()}) {
     let nowMs = new Date(2026, 9, 4, 12).getTime();
     const messages = [];
+    const cards = [];
+    let cardSeq = 0;
     const modules = new Map();
     class TestDate extends Date {
         constructor(...values) { if (values.length) super(...values); else super(nowMs); }
@@ -36,25 +38,11 @@ function harness(shared = {stored: undefined, queue: Promise.resolve(), writes: 
             };
         }
         get isConnected() { return this === document.body || Boolean(this.parent?.isConnected); }
-        set innerHTML(value) {
-            this.markup = value;
-            if (value.includes("data-daily-reminder-close")) {
-                for (const name of ["center", "mute", "close", "error"]) {
-                    const child = new Element(name === "error" ? "small" : "button");
-                    child.hidden = name === "error";
-                    this.controls.set(`[data-daily-reminder-${name}]`, child);
-                    this.appendChild(child);
-                }
-            }
-        }
+        set innerHTML(value) { this.markup = value; }
         get innerHTML() { return this.markup; }
         set textContent(value) { this.text = value; this.textWrites += 1; }
         get textContent() { return this.text ?? ""; }
         appendChild(child) {
-            if (this === document.body && document.failMount) {
-                document.failMount = false;
-                throw new Error("Mount failed");
-            }
             this.children.push(child);
             child.parent = this;
             return child;
@@ -65,23 +53,52 @@ function harness(shared = {stored: undefined, queue: Promise.resolve(), writes: 
         }
         contains(child) { return child === this || this.children.some((candidate) => candidate.contains(child)); }
         querySelector(selector) { return this.controls.get(selector) ?? null; }
-        querySelectorAll(selector) { return []; }
+        querySelectorAll() { return []; }
         setAttribute(name, value) { this.attributes.set(name, value); }
         getAttribute(name) { return this.attributes.get(name); }
         addEventListener(name, listener) { this.listeners.set(name, [...this.listeners.get(name) ?? [], listener]); }
-        async dispatch(name, properties = {}) {
-            if (name === "click" && this.disabled) return;
-            const event = {currentTarget: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}, ...properties};
-            await Promise.all((this.listeners.get(name) ?? []).map((listener) => listener(event)));
-            return event;
-        }
         focus() { document.activeElement = this; }
         scrollIntoView(options) { this.scrollOptions = options; }
     }
     document.head = new Element("head");
     document.body = new Element("body");
     document.createElement = (tag) => new Element(tag);
-    document.getElementById = (id) => null;
+    document.getElementById = () => null;
+    const lvNotifyMock = {
+        card(options) {
+            if (document.failMount) {
+                document.failMount = false;
+                throw new Error("Mount failed");
+            }
+            const id = `card-${++cardSeq}`;
+            cards.push({id, ...options});
+            return id;
+        },
+        dismiss(id) {
+            const idx = cards.findIndex((c) => c.id === id);
+            if (idx >= 0) {
+                const [removed] = cards.splice(idx, 1);
+                removed.onDismiss?.();
+            }
+        },
+        muteToday(category) {
+            shared.mutedCategories.add(`${category}:${new TestDate().getFullYear()}-${String(new TestDate().getMonth() + 1).padStart(2, "0")}-${String(new TestDate().getDate()).padStart(2, "0")}`);
+        },
+        isMutedToday(category) {
+            const d = new TestDate();
+            const key = `${category}:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+            return shared.mutedCategories.has(key);
+        },
+        isCategoryMuted(category) {
+            return lvNotifyMock.isMutedToday(category);
+        },
+        isCategorySnoozed() { return false; },
+        clearCategoryMute(category) {
+            for (const key of [...shared.mutedCategories]) {
+                if (key.startsWith(`${category}:`)) shared.mutedCategories.delete(key);
+            }
+        },
+    };
     function load(relative) {
         const filename = path.resolve(root, relative);
         if (modules.has(filename)) return modules.get(filename).exports;
@@ -92,20 +109,21 @@ function harness(shared = {stored: undefined, queue: Promise.resolve(), writes: 
         }
         const module = {exports: {}};
         modules.set(filename, module);
-    const windowMock = {
-        __LV_SURFACE_STACK__: [],
-        addEventListener() {},
-        removeEventListener() {},
-        setTimeout: global.setTimeout,
-        clearTimeout: global.clearTimeout,
-    };
-    global.window = windowMock;
-    global.document = document;
-    new Function("require", "module", "exports", "document", "HTMLElement", "Date", "window", compiled)((dependency) => {
-        if (dependency === "siyuan" || dependency === "./notice" || dependency.endsWith("/notice")) return {showMessage: (message) => messages.push(message)};
-        if (!dependency.startsWith(".")) return require(dependency);
-        return load(path.relative(root, path.resolve(path.dirname(filename), `${dependency}.ts`)));
-    }, module, module.exports, document, Element, TestDate, windowMock);
+        const windowMock = {
+            __LV_SURFACE_STACK__: [],
+            addEventListener() {},
+            removeEventListener() {},
+            setTimeout: global.setTimeout,
+            clearTimeout: global.clearTimeout,
+        };
+        global.window = windowMock;
+        global.document = document;
+        new Function("require", "module", "exports", "document", "HTMLElement", "Date", "window", compiled)((dependency) => {
+            if (dependency === "siyuan" || dependency === "./notice" || dependency.endsWith("/notice")) return {showMessage: (message) => messages.push(message)};
+            if (dependency === "./lv-notice-kit" || dependency.endsWith("/lv-notice-kit")) return {lvNotify: lvNotifyMock};
+            if (!dependency.startsWith(".")) return require(dependency);
+            return load(path.relative(root, path.resolve(path.dirname(filename), `${dependency}.ts`)));
+        }, module, module.exports, document, Element, TestDate, windowMock);
         return module.exports;
     }
     const delivery = load("src/render/reminder-delivery.ts");
@@ -136,10 +154,10 @@ function harness(shared = {stored: undefined, queue: Promise.resolve(), writes: 
         };
     }
     return {
-        delivery, state, makeHost, shared, document, Element, messages, load,
+        delivery, state, makeHost, shared, document, Element, messages, lvNotifyMock, load,
         now: () => new TestDate(), setNow: (date) => { nowMs = date.getTime(); },
         advance: (milliseconds) => { nowMs += milliseconds; },
-        notices: () => document.body.children.filter((element) => element.dataset.dailyReminderNotice),
+        notices: () => cards,
         announcers: () => document.body.children.filter((element) => element.className === "lc-checkin__reminder-announcer"),
         persisted: () => shared.stored ? JSON.parse(shared.stored) : undefined,
     };
@@ -158,11 +176,11 @@ async function check(name, run) {
         await first.delivery.maybeSendDailyReminderFor(host, "launch", first.now());
         assert.equal(first.notices().length, 1);
         assert.deepEqual(first.persisted().delivered, [{localDate: "2026-10-04", slot: "launch", context: "workspace"}]);
-        const notice = first.notices()[0];
-        assert.equal(notice.getAttribute("role"), "region", "页内提醒通知应作为可导航区域暴露");
-        const hintId = notice.getAttribute("aria-describedby");
-        assert.ok(hintId, "页内提醒通知应关联操作语义说明");
-        assert.match(notice.innerHTML, new RegExp(`<p id="${hintId}">[^<]+</p>`), "操作说明应由 aria-describedby 指向实际提示文本");
+        const card = first.notices()[0];
+        assert.equal(card.allowMute, true, "unified reminder card opts into allowMute");
+        assert.equal(card.startupDigest, true, "unified reminder card opts into startupDigest");
+        assert.equal(card.actions.length, 1, "unified reminder card exposes single primary action");
+        assert.equal(card.snooze, undefined, "no duplicate custom snooze buttons");
         first.delivery.stopReminderDeliveryFor(host);
         const reloaded = harness(first.shared);
         await reloaded.delivery.maybeSendDailyReminderFor(reloaded.makeHost(), "launch", reloaded.now());
@@ -179,32 +197,18 @@ async function check(name, run) {
         assert.equal(first.notices().length + second.notices().length, 1);
         assert.equal(first.shared.writes.length, 1);
     });
-    await check("wide desktop surfaces mount notices in flow instead of covering page content", async () => {
+    await check("unified lvNotify.card never mounts legacy bottom DOM banner into page or body", async () => {
         const fixture = harness();
         const host = fixture.makeHost();
         const surface = new fixture.Element("div");
-        surface.classList = {contains: (name) => name === "lc-checkin-tab-host"};
-        surface.insertBefore = (child, before) => {
-            const index = surface.children.indexOf(before);
-            if (child.parent) child.remove();
-            surface.children.splice(index < 0 ? surface.children.length : index, 0, child);
-            child.parent = surface;
-            return child;
-        };
         const page = new fixture.Element("main");
-        page.classList = {contains: () => false};
-        page.querySelector = () => null;
-        surface.querySelector = (selector) => selector === ".lc-checkin" ? page : null;
-        surface.getBoundingClientRect = () => ({width: 1180, height: 760});
-        surface.getClientRects = () => [{}];
         surface.appendChild(page);
         fixture.document.body.appendChild(surface);
         host.tabElement = surface;
         await fixture.delivery.maybeSendDailyReminderFor(host, "launch", fixture.now());
-        const notice = surface.children.find((child) => child.dataset.dailyReminderNotice);
-        assert.ok(notice);
-        assert.equal(notice.parent, surface);
-        assert.equal(surface.children.indexOf(notice) < surface.children.indexOf(page), true);
+        assert.equal(fixture.notices().length, 1);
+        assert.equal(surface.children.length, 1, "tab surface must not have legacy inline banner injected");
+        assert.equal(fixture.document.body.children.filter((c) => c.dataset?.dailyReminderNotice).length, 0);
     });
     await check("overdue slots coalesce on launch and each later slot delivers only once", async () => {
         const fixture = harness();
@@ -250,28 +254,22 @@ async function check(name, run) {
         host.occasionStore.occasions[0].date = "2026-10-03";
         await fixture.delivery.maybeSendDailyReminderFor(host, "slot", fixture.now());
         assert.equal(fixture.notices().length, 1);
-        assert.match(fixture.notices()[0].innerHTML, /Bill/);
+        assert.match(fixture.notices()[0].message, /Bill/);
     });
-    await check("close and Escape only dismiss the current notice and restore its preceding focus", async () => {
+    await check("dismissing the lvNotify card never mutes the day and next day delivers normally", async () => {
         const fixture = harness();
         const host = fixture.makeHost();
-        const origin = new fixture.Element("button");
-        fixture.document.body.appendChild(origin);
-        origin.focus();
         await fixture.delivery.maybeSendDailyReminderFor(host, "launch", fixture.now());
-        const notice = fixture.notices()[0];
-        const close = notice.querySelector("[data-daily-reminder-close]");
-        close.focus();
-        await close.dispatch("click");
-        assert.equal(fixture.document.activeElement, origin);
+        const card = fixture.notices()[0];
+        fixture.lvNotifyMock.dismiss(card.id);
         assert.equal(fixture.notices().length, 0);
         assert.deepEqual(fixture.persisted().mutedDates, []);
         await fixture.delivery.maybeSendDailyReminderFor(host, "slot", fixture.now());
         assert.equal(fixture.notices().length, 0);
         fixture.advance(86400000);
         await fixture.delivery.maybeSendDailyReminderFor(host, "slot", fixture.now());
-        const escaped = await fixture.notices()[0].dispatch("keydown", {key: "Escape"});
-        assert.equal(escaped.defaultPrevented, true);
+        assert.equal(fixture.notices().length, 1);
+        fixture.lvNotifyMock.dismiss(fixture.notices()[0].id);
         assert.equal(fixture.notices().length, 0);
     });
     await check("mute persists across windows and reloads, closes existing notices and expires tomorrow", async () => {
@@ -296,20 +294,17 @@ async function check(name, run) {
         assert.equal(first.notices().length, 1);
         assert.equal(first.delivery.shouldAnnouncePriorityRemindersFor(host, first.now()), true);
     });
-    await check("failed mute retains the notice, reports failure and permits a successful retry", async () => {
+    await check("failed mute retains the notice and permits a successful retry", async () => {
         const fixture = harness();
         const host = fixture.makeHost();
         await fixture.delivery.maybeSendDailyReminderFor(host, "launch", fixture.now());
-        const notice = fixture.notices()[0];
-        const button = notice.querySelector("[data-daily-reminder-mute]");
+        assert.equal(fixture.notices().length, 1);
         fixture.shared.failWrite = true;
-        await button.dispatch("click");
-        assert.equal(button.disabled, false);
-        assert.equal(notice.getAttribute("aria-busy"), "false");
-        assert.equal(notice.querySelector("[data-daily-reminder-error]").hidden, false);
+        assert.equal(await fixture.delivery.muteDailyReminderTodayFor(host, fixture.now()), false);
+        assert.equal(fixture.notices().length, 1);
         assert.deepEqual(fixture.persisted().mutedDates, []);
         assert.equal(fixture.delivery.shouldAnnouncePriorityRemindersFor(host, fixture.now()), true);
-        await button.dispatch("click");
+        assert.equal(await fixture.delivery.muteDailyReminderTodayFor(host, fixture.now()), true);
         assert.equal(fixture.notices().length, 0);
         assert.deepEqual(fixture.persisted().mutedDates, ["2026-10-04"]);
     });

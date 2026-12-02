@@ -1,5 +1,24 @@
 // @ts-check
 
+export const LIFELOG_DAILY_QUOTA_STORAGE_NAME = "checkin-lifelog-daily-quota";
+
+export interface LifelogDailyQuotaState {
+    date: string;
+    count: number;
+}
+
+export function normalizeLifelogDailyQuotaState(raw: unknown, currentDate: string): LifelogDailyQuotaState {
+    const cleanDate = typeof currentDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(currentDate) ? currentDate : "";
+    if (!raw || typeof raw !== "object") return {date: cleanDate, count: 0};
+    const rec = raw as {date?: unknown; count?: unknown};
+    const storedDate = typeof rec.date === "string" ? rec.date.trim() : "";
+    const rawCount = typeof rec.count === "number" && Number.isFinite(rec.count) && rec.count >= 0 ? Math.floor(rec.count) : 0;
+    if (!cleanDate || storedDate !== cleanDate) {
+        return {date: cleanDate || storedDate, count: 0};
+    }
+    return {date: cleanDate, count: rawCount};
+}
+
 export interface LifelogFormatInput {
     timeStr: string; // HH:mm
     itemName: string;
@@ -53,6 +72,35 @@ export function formatLifelogEntry(input: LifelogFormatInput): string {
         .replace(/[：:]/g, "-")
         .trim();
     return `${input.timeStr} ${safeItemName}：${content}${energyPart}`;
+}
+
+export function formatFoldedDailyLifelogEntry(
+    input: LifelogFormatInput & { totalValue?: number; checkCount?: number },
+): string {
+    const count = typeof input.checkCount === "number" && input.checkCount > 1 ? input.checkCount : 0;
+    const effectiveValue = typeof input.totalValue === "number" && input.totalValue > 0 ? input.totalValue : input.value;
+    const base = formatLifelogEntry({
+        ...input,
+        value: effectiveValue,
+    });
+    if (count > 1) {
+        return `${base}（今日累计 ${count} 次）`;
+    }
+    return base;
+}
+
+export function formatFoldedDailyLifelogBlock(
+    input: LifelogFormatInput & { totalValue?: number; checkCount?: number },
+): string {
+    const mainLine = formatFoldedDailyLifelogEntry(input);
+    if (!input.attachment || typeof input.attachment !== "string") {
+        return `${mainLine}\n`;
+    }
+    const safeUrl = input.attachment.trim();
+    if (safeUrl.startsWith("data:image/") || safeUrl.startsWith("http://") || safeUrl.startsWith("https://") || safeUrl.startsWith("assets/")) {
+        return `${mainLine}\n\n![${input.itemName}](${safeUrl})\n`;
+    }
+    return `${mainLine}\n`;
 }
 
 /** 生成写入思源块的完整 Markdown，若包含合法图片附件则追加 Markdown 图片语法 */

@@ -114,7 +114,7 @@ import type {FocusAdapter, SummaryProvider} from "./integrations";
 import type {CheckinEvent, CheckinIntegrationEvent, CheckinItem, CheckinItemRevision, CheckinItemSortMode, CheckinKind, CheckinPriority, CheckinSchedule, CheckinStore, CheckinTimeSlot, CompletionSource, ScheduleType, TomatoValueMode, TodayRootContext, UserTemplate} from "./types";
 import type {CustomSummaryRange, SummaryRange, EventRangeSummary, EventRangeSummaryOptions} from "./analytics";
 import type {HistorySortOrder, HistorySourceFilter, HistoryChannelFilter, HistoryMeteringFilter} from "./features/history-filter";
-import {DEFAULT_REPORT_SECTIONS, DEFAULT_VIEW_PREFERENCES, mergeViewPreferencesThreeWay, normalizeViewPreferences, resetDisplayPreferences, resetViewPreferences, type CheckinPalette, type CheckinViewPreferences, type DialogSizeMode, type HeatmapTheme, type ReportSectionToggles} from "./view-preferences";
+import {DEFAULT_LIFELOG_POLICY, DEFAULT_REPORT_SECTIONS, DEFAULT_VIEW_PREFERENCES, mergeViewPreferencesThreeWay, normalizeViewPreferences, resetDisplayPreferences, resetViewPreferences, type CheckinPalette, type CheckinViewPreferences, type DialogSizeMode, type HeatmapTheme, type LifelogWriteMode, type LifelogWritePolicy, type ReportSectionToggles} from "./view-preferences";
 import {isWithinQuietHours, normalizeReminderQuietHours, normalizeDailyReminderSlots, simulateReminderTimeline, type ReminderQuietHours} from "./features/reminder-preferences";
 import {
     createInitialSourceState,
@@ -168,7 +168,7 @@ import {JOURNAL_BUILTIN_TEMPLATES, JOURNAL_DATA_NAME, buildJournalEntryMarkdown,
 import {collectNoteBindings, groupBindingTargets, mergeBindingHealth, resolveBindingDocument, bindingTargetLabel, type BindingBlockMetadata} from "./features/note-bindings";
 import type {DocumentTargetChoice} from "./render/journal-dialog";
 import {SireaderFocusTracker, buildSireaderExternalRef, type SireaderLifecycleType, type SireaderSegment} from "./features/sireader-adapter";
-import {formatDailyAchievementCardMarkdown, formatLifelogEntry, formatLifelogMarkdownBlock, formatTimeOnly, parseProtyleCheckboxMutation, previewTodayLifelogMarkdown, type DailyAchievementItem} from "./features/lifelog-append";
+import {LIFELOG_DAILY_QUOTA_STORAGE_NAME, formatDailyAchievementCardMarkdown, formatFoldedDailyLifelogBlock, formatFoldedDailyLifelogEntry, formatLifelogEntry, formatLifelogMarkdownBlock, formatTimeOnly, normalizeLifelogDailyQuotaState, parseProtyleCheckboxMutation, previewTodayLifelogMarkdown, type DailyAchievementItem} from "./features/lifelog-append";
 import {CHECKIN_TEMPLATES, TEMPLATE_PACKS, templateName, templateNameAliases} from "./catalog";
 import {buildTemplatePackApplicationPlan} from "./features/template-packs";
 import {SiplayerPlaybackTracker, buildSiplayerExternalRef, detectSiplayerController, extractSiplayerMediaTitle, type SiplayerSegment} from "./features/siplayer-adapter";
@@ -384,7 +384,7 @@ const renderArchivedView = (opts: any) => _archivedModule ? _archivedModule.rend
 const buildArchivedItemSummaries = (items: any, events: any, countFn?: any) => _archivedModule ? _archivedModule.buildArchivedItemSummaries(items, events, countFn) : new Map();
 const buildArchivedItemDetails = (items: any, occasionNames: any, events: any, today: any) => _archivedModule ? _archivedModule.buildArchivedItemDetails(items, occasionNames, events, today) : new Map();
 import {deserializeReminderUserActions, mergeReminderUserActions, normalizeReminderUserActions, projectReminderCenter, serializeReminderUserActions, type ReminderFilter, type ReminderUserAction} from "./reminders";
-import {REMINDER_DELIVERY_STORAGE_NAME, ensureReminderNoticePlacementFor, maybeSendDailyReminderFor, refreshReminderDeliveryStateFor, stopReminderDeliveryFor, syncPriorityReminderAnnouncementFor, isDailyReminderMutedTodayFor, getDailyReminderPlanPreviewFor, unmuteDailyReminderTodayFor, type ReminderDeliveryHost} from "./render/reminder-delivery";
+import {REMINDER_DELIVERY_STORAGE_NAME, maybeSendDailyReminderFor, refreshReminderDeliveryStateFor, stopReminderDeliveryFor, syncPriorityReminderAnnouncementFor, isDailyReminderMutedTodayFor, getDailyReminderPlanPreviewFor, unmuteDailyReminderTodayFor, type ReminderDeliveryHost} from "./render/reminder-delivery";
 import "./ui/reminder-delivery.scss";
 import "./ui/polish.scss";
 import {captureOccasionDraftFor, createOccasionsRootContext, isOccasionsRootOpen, restoreOccasionDraftFor, type OccasionsRootContext} from "./render/occasion-session";
@@ -416,7 +416,7 @@ import {planImportDecisions, type ImportDecision} from "./features/template-impo
 import {buildSettingsChangeList, SETTINGS_FIELD_REGISTRY, type SettingsChangeSection} from "./features/settings-change-list";
 import {planBatchRecord, type BatchEntryResult} from "./features/api-v5";
 import type {ObsidianImportPlan} from "./features/obsidian-habits";
-import {planImportConflicts, type ImportConflictDecision} from "./features/import-conflicts";
+import {planImportConflicts, revalidateImportConflictDecisions, type ImportConflictDecision} from "./features/import-conflicts";
 import type {SandboxOutcome, SandboxSource} from "./features/source-sandbox";
 import {toDocumentChoiceRows} from "./features/diary-search";
 import {CHECKIN_BATCH_RECORD_LIMITS} from "./api-contract";
@@ -427,6 +427,7 @@ import {SurfaceRegistry, type SurfaceKind} from "./surface";
 import {patchCardNode, patchItemInRoots, patchTodaySurface, type CardPatchData} from "./render/patcher";
 
 import {
+    OCCASIONS_STORAGE_NAME,
     STORAGE_NAME,
     BACKUP_STORAGE_NAME,
     AUDIT_STORAGE_NAME,
@@ -439,7 +440,6 @@ import {
     DOCKTOMATO_INBOX_STORAGE_NAME,
     EXTERNAL_PENDING_STORAGE_NAME,
     BYPASS_PENDING_STORAGE_NAME,
-    OCCASIONS_STORAGE_NAME,
     STORAGE_LOCK_NAME,
     AUDIT_COALESCE_MS,
     safeUserErrorDetail as formatSafeUserErrorDetail,
@@ -450,6 +450,16 @@ import {
     safeWithSyncRetry,
     isSyncLockError,
 } from "./storage/store";
+import {
+    OCCASIONS_MIGRATION_BAK_STORAGE_NAME,
+    CheckinEventShardManager,
+    createShardMigrationBackup,
+    generateUniqueShardDeviceId,
+    isShardMigrationBackupExpired,
+    resolvePersistentShardDeviceId,
+    verifyShardMigrationBackup,
+    type ShardFlushReason,
+} from "./storage/event-shards";
 
 function safeUserErrorDetail(error: unknown): string {
     return formatSafeUserErrorDetail(error);
@@ -837,10 +847,17 @@ export default class CheckinPlugin extends Plugin {
     diaryReport = {...DEFAULT_VIEW_PREFERENCES.diaryReport};
     /* T-1884 打卡实时追加至日记 LifeLog（opt-in 默认关）。 */
     lifelogJournal = {...DEFAULT_VIEW_PREFERENCES.lifelogJournal};
+    lifelogPolicy: LifelogWritePolicy = {...DEFAULT_LIFELOG_POLICY};
     private recentLifelogBlocks = new Map<string, string>();
+    private recentItemLifelogBlocks = new Map<string, string>();
+    private lifelogDigestTimers = new Map<string, ReturnType<typeof setTimeout>>();
+    private lifelogDailyWriteCount = {date: "", count: 0};
+    private lifelogDailyQuotaLoaded = false;
     private lifelogQueue: Promise<void> = Promise.resolve();
     private pendingLifelogEvents = new Map<string, {item: CheckinItem; event: CheckinEvent; cancelled: boolean}>();
     private undoneLifelogEventIds = new Set<string>();
+    private eventShardManager?: CheckinEventShardManager;
+    private pendingTier2ShardSync = false;
     private mountedAliases: string[] = [];
     private unregisterRaikiriModule?: () => void;
     summaryResident = {...DEFAULT_VIEW_PREFERENCES.summaryResident};
@@ -4508,12 +4525,31 @@ private reviewCompatibilitySnapshot?: {
                 }
                 legacyWereadApiKeyToMigrate = preferences.wereadIntegration.apiKey;
                 if (this.disposed || this.disposing) return;
-                this.store = normalizeStore(stored);
+                const storedObj = stored && typeof stored === "object"
+                    ? (stored as {items?: unknown[]; events?: unknown[]; eventTombstones?: unknown[]; shardedEvents?: unknown})
+                    : undefined;
+                const hasShardsOrFacts = Boolean(
+                    storedObj?.shardedEvents === true
+                    || (Array.isArray(storedObj?.items) && storedObj.items.length > 0)
+                    || (Array.isArray(storedObj?.events) && storedObj.events.length > 0)
+                    || (Array.isArray(storedObj?.eventTombstones) && storedObj.eventTombstones.length > 0),
+                );
+                let needsLegacyStrip = false;
+                if (hasShardsOrFacts) {
+                    const shardManager = await this.ensureEventShardManager();
+                    const migration = await shardManager.dualReadAndMigrate(stored);
+                    this.store = migration.mergedStore;
+                    needsLegacyStrip = migration.needsLegacyStrip;
+                    this.pendingTier2ShardSync = false;
+                } else {
+                    this.store = normalizeStore(stored);
+                    this.pendingTier2ShardSync = true;
+                }
                 this.lastPersistedStore = this.cloneStore(this.store);
                 this.lastPersistedPreferences = normalizeViewPreferences(preferences);
                 this.applyViewPreferences(preferences);
                 this.storageReady = true;
-                if (storeNeedsMigration(stored, this.store)) {
+                if (needsLegacyStrip || storeNeedsMigration(stored, this.store)) {
                     initializationFailurePhase = "persist";
                     await this.persist();
                 }
@@ -4751,6 +4787,7 @@ private reviewCompatibilitySnapshot?: {
                     analysisSnapshots,
                     storedAiDrafts,
                     storedBypassPending,
+                    storedLifelogQuota,
                 ] = await Promise.all([
                     safeWithSyncRetry(() => this.loadData(OCCASIONS_STORAGE_NAME)),
                     this.loadData(USER_TEMPLATES_NAME),
@@ -4766,11 +4803,73 @@ private reviewCompatibilitySnapshot?: {
                     loadAnalysisSnapshots((key) => this.loadData(key), AGENT_ANALYSIS_CACHE_KEY),
                     this.loadData(AI_DRAFT_HISTORY_STORAGE_NAME),
                     this.loadData(BYPASS_PENDING_STORAGE_NAME),
+                    this.loadData(LIFELOG_DAILY_QUOTA_STORAGE_NAME).catch(() => undefined),
                 ]);
 
                 if (this.disposed || this.disposing) return;
 
-                const occasions = normalizeOccasionStore(rawOccasions);
+                if (this.pendingTier2ShardSync) {
+                    this.pendingTier2ShardSync = false;
+                    const shardManager = await this.ensureEventShardManager();
+                    const migration = await shardManager.dualReadAndMigrate(this.store);
+                    if (migration.mergedStore.events.length > 0 || migration.needsLegacyStrip) {
+                        this.store = migration.mergedStore;
+                        this.lastPersistedStore = this.cloneStore(this.store);
+                        if (migration.needsLegacyStrip) {
+                            await this.persist();
+                        }
+                    }
+                }
+
+                const todayQuotaKey = dateKey(currentCalendarDate());
+                const loadedQuota = normalizeLifelogDailyQuotaState(storedLifelogQuota, todayQuotaKey);
+                if (this.lifelogDailyWriteCount.date === todayQuotaKey) {
+                    this.lifelogDailyWriteCount = {
+                        date: todayQuotaKey,
+                        count: Math.max(this.lifelogDailyWriteCount.count, loadedQuota.count),
+                    };
+                } else {
+                    this.lifelogDailyWriteCount = loadedQuota;
+                }
+                this.lifelogDailyQuotaLoaded = true;
+
+                let occasions = normalizeOccasionStore(rawOccasions);
+                // Wave 1B：收敛 checkin-occasions 双存储通道，启动一次性从遗留 mirrorJsonIO 路径双读迁移并保留 30 天 SHA-256 备份
+                try {
+                    const nowMs = Date.now();
+                    const existingOccBak = verifyShardMigrationBackup(await this.loadData(OCCASIONS_MIGRATION_BAK_STORAGE_NAME).catch(() => null));
+                    if (existingOccBak && isShardMigrationBackupExpired(existingOccBak, nowMs)) {
+                        await this.removeData?.(OCCASIONS_MIGRATION_BAK_STORAGE_NAME);
+                    }
+                    const legacyPaths = [
+                        `/data/storage/petal/siyuan-checkin/${OCCASIONS_STORAGE_NAME}`,
+                        `/data/storage/petal/siyuan-checkin/${OCCASIONS_STORAGE_NAME}.json`,
+                    ];
+                    let legacyOccasionPayload: unknown = null;
+                    for (const legacyPath of legacyPaths) {
+                        const disk = await this.mirrorJsonIO.read<OccasionStore>(legacyPath).catch(() => ({kind: "missing" as const}));
+                        if (disk.kind === "present" && disk.value && Array.isArray((disk.value as {occasions?: unknown}).occasions)) {
+                            legacyOccasionPayload = disk.value;
+                            break;
+                        }
+                    }
+                    if (legacyOccasionPayload) {
+                        const legacyOccasions = normalizeOccasionStore(legacyOccasionPayload);
+                        const convergedOccasions = mergeOccasionCompletions(occasions, legacyOccasions);
+                        if (JSON.stringify(convergedOccasions) !== JSON.stringify(occasions)) {
+                            const bak = createShardMigrationBackup("occasions", {primary: rawOccasions ?? null, legacy: legacyOccasionPayload}, nowMs);
+                            await this.saveData(OCCASIONS_MIGRATION_BAK_STORAGE_NAME, bak);
+                            occasions = convergedOccasions;
+                            await safeWithSyncRetry(() => this.saveData(OCCASIONS_STORAGE_NAME, {
+                                version: 1,
+                                occasions: convergedOccasions.occasions.map((item) => ({...item, completedDates: [...item.completedDates]})),
+                                ...(convergedOccasions.tombstones?.length ? {tombstones: convergedOccasions.tombstones.map((tombstone) => ({...tombstone}))} : {}),
+                            }));
+                        }
+                    }
+                } catch {
+                    // 遗留通道读不到时不阻断主加载
+                }
                 this.reminderUserActions = deserializeReminderUserActions(typeof storedReminderActions === "string" ? storedReminderActions : "");
                 /* T-1465 问卷日记：独立数据文件（自建模板 + 写入目标）。 */
                 const journalPayload = (storedJournal && typeof storedJournal === "object" ? storedJournal : {}) as {templates?: unknown; integration?: unknown};
@@ -5035,8 +5134,6 @@ private reviewCompatibilitySnapshot?: {
             document.body?.classList?.remove?.(
                 "lc-checkin-has-mobile-dialog",
                 "lc-checkin-has-mobile-review",
-                "lc-checkin-has-reminder-notice",
-                "lc-checkin-has-visible-reminder-notice",
             );
         }
         const openTabRequest = this.tabOpenPromise;
@@ -5046,6 +5143,8 @@ private reviewCompatibilitySnapshot?: {
         this.tabInstance?.close();
         this.tabInstance = undefined;
         this.tabElement = undefined;
+        for (const timer of this.lifelogDigestTimers.values()) clearTimeout(timer);
+        this.lifelogDigestTimers.clear();
         await waitWithinDeadline(this.lifelogQueue.catch(() => undefined), deadline);
         await waitWithinDeadline(this.persistBypassPendingState().catch(() => undefined), deadline);
         this.clearJournalTargetCache();
@@ -5070,7 +5169,10 @@ private reviewCompatibilitySnapshot?: {
         if (drained === "timeout" || hasDeferredWrites) {
             const flushed = await waitWithinDeadline(this.teardownFinalFlush(), deadline);
             if (flushed !== "done") showMessage(t("msg.teardownTruncated"), 5200);
+        } else if (this.eventShardManager) {
+            await waitWithinDeadline(this.eventShardManager.flushPendingShards(this.store, "unload"), deadline);
         }
+        this.eventShardManager?.dispose();
         const activeFocusAdapter = this.activeFocusAdapter;
         /* 卸载=纯解绑（D-226）：外部计时器(底栏番茄钟)继续运行,不模拟用户停止;
            内置计时器已在上方 stopFocusTimerFor 收尾。 */
@@ -8009,9 +8111,6 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         if (!root.querySelector(".lc-checkin__skip-link")) {
             root.insertAdjacentHTML("afterbegin", `<a href="#lc-checkin-main-content" class="lc-checkin__skip-link" data-action="skip-to-content">${t("common.skipToContent")}</a>`);
         }
-        /* 页面重绘会替换滚动区；移动端提醒属于宿主流内横幅，重绘后把同一节点
-           放回当前表面，避免通知被 innerHTML 清掉或退回固定浮层。 */
-        ensureReminderNoticePlacementFor(this as unknown as ReminderDeliveryHost, root);
         /* Transient check-in feedback belongs to the plugin window, not the
            scrolling Today document. Hoist it so absolute positioning is
            bounded by the dialog, tab, or dock host on every frontend. */
@@ -8450,6 +8549,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             avatarImage: this.avatarImage,
             diaryReport: {...this.diaryReport},
             lifelogJournal: {...this.lifelogJournal},
+            lifelogPolicy: {...this.lifelogPolicy},
             summaryResident: {...this.summaryResident},
             sireaderIntegration: {...this.sireaderIntegration},
             siplayerIntegration: {...this.siplayerIntegration},
@@ -8607,7 +8707,13 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 if (!session) return;
                 const map = new Map(session.decisions.map((decision) => [decision.name, {disposition: decision.disposition, createNewName: decision.createNewName}]));
                 try {
+                    let driftedNames: string[] = [];
                     const report = await this.enqueueMutation(async () => {
+                        const recheck = revalidateImportConflictDecisions(session.decisions, this.store.items);
+                        if (!recheck.ok) {
+                            driftedNames = recheck.driftedNames;
+                            return null;
+                        }
                         const previousStore = this.store;
                         try {
                             const report = session.format === "loop-csv" && session.loopPlan
@@ -8618,12 +8724,28 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                             if (!report) return null;
                             /* 确认前已重查；保存失败整批回滚到导入前状态。 */
                             await this.persist();
+                            await this.eventShardManager?.flushPendingShards(this.store, "import");
                             return report;
                         } catch (error) {
                             this.store = previousStore;
                             throw error;
                         }
                     });
+                    if (driftedNames.length > 0) {
+                        const sourceItems = session.format === "loop-csv" && session.loopPlan
+                            ? session.loopPlan.habits.map((h) => ({name: h.name, kind: h.measurable ? "quantity" : "binary", unit: h.measurable ? (h.unit || "次") : "次", dateCount: session.loopPlan!.rows.filter((row) => row.name === h.name).length}))
+                            : (session.obsidianPlan?.habits || []).map((h) => ({name: settingsMod.obsidianHabitName(h), kind: "binary", unit: "次", dateCount: h.dates.length}));
+                        const refreshedDecisions = planImportConflicts(sourceItems, this.store.items.map((item) => ({id: item.id, name: item.name, kind: item.kind, unit: item.unit, archived: Boolean(item.archived)})));
+                        if (refreshedDecisions.length > 0) {
+                            session.decisions = refreshedDecisions;
+                        } else {
+                            settings.importConflictSession = undefined;
+                        }
+                        this.syncSettingsCompatibilityForRoot(root);
+                        settingsFeedback(t("msg.importConflictDrifted", {names: driftedNames.join("、")}));
+                        this.render(root);
+                        return;
+                    }
                     if (!report) return;
                     settings.importConflictSession = undefined;
                     this.syncSettingsCompatibilityForRoot(root);
@@ -8940,6 +9062,22 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 this.lifelogJournal.choice = target.checked ? "on" : "off";
                 const subRow = root.querySelector<HTMLElement>("[data-lifelog-journal-sub]");
                 if (subRow) subRow.hidden = !target.checked;
+            });
+            this.render();
+        });
+        root.querySelector<HTMLSelectElement>("[data-setting='lifelog-policy-mode']")?.addEventListener("change", (event) => {
+            const value = (event.currentTarget as HTMLSelectElement).value;
+            if (value === "realtime" || value === "digest" || value === "manual") {
+                this.applyPreference(() => {
+                    this.lifelogPolicy = {...this.lifelogPolicy, mode: value};
+                });
+                this.render();
+            }
+        });
+        root.querySelector<HTMLInputElement>("[data-setting='lifelog-fold-same-item']")?.addEventListener("change", (event) => {
+            const target = event.currentTarget as HTMLInputElement;
+            this.applyPreference(() => {
+                this.lifelogPolicy = {...this.lifelogPolicy, foldSameItemDaily: target.checked};
             });
             this.render();
         });
@@ -11612,7 +11750,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 const current = this.cloneStore(this.store);
                 this.store = backup;
                 try {
-                    await this.persist();
+                    await this.persist(this.store, {immediateShardFlush: true, shardReason: "restore"});
                 } catch (error) {
                     this.store = current;
                     throw error;
@@ -13854,7 +13992,97 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         });
     }
 
-    private persist(store: CheckinStore = this.store): Promise<void> {
+    private async resolveShardDeviceId(): Promise<string> {
+        return resolvePersistentShardDeviceId({
+            loadJson: (key) => safeWithSyncRetry(() => this.loadData(key)),
+            saveJson: (key, value) => safeWithSyncRetry(() => this.saveData(key, value)),
+            getClientStorageItem: (key) => (typeof window !== "undefined" && window.localStorage ? window.localStorage.getItem(key) : null),
+            setClientStorageItem: (key, value) => {
+                if (typeof window !== "undefined" && window.localStorage) {
+                    window.localStorage.setItem(key, value);
+                }
+            },
+        }).catch(() => generateUniqueShardDeviceId());
+    }
+
+    private async ensureEventShardManager(): Promise<CheckinEventShardManager> {
+        if (this.eventShardManager) return this.eventShardManager;
+        const deviceId = await this.resolveShardDeviceId();
+        if (this.eventShardManager) return this.eventShardManager;
+        const baseDir = "/data/storage/petal/siyuan-checkin";
+        const manager = new CheckinEventShardManager(deviceId, {
+            loadJson: (key) => safeWithSyncRetry(() => this.loadData(key)),
+            saveJson: (key, value) => safeWithSyncRetry(() => this.saveData(key, value)),
+            removeJson: async (key) => {
+                if (typeof this.removeData === "function") return this.removeData(key);
+            },
+            listDirFiles: async (relDir) => {
+                if (typeof fetch !== "function") return [];
+                const targetPath = relDir ? `${baseDir}/${relDir}` : baseDir;
+                try {
+                    const res = await fetch("/api/file/readDir", {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({path: targetPath}),
+                    });
+                    if (!res.ok) return [];
+                    const json = await res.json() as {code?: number; data?: Array<{name?: string; isDir?: boolean}>};
+                    if (json?.code !== 0 || !Array.isArray(json.data)) return [];
+                    return json.data.filter((entry) => !entry.isDir && typeof entry.name === "string").map((entry) => entry.name!);
+                } catch {
+                    return [];
+                }
+            },
+            readRawFile: async (relPath) => {
+                if (typeof fetch !== "function") return null;
+                try {
+                    const res = await fetch("/api/file/getFile", {
+                        method: "POST",
+                        cache: "no-store",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({path: `${baseDir}/${relPath}`}),
+                    });
+                    if (!res.ok || res.status === 404) return null;
+                    const text = await res.text();
+                    if (/^\s*\{\s*"code"\s*:\s*404\b/.test(text)) return null;
+                    return text;
+                } catch {
+                    return null;
+                }
+            },
+            writeRawFile: async (relPath, content) => {
+                if (typeof fetch !== "function" || typeof FormData === "undefined") {
+                    await this.saveData(relPath, JSON.parse(content));
+                    return;
+                }
+                const fullPath = `${baseDir}/${relPath}`;
+                const form = new FormData();
+                form.append("path", fullPath);
+                form.append("isDir", "false");
+                form.append("file", new Blob([content], {type: "application/json"}), relPath.split("/").pop() || "shard.json");
+                const res = await fetch("/api/file/putFile", {method: "POST", body: form});
+                if (!res.ok) throw new Error(`shard-putfile-http-${res.status}`);
+                const parsed = await res.json().catch(() => null) as {code?: number} | null;
+                if (parsed && typeof parsed.code === "number" && parsed.code !== 0) {
+                    throw new Error(`shard-putfile-code-${parsed.code}`);
+                }
+            },
+            removeRawFile: async (relPath) => {
+                if (typeof fetch !== "function") return;
+                await fetch("/api/file/removeFile", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({path: `${baseDir}/${relPath}`}),
+                }).catch(() => undefined);
+            },
+            setTimer: (fn, ms) => window.setTimeout(fn, ms),
+            clearTimer: (id) => window.clearTimeout(id as number),
+        });
+        this.eventShardManager = manager;
+        return manager;
+    }
+
+    private persist(store: CheckinStore = this.store, options?: {immediateShardFlush?: boolean; shardReason?: ShardFlushReason}): Promise<void> {
         if (this.teardownWrites.shouldIntercept()) {
             /* 拆除期排队的写合并为收尾一次补写：每个整文件写入是「读备份-写备份-写主档-回读校验」四次 IO，
                逐个落盘会在宿主拆除预算内排不完，导致末次打卡被截断。 */
@@ -13863,10 +14091,26 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (this.disposed || !this.storageReady) {
             return Promise.reject(new Error("数据存储尚未就绪"));
         }
-        const snapshot = this.cloneStore(store);
+        const fullSnapshot = this.cloneStore(store);
+        const shardMgr = this.eventShardManager;
+        const snapshot = shardMgr
+            ? shardMgr.stripPrimaryStore(fullSnapshot)
+            : fullSnapshot;
+        const isHighRiskMutation = Boolean(
+            options?.immediateShardFlush
+            || fullSnapshot.events.length < this.lastPersistedStore.events.length
+            || fullSnapshot.eventTombstones.length > this.lastPersistedStore.eventTombstones.length
+            || (fullSnapshot.itemTombstones?.length || 0) > (this.lastPersistedStore.itemTombstones?.length || 0)
+            || fullSnapshot.items.length < this.lastPersistedStore.items.length
+            || Math.abs(fullSnapshot.events.length - this.lastPersistedStore.events.length) >= 10
+        );
+        const shardReason: ShardFlushReason = options?.shardReason
+            || (fullSnapshot.events.length < this.lastPersistedStore.events.length || fullSnapshot.eventTombstones.length > this.lastPersistedStore.eventTombstones.length
+                ? "delete"
+                : "normal");
         this.saveState = "saving";
         this.renderBackgroundUpdate();
-        let persistedSnapshot = snapshot;
+        let persistedSnapshot = fullSnapshot;
         const write = this.saveQueue.catch(() => undefined).then(async () => {
             /* Capture the restore-point baseline inside the serialized write.
                Calls can enqueue back-to-back before the first save settles;
@@ -13890,8 +14134,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 () => safeWithSyncRetry(() => this.loadData(STORAGE_NAME)),
                 (candidate) => safeWithSyncRetry(() => this.saveData(STORAGE_NAME, candidate)),
             );
-            persistedSnapshot = verified.store;
-            this.store = mergeNormalizedStores(this.store, verified.store);
+            persistedSnapshot = shardMgr ? mergeNormalizedStores(fullSnapshot, verified.store) : verified.store;
+            if (shardMgr) {
+                await shardMgr.syncStoreEvents(persistedSnapshot, {immediate: isHighRiskMutation, reason: shardReason});
+            }
+            this.store = mergeNormalizedStores(this.store, persistedSnapshot);
             this.lastStoreReconciledAt = Date.now();
             await backupPromise;
         });
@@ -14539,28 +14786,45 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         return {ok: true, blockId: String(targetBlockId), zoneWritten: true, attrsWritten: true};
     }
 
-    /* T-1884：打卡/跳过事件实时以 LifeLog 格式追加至日记文档（opt-in）。 */
+    /* T-1884：打卡/跳过事件实时以 LifeLog 格式追加至日记文档（Wave 1B 接入折叠/汇总边界与防刷屏幂等）。 */
     private async appendLifelogToJournal(item: CheckinItem, event: CheckinEvent): Promise<void> {
         if (!this.lifelogJournal.enabled || this.disposed || this.disposing || !this.acceptingOperations) return;
         if (event.kind === "skip" && !this.lifelogJournal.includeSkip) return;
+        const policy = this.lifelogPolicy || DEFAULT_LIFELOG_POLICY;
+        if (policy.mode === "manual") return;
 
         const entry = {item, event, cancelled: false};
         this.pendingLifelogEvents.set(event.id, entry);
 
-        this.lifelogQueue = this.lifelogQueue.then(async () => {
-            if (entry.cancelled || this.undoneLifelogEventIds.has(event.id) || this.disposed || this.disposing) {
-                this.pendingLifelogEvents.delete(event.id);
-                this.undoneLifelogEventIds.delete(event.id);
-                return;
-            }
-            try {
-                await this.executeLifelogAppend(item, event);
-            } catch {
-                // 旁路操作安全降级，不阻断主打卡流程
-            } finally {
-                this.pendingLifelogEvents.delete(event.id);
-            }
-        }).catch(() => undefined);
+        const enqueueWrite = () => {
+            this.lifelogQueue = this.lifelogQueue.then(async () => {
+                if (entry.cancelled || this.undoneLifelogEventIds.has(event.id) || this.disposed || this.disposing) {
+                    this.pendingLifelogEvents.delete(event.id);
+                    this.undoneLifelogEventIds.delete(event.id);
+                    return;
+                }
+                try {
+                    await this.executeLifelogAppend(item, event);
+                } catch {
+                    // 旁路操作安全降级，不阻断主打卡流程
+                } finally {
+                    this.pendingLifelogEvents.delete(event.id);
+                }
+            }).catch(() => undefined);
+        };
+
+        if (policy.mode === "digest" && policy.coalesceMs > 0) {
+            const digestKey = `${item.id}:${event.localDate}`;
+            const prevTimer = this.lifelogDigestTimers.get(digestKey);
+            if (prevTimer !== undefined) clearTimeout(prevTimer);
+            const timer = setTimeout(() => {
+                this.lifelogDigestTimers.delete(digestKey);
+                enqueueWrite();
+            }, policy.coalesceMs);
+            this.lifelogDigestTimers.set(digestKey, timer);
+            return;
+        }
+        enqueueWrite();
     }
 
     private async executeLifelogAppend(item: CheckinItem, event: CheckinEvent): Promise<void> {
@@ -14569,12 +14833,45 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.undoneLifelogEventIds.delete(event.id);
             return;
         }
+        const policy = this.lifelogPolicy || DEFAULT_LIFELOG_POLICY;
+        if (policy.mode === "manual") return;
+        const writeDay = event.localDate || dateKey(currentCalendarDate());
+        const syncQuotaForDay = async (): Promise<void> => {
+            try {
+                const stored = await this.loadData(LIFELOG_DAILY_QUOTA_STORAGE_NAME).catch(() => undefined);
+                const persisted = normalizeLifelogDailyQuotaState(stored, writeDay);
+                const currentCount = this.lifelogDailyWriteCount.date === writeDay ? this.lifelogDailyWriteCount.count : 0;
+                this.lifelogDailyWriteCount = {
+                    date: writeDay,
+                    count: Math.max(currentCount, persisted.count),
+                };
+                this.lifelogDailyQuotaLoaded = true;
+            } catch {
+                if (this.lifelogDailyWriteCount.date !== writeDay) {
+                    this.lifelogDailyWriteCount = {date: writeDay, count: 0};
+                }
+            }
+        };
+        const recordPersistedQuotaWrite = async (): Promise<void> => {
+            const currentCount = this.lifelogDailyWriteCount.date === writeDay ? this.lifelogDailyWriteCount.count : 0;
+            this.lifelogDailyWriteCount = {date: writeDay, count: currentCount + 1};
+            this.lifelogDailyQuotaLoaded = true;
+            await this.saveData(LIFELOG_DAILY_QUOTA_STORAGE_NAME, this.lifelogDailyWriteCount).catch(() => undefined);
+        };
+        await syncQuotaForDay();
+        if (this.lifelogDailyWriteCount.count >= policy.maxDailyEntries) {
+            return;
+        }
         try {
             const target = await this.resolveJournalTarget(this.journalIntegrationPref, true, event.localDate);
             if (!target.docId) return;
             await withDocLockAdapter(target.docId, async () => {
                 if (this.undoneLifelogEventIds.has(event.id)) {
                     this.undoneLifelogEventIds.delete(event.id);
+                    return;
+                }
+                await syncQuotaForDay();
+                if (this.lifelogDailyWriteCount.count >= policy.maxDailyEntries) {
                     return;
                 }
                 const knownBlockId = this.recentLifelogBlocks.get(event.id);
@@ -14593,7 +14890,74 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     this.recentLifelogBlocks.set(event.id, String(existingSql.data[0].id));
                     return;
                 }
+
                 const timeStr = formatTimeOnly(event.occurredAt);
+                const header = this.lifelogJournal.sectionHeader?.trim();
+                const foldKey = `${target.docId}:${item.id}:${writeDay}`;
+                const canFoldSameItem = policy.foldSameItemDaily && event.kind !== "skip" && !event.attachment;
+
+                if (canFoldSameItem) {
+                    let existingItemBlockId = this.recentItemLifelogBlocks.get(foldKey);
+                    if (!existingItemBlockId) {
+                        const escapedDocId = target.docId.replace(/'/g, "''");
+                        const escapedItemId = item.id.replace(/'/g, "''");
+                        const escapedDate = writeDay.replace(/'/g, "''");
+                        const itemBlockSql = await this.kernelPost("/api/query/sql", {
+                            stmt: `SELECT b.id FROM blocks b JOIN attributes a1 ON a1.block_id = b.id AND a1.name = 'custom-lv-checkin-item-id' AND a1.value = '${escapedItemId}' JOIN attributes a2 ON a2.block_id = b.id AND a2.name = 'custom-lv-checkin-date' AND a2.value = '${escapedDate}' WHERE b.root_id = '${escapedDocId}' ORDER BY b.updated DESC LIMIT 1`,
+                        }).catch(() => undefined) as {code?: number; data?: Array<{id?: string}>} | undefined;
+                        if (itemBlockSql?.code === 0 && Array.isArray(itemBlockSql.data) && itemBlockSql.data[0]?.id) {
+                            existingItemBlockId = String(itemBlockSql.data[0].id);
+                            this.recentItemLifelogBlocks.set(foldKey, existingItemBlockId);
+                        }
+                    }
+                    if (existingItemBlockId) {
+                        const dayDate = calendarDateFromKey(writeDay);
+                        const dayEvents = getEventsForDay(this.store, item.id, dayDate).filter((e) => !isSkipEvent(e));
+                        const totalVal = dayEvents.reduce((sum, e) => sum + (Number.isFinite(e.value) ? e.value : 0), 0) || event.value;
+                        const foldedMarkdown = formatFoldedDailyLifelogBlock({
+                            timeStr,
+                            itemName: item.name,
+                            value: event.value,
+                            totalValue: totalVal,
+                            checkCount: Math.max(1, dayEvents.length),
+                            unit: event.unit,
+                            kind: event.kind,
+                            note: event.note,
+                            energy: event.energy,
+                        });
+                        const updateRes = await this.kernelPost("/api/block/updateBlock", {
+                            id: existingItemBlockId,
+                            data: foldedMarkdown,
+                            dataType: "markdown",
+                        }).catch(() => undefined) as {code?: number} | undefined;
+                        if (updateRes && updateRes.code === 0) {
+                            this.recentLifelogBlocks.set(event.id, existingItemBlockId);
+                            await recordPersistedQuotaWrite();
+                            const foldedLine = formatFoldedDailyLifelogEntry({
+                                timeStr,
+                                itemName: item.name,
+                                value: event.value,
+                                totalValue: totalVal,
+                                checkCount: Math.max(1, dayEvents.length),
+                                unit: event.unit,
+                                kind: event.kind,
+                                note: event.note,
+                                energy: event.energy,
+                            });
+                            void this.kernelPost("/api/attr/setBlockAttrs", {
+                                id: existingItemBlockId,
+                                attrs: {
+                                    "custom-lv-event-id": event.id,
+                                    "custom-lv-checkin-val": String(totalVal),
+                                    "custom-lv-time": timeStr,
+                                    "custom-lv-body": foldedLine,
+                                },
+                            }).catch(() => undefined);
+                            return;
+                        }
+                    }
+                }
+
                 const line = formatLifelogEntry({
                     timeStr,
                     itemName: item.name,
@@ -14613,17 +14977,20 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     energy: event.energy,
                     attachment: event.attachment,
                 });
-                const header = this.lifelogJournal.sectionHeader?.trim();
-                const {parentID, createdBlockId} = await this.appendUnderMarkdownSection(target.docId, header, blockMarkdown);
+                const {createdBlockId} = await this.appendUnderMarkdownSection(target.docId, header, blockMarkdown);
                 if (createdBlockId) {
                     if (this.undoneLifelogEventIds.has(event.id)) {
                         this.undoneLifelogEventIds.delete(event.id);
                         void this.kernelPost("/api/block/deleteBlock", {id: String(createdBlockId)}).catch(() => undefined);
                     } else {
+                        await recordPersistedQuotaWrite();
                         this.recentLifelogBlocks.set(event.id, String(createdBlockId));
+                        if (canFoldSameItem) {
+                            this.recentItemLifelogBlocks.set(foldKey, String(createdBlockId));
+                        }
                         const unifiedAttrs = buildXiaolvLifeLogAttrs({
                             time: timeStr,
-                            date: event.localDate || dateKey(currentCalendarDate()),
+                            date: writeDay,
                             type: item.name,
                             body: line,
                             source: "siyuan-checkin",
@@ -14640,19 +15007,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                                 "custom-lv-checkin-item": item.name,
                                 "custom-lv-checkin-item-id": item.id,
                                 "custom-lv-checkin-val": String(event.value ?? 1),
-                                "custom-lv-checkin-date": event.localDate || dateKey(currentCalendarDate()),
+                                "custom-lv-checkin-date": writeDay,
                                 ...(event.kind === "skip" ? {"custom-lv-checkin-kind": "skip"} : {}),
                                 ...(event.unit ? {"custom-lv-checkin-unit": event.unit} : {}),
                             },
                         }).catch(() => undefined);
                     }
                 }
-                this.auditEntries = appendStoreAudit(this.auditEntries, {
-                    type: "anchor",
-                    at: new Date().toISOString(),
-                    details: {channel: "lifelog-journal", docId: target.docId, line, parentID, createdBlockId},
-                });
-                this.scheduleAuditPersist();
             });
         } catch {
             // 旁路操作安全降级，不阻断主打卡流程
@@ -15067,7 +15428,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, `${markdown}\n`);
             if (ok) {
                 if (button) lvNotify.inline(button, t("today.lifelogSyncedBadge"));
-                showMessage("已成功将今日全生态活动追加至日记");
+                else showMessage("已成功将今日全生态活动追加至日记");
                 if (createdBlockId) {
                     void this.kernelPost("/api/attr/setBlockAttrs", {
                         id: String(createdBlockId),
@@ -15177,7 +15538,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, `${markdown}\n`);
             if (ok) {
                 if (button) lvNotify.inline(button, t("today.lifelogSyncedBadge"));
-                showMessage("🌙 已成功将今日全家桶作战大盘与生活轨迹汇编入日记！");
+                else showMessage("🌙 已成功将今日全家桶作战大盘与生活轨迹汇编入日记！");
                 if (createdBlockId) {
                     void this.kernelPost("/api/attr/setBlockAttrs", {
                         id: String(createdBlockId),
@@ -15259,7 +15620,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.todayAiPolishedSummary = response.content;
                 this.todayAiPolishGuide = undefined;
                 if (button) lvNotify.inline(button, "AI 润色完成");
-                lvNotify.capsule({ source: "打卡", message: "今日打卡日记已润色完成！", level: "success" });
+                else lvNotify.capsule({ source: "打卡", message: "今日打卡日记已润色完成！", level: "success" });
             } else {
                 this.todayAiPolishGuide = response.guideMessage || "尚未配置可用的 AI 服务，请前往「小驴罗盘 → AI 调度中枢」完成配置。";
                 showMessage(this.todayAiPolishGuide);
@@ -15358,7 +15719,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.aiCoachAdvice = response.content;
                 this.aiCoachGuide = undefined;
                 if (button) lvNotify.inline(button, "AI 教练指南已生成");
-                lvNotify.capsule({ source: "打卡", message: "AI 习惯教练指南生成成功！", level: "success" });
+                else lvNotify.capsule({ source: "打卡", message: "AI 习惯教练指南生成成功！", level: "success" });
             } else {
                 this.aiCoachGuide = response.guideMessage || "尚未配置可用的 AI 服务，请前往「小驴罗盘 → AI 调度中枢」完成配置。";
                 showMessage(this.aiCoachGuide);
@@ -16071,11 +16432,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     private mirrorJsonIO = createDurableJsonIO();
     private mirrorJournalPath = `/data/storage/petal/siyuan-checkin/${MIRROR_JOURNAL_NAME}`;
     private async syncCoordinatedOccasion(itemId: string, notebookId: string, bookDocId?: string) {
-        const occasionsPath = `/data/storage/petal/siyuan-checkin/${OCCASIONS_STORAGE_NAME}`;
+        const legacyOccasionsPath = `/data/storage/petal/siyuan-checkin/${OCCASIONS_STORAGE_NAME}`;
         const freshStore = async () => {
-            const disk = await this.mirrorJsonIO.read<OccasionStore>(occasionsPath);
-            if (disk.kind !== "present" || !disk.value || !Array.isArray(disk.value.occasions)) throw Error("occasion-store-not-confirmed");
-            return normalizeOccasionStore(disk.value);
+            const primary = await safeWithSyncRetry(() => this.loadData(OCCASIONS_STORAGE_NAME));
+            if (primary && typeof primary === "object" && Array.isArray((primary as {occasions?: unknown}).occasions)) {
+                return normalizeOccasionStore(primary);
+            }
+            const disk = await this.mirrorJsonIO.read<OccasionStore>(legacyOccasionsPath).catch(() => ({kind: "missing" as const}));
+            if (disk.kind === "present" && disk.value && Array.isArray(disk.value.occasions)) {
+                return normalizeOccasionStore(disk.value);
+            }
+            throw Error("occasion-store-not-confirmed");
         };
         const sync = createOccasionMirrorCoordinator({
             post: this.kernelPost.bind(this),
@@ -16090,8 +16457,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 const store = await freshStore();
                 const current = store.occasions.find((row) => row.id === id);
                 if (!current) throw Error("occasion-deleted-before-bind");
-                const next = {...store, occasions: store.occasions.map((row) => row.id === id ? {...row, blockId} : row)};
-                await this.mirrorJsonIO.write(occasionsPath, next);
+                const next = normalizeOccasionStore({...store, occasions: store.occasions.map((row) => row.id === id ? {...row, blockId} : row)});
+                const snapshot: OccasionStore = {
+                    version: 1,
+                    occasions: next.occasions.map((item) => ({...item, completedDates: [...item.completedDates]})),
+                    ...(next.tombstones?.length ? {tombstones: next.tombstones.map((tombstone) => ({...tombstone}))} : {}),
+                };
+                const write = this.saveQueue.catch(() => undefined).then(() =>
+                    safeWithSyncRetry(() => this.saveData(OCCASIONS_STORAGE_NAME, snapshot)).then(() => { this.scheduleVaultBackup(); }),
+                );
+                this.saveQueue = write.catch(() => undefined);
+                await write;
                 this.occasionStore = next;
             },
         });
@@ -16652,6 +17028,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.reportSource = preferences.reportSource;
         this.diaryReport = {...preferences.diaryReport};
         this.lifelogJournal = {...preferences.lifelogJournal};
+        this.lifelogPolicy = {...(preferences.lifelogPolicy || DEFAULT_LIFELOG_POLICY)};
         this.summaryResident = {...preferences.summaryResident};
         this.sireaderIntegration = {...preferences.sireaderIntegration, enabled: preferences.sireaderIntegration.enabled && this.hasMinuteTarget(preferences.sireaderIntegration.itemId)};
         this.siplayerIntegration = {...preferences.siplayerIntegration, enabled: preferences.siplayerIntegration.enabled && this.hasMinuteTarget(preferences.siplayerIntegration.itemId)};
@@ -16818,6 +17195,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             streakFreezePeriods: [...(this.streakFreezePeriods || [])],
             diaryReport: {...this.diaryReport},
             lifelogJournal: {...this.lifelogJournal},
+            lifelogPolicy: {...this.lifelogPolicy},
             summaryResident: {...this.summaryResident},
             sireaderIntegration: {...this.sireaderIntegration},
             siplayerIntegration: {...this.siplayerIntegration},
@@ -16856,10 +17234,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         /* D-315：偏好桶明确采用后写者胜（字段级代际三路合并）；仍通过锁串行化整桶写，避免两个 saveData 同时进行。 */
         const write = this.auxiliarySaveQueue.catch(() => undefined).then(() => this.withStorageLock(async () => {
             const rawRemote = await safeWithSyncRetry(() => this.loadData(VIEW_PREFERENCES_NAME)).catch(() => undefined);
-            const remotePreferences = rawRemote && typeof rawRemote === "object"
+            const remotePreferences = rawRemote && typeof rawRemote === "object" && typeof normalizeViewPreferences === "function"
                 ? normalizeViewPreferences(rawRemote)
                 : undefined;
-            const mergedPreferences = remotePreferences
+            const mergedPreferences = remotePreferences && typeof mergeViewPreferencesThreeWay === "function"
                 ? mergeViewPreferencesThreeWay(basePreferences, preferences, remotePreferences)
                 : preferences;
             const sanitizedPreferences = stripWereadSecretFromPreferences(preferences);
@@ -16871,7 +17249,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 Object.assign(sanitizedPreferences, mergedSanitized);
             }
             await this.saveData(VIEW_PREFERENCES_NAME, sanitizedPreferences);
-            this.lastPersistedPreferences = normalizeViewPreferences(mergedPreferences);
+            this.lastPersistedPreferences = typeof normalizeViewPreferences === "function"
+                ? normalizeViewPreferences(mergedPreferences)
+                : mergedPreferences;
             if (!this.disposed && !this.disposing && targetGen === this.preferencesGeneration && remotePreferences) {
                 this.applyViewPreferences(mergedPreferences);
             }
@@ -16959,7 +17339,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         /* Every write mutation reconciles under the storage lock; skipping a read can let an interleaved window overwrite a peer event. */
         if (this.initializationState === "ready" && this.storageReady) {
             try {
-                const stored = await (typeof safeWithSyncRetry === "function" ? safeWithSyncRetry(() => this.loadData(STORAGE_NAME)) : this.loadData(STORAGE_NAME));
+                const rawStored = await (typeof safeWithSyncRetry === "function" ? safeWithSyncRetry(() => this.loadData(STORAGE_NAME)) : this.loadData(STORAGE_NAME));
+                const stored = this.eventShardManager ? await this.eventShardManager.hydrateRemoteStore(rawStored) : rawStored;
                 const reconciliation = reconcileNormalizedStoreSnapshots(this.lastPersistedStore, this.store, normalizeStore(stored));
                 const {remote, merged: latest, conflict} = reconciliation;
                 const hasLocalChanges = !areNormalizedStoresEqual(this.lastPersistedStore, this.store);
@@ -17038,14 +17419,21 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const write = async () => {
             /* 收尾也必须先重读：此时内存快照可能早于另一窗口最后一次写入。
                预合并在独占锁内完成，回读校验继续兜底处理不守规矩的旁路写入。 */
-            const snapshot = projectLocalStoreChanges(this.lastPersistedStore, normalizeStore(this.store));
+            const fullLocal = normalizeStore(this.store);
+            const snapshot = projectLocalStoreChanges(this.lastPersistedStore, fullLocal);
+            const shardMgr = this.eventShardManager;
+            const diskCandidate = shardMgr ? shardMgr.stripPrimaryStore(snapshot) : snapshot;
             const verified = await persistStoreWithReconciliation(
-                snapshot,
+                diskCandidate,
                 () => this.loadData(STORAGE_NAME),
                 (candidate) => this.saveData(STORAGE_NAME, candidate),
             );
-            this.store = verified.store;
-            this.lastPersistedStore = this.cloneStore(verified.store);
+            const merged = shardMgr ? mergeNormalizedStores(fullLocal, verified.store) : verified.store;
+            if (shardMgr) {
+                await shardMgr.syncStoreEvents(merged, {immediate: true, reason: "unload"});
+            }
+            this.store = merged;
+            this.lastPersistedStore = this.cloneStore(merged);
         };
         /* T-1361: acquireStorageLockIfAvailable 内部使用 { ifAvailable: true } 试探非阻塞排它锁 */
         const acquireFn = typeof acquireStorageLockIfAvailable === "function" ? acquireStorageLockIfAvailable : null;

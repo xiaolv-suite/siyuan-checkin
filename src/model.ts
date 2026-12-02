@@ -896,7 +896,7 @@ function normalizeNoteAnchor(value: unknown): {blockId: string; appendNotes?: bo
     return {blockId, ...(appendNotes ? {appendNotes: true} : {})};
 }
 
-function normalizeEvent(value: unknown): CheckinEvent | undefined {
+export function normalizeEvent(value: unknown): CheckinEvent | undefined {
     if (!isRecord(value) || typeof value.itemId !== "string" || !value.itemId.trim()) {
         return undefined;
     }
@@ -990,7 +990,7 @@ export function pruneEventTombstones(
     };
 }
 
-function normalizeEventTombstones(value: unknown): CheckinEventTombstone[] {
+export function normalizeEventTombstones(value: unknown): CheckinEventTombstone[] {
     if (!Array.isArray(value)) return [];
     const tombstonesByEventId = new Map<string, CheckinEventTombstone>();
     value.forEach((candidate) => {
@@ -1233,7 +1233,7 @@ function compareNumber(left: number, right: number): number {
     return left < right ? -1 : left > right ? 1 : 0;
 }
 
-function deduplicateExternalRefs(events: CheckinEvent[]): CheckinEvent[] {
+export function deduplicateExternalRefs(events: CheckinEvent[]): CheckinEvent[] {
     const withoutExternalRef: CheckinEvent[] = [];
     const eventsByExternalRef = new Map<string, CheckinEvent>();
     events.forEach((event) => {

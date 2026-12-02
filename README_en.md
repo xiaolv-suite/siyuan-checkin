@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.1**
+**Current version: 2026.12.2**
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -18,10 +18,10 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.1 (2026-12-02 Wave 1A Ecosystem Hardening & Kit Release)
+## 🚀 What's New in v2026.12.2 (2026-12-02 Wave 1B Sharding & Kit UX Release)
 
-- **Unforgeable Ecosystem Bridge Credentials & Wave 1A Hardening**: Integrated `WeakMap`-backed `callerProof` lifecycle binding with live host-registry verification alongside ecosystem-wide 8 P0 + 75 P1 fixes and SiYuan v3.8.12 alignment;
-- **Shared `lv-kit` Upgrade**: Synced re-entrant cross-window mutexes, LAN HTTP fallback policy, single-source directory registry, and the `12-01` empty-diary cleanup wizard while keeping `disabledInPublish: false` and zero `:has(`.
+- **Monthly-Sharded Events, Single-Channel Occasions & Lifelog Governance**: Added `events[]` monthly sharding (`event-shards.ts`), single-channel `occasions` sync, `lifelogJournal` governance, and 3 high-ROI fixes;
+- **Shared `lv-kit` Wave 1B Upgrade**: Synced `doc#59` minimalist notifications (1-line card, disabled default `autoSnooze`), 7 Compass fixes, and default-expanded `🐴 小驴记录` diary toggle while keeping `disabledInPublish: false` and zero `:has(`.
 
 ---
 

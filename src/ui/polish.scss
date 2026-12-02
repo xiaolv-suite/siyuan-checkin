@@ -199,45 +199,6 @@
 .lc-checkin__occasion-empty .lc-checkin__empty-actions { gap: 8px; }
 .lc-checkin__occasion-empty .lc-checkin__primary-button { min-height: 40px; padding-inline: 16px; border-radius: 999px; color: var(--lc-checkin-accent-contrast); background: var(--lc-checkin-accent-fill); }
 
-/* The reminder is transient feedback; reserve the fixed bottom navigation. */
-.lc-checkin__daily-reminder-notice { bottom: calc(24px + var(--lc-checkin-nav-height, 58px)); max-width: min(420px, calc(100vw - 32px)); border-radius: var(--lc-checkin-radius-lg); box-shadow: var(--lc-checkin-shadow-md); }
-@media (max-width: 520px) {
-    .lc-checkin__daily-reminder-notice { inset: auto 12px calc(70px + env(safe-area-inset-bottom)) 12px; width: auto; max-height: min(240px, calc(100dvh - 104px)); padding: 10px; gap: 6px; font-size: 12px; }
-    .lc-checkin__daily-reminder-notice > p { font-size: 10px; }
-    .lc-checkin__daily-reminder-notice .lc-checkin__daily-reminder-actions { gap: 4px; }
-    .lc-checkin__daily-reminder-notice .lc-checkin__daily-reminder-actions > .lc-checkin__text-button { min-height: 44px; padding-inline: 8px; font-size: 11px; }
-    body.lc-checkin-has-reminder-notice .lc-checkin .lc-checkin__layout { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
-    body.lc-checkin-has-reminder-notice .lc-checkin--editor .lc-checkin__layout { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
-}
-
-/* On a visible plugin surface the notice participates in the host column so
-   it cannot cover page content; only the body fallback remains fixed. */
-.lc-checkin__daily-reminder-notice--inline {
-    position: static;
-    order: 0;
-    flex: 0 0 auto;
-    width: auto;
-    align-self: stretch;
-    max-width: none;
-    max-height: min(190px, calc(100dvh - 132px));
-    margin: 8px 12px 0;
-    overflow: auto;
-}
-
-/* Inline notices are either siblings of the scrollable page (fallback mount)
-   or the first child before its layout. Give the scrolling region an explicit
-   flex basis so a 100% height declaration cannot paint back underneath the
-   notice on short docks/tabs. */
-:is(.lc-checkin-dock-host, .lc-checkin-tab-host, .lc-checkin-dialog-host) > .lc-checkin__daily-reminder-notice--inline + .lc-checkin {
-    height: auto;
-    flex: 1 1 0;
-    min-height: 0;
-}
-.lc-checkin > .lc-checkin__daily-reminder-notice--inline + .lc-checkin__layout {
-    flex: 1 1 0;
-    min-height: 0;
-}
-
 @container lc5 (max-width: 719px) {
     .lc-checkin__focus-mini {
         margin-inline: 8px;
@@ -259,43 +220,6 @@
         margin-top: 0;
         padding-inline: 8px;
     }
-    .lc-checkin__daily-reminder-notice--inline {
-        gap: 2px;
-        margin: 6px 8px 0;
-        padding: 6px;
-        max-height: 112px;
-    }
-    .lc-checkin__daily-reminder-notice--inline .lc-checkin__daily-reminder-message {
-        display: -webkit-box;
-        overflow: hidden;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        font-size: 12px;
-        line-height: 1.25;
-    }
-    .lc-checkin__daily-reminder-notice--inline > p {
-        margin: 0;
-        font-size: 10px;
-        line-height: 1.2;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .lc-checkin__daily-reminder-notice--inline .lc-checkin__daily-reminder-actions {
-        gap: 2px;
-    }
-    .lc-checkin__daily-reminder-notice--inline .lc-checkin__daily-reminder-actions > .lc-checkin__text-button {
-        min-height: 44px;
-        padding-inline: 6px;
-        font-size: 11px;
-    }
-}
-
-@media (max-height: 420px) {
-    .lc-checkin__daily-reminder-notice--inline { max-height: 64px; margin-top: 4px; padding: 4px 8px; gap: 1px; }
-    .lc-checkin__daily-reminder-notice--inline .lc-checkin__daily-reminder-message { -webkit-line-clamp: 1; font-size: 11px; }
-    .lc-checkin__daily-reminder-notice--inline > p { display: none; }
-    .lc-checkin__daily-reminder-notice--inline .lc-checkin__daily-reminder-actions > .lc-checkin__text-button { min-height: 36px; }
 }
 
 @container lc5 (min-width: 381px) and (max-width: 719px) {
@@ -2421,11 +2345,6 @@
     .lc-checkin :is(.lc-checkin__item, .lc-checkin__history-event):not(.is-skip):active {
         background: color-mix(in srgb, var(--lc-checkin-accent, var(--b3-theme-primary)) 8%, transparent);
     }
-}
-
-/* ══════════ P0-2 提醒卡防遮挡：底部悬浮提醒卡出现时为正文追加安全底边距 ══════════ */
-body.lc-checkin-has-visible-reminder-notice .lc-checkin {
-    padding-bottom: 136px;
 }
 
 /* ══════════ U6 未来七天负荷折叠态质感收拢与空态骨架 ══════════ */

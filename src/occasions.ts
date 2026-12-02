@@ -98,6 +98,8 @@ export const markOccasionCompleted = DomainOccasions.markOccasionCompleted;
 export const upsertOccasion = DomainOccasions.upsertOccasion;
 export const deleteOccasion = DomainOccasions.deleteOccasion;
 export const mergeOccasionCompletions = DomainOccasions.mergeOccasionCompletions;
+export type {LunarAnchor} from "./domain/occasions";
+export const resolveLunarAnchor = DomainOccasions.resolveLunarAnchor;
 export const isValidOccasionDate = DomainOccasions.isValidOccasionDate;
 export const describeRecurrence = DomainOccasions.describeRecurrence;
 export const toLocalDateKey = DomainOccasions.toLocalDateKey;

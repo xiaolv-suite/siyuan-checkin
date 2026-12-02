@@ -10,6 +10,22 @@ import {normalizeViewScope, type ViewScopeV1} from "./features/view-scope";
 import {normalizeWeeklyReviewDrafts} from "./features/weekly-review";
 import {normalizeNoteQueryPreference, type NoteQueryPreference} from "./features/note-query";
 
+export type LifelogWriteMode = "realtime" | "digest" | "manual";
+
+export interface LifelogWritePolicy {
+    mode: LifelogWriteMode;
+    foldSameItemDaily: boolean;
+    coalesceMs: number;
+    maxDailyEntries: number;
+}
+
+export const DEFAULT_LIFELOG_POLICY: LifelogWritePolicy = {
+    mode: "realtime",
+    foldSameItemDaily: true,
+    coalesceMs: 2500,
+    maxDailyEntries: 30,
+};
+
 export type TodayGroupMode = "none" | "group" | "time" | "priority";
 export type CheckinAppearance = "system" | "light" | "dark";
 /** How the quick dialog sizes itself on desktop. "auto" adapts to the content and remembers a user resize. */
@@ -87,6 +103,8 @@ export interface CheckinViewPreferences {
     /** T-1884/T-1991 打卡实时追加至日记 LifeLog（默认开）：每次打卡/跳过自动以 HH:mm 项目：备注追加至当日日记。
         choice 记录用户是否显式做过开关选择（未选择 = 跟随默认开；显式 off 永久受尊重）。 */
     lifelogJournal: {enabled: boolean; includeSkip: boolean; sectionHeader: string; choice?: "on" | "off"};
+    /** Wave 1B LifeLog 写日记治理边界：模式（realtime/digest/manual）、同项目日内折叠、合并防抖与单日上限。 */
+    lifelogPolicy?: LifelogWritePolicy;
     /** T-1353 摘要驻留：每日把当天汇总单行追加进用户绑定的思源文档（opt-in，默认关）。 */
     summaryResident: {enabled: boolean; docId: string};
     /** 思阅联动按完成的焦点片段写入；thresholdMinutes 只为旧偏好兼容保留。 */
@@ -168,6 +186,7 @@ export const DEFAULT_VIEW_PREFERENCES: CheckinViewPreferences = {
     reportSource: "",
     diaryReport: {enabled: false, docId: ""},
     lifelogJournal: {enabled: true, includeSkip: true, sectionHeader: ""},
+    lifelogPolicy: {...DEFAULT_LIFELOG_POLICY},
     summaryResident: {enabled: false, docId: ""},
     sireaderIntegration: {enabled: false, itemId: "", thresholdMinutes: 30},
     siplayerIntegration: {enabled: false, itemId: "", thresholdMinutes: 30},
@@ -339,6 +358,15 @@ export function normalizeViewPreferences(value: unknown): CheckinViewPreferences
         sectionHeader: typeof lifelogSource.sectionHeader === "string" ? lifelogSource.sectionHeader.trim().slice(0, 40) : "",
         ...(lifelogChoice ? {choice: lifelogChoice} : {}),
     };
+    const lifelogPolicySource = (source.lifelogPolicy && typeof source.lifelogPolicy === "object" ? source.lifelogPolicy : {}) as Record<string, unknown>;
+    const lifelogPolicyMode: LifelogWriteMode =
+        lifelogPolicySource.mode === "digest" || lifelogPolicySource.mode === "manual" ? lifelogPolicySource.mode : "realtime";
+    const lifelogPolicy: LifelogWritePolicy = {
+        mode: lifelogPolicyMode,
+        foldSameItemDaily: lifelogPolicySource.foldSameItemDaily !== false,
+        coalesceMs: clampNumber(lifelogPolicySource.coalesceMs, 0, 30000, DEFAULT_LIFELOG_POLICY.coalesceMs),
+        maxDailyEntries: clampNumber(lifelogPolicySource.maxDailyEntries, 1, 200, DEFAULT_LIFELOG_POLICY.maxDailyEntries),
+    };
     const summaryResident = normalizeSummaryResidentPreference(source.summaryResident);
     const healthInbox = normalizeHealthInboxPreference(source.healthInbox);
     const noteQuery = normalizeNoteQueryPreference(source.noteQuery);
@@ -401,6 +429,7 @@ export function normalizeViewPreferences(value: unknown): CheckinViewPreferences
         reportSource: reportSourceFilter,
         diaryReport,
         lifelogJournal,
+        lifelogPolicy,
         summaryResident,
         sireaderIntegration,
         siplayerIntegration,

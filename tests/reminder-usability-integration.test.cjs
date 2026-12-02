@@ -50,14 +50,17 @@ console.log("Starting reminder-usability-integration tests...");
     assert.ok(componentsScss.includes(".lc-checkin__reminder-actions"), "reminder actions css defined");
 }
 
-// 3. T-1618：通知频率控制、关闭与今日免打扰
+// 3. T-1618 / doc#59：统一 lvNotify.card 通道、单一主按钮 + allowMute + startupDigest + 读屏防抖（废除旧底部横幅）
 {
-    assert.ok(deliverySource.includes("data-daily-reminder-mute"), "mute today button exists");
-    assert.ok(deliverySource.includes("data-daily-reminder-close"), "close button exists");
-    assert.ok(deliverySource.includes("data-daily-reminder-center"), "view center button exists");
-    assert.ok(deliverySource.includes('role="status"'), "status role for screen readers");
-    assert.ok(deliverySource.includes('aria-live="polite"'), "polite aria live announcement");
-    assert.ok(deliverySource.includes('aria-atomic="true"'), "atomic announcement");
+    assert.ok(!deliverySource.includes("prepareReminderNotice"), "legacy bottom banner prepareReminderNotice must be removed");
+    assert.ok(!deliverySource.includes("lc-checkin__daily-reminder-notice"), "legacy .lc-checkin__daily-reminder-notice must be removed");
+    assert.ok(deliverySource.includes("lvNotify.card"), "unified lvNotify.card must be used");
+    assert.ok(deliverySource.includes("allowMute: true"), "daily reminder card must opt-in to allowMute");
+    assert.ok(deliverySource.includes("startupDigest: true"), "daily reminder card must opt-in to startupDigest");
+    assert.ok(deliverySource.includes('t("today.priorityViewAll")'), "single primary action view all reminders exists");
+    assert.ok(deliverySource.includes('setAttribute("role", "status")'), "status role for screen readers");
+    assert.ok(deliverySource.includes('setAttribute("aria-live", "polite")'), "polite aria live announcement");
+    assert.ok(deliverySource.includes('setAttribute("aria-atomic", "true")'), "atomic announcement");
 }
 
 console.log("reminder-usability-integration: all layout, density, mute and a11y checks passed successfully.");

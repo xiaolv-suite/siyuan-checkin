@@ -232,12 +232,6 @@ export function tickFocusTimerFor(host: FocusTimerHost): void {
     // 增量分支为死写入误导维护，删去（时长权威来源是 refreshFocusClock 的墙钟采样）。
     state.accumulatedElapsedSec = Math.floor(session.clock.elapsedMs / 1000);
     paintFocusRoots(host, state);
-    if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") {
-        document.querySelectorAll<HTMLElement>("[data-focus-timer]").forEach((panel) => paintFocusTimer(panel, state));
-        document.querySelectorAll<HTMLElement>("[data-focus-mini-remaining]").forEach((remaining) => {
-            remaining.textContent = focusTimeText(state.remainingSec);
-        });
-    }
     if (state.running && state.remainingSec <= 0) void finishFocusTimerFor(host, true);
 }
 

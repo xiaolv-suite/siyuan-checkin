@@ -110,12 +110,9 @@ assert.match(components, /:is\(\.lc-checkin--review, \.lc-checkin--editor, \.lc-
     "More must follow the same mobile topbar title de-duplication rule");
 assert.match(components, /:is\(\.lc-checkin-host--mobile, \.lc-checkin-dialog-host--mobile, \.lc-checkin-tab-host\.lc-checkin-has-mobile-topbar\)\s+\.lc-checkin--more \.lc-checkin__editor-header \{ display: none; \}/,
     "More must hide its duplicate page header at every width when a mobile topbar is present");
-const narrowInlineReminderRule = polish.indexOf("max-height: 112px;");
-const shortViewportReminderRule = polish.indexOf("@media (max-height: 420px)");
-assert.match(polish, /@media \(max-height: 420px\) \{[\s\S]*?\.lc-checkin__daily-reminder-notice--inline \{\s*max-height: 64px;/,
-    "short mobile surfaces must leave room for fixed editor actions below the inline reminder");
-assert.ok(shortViewportReminderRule > narrowInlineReminderRule,
-    "short-height reminder limit must override the narrow-width limit when both apply");
+const deliveryScss = fs.readFileSync(path.join(root, "src", "ui", "reminder-delivery.scss"), "utf8");
+assert.ok(!polish.includes("lc-checkin__daily-reminder-notice"), "dead bottom reminder banner styles must stay removed from polish.scss");
+assert.ok(!deliveryScss.includes("lc-checkin__daily-reminder-notice"), "dead bottom reminder banner styles must stay removed from reminder-delivery.scss");
 /* 无记录的正向目标不生成最佳/优先建议；戒除目标无记录仍可能真实达成。
    语义由实际 renderer fixtures 验证，不绑定已退役的 hero 局部变量名。 */
 assert.match(packageJson.scripts["test:ui"], /review-workspace\.test\.cjs/,

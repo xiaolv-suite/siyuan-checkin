@@ -98,3 +98,20 @@ export function planImportConflicts(sourceItems: readonly ImportSourceItem[], ex
     }
     return decisions;
 }
+
+/** 锁内前置重校验：确认选为「合入」的目标项目在最新 store 中仍未归档，且 kind/unit 未发生并发漂移。 */
+export function revalidateImportConflictDecisions(
+    decisions: readonly ImportConflictDecision[],
+    latestItems: readonly ImportExistingSnapshot[],
+): { ok: true } | { ok: false; driftedNames: string[] } {
+    const driftedNames: string[] = [];
+    for (const decision of decisions) {
+        if (decision.disposition !== "merge") continue;
+        const target = (decision.existingId ? latestItems.find((item) => item.id === decision.existingId) : undefined)
+            ?? latestItems.find((item) => !item.archived && item.name === decision.name);
+        if (!target || target.archived === true || target.kind !== decision.existingKind || target.unit !== decision.existingUnit) {
+            driftedNames.push(decision.name);
+        }
+    }
+    return driftedNames.length === 0 ? { ok: true } : { ok: false, driftedNames };
+}

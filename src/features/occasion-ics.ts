@@ -3,8 +3,8 @@
    75 字节折行与展开，以及多桶备份 envelope 的分类决断与回滚防护。
    纯函数，无隐式时钟，受 CLOCK_FREE_MODULES 保护。 */
 
-import type {Occasion, OccasionKind, OccasionRecurrence} from "../occasions";
-import {lunarToSolarWithShortMonthFallback, solarToLunar} from "../lunar";
+import {resolveLunarAnchor, type Occasion, type OccasionKind, type OccasionRecurrence} from "../occasions";
+import {lunarToSolarWithShortMonthFallback} from "../lunar";
 
 /** T-1726：转义 ICS 文本字段（RFC 5545 §3.3.11）。 */
 export function escapeIcsText(text: string): string {
@@ -97,14 +97,10 @@ export function generateOccasionIcsEvent(item: Occasion, options: IcsExportOptio
         const unrollYears = options.lunarUnrollYears ?? 3;
         const anchorYear = Number(item.date.slice(0, 4)) || 2026;
         const baseYear = options.baseYear ?? Math.max(anchorYear, 2026);
-        const anchorParts = item.date.split("-").map(Number);
-        const anchorSolarDate = anchorParts.length === 3 && anchorParts.every(Number.isFinite)
-            ? new Date(anchorParts[0], anchorParts[1] - 1, anchorParts[2])
-            : undefined;
-        const parsedLunar = anchorSolarDate && typeof solarToLunar === "function" ? solarToLunar(anchorSolarDate) : undefined;
+        const parsedLunar = typeof resolveLunarAnchor === "function" ? resolveLunarAnchor(item) : undefined;
         const lunarMonth = parsedLunar?.month ?? Number(item.date.slice(5, 7));
         const lunarDay = parsedLunar?.day ?? Number(item.date.slice(8, 10));
-        const isLeap = item.lunarLeap === true;
+        const isLeap = parsedLunar?.leap ?? item.lunarLeap === true;
 
         const leapCandidates = isLeap ? ([true, false] as const) : ([false] as const);
         const unrolledEvents: string[] = [];
