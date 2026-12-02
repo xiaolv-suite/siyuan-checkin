@@ -60,7 +60,7 @@
   .lc-checkin--settings .lc-checkin__snapshot-list .lc-checkin__text-button,.lc-checkin--settings .lc-checkin__audit-list .lc-checkin__text-button { min-width: 64px; white-space: nowrap; }
   .lc-checkin--settings .lc-checkin__settings-card h2, .lc-checkin__mobile-nav button span { font-size: 16px; }
   .lc-checkin--settings .lc-checkin__settings-card p { max-width: 100%; overflow-wrap: anywhere; }
-  .lc-checkin--settings .lc-checkin__settings-row select, .lc-checkin--settings .lc-checkin__settings-row input { max-width: 160px; }
+  .lc-checkin--settings .lc-checkin__settings-row select, .lc-checkin--settings .lc-checkin__settings-row input { max-width: 100%; }
   .lc-checkin--settings .lc-checkin__audit-list, .lc-checkin--settings .lc-checkin__snapshot-list { max-height: 42vh; overflow: auto; }
 }
 
@@ -77,7 +77,7 @@
     .lc-checkin--settings [data-setting-group],
     .lc-checkin--settings [data-setting-sort] { font-weight: 550; }
   .lc-checkin__search-field input, .lc-checkin--settings .lc-checkin__settings-card .lc-checkin__text-button { min-height: 40px; }
-  .lc-checkin--settings .lc-checkin__settings-card p { max-height: 3.2em; overflow: hidden; }
+  .lc-checkin--settings .lc-checkin__settings-card p { max-width: 100%; overflow-wrap: anywhere; }
 }
 
 @container lc5 (max-width: 600px) {

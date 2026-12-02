@@ -839,12 +839,15 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     color: var(--lc-checkin-muted);
     background: transparent;
     font-size: 13px;
-    opacity: 0;
+    opacity: 1;
     cursor: pointer;
     &:hover { color: var(--lc-checkin-accent-text); }
-    .lc-checkin__item:hover &,
-    .lc-checkin__item:focus-within & { opacity: 1; }
 }
+
+.lc-checkin__item .lc-checkin__small-button { opacity: 0; }
+
+.lc-checkin__item:hover .lc-checkin__small-button,
+.lc-checkin__item:focus-within .lc-checkin__small-button { opacity: 1; }
 
 .lc-checkin button:focus-visible,
 .lc-checkin input:focus-visible,
@@ -978,7 +981,10 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__empty-description { margin-top: 6px; line-height: 1.6; }
 
-.lc-checkin__text-button { margin-top: 15px; font-size: 12px; }
+.lc-checkin__text-button { margin-top: 0; font-size: 12px; }
+
+.lc-checkin__empty > .lc-checkin__text-button,
+.lc-checkin__today-search-empty > .lc-checkin__text-button { margin-top: 12px; }
 
 .lc-checkin__back-button { flex: 0 0 auto; font-size: 27px; }
 
@@ -1609,7 +1615,8 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin :is(
     .lc-checkin__destructive-button,
-    .lc-checkin__delete-button
+    .lc-checkin__delete-button,
+    .lc-checkin__danger-button
 ):focus-visible {
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--lc-checkin-danger) 25%, transparent);
     outline: 2px solid var(--lc-checkin-danger);
@@ -1634,12 +1641,28 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 .lc-checkin .lc-checkin__icon-button[data-action="add"]:hover { color: var(--lc-checkin-accent-contrast); filter: brightness(.95); }
 
 .lc-checkin__small-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: auto;
+    height: auto;
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: var(--lc-checkin-button-radius-pill, 999px);
+    white-space: nowrap;
+    transition: color var(--lc-checkin-motion-fast), background-color var(--lc-checkin-motion-fast), opacity var(--lc-checkin-motion-fast);
+}
+
+:is(.lc-checkin__item, .lc-checkin__group-header) .lc-checkin__small-button:not(.lc-checkin__skip-action),
+.lc-checkin__header-actions > .lc-checkin__small-button[data-action="open-tab"],
+.lc-checkin__day-insight-actions > .lc-checkin__small-button[data-action="close-day-insight"] {
     display: grid;
     place-items: center;
     width: 28px;
     height: 28px;
+    padding: 0;
     border-radius: 50%;
-    transition: color var(--lc-checkin-motion-fast), background-color var(--lc-checkin-motion-fast);
 }
 
 .lc-checkin__small-button:hover { background: var(--lc-checkin-accent-soft); }
@@ -5736,6 +5759,10 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 }
 
 .lc-checkin__today-lifelog-fold {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     margin-top: 10px;
     border: 1px solid var(--lc-checkin-border);
     border-radius: 10px;
@@ -5753,6 +5780,11 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 }
 
 .lc-checkin__today-lifelog-content {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
     margin-top: 8px;
     padding-top: 8px;
     border-top: 1px dashed var(--lc-checkin-border);
@@ -5762,8 +5794,13 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     margin-top: 8px;
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
     justify-content: flex-end;
+
+    .lc-checkin__text-button {
+        margin-top: 0;
+    }
 }
 
 .lc-checkin__activity-badge {
@@ -5807,6 +5844,11 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     margin-bottom: 0.5rem;
     flex-wrap: wrap;
     gap: 0.5rem;
+
+    > div {
+        flex: 1 1 260px;
+        min-width: 0;
+    }
 }
 
 .lc-checkin__ai-coach-result {
@@ -5869,9 +5911,18 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 }
 
 .lc-checkin__ai-privacy-note {
-    margin: 4px 0 0;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    flex: 1 0 100%;
+    min-width: 0;
+    margin: 6px 0 0;
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    writing-mode: horizontal-tb;
     color: var(--lc-checkin-muted);
-    font-size: 11px;
+    font-size: 11.5px;
     line-height: 1.45;
 }
 

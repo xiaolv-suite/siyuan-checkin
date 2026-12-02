@@ -1891,9 +1891,9 @@
 
 .lc-checkin__lifelog-row time { color: var(--lc-checkin-muted); font-size: 11px; font-variant-numeric: tabular-nums; padding-top: 1px; }
 
-.lc-checkin__lifelog-row div { display: grid; gap: 2px; min-width: 0; }
+.lc-checkin__lifelog-row div { display: grid; justify-items: start; gap: 2px; min-width: 0; }
 
-.lc-checkin__lifelog-row strong { color: var(--lc-checkin-text); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-checkin__lifelog-row strong { max-width: 100%; color: var(--lc-checkin-text); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .lc-checkin__lifelog-row span { color: var(--lc-checkin-muted); font-size: 11px; overflow-wrap: anywhere; }
 

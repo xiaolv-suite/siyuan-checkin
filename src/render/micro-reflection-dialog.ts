@@ -89,8 +89,11 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         ? `<div class="lc-reflection-status-row"><span>${t("microReflection.checkedIn")}<strong>+${escapeHtml(String(deps.event!.value))} ${escapeHtml(deps.event!.unit || defaultUnit)}</strong></span><span class="lc-reflection-time">${escapeHtml(formatTimeOnly(deps.event!.occurredAt))}</span></div>`
         : `<div class="lc-reflection-input-row"><label class="lc-reflection-val-label"><span>${t("microReflection.increment")}</span><input type="number" step="any" min="0.01" class="b3-text-field lc-reflection-val-input" value="${deps.suggestedValue || 1}" /></label><span class="lc-reflection-unit">${escapeHtml(deps.item.unit || defaultUnit)}</span></div>`;
 
+    const safeTitleIcon = deps.item.icon && !isSafeIconImage(deps.item.icon) ? deps.item.icon : "💭";
+    const dialogTitle = `${safeTitleIcon} 打卡微反思 · ${deps.item.name}`;
     const contentHtml = `
         <div class="lc-checkin lc-reflection-dialog-host ${isMobile ? "is-mobile" : ""}" data-appearance="${escapeHtml(appearance)}"${palette ? ` data-palette="${escapeHtml(palette)}"` : ""}>
+            ${isMobile ? `<div class="lc-checkin__mobile-modal-header"><strong class="lc-checkin__mobile-modal-title">${escapeHtml(dialogTitle)}</strong><button type="button" class="lc-checkin__mobile-modal-close" data-reflection-close aria-label="${escapeHtml(t("common.close"))}">✕</button></div>` : ""}
             <div class="lc-reflection-header">
                 <div class="lc-reflection-title-wrap">
                     <span class="lc-reflection-icon">${renderIconMarkup(deps.item.icon || "✨")}</span>
@@ -171,9 +174,8 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         handleCompositionEnd = null;
     };
 
-    const safeTitleIcon = deps.item.icon && !isSafeIconImage(deps.item.icon) ? deps.item.icon : "💭";
     const dialog = new Dialog({
-        title: escapeHtml(`${safeTitleIcon} 打卡微反思 · ${deps.item.name}`),
+        title: escapeHtml(dialogTitle),
         content: contentHtml,
         width: isMobile ? "92vw" : "520px",
         destroyCallback: () => {
@@ -214,6 +216,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
     const valInput = el.querySelector<HTMLInputElement>(".lc-reflection-val-input");
     const submitBtn = el.querySelector<HTMLButtonElement>("[data-action='submit']");
     const cancelBtn = el.querySelector<HTMLButtonElement>("[data-action='cancel']");
+    const mobileCloseBtn = el.querySelector?.("[data-reflection-close]") as HTMLButtonElement | null | undefined;
     const errorEl = el.querySelector<HTMLElement>("[data-reflection-error]");
 
     handleCompositionStart = () => { composing = true; };
@@ -262,8 +265,9 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         });
     });
 
-    // 取消
+    // 取消与移动端关闭
     cancelBtn?.addEventListener("click", () => closeDialog());
+    mobileCloseBtn?.addEventListener?.("click", () => closeDialog());
 
     // 提交保存
     let submitting = false;

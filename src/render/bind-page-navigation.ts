@@ -7,7 +7,7 @@ import {buildAiReviewPrompt, buildReviewPrompt, type ReviewAssistantGoal} from "
 import {REPORT_SOURCE_VALUES, type ReportSectionToggles} from "../view-preferences";
 import {buildCustomSummaryContext, buildSummaryContext} from "../analytics";
 import {dateKey, getActiveItemById, getEventById, getItemById, isScheduledToday, removeEvents, updateEventNote} from "../model";
-import {currentCalendarDate, captureActionMoment, isValidLocalDateInput} from "../shared";
+import {currentCalendarDate, captureActionMoment, escapeHtml, isValidLocalDateInput} from "../shared";
 import {daysBetweenHalfOpen} from "../date-keys";
 import {renderAnalysisDiffPanel} from "./analysis-diff";
 import {renderAgentPreviewContent} from "./agent-preview";
@@ -1744,10 +1744,12 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         const historySurfaceId = "checkin-analysis-history-dialog";
         let unregisterHistorySurface: (() => void) | null = null;
         let unbindHistoryViewport: (() => void) | null = null;
+        const isMobileHistory = Boolean(root.closest?.(".lc-checkin-host--mobile") || (typeof window !== "undefined" && window.innerWidth <= 600));
+        const historyHostClass = isMobileHistory ? "lc-checkin lc-checkin-dialog-host lc-checkin-modal-host--mobile" : "lc-checkin lc-checkin-dialog-host";
         const dialog = new Dialog({
             title: t("agent.historyTitle"),
-            content: `<div class="lc-checkin lc-checkin-dialog-host" data-appearance="${appearanceAttr}" data-palette="${paletteAttr}" style="min-height:0;height:auto;padding:12px"><div class="lc-checkin__agent-preview"><div class="lc-agent-compare-select"><label>${t("agent.historyBase")}<select data-analysis-base aria-label="${t("agent.historyBase")}" ${canCompare ? "" : "disabled"}>${options}</select></label><label>${t("agent.historyTarget")}<select data-analysis-target aria-label="${t("agent.historyTarget")}" ${canCompare ? "" : "disabled"}>${targetOptions}</select></label><button class="b3-button lc-checkin__text-button" type="button" data-analysis-swap aria-label="${t("agent.historySwap")}" ${canCompare ? "" : "disabled"}>${t("agent.historySwap")}</button><button class="b3-button lc-checkin__text-button" type="button" data-analysis-compare ${canCompare ? "" : "disabled"}>${t("agent.historyCompare")}</button><button class="b3-button lc-checkin__text-button" type="button" data-analysis-close aria-label="${t("common.close")}">${t("common.close")}</button></div><ul class="lc-agent-suggestion-changes">${list || `<li>${t("agent.historyEmpty")}</li>`}</ul><p data-analysis-compare-status aria-live="polite">${t("agent.historyReadOnly")}</p><div data-analysis-compare-result hidden></div></div></div>`,
-            width: "min(520px, 94vw)",
+            content: `<div class="${historyHostClass}" data-appearance="${appearanceAttr}" data-palette="${paletteAttr}" style="min-height:0;height:auto;padding:12px">${isMobileHistory ? `<div class="lc-checkin__mobile-modal-header"><strong class="lc-checkin__mobile-modal-title">${escapeHtml(t("agent.historyTitle"))}</strong><button type="button" class="lc-checkin__mobile-modal-close" data-analysis-close aria-label="${escapeHtml(t("common.close"))}">✕</button></div>` : ""}<div class="lc-checkin__agent-preview"><div class="lc-agent-compare-select"><label>${t("agent.historyBase")}<select data-analysis-base aria-label="${t("agent.historyBase")}" ${canCompare ? "" : "disabled"}>${options}</select></label><label>${t("agent.historyTarget")}<select data-analysis-target aria-label="${t("agent.historyTarget")}" ${canCompare ? "" : "disabled"}>${targetOptions}</select></label><button class="b3-button lc-checkin__text-button" type="button" data-analysis-swap aria-label="${t("agent.historySwap")}" ${canCompare ? "" : "disabled"}>${t("agent.historySwap")}</button><button class="b3-button lc-checkin__text-button" type="button" data-analysis-compare ${canCompare ? "" : "disabled"}>${t("agent.historyCompare")}</button><button class="b3-button lc-checkin__text-button" type="button" data-analysis-close aria-label="${t("common.close")}">${t("common.close")}</button></div><ul class="lc-agent-suggestion-changes">${list || `<li>${t("agent.historyEmpty")}</li>`}</ul><p data-analysis-compare-status aria-live="polite">${t("agent.historyReadOnly")}</p><div data-analysis-compare-result hidden></div></div></div>`,
+            width: isMobileHistory ? "92vw" : "min(520px, 94vw)",
                 destroyCallback: () => {
                     unregisterHistorySurface?.();
                     unregisterHistorySurface = null;
@@ -1757,13 +1759,15 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                     else (root.querySelector<HTMLElement>("[data-action='view-analysis-history'], [data-action='open-analysis-history']") || root).focus?.();
                 },
         });
-        dialog.element.classList?.add?.("lc-checkin-dialog-root");
+        dialog.element.classList?.add?.("lc-checkin-dialog-root", "lc-checkin-subdialog-root");
         const historyContainer = dialog.element.querySelector<HTMLElement>(".b3-dialog__container");
         historyContainer?.classList?.add?.("lc-checkin-dialog");
         if (appearanceAttr === "dark") historyContainer?.classList?.add?.("lc-checkin-dialog--dark");
-        dialog.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
-        if (root.closest?.(".lc-checkin-host--mobile") || (typeof window !== "undefined" && window.innerWidth <= 600)) {
+        if (isMobileHistory) {
+            historyContainer?.classList?.add?.("lc-checkin-modal-container--mobile");
             unbindHistoryViewport = bindVisualViewportInset?.(historyContainer, {maxHeightProp: "--lc-vv-h"}) ?? null;
+        } else {
+            dialog.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
         }
         unregisterHistorySurface = lvSurfaceStack?.push?.({
             id: historySurfaceId,
@@ -1801,7 +1805,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             else if (action === "trap-first") { event.preventDefault(); first?.focus(); }
             else if (action === "trap-last") { event.preventDefault(); last?.focus(); }
         });
-        dialog.element.querySelector<HTMLElement>("[data-analysis-close]")?.addEventListener("click", () => dialog.destroy());
+        dialog.element.querySelectorAll<HTMLElement>("[data-analysis-close]").forEach((btn) => btn.addEventListener("click", () => dialog.destroy()));
         const base = dialog.element.querySelector<HTMLSelectElement>("[data-analysis-base]");
         const target = dialog.element.querySelector<HTMLSelectElement>("[data-analysis-target]");
         const status = dialog.element.querySelector<HTMLElement>("[data-analysis-compare-status]");
@@ -1844,10 +1848,12 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         const previewSurfaceId = "checkin-agent-preview-dialog";
         let unregisterPreviewSurface: (() => void) | null = null;
         let unbindPreviewViewport: (() => void) | null = null;
+        const isMobilePreview = Boolean(root.closest?.(".lc-checkin-host--mobile") || (typeof window !== "undefined" && window.innerWidth <= 600));
+        const previewHostClass = isMobilePreview ? "lc-checkin lc-checkin-dialog-host lc-checkin-modal-host--mobile" : "lc-checkin lc-checkin-dialog-host";
         const preview = new Dialog({
             title: t("agent.previewTitle"),
-            content: `<div class="lc-checkin lc-checkin-dialog-host" data-appearance="${appearanceAttr}" data-palette="${paletteAttr}" style="min-height:0;height:auto;padding:12px">${renderAgentPreviewContent(item?.name || "", rate, changes)}<div class="lc-checkin__agent-preview-actions"><button class="b3-button lc-checkin__text-button" type="button" data-agent-preview-close>${t("agent.previewDefer")}</button><button class="b3-button lc-checkin__primary-button" type="button" data-agent-preview-apply ${suggestion ? "" : "disabled"} title="${suggestion ? t("agent.previewApplyTitle") : t("agent.previewUnavailableTitle")}">${t("agent.previewApplyButton")}</button></div></div>`,
-            width: "min(520px, 94vw)",
+            content: `<div class="${previewHostClass}" data-appearance="${appearanceAttr}" data-palette="${paletteAttr}" style="min-height:0;height:auto;padding:12px">${isMobilePreview ? `<div class="lc-checkin__mobile-modal-header"><strong class="lc-checkin__mobile-modal-title">${escapeHtml(t("agent.previewTitle"))}</strong><button type="button" class="lc-checkin__mobile-modal-close" data-agent-preview-close aria-label="${escapeHtml(t("common.close"))}">✕</button></div>` : ""}${renderAgentPreviewContent(item?.name || "", rate, changes)}<div class="lc-checkin__agent-preview-actions"><button class="b3-button lc-checkin__text-button" type="button" data-agent-preview-close>${t("agent.previewDefer")}</button><button class="b3-button lc-checkin__primary-button" type="button" data-agent-preview-apply ${suggestion ? "" : "disabled"} title="${suggestion ? t("agent.previewApplyTitle") : t("agent.previewUnavailableTitle")}">${t("agent.previewApplyButton")}</button></div></div>`,
+            width: isMobilePreview ? "92vw" : "min(520px, 94vw)",
             destroyCallback: () => {
                 unregisterPreviewSurface?.();
                 unregisterPreviewSurface = null;
@@ -1857,13 +1863,15 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                 else root.focus?.();
             },
         });
-        preview.element.classList?.add?.("lc-checkin-dialog-root");
+        preview.element.classList?.add?.("lc-checkin-dialog-root", "lc-checkin-subdialog-root");
         const previewContainer = preview.element.querySelector<HTMLElement>(".b3-dialog__container");
         previewContainer?.classList?.add?.("lc-checkin-dialog");
         if (appearanceAttr === "dark") previewContainer?.classList?.add?.("lc-checkin-dialog--dark");
-        preview.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
-        if (root.closest?.(".lc-checkin-host--mobile") || (typeof window !== "undefined" && window.innerWidth <= 600)) {
+        if (isMobilePreview) {
+            previewContainer?.classList?.add?.("lc-checkin-modal-container--mobile");
             unbindPreviewViewport = bindVisualViewportInset?.(previewContainer, {maxHeightProp: "--lc-vv-h"}) ?? null;
+        } else {
+            preview.element.querySelector<HTMLElement>(".b3-dialog__scroller")?.classList?.add?.("lc-checkin-dialog-scroller");
         }
         unregisterPreviewSurface = lvSurfaceStack?.push?.({
             id: previewSurfaceId,
@@ -1901,7 +1909,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             else if (action === "trap-first") { event.preventDefault(); first?.focus(); }
             else if (action === "trap-last") { event.preventDefault(); last?.focus(); }
         });
-        preview.element.querySelector<HTMLElement>("[data-agent-preview-close]")?.addEventListener("click", () => preview.destroy());
+        preview.element.querySelectorAll<HTMLElement>("[data-agent-preview-close]").forEach((btn) => btn.addEventListener("click", () => preview.destroy()));
         preview.element.querySelector<HTMLButtonElement>("[data-agent-preview-apply]")?.addEventListener("click", async (applyButton) => {
             if (!suggestion) return;
             const target = applyButton.currentTarget as HTMLButtonElement;
