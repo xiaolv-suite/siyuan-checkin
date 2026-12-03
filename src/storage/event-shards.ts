@@ -1,0 +1,1033 @@
+import {
+    deduplicateExternalRefs,
+    normalizeEvent,
+    normalizeEventTombstones,
+    normalizeStore,
+} from "../model";
+import type {CheckinEvent, CheckinEventTombstone, CheckinStore} from "../types";
+
+export const SHARD_COALESCE_MS = 2000;
+export const SHARD_COALESCE_MAX_ITEMS = 10;
+export const SHARD_BACKUP_RETENTION_DAYS = 30;
+export const SHARD_MANIFEST_STORAGE_NAME = "checkin-events-manifest";
+export const SHARD_DEVICE_ID_STORAGE_NAME = "checkin-shard-device-id";
+export const SHARD_MIGRATION_BAK_STORAGE_NAME = "checkin-store-pre-shard.bak.json";
+export const OCCASIONS_MIGRATION_BAK_STORAGE_NAME = "checkin-occasions-pre-converge.bak.json";
+
+const SHA256_K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+
+function utf8Bytes(str: string): Uint8Array {
+    if (typeof TextEncoder !== "undefined") {
+        return new TextEncoder().encode(str);
+    }
+    const bytes: number[] = [];
+    for (let i = 0; i < str.length; i += 1) {
+        const c = str.charCodeAt(i);
+        if (c < 0x80) {
+            bytes.push(c);
+        } else if (c < 0x800) {
+            bytes.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+        } else if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {
+            const c2 = str.charCodeAt(++i);
+            const cp = 0x10000 + (((c & 0x3ff) << 10) | (c2 & 0x3ff));
+            bytes.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+        } else {
+            bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+        }
+    }
+    return new Uint8Array(bytes);
+}
+
+/** Pure TypeScript FIPS 180-4 SHA-256 (zero node:crypto dependency). */
+export function sha256Hex(input: string): string {
+    const msg = utf8Bytes(input);
+    const bitLen = msg.length * 8;
+    const padLen = ((msg.length + 8) >> 6) + 1;
+    const padded = new Uint8Array(padLen * 64);
+    padded.set(msg);
+    padded[msg.length] = 0x80;
+    const view = new DataView(padded.buffer);
+    view.setUint32(padded.length - 8, Math.floor(bitLen / 0x100000000), false);
+    view.setUint32(padded.length - 4, bitLen >>> 0, false);
+
+    let h0 = 0x6a09e667;
+    let h1 = 0xbb67ae85;
+    let h2 = 0x3c6ef372;
+    let h3 = 0xa54ff53a;
+    let h4 = 0x510e527f;
+    let h5 = 0x9b05688c;
+    let h6 = 0x1f83d9ab;
+    let h7 = 0x5be0cd19;
+
+    const w = new Uint32Array(64);
+    for (let offset = 0; offset < padded.length; offset += 64) {
+        for (let i = 0; i < 16; i += 1) {
+            w[i] = view.getUint32(offset + i * 4, false);
+        }
+        for (let i = 16; i < 64; i += 1) {
+            const s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
+            const s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
+            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+        }
+        let a = h0;
+        let b = h1;
+        let c = h2;
+        let d = h3;
+        let e = h4;
+        let f = h5;
+        let g = h6;
+        let h = h7;
+        for (let i = 0; i < 64; i += 1) {
+            const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+            const ch = (e & f) ^ (~e & g);
+            const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+            const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const temp2 = (S0 + maj) >>> 0;
+            h = g;
+            g = f;
+            f = e;
+            e = (d + temp1) >>> 0;
+            d = c;
+            c = b;
+            b = a;
+            a = (temp1 + temp2) >>> 0;
+        }
+        h0 = (h0 + a) >>> 0;
+        h1 = (h1 + b) >>> 0;
+        h2 = (h2 + c) >>> 0;
+        h3 = (h3 + d) >>> 0;
+        h4 = (h4 + e) >>> 0;
+        h5 = (h5 + f) >>> 0;
+        h6 = (h6 + g) >>> 0;
+        h7 = (h7 + h) >>> 0;
+    }
+    return [h0, h1, h2, h3, h4, h5, h6, h7].map((n) => n.toString(16).padStart(8, "0")).join("");
+}
+
+export interface CheckinEventShardFile {
+    format: "siyuan-checkin-event-shard";
+    version: 1;
+    deviceId: string;
+    shardMonth: string;
+    updatedAt: string;
+    seq: number;
+    events: CheckinEvent[];
+    eventTombstones: CheckinEventTombstone[];
+}
+
+export interface ShardMigrationReconciliationSummary {
+    legacyEventCount: number;
+    shardTotalEventCount: number;
+    dedupedCount: number;
+    conflictCopiesConsumed: number;
+    healedConflictEvents: number;
+    shardCount: number;
+    deviceId: string;
+    rollbackAnchor: {
+        storageKey: string;
+        sha256: string;
+        capturedAt: string;
+        expiresAt: string;
+    };
+}
+
+export interface CheckinShardManifest {
+    format: "siyuan-checkin-shard-manifest";
+    version: 1;
+    sharded: boolean;
+    migratedAt?: string;
+    deviceIds: string[];
+    shardKeys: string[];
+    lastSummary?: ShardMigrationReconciliationSummary;
+}
+
+export interface ShardMigrationBackupEnvelope {
+    format: "siyuan-checkin-shard-migration-bak";
+    version: 1;
+    kind: "store" | "occasions";
+    capturedAt: string;
+    expiresAt: string;
+    retentionDays: number;
+    sha256: string;
+    payload: unknown;
+    reconciliation?: ShardMigrationReconciliationSummary;
+}
+
+export type ShardFlushReason = "normal" | "coalesce" | "delete" | "remove" | "reset" | "restore" | "import" | "unload";
+
+export interface EventShardTransport {
+    loadJson: (key: string) => Promise<unknown>;
+    saveJson: (key: string, value: unknown) => Promise<unknown>;
+    removeJson?: (key: string) => Promise<unknown>;
+    listDirFiles?: (relDir: string) => Promise<string[]>;
+    readRawFile?: (relPath: string) => Promise<string | null>;
+    writeRawFile?: (relPath: string, content: string) => Promise<void>;
+    removeRawFile?: (relPath: string) => Promise<void>;
+    setTimer?: (fn: () => void, ms: number) => unknown;
+    clearTimer?: (handle: unknown) => void;
+    nowMs?: () => number;
+}
+
+export function generateUniqueShardDeviceId(): string {
+    const cryptoObj = typeof globalThis !== "undefined"
+        ? (globalThis as unknown as {crypto?: {randomUUID?: () => string; getRandomValues?: (arr: Uint8Array) => Uint8Array}})["crypto"]
+        : undefined;
+    if (cryptoObj && typeof cryptoObj.randomUUID === "function") {
+        try {
+            return `dev-${cryptoObj.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+        } catch {
+            // fallback
+        }
+    }
+    if (cryptoObj && typeof cryptoObj.getRandomValues === "function") {
+        try {
+            const buf = new Uint8Array(12);
+            cryptoObj.getRandomValues(buf);
+            return `dev-${[...buf].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+        } catch {
+            // fallback
+        }
+    }
+    const randA = Math.random().toString(36).slice(2, 10);
+    const randB = Math.random().toString(36).slice(2, 10);
+    return `dev-${Date.now().toString(36)}-${randA}${randB}`;
+}
+
+/**
+ * 不相交 enc__ 设备 ID 编码：
+ * 把任意原始 deviceId 的 UTF-8 字节编码为 `enc__<hex>`（纯小写十六进制，无路径字符、永不与原名或他端碰撞）。
+ */
+export function encodeShardDeviceId(raw: string): string {
+    const text = String(raw || "").trim();
+    if (!text) {
+        throw new Error("[SHARD-DEVICE-ID-EMPTY] deviceId must be non-empty");
+    }
+    const bytes = utf8Bytes(text);
+    const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+    return `enc__${hex}`;
+}
+
+export function decodeShardDeviceId(encoded: string): string | null {
+    const raw = String(encoded || "").trim();
+    if (!raw.startsWith("enc__")) return raw || null;
+    const hex = raw.slice(5);
+    if (!hex || hex.length % 2 !== 0 || !/^[0-9a-f]+$/.test(hex)) return null;
+    const bytes = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < bytes.length; i += 1) {
+        bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    }
+    if (typeof TextDecoder !== "undefined") {
+        return new TextDecoder().decode(bytes);
+    }
+    let out = "";
+    for (let i = 0; i < bytes.length; i += 1) out += String.fromCharCode(bytes[i]);
+    return out;
+}
+
+export async function resolvePersistentShardDeviceId(adapters: {
+    loadJson: (key: string) => Promise<unknown>;
+    saveJson: (key: string, value: unknown) => Promise<unknown>;
+    getClientStorageItem?: (key: string) => string | null;
+    setClientStorageItem?: (key: string, value: string) => void;
+}): Promise<string> {
+    const lsKey = "siyuan-checkin-device-id-v1";
+    const isValidRaw = (v: unknown): v is string =>
+        typeof v === "string" && v.trim().length >= 4 && v.trim().length <= 64 && v.trim() !== "dev-default";
+
+    try {
+        const fromClient = adapters.getClientStorageItem?.(lsKey);
+        if (isValidRaw(fromClient)) {
+            const clean = fromClient.trim();
+            await adapters.saveJson(SHARD_DEVICE_ID_STORAGE_NAME, {deviceId: clean}).catch(() => undefined);
+            return clean;
+        }
+    } catch {
+        // 浏览器存储不可用/抛错时降级读取插件持久化存储
+    }
+
+    try {
+        const stored = await adapters.loadJson(SHARD_DEVICE_ID_STORAGE_NAME);
+        const candidate = typeof stored === "string"
+            ? stored
+            : (stored && typeof stored === "object" ? (stored as {deviceId?: unknown}).deviceId : undefined);
+        if (isValidRaw(candidate)) {
+            const clean = candidate.trim();
+            try { adapters.setClientStorageItem?.(lsKey, clean); } catch { /* ignore */ }
+            return clean;
+        }
+    } catch {
+        // fallback to fresh generation
+    }
+
+    const generated = generateUniqueShardDeviceId();
+    try { adapters.setClientStorageItem?.(lsKey, generated); } catch { /* ignore */ }
+    await adapters.saveJson(SHARD_DEVICE_ID_STORAGE_NAME, {deviceId: generated}).catch(() => undefined);
+    return generated;
+}
+
+export function sanitizeDeviceId(raw: string): string {
+    const clean = String(raw || "").trim();
+    if (!clean) {
+        throw new Error("[SHARD-DEVICE-ID-EMPTY] deviceId must be non-empty");
+    }
+    return clean.slice(0, 64);
+}
+
+export function getWriteShardMonth(event: Pick<CheckinEvent, "occurredAt" | "localDate"> & {recordedAt?: string}): string {
+    const raw = String(event.recordedAt || event.occurredAt || event.localDate || "").trim();
+    const m = raw.match(/^(\d{4}-\d{2})-/);
+    if (m) return m[1];
+    const dateMatch = String(event.localDate || "").trim().match(/^(\d{4}-\d{2})-/);
+    if (dateMatch) return dateMatch[1];
+    return "1970-01";
+}
+
+export function shardKeyFor(deviceId: string, shardMonth: string): string {
+    return `events/${encodeShardDeviceId(deviceId)}-${shardMonth}.json`;
+}
+
+export function parseShardFileKey(fileKey: string): {deviceId: string; shardMonth: string; isConflictCopy: boolean} | null {
+    const normalized = String(fileKey || "").replace(/\\/g, "/");
+    const base = normalized.split("/").pop() || "";
+    const isConflictCopy = /\((?:冲突|Conflicted|conflict)[^)]*\)|（冲突[^）]*）/i.test(base);
+    const cleaned = base
+        .replace(/\s*\((?:冲突|Conflicted|conflict)[^)]*\)/gi, "")
+        .replace(/\s*（冲突[^）]*）/g, "")
+        .replace(/\.json$/i, "");
+    const match = /^((?:enc__[0-9a-f]+)|[a-zA-Z0-9_-]+)-(\d{4}-\d{2})$/.exec(cleaned);
+    if (!match) return null;
+    const rawDevSegment = match[1];
+    const decodedDeviceId = rawDevSegment.startsWith("enc__")
+        ? decodeShardDeviceId(rawDevSegment)
+        : rawDevSegment;
+    if (!decodedDeviceId) return null;
+    return {
+        deviceId: decodedDeviceId,
+        shardMonth: match[2],
+        isConflictCopy,
+    };
+}
+
+export function isConflictCopyFileName(fileName: string): boolean {
+    const base = String(fileName || "").replace(/\\/g, "/").split("/").pop() || "";
+    return /\((?:冲突|Conflicted|conflict)[^)]*\)|（冲突[^）]*）/i.test(base);
+}
+
+export function createShardMigrationBackup(
+    kind: "store" | "occasions",
+    payload: unknown,
+    nowMs: number,
+    reconciliation?: ShardMigrationReconciliationSummary,
+): ShardMigrationBackupEnvelope {
+    const serialized = JSON.stringify(payload);
+    const capturedAt = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + SHARD_BACKUP_RETENTION_DAYS * 86400_000).toISOString();
+    return {
+        format: "siyuan-checkin-shard-migration-bak",
+        version: 1,
+        kind,
+        capturedAt,
+        expiresAt,
+        retentionDays: SHARD_BACKUP_RETENTION_DAYS,
+        sha256: sha256Hex(serialized),
+        payload: JSON.parse(serialized),
+        ...(reconciliation ? {reconciliation} : {}),
+    };
+}
+
+export function verifyShardMigrationBackup(raw: unknown): ShardMigrationBackupEnvelope | null {
+    if (!raw || typeof raw !== "object") return null;
+    const candidate = raw as Partial<ShardMigrationBackupEnvelope>;
+    if (candidate.format !== "siyuan-checkin-shard-migration-bak" || candidate.version !== 1) return null;
+    if (typeof candidate.sha256 !== "string" || !candidate.sha256 || candidate.payload === undefined) return null;
+    const computed = sha256Hex(JSON.stringify(candidate.payload));
+    if (computed !== candidate.sha256) return null;
+    return candidate as ShardMigrationBackupEnvelope;
+}
+
+export function isShardMigrationBackupExpired(bak: ShardMigrationBackupEnvelope, nowMs: number): boolean {
+    const exp = Date.parse(bak.expiresAt);
+    return Number.isFinite(exp) && nowMs >= exp;
+}
+
+function emptyManifest(): CheckinShardManifest {
+    return {
+        format: "siyuan-checkin-shard-manifest",
+        version: 1,
+        sharded: false,
+        deviceIds: [],
+        shardKeys: [],
+    };
+}
+
+function normalizeManifest(raw: unknown): CheckinShardManifest {
+    if (!raw || typeof raw !== "object") return emptyManifest();
+    const rec = raw as Partial<CheckinShardManifest>;
+    if (rec.format !== "siyuan-checkin-shard-manifest" || rec.version !== 1) return emptyManifest();
+    return {
+        format: "siyuan-checkin-shard-manifest",
+        version: 1,
+        sharded: rec.sharded === true,
+        ...(typeof rec.migratedAt === "string" ? {migratedAt: rec.migratedAt} : {}),
+        deviceIds: Array.isArray(rec.deviceIds) ? [...new Set(rec.deviceIds.filter((d): d is string => typeof d === "string" && d.length > 0))] : [],
+        shardKeys: Array.isArray(rec.shardKeys) ? [...new Set(rec.shardKeys.filter((k): k is string => typeof k === "string" && k.length > 0))] : [],
+        ...(rec.lastSummary ? {lastSummary: rec.lastSummary} : {}),
+    };
+}
+
+function normalizeShardFile(raw: unknown, fallbackDeviceId: string, fallbackMonth: string): CheckinEventShardFile | null {
+    if (!raw || typeof raw !== "object") return null;
+    const rec = raw as Partial<CheckinEventShardFile> & {events?: unknown; eventTombstones?: unknown};
+    const rawEvents = Array.isArray(rec.events) ? rec.events : [];
+    const rawTombstones = Array.isArray(rec.eventTombstones) ? rec.eventTombstones : [];
+    const events: CheckinEvent[] = [];
+    for (const ev of rawEvents) {
+        const normalized = normalizeEvent(ev);
+        if (normalized) events.push(normalized);
+    }
+    const eventTombstones = normalizeEventTombstones(rawTombstones);
+    return {
+        format: "siyuan-checkin-event-shard",
+        version: 1,
+        deviceId: typeof rec.deviceId === "string" && rec.deviceId ? sanitizeDeviceId(rec.deviceId) : sanitizeDeviceId(fallbackDeviceId),
+        shardMonth: typeof rec.shardMonth === "string" && /^\d{4}-\d{2}$/.test(rec.shardMonth) ? rec.shardMonth : fallbackMonth,
+        updatedAt: typeof rec.updatedAt === "string" ? rec.updatedAt : "",
+        seq: typeof rec.seq === "number" && Number.isFinite(rec.seq) ? rec.seq : 0,
+        events,
+        eventTombstones,
+    };
+}
+
+function sortEventsDeterministic(events: readonly CheckinEvent[]): CheckinEvent[] {
+    return [...events].sort((a, b) =>
+        a.localDate.localeCompare(b.localDate)
+        || a.occurredAt.localeCompare(b.occurredAt)
+        || a.id.localeCompare(b.id));
+}
+
+function mergeEventsMap(list: readonly CheckinEvent[]): CheckinEvent[] {
+    const byId = new Map<string, CheckinEvent>();
+    for (const ev of list) {
+        const existing = byId.get(ev.id);
+        if (!existing) {
+            byId.set(ev.id, ev);
+        } else {
+            const existingTime = existing.occurredAt || "";
+            const nextTime = ev.occurredAt || "";
+            byId.set(ev.id, nextTime >= existingTime ? ev : existing);
+        }
+    }
+    return deduplicateExternalRefs([...byId.values()]);
+}
+
+function mergeTombstonesList(list: readonly CheckinEventTombstone[]): CheckinEventTombstone[] {
+    const byId = new Map<string, CheckinEventTombstone>();
+    for (const t of list) {
+        const existing = byId.get(t.eventId);
+        if (!existing || (t.deletedAt || "") >= (existing.deletedAt || "")) {
+            byId.set(t.eventId, t);
+        }
+    }
+    return [...byId.values()].sort((a, b) => (a.deletedAt || "").localeCompare(b.deletedAt || "") || a.eventId.localeCompare(b.eventId));
+}
+
+export function stripEventsForPrimaryStore(store: CheckinStore, summary?: ShardMigrationReconciliationSummary): CheckinStore & {shardedEvents: true; shardSummary?: ShardMigrationReconciliationSummary} {
+    return {
+        ...store,
+        events: [],
+        shardedEvents: true,
+        ...(summary ? {shardSummary: summary} : {}),
+    };
+}
+
+export class CheckinEventShardManager {
+    readonly deviceId: string;
+    private readonly transport: EventShardTransport;
+    private pendingEvents = new Map<string, CheckinEvent>();
+    private pendingTombstones = new Map<string, CheckinEventTombstone>();
+    private pendingDeletedEventIds = new Set<string>();
+    private coalesceTimer: unknown = undefined;
+    private flushQueue: Promise<void> = Promise.resolve();
+    private manifestCache: CheckinShardManifest | null = null;
+    private lastKnownEventMonths = new Map<string, string>();
+    private lastSyncedEventIds = new Set<string>();
+    private lastSyncedTombstoneIds = new Set<string>();
+
+    constructor(deviceId: string, transport: EventShardTransport) {
+        this.deviceId = sanitizeDeviceId(deviceId);
+        this.transport = transport;
+    }
+
+    private now(): number {
+        return this.transport.nowMs ? this.transport.nowMs() : Date.now();
+    }
+
+    private clearCoalesceTimer(): void {
+        if (this.coalesceTimer !== undefined) {
+            this.transport.clearTimer?.(this.coalesceTimer);
+            this.coalesceTimer = undefined;
+        }
+    }
+
+    private async readManifest(): Promise<CheckinShardManifest> {
+        const raw = await this.transport.loadJson(SHARD_MANIFEST_STORAGE_NAME).catch(() => null);
+        const manifest = normalizeManifest(raw);
+        this.manifestCache = manifest;
+        return manifest;
+    }
+
+    private async writeManifest(manifest: CheckinShardManifest): Promise<void> {
+        this.manifestCache = manifest;
+        await this.transport.saveJson(SHARD_MANIFEST_STORAGE_NAME, manifest);
+    }
+
+    private async readShard(shardKey: string): Promise<CheckinEventShardFile | null> {
+        const parsedKey = parseShardFileKey(shardKey);
+        const fallbackDev = parsedKey?.deviceId || this.deviceId;
+        const fallbackMonth = parsedKey?.shardMonth || "1970-01";
+        if (this.transport.readRawFile) {
+            try {
+                const rawText = await this.transport.readRawFile(shardKey);
+                if (rawText !== null && rawText.trim()) {
+                    return normalizeShardFile(JSON.parse(rawText), fallbackDev, fallbackMonth);
+                }
+            } catch {
+                // fallback to loadJson
+            }
+        }
+        try {
+            const rawObj = await this.transport.loadJson(shardKey);
+            return normalizeShardFile(rawObj, fallbackDev, fallbackMonth);
+        } catch {
+            return null;
+        }
+    }
+
+    private async writeShard(shardKey: string, shard: CheckinEventShardFile): Promise<void> {
+        if (this.transport.writeRawFile) {
+            await this.transport.writeRawFile(shardKey, JSON.stringify(shard));
+        } else {
+            await this.transport.saveJson(shardKey, shard);
+        }
+    }
+
+    private async removeShard(shardKey: string): Promise<void> {
+        if (this.transport.removeRawFile) {
+            await this.transport.removeRawFile(shardKey).catch(() => undefined);
+        }
+        if (this.transport.removeJson) {
+            await this.transport.removeJson(shardKey).catch(() => undefined);
+        }
+    }
+
+    private async discoverAllShardKeys(manifest: CheckinShardManifest): Promise<{normalKeys: string[]; conflictKeys: string[]}> {
+        const normalSet = new Set<string>();
+        const conflictSet = new Set<string>();
+        for (const key of manifest.shardKeys) {
+            if (isConflictCopyFileName(key)) conflictSet.add(key);
+            else if (parseShardFileKey(key)) normalSet.add(key);
+        }
+        if (this.transport.listDirFiles) {
+            const eventsFiles = await this.transport.listDirFiles("events").catch(() => []);
+            for (const name of eventsFiles) {
+                const fullRel = name.startsWith("events/") ? name : `events/${name}`;
+                if (isConflictCopyFileName(fullRel)) {
+                    conflictSet.add(fullRel);
+                } else if (parseShardFileKey(fullRel)) {
+                    normalSet.add(fullRel);
+                }
+            }
+            const rootFiles = await this.transport.listDirFiles("").catch(() => []);
+            for (const name of rootFiles) {
+                if (isConflictCopyFileName(name) && /(?:events|checkin-store)/i.test(name)) {
+                    conflictSet.add(name);
+                }
+            }
+        }
+        return {
+            normalKeys: [...normalSet].sort(),
+            conflictKeys: [...conflictSet].sort(),
+        };
+    }
+
+    /** 扫描并幂等重放冲突副本，消费后清理残留冲突文件。 */
+    async scanAndHealConflictCopies(manifest?: CheckinShardManifest): Promise<{
+        conflictCopiesConsumed: number;
+        healedConflictEvents: number;
+        healedEvents: CheckinEvent[];
+        healedTombstones: CheckinEventTombstone[];
+    }> {
+        const activeManifest = manifest || await this.readManifest();
+        const {conflictKeys} = await this.discoverAllShardKeys(activeManifest);
+        const healedEvents: CheckinEvent[] = [];
+        const healedTombstones: CheckinEventTombstone[] = [];
+        let conflictCopiesConsumed = 0;
+
+        for (const conflictKey of conflictKeys) {
+            let parsedRaw: unknown = null;
+            if (this.transport.readRawFile) {
+                try {
+                    const txt = await this.transport.readRawFile(conflictKey);
+                    if (txt) parsedRaw = JSON.parse(txt);
+                } catch {
+                    parsedRaw = null;
+                }
+            }
+            if (!parsedRaw) {
+                try {
+                    parsedRaw = await this.transport.loadJson(conflictKey);
+                } catch {
+                    parsedRaw = null;
+                }
+            }
+            if (!parsedRaw || typeof parsedRaw !== "object") continue;
+
+            const rec = parsedRaw as {events?: unknown; eventTombstones?: unknown};
+            const rawEvents = Array.isArray(rec.events) ? rec.events : [];
+            const rawTombstones = Array.isArray(rec.eventTombstones) ? rec.eventTombstones : [];
+            for (const rawEv of rawEvents) {
+                const ev = normalizeEvent(rawEv);
+                if (ev) healedEvents.push(ev);
+            }
+            for (const ts of normalizeEventTombstones(rawTombstones)) {
+                healedTombstones.push(ts);
+            }
+
+            // 将冲突副本里的事件/墓碑幂等归拢到本设备对应写月分片后再删除冲突副本
+            const byMonth = new Map<string, {events: CheckinEvent[]; tombstones: CheckinEventTombstone[]}>();
+            for (const ev of healedEvents) {
+                const month = getWriteShardMonth(ev);
+                const bucket = byMonth.get(month) || {events: [], tombstones: []};
+                bucket.events = [...bucket.events, ev];
+                byMonth.set(month, bucket);
+            }
+            if (byMonth.size === 0 && healedTombstones.length > 0) {
+                const fallbackMonth = new Date(this.now()).toISOString().slice(0, 7);
+                byMonth.set(fallbackMonth, {events: [], tombstones: healedTombstones});
+            }
+            const addedKeys: string[] = [];
+            for (const [month, bucket] of byMonth) {
+                const targetKey = shardKeyFor(this.deviceId, month);
+                const existing = await this.readShard(targetKey);
+                const mergedEvents = mergeEventsMap([...(existing?.events || []), ...bucket.events]);
+                const mergedTombstones = mergeTombstonesList([...(existing?.eventTombstones || []), ...bucket.tombstones]);
+                const nextShard: CheckinEventShardFile = {
+                    format: "siyuan-checkin-event-shard",
+                    version: 1,
+                    deviceId: this.deviceId,
+                    shardMonth: month,
+                    updatedAt: new Date(this.now()).toISOString(),
+                    seq: (existing?.seq || 0) + 1,
+                    events: sortEventsDeterministic(mergedEvents),
+                    eventTombstones: mergedTombstones,
+                };
+                await this.writeShard(targetKey, nextShard);
+                addedKeys.push(targetKey);
+            }
+            if (addedKeys.length > 0) {
+                const nextManifest: CheckinShardManifest = {
+                    ...activeManifest,
+                    sharded: true,
+                    deviceIds: [...new Set([...activeManifest.deviceIds, this.deviceId])],
+                    shardKeys: [...new Set([...activeManifest.shardKeys, ...addedKeys])],
+                };
+                await this.writeManifest(nextManifest);
+            }
+            await this.removeShard(conflictKey);
+            conflictCopiesConsumed += 1;
+        }
+
+        return {
+            conflictCopiesConsumed,
+            healedConflictEvents: healedEvents.length,
+            healedEvents,
+            healedTombstones,
+        };
+    }
+
+    /** 双读旧 checkin-store 与全部分片（含冲突副本自愈），不丢任何历史记录，并生成迁移对账单。 */
+    async dualReadAndMigrate(rawLegacyStore: unknown): Promise<{
+        mergedStore: CheckinStore;
+        needsLegacyStrip: boolean;
+        summary?: ShardMigrationReconciliationSummary;
+    }> {
+        const nowMs = this.now();
+        const legacyNormalized = normalizeStore(rawLegacyStore);
+        const legacyRawObj = rawLegacyStore && typeof rawLegacyStore === "object"
+            ? (rawLegacyStore as {events?: unknown; shardedEvents?: unknown})
+            : {};
+        const legacyRawEvents = Array.isArray(legacyRawObj.events) ? legacyRawObj.events : [];
+        const legacyEventCount = legacyNormalized.events.length;
+
+        // 清理已过 30 天保留期的备份
+        try {
+            const existingBak = verifyShardMigrationBackup(await this.transport.loadJson(SHARD_MIGRATION_BAK_STORAGE_NAME).catch(() => null));
+            if (existingBak && isShardMigrationBackupExpired(existingBak, nowMs)) {
+                await this.transport.removeJson?.(SHARD_MIGRATION_BAK_STORAGE_NAME);
+            }
+        } catch {
+            // ignore
+        }
+
+        const manifest = await this.readManifest();
+        const conflictHeal = await this.scanAndHealConflictCopies(manifest);
+        const latestManifest = await this.readManifest();
+        const {normalKeys} = await this.discoverAllShardKeys(latestManifest);
+
+        const shardEvents: CheckinEvent[] = [];
+        const shardTombstones: CheckinEventTombstone[] = [];
+        let rawShardTotalEvents = 0;
+        for (const key of normalKeys) {
+            const shard = await this.readShard(key);
+            if (!shard) continue;
+            rawShardTotalEvents += shard.events.length;
+            for (const ev of shard.events) shardEvents.push(ev);
+            for (const ts of shard.eventTombstones) shardTombstones.push(ts);
+        }
+
+        const mergedStore = normalizeStore({
+            ...legacyNormalized,
+            events: [...legacyNormalized.events, ...shardEvents, ...conflictHeal.healedEvents],
+            eventTombstones: [...legacyNormalized.eventTombstones, ...shardTombstones, ...conflictHeal.healedTombstones],
+        });
+
+        this.recordSyncBaseline(mergedStore);
+
+        const shouldMigrateLegacy = legacyRawEvents.length > 0 || !latestManifest.sharded;
+        let summary: ShardMigrationReconciliationSummary | undefined;
+        let needsLegacyStrip = false;
+
+        if (shouldMigrateLegacy && (legacyEventCount > 0 || mergedStore.events.length > 0 || !latestManifest.sharded)) {
+            let bakEnvelope = verifyShardMigrationBackup(await this.transport.loadJson(SHARD_MIGRATION_BAK_STORAGE_NAME).catch(() => null));
+            if (!bakEnvelope || legacyEventCount > 0) {
+                bakEnvelope = createShardMigrationBackup("store", rawLegacyStore ?? legacyNormalized, nowMs);
+                await this.transport.saveJson(SHARD_MIGRATION_BAK_STORAGE_NAME, bakEnvelope);
+            }
+
+            // 将需要落盘到分片的事件按 (this.deviceId, YYYY-MM) 写入（仅写入尚未被其他分片覆盖或旧 store 携带的事件）
+            const existingShardIds = new Set(shardEvents.map((e) => e.id));
+            const eventsToShard = mergedStore.events.filter((e) => !existingShardIds.has(e.id));
+            const shardGroups = new Map<string, CheckinEvent[]>();
+            for (const ev of eventsToShard) {
+                const month = getWriteShardMonth(ev);
+                const arr = shardGroups.get(month) || [];
+                arr.push(ev);
+                shardGroups.set(month, arr);
+            }
+
+            const writtenKeys: string[] = [];
+            for (const [month, evs] of shardGroups) {
+                const key = shardKeyFor(this.deviceId, month);
+                const prev = await this.readShard(key);
+                const combinedEvents = mergeEventsMap([...(prev?.events || []), ...evs]);
+                const combinedTombstones = mergeTombstonesList([...(prev?.eventTombstones || []), ...mergedStore.eventTombstones]);
+                const nextShard: CheckinEventShardFile = {
+                    format: "siyuan-checkin-event-shard",
+                    version: 1,
+                    deviceId: this.deviceId,
+                    shardMonth: month,
+                    updatedAt: new Date(nowMs).toISOString(),
+                    seq: (prev?.seq || 0) + 1,
+                    events: sortEventsDeterministic(combinedEvents),
+                    eventTombstones: combinedTombstones,
+                };
+                await this.writeShard(key, nextShard);
+                writtenKeys.push(key);
+            }
+
+            // 二次读回对账全部有效分片
+            const allKeys = [...new Set([...normalKeys, ...writtenKeys])].sort();
+            const verifiedIds = new Set<string>();
+            let verifiedRawCount = 0;
+            for (const key of allKeys) {
+                const s = await this.readShard(key);
+                if (!s) continue;
+                verifiedRawCount += s.events.length;
+                for (const ev of s.events) verifiedIds.add(ev.id);
+            }
+
+            const totalInputEvents = legacyEventCount + rawShardTotalEvents + conflictHeal.healedConflictEvents;
+            const dedupedCount = Math.max(0, totalInputEvents - mergedStore.events.length);
+            summary = {
+                legacyEventCount,
+                shardTotalEventCount: verifiedIds.size,
+                dedupedCount,
+                conflictCopiesConsumed: conflictHeal.conflictCopiesConsumed,
+                healedConflictEvents: conflictHeal.healedConflictEvents,
+                shardCount: allKeys.length,
+                deviceId: this.deviceId,
+                rollbackAnchor: {
+                    storageKey: SHARD_MIGRATION_BAK_STORAGE_NAME,
+                    sha256: bakEnvelope.sha256,
+                    capturedAt: bakEnvelope.capturedAt,
+                    expiresAt: bakEnvelope.expiresAt,
+                },
+            };
+
+            const nextManifest: CheckinShardManifest = {
+                format: "siyuan-checkin-shard-manifest",
+                version: 1,
+                sharded: true,
+                migratedAt: latestManifest.migratedAt || new Date(nowMs).toISOString(),
+                deviceIds: [...new Set([...latestManifest.deviceIds, this.deviceId])],
+                shardKeys: allKeys,
+                lastSummary: summary,
+            };
+            await this.writeManifest(nextManifest);
+
+            // 更新备份中的对账单摘要（保留原始 payload SHA-256 不变）
+            if (legacyRawEvents.length > 0 && verifiedRawCount >= legacyEventCount - dedupedCount) {
+                needsLegacyStrip = true;
+            }
+        }
+
+        return {mergedStore, needsLegacyStrip, summary};
+    }
+
+    /** 将远端主 store 与全部分片双读水合为完整 CheckinStore。 */
+    async hydrateRemoteStore(rawRemoteStore: unknown): Promise<CheckinStore> {
+        const remoteNormalized = normalizeStore(rawRemoteStore);
+        const manifest = this.manifestCache || await this.readManifest();
+        const {normalKeys} = await this.discoverAllShardKeys(manifest);
+        const shardEvents: CheckinEvent[] = [];
+        const shardTombstones: CheckinEventTombstone[] = [];
+        for (const key of normalKeys) {
+            const shard = await this.readShard(key);
+            if (!shard) continue;
+            for (const ev of shard.events) shardEvents.push(ev);
+            for (const ts of shard.eventTombstones) shardTombstones.push(ts);
+        }
+        return normalizeStore({
+            ...remoteNormalized,
+            events: [...remoteNormalized.events, ...shardEvents, ...this.pendingEvents.values()],
+            eventTombstones: [...remoteNormalized.eventTombstones, ...shardTombstones, ...this.pendingTombstones.values()],
+        });
+    }
+
+    private recordSyncBaseline(store: CheckinStore): void {
+        this.lastKnownEventMonths.clear();
+        this.lastSyncedEventIds.clear();
+        this.lastSyncedTombstoneIds.clear();
+        for (const ev of store.events) {
+            this.lastKnownEventMonths.set(ev.id, getWriteShardMonth(ev));
+            this.lastSyncedEventIds.add(ev.id);
+        }
+        for (const ts of store.eventTombstones) {
+            this.lastSyncedTombstoneIds.add(ts.eventId);
+        }
+    }
+
+    /**
+     * 将本次变更的事件与墓碑写入本设备写月分片：
+     * - 普通打卡走 2s / 10条 合并刷盘；
+     * - 高危动作（delete / remove / reset / restore / import / unload）立即刷盘。
+     */
+    async syncStoreEvents(
+        store: CheckinStore,
+        options: {immediate?: boolean; reason?: ShardFlushReason} = {},
+    ): Promise<{flushed: boolean; bufferedCount: number}> {
+        const reason = options.reason || "normal";
+        const isHighRisk = options.immediate === true
+            || reason === "delete"
+            || reason === "remove"
+            || reason === "reset"
+            || reason === "restore"
+            || reason === "import"
+            || reason === "unload";
+
+        const currentIds = new Set(store.events.map((e) => e.id));
+        for (const ev of store.events) {
+            if (!this.lastSyncedEventIds.has(ev.id) || isHighRisk) {
+                this.pendingEvents.set(ev.id, {...ev});
+                this.pendingDeletedEventIds.delete(ev.id);
+            }
+        }
+        for (const oldId of this.lastSyncedEventIds) {
+            if (!currentIds.has(oldId)) {
+                this.pendingEvents.delete(oldId);
+                this.pendingDeletedEventIds.add(oldId);
+            }
+        }
+        for (const ts of store.eventTombstones) {
+            if (!this.lastSyncedTombstoneIds.has(ts.eventId) || isHighRisk) {
+                this.pendingTombstones.set(ts.eventId, {...ts});
+            }
+        }
+
+        const bufferedCount = this.pendingEvents.size + this.pendingDeletedEventIds.size + this.pendingTombstones.size;
+        if (bufferedCount === 0) {
+            return {flushed: false, bufferedCount: 0};
+        }
+
+        if (isHighRisk || bufferedCount >= SHARD_COALESCE_MAX_ITEMS) {
+            this.clearCoalesceTimer();
+            await this.flushPendingShards(store, reason);
+            return {flushed: true, bufferedCount};
+        }
+
+        if (this.coalesceTimer === undefined && this.transport.setTimer) {
+            this.coalesceTimer = this.transport.setTimer(() => {
+                this.coalesceTimer = undefined;
+                void this.flushPendingShards(store, "coalesce");
+            }, SHARD_COALESCE_MS);
+        }
+        return {flushed: false, bufferedCount};
+    }
+
+    async flushPendingShards(storeSnapshot?: CheckinStore, _reason: ShardFlushReason = "normal"): Promise<void> {
+        const run = this.flushQueue.catch(() => undefined).then(async () => {
+            this.clearCoalesceTimer();
+            const pendingEvs = [...this.pendingEvents.values()];
+            const pendingDeletes = new Set(this.pendingDeletedEventIds);
+            const pendingTs = [...this.pendingTombstones.values()];
+            if (pendingEvs.length === 0 && pendingDeletes.size === 0 && pendingTs.length === 0) return;
+
+            const touchedMonths = new Set<string>();
+            const eventsByMonth = new Map<string, CheckinEvent[]>();
+            for (const ev of pendingEvs) {
+                const month = getWriteShardMonth(ev);
+                touchedMonths.add(month);
+                const arr = eventsByMonth.get(month) || [];
+                arr.push(ev);
+                eventsByMonth.set(month, arr);
+            }
+            for (const delId of pendingDeletes) {
+                const prevMonth = this.lastKnownEventMonths.get(delId);
+                if (prevMonth) touchedMonths.add(prevMonth);
+            }
+            if (touchedMonths.size === 0 && pendingTs.length > 0) {
+                touchedMonths.add(new Date(this.now()).toISOString().slice(0, 7));
+            }
+
+            const manifest = await this.readManifest();
+            const nextShardKeys = new Set(manifest.shardKeys);
+            const tsLookup = new Set(pendingTs.map((t) => t.eventId));
+            for (const delId of pendingDeletes) tsLookup.add(delId);
+
+            for (const month of touchedMonths) {
+                const key = shardKeyFor(this.deviceId, month);
+                const existing = await this.readShard(key);
+                const remainingExisting = (existing?.events || []).filter((e) => !tsLookup.has(e.id));
+                const nextEvents = mergeEventsMap([...remainingExisting, ...(eventsByMonth.get(month) || [])]);
+                const nextTombstones = mergeTombstonesList([...(existing?.eventTombstones || []), ...pendingTs]);
+                const nextShard: CheckinEventShardFile = {
+                    format: "siyuan-checkin-event-shard",
+                    version: 1,
+                    deviceId: this.deviceId,
+                    shardMonth: month,
+                    updatedAt: new Date(this.now()).toISOString(),
+                    seq: (existing?.seq || 0) + 1,
+                    events: sortEventsDeterministic(nextEvents),
+                    eventTombstones: nextTombstones,
+                };
+                await this.writeShard(key, nextShard);
+                nextShardKeys.add(key);
+            }
+
+            await this.writeManifest({
+                ...manifest,
+                sharded: true,
+                deviceIds: [...new Set([...manifest.deviceIds, this.deviceId])],
+                shardKeys: [...nextShardKeys].sort(),
+            });
+
+            this.pendingEvents.clear();
+            this.pendingDeletedEventIds.clear();
+            this.pendingTombstones.clear();
+            if (storeSnapshot) {
+                this.recordSyncBaseline(storeSnapshot);
+            } else {
+                for (const ev of pendingEvs) {
+                    this.lastSyncedEventIds.add(ev.id);
+                    this.lastKnownEventMonths.set(ev.id, getWriteShardMonth(ev));
+                }
+                for (const delId of pendingDeletes) {
+                    this.lastSyncedEventIds.delete(delId);
+                }
+                for (const ts of pendingTs) {
+                    this.lastSyncedTombstoneIds.add(ts.eventId);
+                }
+            }
+        });
+        this.flushQueue = run.catch(() => undefined);
+        return run;
+    }
+
+    /** 仅压缩当前设备自身分片（严禁修改或重写其他设备的分片文件）。 */
+    async compactOwnShards(store: CheckinStore): Promise<{compactedKeys: string[]; skippedForeignKeys: string[]; removedEmptyKeys: string[]}> {
+        await this.flushPendingShards(store, "normal");
+        const manifest = await this.readManifest();
+        const {normalKeys} = await this.discoverAllShardKeys(manifest);
+        const tombstoneEventIds = new Set(store.eventTombstones.map((t) => t.eventId));
+        const activeItemIds = new Set(store.items.map((i) => i.id));
+        const compactedKeys: string[] = [];
+        const skippedForeignKeys: string[] = [];
+        const removedEmptyKeys: string[] = [];
+        const remainingKeys = new Set(manifest.shardKeys);
+
+        for (const key of normalKeys) {
+            const parsed = parseShardFileKey(key);
+            if (!parsed || parsed.deviceId !== this.deviceId) {
+                skippedForeignKeys.push(key);
+                continue;
+            }
+            const shard = await this.readShard(key);
+            if (!shard) continue;
+            const liveEvents = mergeEventsMap(
+                shard.events.filter((ev) => activeItemIds.has(ev.itemId) && !tombstoneEventIds.has(ev.id)),
+            );
+            if (liveEvents.length === 0 && shard.eventTombstones.length === 0) {
+                await this.removeShard(key);
+                remainingKeys.delete(key);
+                removedEmptyKeys.push(key);
+                continue;
+            }
+            await this.writeShard(key, {
+                ...shard,
+                updatedAt: new Date(this.now()).toISOString(),
+                seq: shard.seq + 1,
+                events: sortEventsDeterministic(liveEvents),
+            });
+            compactedKeys.push(key);
+        }
+
+        await this.writeManifest({
+            ...manifest,
+            shardKeys: [...remainingKeys].sort(),
+        });
+
+        return {compactedKeys, skippedForeignKeys, removedEmptyKeys};
+    }
+
+    /** 从 30 天 SHA-256 校验备份回滚（校验失败 Fail-Closed）。 */
+    async loadVerifiedMigrationBackup(): Promise<CheckinStore> {
+        const raw = await this.transport.loadJson(SHARD_MIGRATION_BAK_STORAGE_NAME);
+        const verified = verifyShardMigrationBackup(raw);
+        if (!verified) {
+            throw new Error("[SHARD-ROLLBACK-FAIL-CLOSED] Backup snapshot missing or SHA-256 corrupted");
+        }
+        return normalizeStore(verified.payload);
+    }
+
+    getLastMigrationSummary(): ShardMigrationReconciliationSummary | undefined {
+        return this.manifestCache?.lastSummary;
+    }
+
+    stripPrimaryStore(store: CheckinStore): CheckinStore & {shardedEvents: true; shardSummary?: ShardMigrationReconciliationSummary} {
+        return stripEventsForPrimaryStore(store, this.getLastMigrationSummary());
+    }
+
+    dispose(): void {
+        this.clearCoalesceTimer();
+    }
+}
