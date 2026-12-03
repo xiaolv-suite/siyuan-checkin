@@ -81,7 +81,7 @@ function loadTsModule(relPath) {
         assert.equal(requireMatches.length, 0, `${chunkName} 必须为 0 require() 自包含分包，实际: ${requireMatches.length}`);
         assert.ok(pluginJson.publish.resources.includes(chunkName), `publish.resources 必须收录 ${chunkName}`);
     }
-    for (const kitName of ["lv-kit-ai-hub.js", "lv-kit-ba-store.js", "lv-kit-compass.js", "lv-kit-reconcile.js", "lv-kit-vault.js", "lv-sponsor-card.png"]) {
+    for (const kitName of ["lv-kit-ai-hub.js", "lv-kit-ba-store.js", "lv-kit-compass.js", "lv-kit-compass-dock.js", "lv-kit-reconcile.js", "lv-kit-vault.js", "lv-sponsor-card.png"]) {
         assert.ok(pluginJson.publish.resources.includes(kitName), `publish.resources 必须收录 ${kitName}`);
     }
 

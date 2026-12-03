@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="icon.png" width="96" alt="Lv Check-in Logo" />
+<img src="icon.png" width="88" alt="Lv Check-in Logo" />
 
 # Lv Check-in
 
@@ -8,20 +8,29 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.4**
+**Current version: 2026.12.5** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
-[![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
-[Latest Release](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) · [Release Notes](CHANGELOG.md) · [Documentation](docs/)
+[📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) · [Latest Release](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) · [Release Notes](CHANGELOG.md)
+
+<br/>
+
+<img src="preview.png" alt="Lv Check-in Preview" width="880" />
 
 </div>
 
 ---
 
-## 🚀 What's New in v2026.12.4 (2026-12-02 Ecosystem Wave 2 Release)
+## 🚀 What's New in v2026.12.5 (2026-12-03 Ecosystem Release)
 
+- **Monthly Sharding, Cross-Plugin Reconciliation & `lifelogJournal` Governance**: `events[]` check-in history is sharded by month (`event-shards.ts`), `occasions` syncs via a single channel, cross-plugin IFTTT reconciliation syncs habits with Home/Cards/Glean/Exam, and daily journal writes cleanly into the 4-level collapsible `#### 🐴 小驴记录` zone;
 - **UI P0 Fixes & Polish**: Fixed narrow-screen vertical privacy text wrapping, 3-button alignment, and micro-reflection dialog layout;
-- **Shared `lv-kit` Wave 2 Upgrade**: Synced AV `isDetached` primary-key routing & `batchReplaceAttributeViewBlocks`, diagnostic notice/error separation, SiYuan 3.9 native flashcard icon avoidance, desktop Block Assistant debounce optimization, port-change toggle guard, and 390px overflow fixes while keeping `disabledInPublish: false` and zero `:has(`.
+- **Shared `lv-kit` Ecosystem Upgrade**: Integrated **Lv Compass & Quick Action Dock** (20 built-in actions / 3 scene presets / short-alias direct trigger / no-code Custom Action Workshop), minimalist `lvNotify` center (with diagnostic separation), `Alt+B` Block Assistant, `lvAiGate` privacy guard, per-device cross-machine Vault (`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`), and SiYuan 3.9 native flashcard icon avoidance while keeping `disabledInPublish: false` and zero `:has(`.
+
+![Live Demo](assets/demo-siyuan-checkin.webp)
+
+> 📺 Full interactive guides & HD video walkthroughs: [Lv Check-in Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) · [Ecosystem Integration Guide](https://docs.68298100.xyz/40-插件联动指南)
 
 ---
 
@@ -187,15 +196,17 @@ Lv Check-in adheres strictly to local-first privacy:
 
 ---
 
-## 📝 Recent Updates
-
-### v18.46.9 (Latest)
-
-- **V3 Release & Marketplace Sync**: Bumped version to `v18.46.9` with synchronized bilingual READMEs, release digest, and SHA-256 verification.
-- **V3 Core & R3 UI/Block-Assistant Fixes**: Purified occasions & 4-tab nav, fixed habit streak/freeze/cross-day lifelog/12-bucket backup/ICS, synced `lv-kit` v210 (`block_skill`, Block Assistant zero-occlusion/trigger anchor/wysiwyg-only scope), and resolved all R3 P0/P1 UI findings.
+## 📝 Historical Release Highlights
 
 <details>
-<summary>View Previous Release Highlights (18.46.8 and earlier)</summary>
+<summary>View Historical Release Highlights (v2026.12.3 and earlier · Full history in CHANGELOG.md)</summary>
+
+- **v2026.12.3**: Ecosystem 2026.12.3 hotfix — cross-version `lv-kit` style isolation and Compass self-healing.
+- **v2026.12.2**: Ecosystem Wave 1B `event-shards.ts` monthly sharding, `occasions` single-channel sync, `lifelogJournal` governance, and `doc#59` minimalist notifications.
+- **v2026.12.1**: Ecosystem Wave 1A hardening & kit closure — unforgeable `callerProof` bridge credentials, re-entrant cross-window mutexes, and `12-01` empty-diary cleanup wizard.
+- **v2026.12.0**: Ecosystem 2026.12.0 safety hemostasis & `listOpenNotebooksStrict` fail-closed notebook probe.
+- **v2026.11.1**: Ecosystem v4.1 CalVer milestone — task block toggle concurrency lock, i18n skip keys, freeze cap, and safe outbound URL allowlist.
+- **v18.46.9**: Purified occasions & 4-tab nav, fixed habit streak/freeze/cross-day lifelog/12-bucket backup/ICS, and synced `lv-kit` v210.
 
 ### v18.46.8
 
@@ -240,13 +251,31 @@ Occasions 2.0/2.1 revamp with 60% card height reduction to 126px, 7 semantic cat
 
 - **Storage Location**:
   All files are kept strictly on your local filesystem under `data/storage/petal/siyuan-checkin/`:
-  - `store.json`: Core master store (habits, immutable event logs, deletion tombstones);
+  - `store.json`: Core master store (habits, monthly sharded event logs `event-shards`, deletion tombstones);
   - `occasions.json`: Countdowns, anniversaries, and reminders;
   - `view-preferences.json`: UI and display preferences;
   - `reminders.json`: Reminder actions and state ledger;
   - `ai-draft-history.json`: Sanitized AI draft envelopes (capped at 20 entries with 7-day TTL).
+- **Cross-Device Snapshot Vault & AI Gate**:
+  - Cross-device disaster recovery (`lvSnapshotVault`) saves per-device isolated shards under `/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/` (`manifest.json` + `siyuan-checkin.lvsnap.gz`), automatically stripping secrets and preventing empty-store overwrites;
+  - `lvAiGate` enforces "SiYuan Built-in AI Only" (`aiSiyuanOnly`) when enabled in Lv Compass.
 - **Zero Telemetry**:
   100% open-source with zero analytics SDKs, trackers, or telemetry. Outbound network communication only occurs when you explicitly enable an official integration (such as WeChat Read).
+
+---
+
+## 🐴 XiaoLv Plugin Ecosystem
+
+| Plugin | Core Purpose | Repository |
+| :--- | :--- | :--- |
+| **Lv Check-in** | Local-first habit tracking, countdowns, and yearly heatmaps | [`siyuan-checkin`](https://github.com/xiaolv-suite/siyuan-checkin) |
+| **Lv Home** | 1-to-1 `.sy` household archive, expiry alerts, and LifeLog sync | [`siyuan-home`](https://github.com/xiaolv-suite/siyuan-home) |
+| **Lv Contacts** | One-person-one-doc PRM, offline China map, and pre-meeting briefs | [`siyuan-contacts`](https://github.com/xiaolv-suite/siyuan-contacts) |
+| **Lv Glean** | Deep reading library, grounded library Q&A, and 4 academic citations | [`siyuan-glean`](https://github.com/xiaolv-suite/siyuan-glean) |
+| **Lv Cards** | Native FSRS flashcards, SiYuan 3.9 V2 compatibility, and authoring studio | [`siyuan-lv-cards`](https://github.com/xiaolv-suite/siyuan-lv-cards) |
+| **Lv Exam** | Timed mock exams, targeted wrongbook drills, and A4 dual-column printing | [`siyuan-exam`](https://github.com/xiaolv-suite/siyuan-exam) |
+| **Lv Common** | Native block snippets, dynamic variable forms, and safe clipboard history | [`xiaolv-common`](https://github.com/xiaolv-suite/xiaolv-common) |
+| **Lv Speed Switch** | Instant tab switcher, sequential snippet stack, snippet lab, and FAB | [`siyuan-speed-switch`](https://github.com/xiaolv-suite/siyuan-speed-switch) |
 
 ---
 

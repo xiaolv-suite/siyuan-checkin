@@ -8,32 +8,38 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.4** ｜ [English Documentation](README_en.md)
-
-> **小驴全生态矩阵**：与小驴管家、小驴人脉、小驴拾遗、小驴闪卡、小驴考试、小驴常用、小驴雷切共用统一通知中枢、AI 路由与无感灾备底座。欢迎通过交流 QQ 群 **871707735** 反馈问题或提交建议。
+**当前版本：2026.12.5** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
+[![Docs](https://img.shields.io/badge/官网文档-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇)
 [![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
-[⬇️ 下载安装](#-安装方式) · [🚀 快速上手](#-三步快速上手) · [🖥️ 面板指南](#-各面板用途与导航结构) · [⚙️ 设置参考](#-设置项说明默认值与影响) · [⌨️ 快捷键](#-快捷键一览) · [🔒 隐私承诺](#-数据存放与隐私说明)
+[📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) · [⬇️ 下载安装](#-安装方式) · [🚀 快速上手](#-三步快速上手) · [🖥️ 面板指南](#-各面板用途与导航结构) · [⚙️ 设置参考](#-设置项说明默认值与影响) · [⌨️ 快捷键](#-快捷键一览) · [🔒 隐私承诺](#-数据存放与隐私说明)
 
 <br/>
 
-<img src="preview.png" alt="小驴打卡今日、回顾、新建和深色主题界面" width="920" />
+<img src="preview.png" alt="小驴打卡实机界面预览" width="880" />
 
 </div>
 
 ---
 
-## 🚀 本次更新要点（v2026.12.4 · 2026-12-02 生态 Wave 2 全生态升级版）
+## 🚀 本次更新要点（v2026.12.5 · 2026-12-03 生态罗盘动作坞与实机焕新版）
 
-- **UI 专项 P0 修复与交互打磨**：修复隐私提示竖排挤压、底部 3 按钮下沉错位与微反思弹窗交互细节；
-- **全生态 `lv-kit` Wave 2 底座升级**：同步 AV 主键分流与同加密边界/孤儿清理、诊断分离、SiYuan 3.9 原生闪卡图标避让、桌面块助手去延迟、思源升级换端口防复位与 390px 防溢出，保持 `disabledInPublish: false` 与 0 `:has(`。
+- **全生态小驴罗盘快捷动作坞（Phase 1 & Phase 2）**：同步 `lv-kit-compass-dock.js`（20 项内置动作 / 日常·写作·复盘 3 套场景 / 4/6/8 格主坞 / 搜索短别名直触发 / 无代码自定义动作工坊）；
+- **实机视觉、写月分片与 `lifelogJournal` 治理**：替换纯浅色多核心子页 `preview.png` 与轻量 `assets/demo-siyuan-checkin.webp`；`events[]` 历史流水采用写月分片（`event-shards.ts`），支持跨插件 IFTTT 自动化对账与 `#### 🐴 小驴记录` 四级折叠日记区治理；
+- **全生态 `lv-kit` 共享底座升级**：极简统一通知中心（诊断分离）、`Alt+B` 块助手、`lvAiGate` 隐私闸门、设备独占分片跨机容灾（`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`）、SiYuan 3.9 原生闪卡图标避让与 `390px` 防溢出，保持 `disabledInPublish: false` 与 0 `:has(`。
+
+![实机演示](assets/demo-siyuan-checkin.webp)
+
+> 📺 查看完整交互教程与高清视频演示：[小驴打卡官网文档中心](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) · [全生态联动指南](https://docs.68298100.xyz/40-插件联动指南)
 
 <details>
-<summary>展开查看历史版本更新记录（v2026.12.3 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+<summary>展开查看历史版本更新记录（v2026.12.4 及更早版本 · 完整记录见 CHANGELOG.md）</summary>
+
+- **v2026.12.4**：生态 Wave 2 升级 · UI 专项 P0 修复（隐私提示/3 按钮/微反思弹窗）与 `lv-kit` AV 主键分流/诊断分离。
 
 - **v2026.12.3**：生态 2026.12.3 紧急热修 · 跨版本混载 `lv-kit` 样式隔离与罗盘自愈。
 
@@ -74,13 +80,13 @@
 | 插件名称 | 核心用途 | 官方集市 / 仓库 |
 | :--- | :--- | :--- |
 | **小驴打卡** | 本地优先习惯打卡、日程提醒与多维人生热力图工作台 | [`siyuan-checkin`](https://github.com/xiaolv-suite/siyuan-checkin) |
-| **小驴管家** | 家庭成员中心视角档案、证照保单到期预警与 LifeLog 流水协同 | [`siyuan-home`](https://github.com/xiaolv-suite/siyuan-home) |
-| **小驴人脉** | 一人一文档人际管理、圈层力导向关系网络与会前破冰速览 | [`siyuan-contacts`](https://github.com/xiaolv-suite/siyuan-contacts) |
-| **小驴拾遗** | 剪藏文章深度消化、视线同焦伴生导读与 4 大学术著录 | [`siyuan-glean`](https://github.com/xiaolv-suite/siyuan-glean) |
-| **小驴闪卡** | 原生 FSRS 算法调度、文档内质感序号流与全场景极速制卡 | [`siyuan-lv-cards`](https://github.com/xiaolv-suite/siyuan-lv-cards) |
-| **小驴考试** | 全真模拟考场环境、错题靶向归因复训与苏格拉底启发式 AI 导师 | [`siyuan-exam`](https://github.com/xiaolv-suite/siyuan-exam) |
+| **小驴管家** | 一物一档家庭档案、证照保单到期预警与 LifeLog 流水协同 | [`siyuan-home`](https://github.com/xiaolv-suite/siyuan-home) |
+| **小驴人脉** | 一人一文档人际管理、离线人脉地图与会前破冰速览 | [`siyuan-contacts`](https://github.com/xiaolv-suite/siyuan-contacts) |
+| **小驴拾遗** | 剪藏文章深度消化、读库正文有据问答与 4 大学术著录 | [`siyuan-glean`](https://github.com/xiaolv-suite/siyuan-glean) |
+| **小驴闪卡** | 原生 FSRS 算法调度、SiYuan 3.9 V2 双轨兼容与全场景极速制卡 | [`siyuan-lv-cards`](https://github.com/xiaolv-suite/siyuan-lv-cards) |
+| **小驴考试** | 全真模拟考场环境、错题靶向归因复训与 A4 双栏印卷 | [`siyuan-exam`](https://github.com/xiaolv-suite/siyuan-exam) |
 | **小驴常用** | 思源原生块级常用语、动态变量模板、片段嵌套与安全剪贴板历史 | [`xiaolv-common`](https://github.com/xiaolv-suite/xiaolv-common) |
-| **小驴雷切** | 毫秒级多文档穿透切换、左右双文档实时分栏对照与切片代码画板 | [`siyuan-speed-switch`](https://github.com/xiaolv-suite/siyuan-speed-switch) |
+| **小驴雷切** | 极速页签切换、连续切片暂存栈、片段实验室与智能悬浮球 | [`siyuan-speed-switch`](https://github.com/xiaolv-suite/siyuan-speed-switch) |
 
 💬 **官方交流与需求反馈 QQ 群**：**871707735**（开发者实时在线，欢迎反馈问题、交流使用体验与提交新功能构想）。
 
@@ -106,7 +112,7 @@
 - **☀️ 现代化今日行动台（Today）**：NextHero 英雄单卡引领节奏、双色功能视觉分工、浅色托底+白卡漂浮微表面、早中晚时段分组，告别列表拥挤。
 - **📊 深度周复盘与数据分析（Review）**：全景年度热力图、横向趋势比较、周复盘反思向导，支持一键导出结构化 Markdown 至思源日记。
 - **📅 日期事项与倒数日（Occasions 2.0）**：农历公历双轨换算、生辰与纪念日倒数、单次事务就地改期，与 Task Horizon v3.3.6 大月历同源对账。
-- **🐴 小驴全家桶生态联动**：深度接入小驴罗盘（Launchpad）极速弹射坞、万物穿透搜索（Omnisearch）、跨插件 IFTTT 自动化联动与今日生态活动流。
+- **🐴 小驴全家桶共享底座与生态联动**：接入**小驴罗盘与快捷动作坞**（20 项动作 / 3 套场景 / 短别名直触发 / 自定义工坊）、极简统一通知中心、`Alt+B` 块助手、不可伪造生态桥跨插件 IFTTT 自动打卡对账（闪卡复习/拾遗阅读/考试刷题/管家家务联动）、`lvAiGate` 隐私闸门与今日生态活动流。
 
 ---
 
@@ -178,11 +184,14 @@
 ## 🔒 数据存放与隐私说明
 
 - **本地存储位置**：`data/storage/petal/siyuan-checkin/`
-  - `store.json`：核心打卡项目库与配置；
+  - `store.json`：核心打卡项目库、配置与 `events[]` 写月分片索引（`event-shards.ts`）；
   - `occasions.json`：重要日期与倒数日事项簿；
   - `view-preferences.json`：面板列宽、排序与视图显示偏好；
   - `reminders.json`：提醒调度时间槽与安静时段规则；
   - `ai-draft-history.json`：本地 AI 智能起草规则历史。
+- **跨机容灾与 AI 隐私闸门**：
+  - 跨机容灾快照（`lvSnapshotVault`）以设备独占分片写入 `/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`（`manifest.json` + `siyuan-checkin.lvsnap.gz`），自动剥离任何凭据并保证空库不覆盖已有快照；
+  - `lvAiGate` 隐私闸门支持在小驴罗盘一键开启「仅允许思源本体 AI」，严防未授权外发。
 - **零遥测承诺**：100% 开源，不含任何统计 SDK 或外部遥测追踪。除用户显式配置的公开同步接口外，绝不主动发起网络连接。
 - **数据导出与搬迁**：标准格式随时可查，请参阅 [导入导出格式规范](docs/export-formats.md) 与 [数据身份与合并契约](docs/identity-and-merge.md)。
 
@@ -205,7 +214,7 @@
 
 - **最低思源笔记版本**：`思源 v3.8.4`（全面兼容桌面端、移动端与侧栏 Dock）。
 - **自动化测试链**：本地运行 `pnpm test`、`pnpm run test:ui`、`pnpm run test:v18` 与全量测试套件。
-- **详细文档与路线**：详见 [完整更新日志](CHANGELOG.md)、[v18.46.9 变更详情](docs/v18.46.9-change-log.md)、[UI 变更记录](docs/v4.0-ui-change-log.md)、[UI 路线归档](docs/archive/ui-product-roadmap.md)、[导入导出格式](docs/export-formats.md)、[数据身份与合并](docs/identity-and-merge.md)、[v2.0 变更记录](docs/v2.0-change-log.md)、[v2.0 迁移说明](docs/v2.0-migration-notes.md) 与 [旧版 UI 路线](docs/archive/ui-redesign-roadmap.md)。
+- **详细文档与官网指南**：使用教程与视频演示请访问 [小驴打卡官网文档中心](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇)，版本演进见 [完整更新日志](CHANGELOG.md)；格式与迁移契约见 [导入导出格式](docs/export-formats.md)、[数据身份与合并](docs/identity-and-merge.md) 与 [v2.0 迁移说明](docs/v2.0-migration-notes.md)（历史路线留档见 [v2.0 变更记录](docs/v2.0-change-log.md) / [UI 路线归档](docs/archive/ui-redesign-roadmap.md)）。
 
 ---
 

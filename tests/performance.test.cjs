@@ -91,7 +91,7 @@ assert.ok(fs.existsSync(distCss) && fs.existsSync(distJs), "run pnpm run build b
             Dialog: class {},
         } : (() => { throw new Error(name); })();
     });
-    for (const kitFile of ["lv-kit-compass.js", "lv-kit-ba-store.js", "lv-kit-ai-hub.js", "lv-kit-vault.js", "lv-kit-reconcile.js"]) {
+    for (const kitFile of ["lv-kit-compass.js", "lv-kit-compass-dock.js", "lv-kit-ba-store.js", "lv-kit-ai-hub.js", "lv-kit-vault.js", "lv-kit-reconcile.js"]) {
         const kitPath = path.join(projectRoot, "dist", kitFile);
         if (fs.existsSync(kitPath)) await page.addScriptTag({path: kitPath});
     }
