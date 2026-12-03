@@ -386,7 +386,7 @@ try {
         assert.equal(navWrites.length, 1, "导航函数仅 openTabPageFor 保留宿主级写（页签继承孤儿页）");
         /* 分发层：rail/底栏/顶栏导航只落在发起表面。 */
         assert.match(pluginOps, /if \(page === "today"\) host\.showToday\(root\);/, "底栏今日按发起表面");
-        assert.match(pluginOps, /else if \(page === "record"\) \{[\s\S]*host\.quickDialogElement === root[\s\S]*host\.showEditor\(undefined, undefined, root\)[\s\S]*else host\.openQuickDialog\(\);/, "底栏记录在快速弹窗内进入编辑器，其他表面打开快速弹窗");
+        assert.match(pluginOps, /else if \(page === "record"\) \{[\s\S]*host\.showEditor\(undefined, undefined, root\);/, "一级导航记录在各表面直接进入编辑器");
         /* T-1805：后台来源必须按每个注册 surface 的页面刷新；最后活跃
            currentPage 只是兼容代理，不能让 dock Today 与 tab Editor 串台。 */
         assert.match(pluginOps, /const roots = host\.roots\?\.\(\) \|\| \[\];/, "后台刷新枚举已注册 surfaces");

@@ -26,7 +26,7 @@ assert.match(fragmentsSource, /today\.consoleNext/, "next-up copy stays on the c
 assert.match(fragmentsSource, /today\.consoleSkipped/, "skipped count stays on the console");
 assert.match(fragmentsSource, /today\.consoleFocusMissing/, "focus warning stays on the console");
 assert.match(fragmentsSource, /today\.consoleNextAria/, "console keeps an i18n aria label");
-assert.match(fragmentsSource, /if \(!parts\.length\) return "";/, "an empty console renders nothing (no empty bar)");
+assert.match(fragmentsSource, /if \(!nextLine && !dashboard\.totals\.skipped && dashboard\.focus\.available\) return "";/, "an empty console renders nothing (no empty bar)");
 
 /* —— 3. 进度展示唯一归 overview：大环计数、最佳连击、专注候选。 —— */
 assert.match(fragmentsSource, /lc-checkin__overview-ring/, "overview ring is the single progress ring");

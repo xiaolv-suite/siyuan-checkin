@@ -289,11 +289,9 @@ export function bindMobileNavFor(host: PluginOpsHost, root: HTMLElement): void {
         else if (page === "settings") host.showSettings(root);
         else if (page === "more") host.showMore(root);
         else if (page === "record") {
-            /* The quick dialog already owns this root. Opening it again would
-               reset the dialog back to Today, so the record action must enter
-               the editor directly on the originating surface. */
-            if (host.quickDialogElement === root) host.showEditor(undefined, undefined, root);
-            else host.openQuickDialog();
+            /* Top/rail/mobile primary nav "record" ("新建打卡") enters the
+               editor directly on the originating surface (tab, dock, or dialog). */
+            host.showEditor(undefined, undefined, root);
         }
     });
     });

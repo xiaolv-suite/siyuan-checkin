@@ -653,11 +653,11 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__manage-list, .lc-checkin__rule-timeline-body { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
 
-.lc-checkin__manage-row { display:flex; align-items:center; gap:10px; min-height:48px; padding:7px 11px; border:1px solid var(--lc-checkin-border); border-radius:10px; background:var(--lc-checkin-surface); }
+.lc-checkin__manage-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; min-height:48px; padding:7px 11px; border:1px solid var(--lc-checkin-border); border-radius:10px; background:var(--lc-checkin-surface); }
 
-.lc-checkin__manage-icon { flex-basis:30px; width:30px; height:30px; display:flex; align-items:center; justify-content:center; border-radius:8px; font-size:16px; }
+.lc-checkin__manage-icon { flex:0 0 30px; width:30px; height:30px; display:flex; align-items:center; justify-content:center; border-radius:8px; font-size:16px; }
 
-.lc-checkin__manage-info { flex:1 1 auto; display:flex; flex-direction:column; min-width:0; }
+.lc-checkin__manage-info { flex:1 1 160px; display:flex; flex-direction:column; min-width:min(160px, 100%); }
 
 .lc-checkin__manage-info strong { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 

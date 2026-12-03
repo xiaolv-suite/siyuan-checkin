@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.5** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.6** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,9 +26,9 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.5 · 2026-12-03 生态罗盘动作坞与实机焕新版）
+## 🚀 本次更新要点（v2026.12.6 · 2026-12-03 生态罗盘 Phase 3 与缺陷清零版）
 
-- **全生态小驴罗盘快捷动作坞（Phase 1 & Phase 2）**：同步 `lv-kit-compass-dock.js`（20 项内置动作 / 日常·写作·复盘 3 套场景 / 4/6/8 格主坞 / 搜索短别名直触发 / 无代码自定义动作工坊）；
+- **全生态小驴罗盘 Phase 3 组合宏与精选预设包**：同步 `lv-kit-compass-dock.js`（组合动作宏、精选场景预设包、20 项内置动作 / 日常·写作·复盘 3 套场景 / 短别名直触发 / 无代码工坊）与 `doc#68` 底座 7 项清零；
 - **实机视觉、写月分片与 `lifelogJournal` 治理**：替换纯浅色多核心子页 `preview.png` 与轻量 `assets/demo-siyuan-checkin.webp`；`events[]` 历史流水采用写月分片（`event-shards.ts`），支持跨插件 IFTTT 自动化对账与 `#### 🐴 小驴记录` 四级折叠日记区治理；
 - **全生态 `lv-kit` 共享底座升级**：极简统一通知中心（诊断分离）、`Alt+B` 块助手、`lvAiGate` 隐私闸门、设备独占分片跨机容灾（`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`）、SiYuan 3.9 原生闪卡图标避让与 `390px` 防溢出，保持 `disabledInPublish: false` 与 0 `:has(`。
 
@@ -173,10 +173,12 @@
 
 | 快捷键 | 功能描述 | 适用上下文 |
 | :--- | :--- | :--- |
-| `Alt + Shift + C` | 快速唤出 / 关闭小驴打卡主窗口 | 全局任意界面 |
-| `Alt + 1` ~ `Alt + 9` | 快速完成今日列表第 1 到第 9 项打卡 | 今日面板 |
-| `J` / `K` | 在今日打卡卡片列表中向下 / 向上移动焦点 | 今日面板 |
-| `Enter` | 触发当前聚焦卡片的主打卡动作（中文打字选词时自动防误触） | 打卡卡片 |
+| `Alt + Shift + C` | 打开 / 收起快速打卡弹窗（桌面可设为独立页签） | 全局任意界面 |
+| `Alt + 1` ~ `Alt + 9` | 快速触发今日列表第 1 到第 9 项打卡（时长/番茄项开启专注） | 今日视图通用（桌面） |
+| `J` / `K`（或 `↓` / `↑`） | 在今日打卡卡片列表中向下 / 向上移动焦点 | 今日视图（桌面） |
+| `E` | 打开当前聚焦卡片对应项目的编辑页 | 今日视图（桌面） |
+| `Alt + ↑` / `↓` | 在手动排序模式下调整聚焦项目顺序 | 今日视图（桌面） |
+| `Enter` | 今日搜索框内触发智能起草或聚焦唯一匹配卡片；精确录入/备注框内直接提交（中文输入选词 IME 期间自动拦截） | 搜索框 / 精确录入框 |
 | `Esc` | 退出搜索框、收起下拉候选或关闭当前浮层弹窗 | 所有弹窗与输入框 |
 
 ---

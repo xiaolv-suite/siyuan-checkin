@@ -1,5 +1,5 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
-import {bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findOrCreateTodayDailyNoteDocId, findTodayDailyNoteProbe, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
+import {bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findOrCreateTodayDailyNoteDocId, findTodayDailyNoteProbe, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, XIAOLV_DIARY_ZONE_HEADING, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
@@ -821,11 +821,13 @@ export default class CheckinPlugin extends Plugin {
     private pendingOccasionsRenderRoots = new WeakSet<HTMLElement>();
     private pendingSettingsRenderRoots = new WeakSet<HTMLElement>();
     private dirtyLeaveConfirmRoots = new WeakSet<HTMLElement>();
+    private readonly wereadAbortControllers = new Set<AbortController>();
     private pendingLocalItemId?: string;
     /* 仅当变更发生在当前日时才尝试 Today 局部刷新；跨日事件必须走完整投影。 */
     private pendingLocalItemDate?: string;
     private collapsedTodayGroups = new Set<string>();
     /* Review workspaces are session state; explicit section expansion is persisted. */
+    private renderingRoot?: HTMLElement;
     private reviewWorkspace: "overview" | "records" | "analysis" | "lifelog" | "lifeHeatmap" = "overview";
     private reviewProjectPage = 0;
     private reviewProjectOrder: "attention" | "name" = "attention";
@@ -2753,23 +2755,47 @@ export default class CheckinPlugin extends Plugin {
         if (!isWereadApiKey(apiKey)) {
             return {status: 0};
         }
+        const ctrl = typeof AbortController === "function" ? new AbortController() : undefined;
+        if (ctrl) this.wereadAbortControllers.add(ctrl);
+        let settled = false;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const timeoutPromise = new Promise<undefined>((resolve) => {
             timer = setTimeout(() => resolve(undefined), WEREAD_CLIENT_TIMEOUT_MS);
         });
-        const forwardPromise = fetchSyncPost("/api/network/forwardProxy", {
-            url: WEREAD_GATEWAY_URL,
-            method: "POST",
-            headers: [{"Content-Type": "application/json"}, {Authorization: `Bearer ${apiKey}`}],
-            payload: body,
-            timeout: 15000,
-            redirect: true,
-        }).catch(() => undefined);
+        const forwardPromise = (typeof fetch === "function"
+            ? fetch("/api/network/forwardProxy", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    url: WEREAD_GATEWAY_URL,
+                    method: "POST",
+                    headers: [{"Content-Type": "application/json"}, {Authorization: `Bearer ${apiKey}`}],
+                    payload: body,
+                    timeout: 15000,
+                    redirect: true,
+                }),
+                signal: ctrl?.signal,
+            }).then(async (res) => {
+                if (!res || typeof res.json !== "function") return undefined;
+                return await res.json().catch(() => undefined);
+            })
+            : Promise.resolve(undefined)
+        ).then((val) => {
+            settled = true;
+            return val;
+        }).catch(() => {
+            settled = true;
+            return undefined;
+        });
         const response = await Promise.race([
             forwardPromise,
             timeoutPromise,
         ]).finally(() => {
             if (timer) clearTimeout(timer);
+            if (!settled) {
+                try { ctrl?.abort(); } catch { /* ignore */ }
+            }
+            if (ctrl) this.wereadAbortControllers.delete(ctrl);
         });
         const data = (response as {data?: {status?: number; body?: unknown}} | undefined)?.data;
         if (typeof data?.body !== "string") return {status: data?.status};
@@ -5086,6 +5112,10 @@ private reviewCompatibilitySnapshot?: {
         this.aiCoachAbortController = undefined;
         this.todayAiPolishAbortController?.abort();
         this.todayAiPolishAbortController = undefined;
+        this.wereadAbortControllers.forEach((ctrl) => {
+            try { ctrl.abort(); } catch { /* ignore */ }
+        });
+        this.wereadAbortControllers.clear();
         this.cancelReviewSummary();
         this.closeAvatarEditor?.();
         this.disposing = true;
@@ -8029,7 +8059,13 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         /* 桌面快速弹窗的 全屏/关闭 并入顶栏（renderTopNav）。页签和 dock
            的生命周期由思源宿主管理，不在内容区伪造第二枚关闭按钮。 */
         if (this.isMobileFrontend && !root.querySelector(".lc-checkin__mobile-topbar")) {
-            root.insertAdjacentHTML("afterbegin", this.renderMobileTopbar(page));
+            const prevRenderingRoot = this.renderingRoot;
+            this.renderingRoot = root;
+            try {
+                root.insertAdjacentHTML("afterbegin", this.renderMobileTopbar(page));
+            } finally {
+                this.renderingRoot = prevRenderingRoot;
+            }
         }
         /* A wide dock hides the compact bottom bar to preserve vertical space.
            Give that surface its own persistent rail instead of leaving the
@@ -11328,6 +11364,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             supportsCustomTab: this.supportsCustomTab,
             appearance: this.resolvedAppearance(),
             reducedMotion: this.reducedMotion,
+            isMobile: Boolean(this.isMobileFrontend || root?.classList?.contains("lc-mobile")),
             reminderUserActions: this.reminderUserActions,
             priorityReminderExpanded: today?.priorityReminderExpanded ?? this.priorityReminderExpanded,
             focusAvailable: Boolean(this.focusTimerProvider),
@@ -11649,8 +11686,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     private bindToday(root: HTMLElement) {
         bindTodayHandlers(root, this as unknown as BindTodayHost);
         syncPriorityReminderAnnouncementFor(this as unknown as ReminderDeliveryHost, root);
-        /* 桌面键盘流 j/k/e（T-107）：手机端不绑定，避免与输入法/滚动手势冲突。 */
-        if (!this.isMobileFrontend) bindPageKeyboardFor(this as unknown as TodayBindingsHost, root);
+        /* 桌面键盘流 j/k/e 与数字快捷键 Alt+1~9（T-107）：手机端不绑定，避免与输入法/滚动手势冲突。 */
+        if (!this.isMobileFrontend) {
+            this.bindQuickKeyboard(root);
+            bindPageKeyboardFor(this as unknown as TodayBindingsHost, root);
+        }
         bindItemContextMenuFor(this as unknown as TodayBindingsHost, root);
     }
 
@@ -15206,7 +15246,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             isMobileFrontend: this.isMobileFrontend,
             currentStreak,
             resilience,
-            targetSectionHeader: this.lifelogJournal.sectionHeader?.trim() || "今日打卡与行动",
+            targetSectionHeader: this.lifelogJournal.sectionHeader?.trim() || XIAOLV_DIARY_ZONE_HEADING,
             suggestedValue,
             appearance: this.resolvedAppearance(),
             palette: this.palette,
@@ -15839,7 +15879,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     private getPageTitle(page: CheckinPageId): string {
         switch (page) {
-            case "review": return t("review.title");
+            case "review": {
+                const targetRoot = this.renderingRoot ?? this.activeRoot;
+                const ws = targetRoot ? this.reviewStateForRoot(targetRoot).reviewWorkspace : this.reviewWorkspace;
+                if (ws === "lifeHeatmap") return t("heat.title");
+                if (ws && ws !== "overview") return `${t("review.title")} · ${t(`review.workspace.${ws}`)}`;
+                return t("review.title");
+            }
             case "occasions": return t("occasions.title");
             case "archived": return t("archived.title");
             case "insights": return t("insights.title");
@@ -16704,22 +16750,24 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     private async syncBirthdaysFromContacts(root?: HTMLElement): Promise<{ok: boolean; count: number; reason?: string}> {
         if (this.disposed || this.disposing || !this.acceptingOperations) return {ok: false, count: 0, reason: "宿主未就绪"};
         if (this.syncBirthdaysInFlight) return this.syncBirthdaysInFlight;
+        const shouldNotify = Boolean(root) && this.isCurrentOccasionSurface(root);
         const run = (async (): Promise<{ok: boolean; count: number; reason?: string}> => {
             const contacts = getBridgeSafely<ContactsBridgeApi>("contacts");
             if (!contacts || typeof contacts.searchPeople !== "function") {
-                if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.syncContactsUnavailable"));
+                if (shouldNotify) showMessage(t("occ.syncContactsUnavailable"));
                 return {ok: false, count: 0, reason: t("occ.syncContactsUnavailable")};
             }
             try {
                 const people = await fetchContactsForFederation(contacts);
                 if (!people.length) {
-                    if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.syncContactsNone"));
+                    if (shouldNotify) showMessage(t("occ.syncContactsNone"));
                     return {ok: true, count: 0, reason: t("occ.syncContactsNone")};
                 }
                 this.federatedContactsCache = people;
                 this.federatedOccasions = this.occasionFederationEnabled ? this.getActiveFederatedOccasions(30) : [];
                 const fedContactsCount = this.federatedOccasions.filter((entry) => entry.source === "contacts").length;
-                if (this.isCurrentOccasionSurface(root)) {
+                const activeNotify = Boolean(root) && this.isCurrentOccasionSurface(root);
+                if (activeNotify) {
                     showMessage(fedContactsCount > 0 ? t("occ.syncContactsDone", {n: fedContactsCount}) : t("occ.syncContactsNone"));
                     this.render(root);
                 } else {
@@ -16728,7 +16776,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 return {ok: true, count: fedContactsCount};
             } catch (e) {
                 const reason = (e as Error)?.message || "searchPeople failed";
-                if (this.isCurrentOccasionSurface(root)) showMessage(reason);
+                if (Boolean(root) && this.isCurrentOccasionSurface(root)) showMessage(reason);
                 return {ok: false, count: 0, reason};
             }
         })();

@@ -770,14 +770,14 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 <div>
                     <strong>🤖 ${t("review.aiCoachTitle")}</strong>
                     <p>${t("review.aiCoachDesc")}</p>
-                    <p class="lc-checkin__ai-privacy-note" data-ai-coach-privacy>🔒 仅发送脱敏后的近 30 天习惯统计摘要（自动遮蔽隐私信息），不上传日记原文${ctx.aiDestinationLabel ? ` · 当前去向：${escapeHtml(ctx.aiDestinationLabel)}` : ""}。</p>
+                    <p class="lc-checkin__ai-privacy-note" data-ai-coach-privacy>${ctx.aiDestinationLabel ? escapeHtml(t("review.aiCoachPrivacyNoteWithDest", {dest: ctx.aiDestinationLabel})) : t("review.aiCoachPrivacyNote")}</p>
                 </div>
                 <button type="button" class="lc-checkin__primary-button" data-action="generate-ai-coach" ${ctx.aiCoachLoading ? "disabled aria-busy=\"true\"" : ""}>
-                    ${ctx.aiCoachLoading ? "⏳ 正在生成教练指南..." : t("review.generateAiCoach")}
+                    ${ctx.aiCoachLoading ? t("review.aiCoachGenerating") : t("review.generateAiCoach")}
                 </button>
             </div>
             ${ctx.aiCoachLoading ? `<div class="lc-checkin__ai-thinking-host" data-ai-coach-thinking-host></div>` : ""}
-            ${ctx.aiCoachGuide ? `<div class="lc-checkin__ai-coach-guide" data-ai-coach-guide role="status"><span>${escapeHtml(ctx.aiCoachGuide)}</span><button type="button" class="lc-checkin__text-button" data-action="open-ai-settings">⚙️ 前往罗盘 AI 调度设置</button></div>` : ""}
+            ${ctx.aiCoachGuide ? `<div class="lc-checkin__ai-coach-guide" data-ai-coach-guide role="status"><span>${escapeHtml(ctx.aiCoachGuide)}</span><button type="button" class="lc-checkin__text-button" data-action="open-ai-settings">${t("today.openAiSettings")}</button></div>` : ""}
             ${ctx.aiCoachAdvice ? `<div class="lc-checkin__ai-coach-result" data-ai-coach-result>${escapeHtml(ctx.aiCoachAdvice)}</div>` : ""}
         </section>`;
         const hasGenerated = Boolean(ctx.summaryText) && ctx.summaryCacheState !== "stale";
@@ -1397,7 +1397,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         } else {
             const monthPills = Array.from({length: 12}, (_, i) => i + 1).map((m) => {
                 const isCur = m === selectedMonth;
-                return `<button type="button" class="lc-checkin__month-pill ${isCur ? "is-active" : ""}" data-heatmap-month-set="${m}" aria-pressed="${isCur}">${m}月</button>`;
+                return `<button type="button" class="lc-checkin__month-pill ${isCur ? "is-active" : ""}" data-heatmap-month-set="${m}" aria-pressed="${isCur}">${escapeHtml(t("review.heatmapMonth", {n: m}))}</button>`;
             }).join("");
             const nextMonthDisabled = ctx.heatmapYearOffset >= 0 && selectedMonth >= 12;
             timeNavigatorHtml = `
@@ -1428,7 +1428,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             ? renderMonthGrid()
             : granularity === "week"
             ? renderWeekGrid()
-            : `<div class="lc-checkin__yearheatmap-scroll" data-prevent-swipe="true"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">↔ 左右滑动查看全年 53 周</span></div>${heatmapVisualSvg}</div>`;
+            : `<div class="lc-checkin__yearheatmap-scroll" data-prevent-swipe="true"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">${escapeHtml(t("heat.mobileSwipeHint"))}</span></div>${heatmapVisualSvg}</div>`;
 
         return `<div class="lc-checkin__life-heatmap-container" data-analytics-as-of="${escapeHtml(ctx.analyticsSnapshot.asOf)}" data-heatmap-base-year="${baseYear}">
             <div class="lc-checkin__life-hero">

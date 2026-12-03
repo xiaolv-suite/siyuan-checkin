@@ -67,12 +67,12 @@ module.exports = (env, argv) => {
                 {from: "README_en.md", to: "./README_en.md"},
                 {from: "LICENSE", to: "./LICENSE.txt"},
                 {from: "i18n", to: "./i18n"},
-                {from: "public/lv-kit-*.js", to: "./[name][ext]"},
+                {from: "public/lv-kit-*.js", to: "./[name][ext]", info: {minimized: true}},
                 {from: "public/lv-sponsor-card.png", to: "./[name][ext]"},
                 {from: pluginManifest.icon, to: `./${pluginManifest.icon}`},
                 ...(pluginManifest.preview ? [{from: pluginManifest.preview, to: `./${pluginManifest.preview}`}] : []),
             ] : [
-                {from: "public/lv-kit-*.js", to: "./[name][ext]"},
+                {from: "public/lv-kit-*.js", to: "./[name][ext]", info: {minimized: true}},
                 {from: "public/lv-sponsor-card.png", to: "./[name][ext]"},
                 {from: pluginManifest.icon, to: `./${pluginManifest.icon}`},
                 ...(pluginManifest.preview ? [{from: pluginManifest.preview, to: `./${pluginManifest.preview}`}] : []),
@@ -121,7 +121,7 @@ module.exports = (env, argv) => {
                existing esbuild minimizer can process CSS assets as well;
                enabling it here keeps the hard release budget meaningful
                without changing source-level cascade or layout semantics. */
-            minimizer: [new EsbuildPlugin({css: production})],
+            minimizer: [new EsbuildPlugin({css: production, exclude: /(?:^|\/)lv-kit-.*\.js$/})],
         },
         resolve: {
             extensions: [".ts", ".scss", ".js", ".json"],

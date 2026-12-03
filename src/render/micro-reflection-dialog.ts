@@ -55,28 +55,29 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         : 4; // 缺省为充沛 4
 
     const energyLevels = [
-        { level: 1, label: "枯竭", icon: "⚡1" },
-        { level: 2, label: "疲劳", icon: "⚡2" },
-        { level: 3, label: "平稳", icon: "⚡3" },
-        { level: 4, label: "充沛", icon: "⚡4" },
-        { level: 5, label: "心流", icon: "⚡5" },
+        { level: 1, label: t("microReflection.energy1"), icon: "⚡1" },
+        { level: 2, label: t("microReflection.energy2"), icon: "⚡2" },
+        { level: 3, label: t("microReflection.energy3"), icon: "⚡3" },
+        { level: 4, label: t("microReflection.energy4"), icon: "⚡4" },
+        { level: 5, label: t("microReflection.energy5"), icon: "⚡5" },
     ] as const;
 
     const quickTags = [
-        "#心流专注",
-        "#克服阻力",
-        "#微习惯",
-        "#突破挑战",
-        "#状态渐入",
-        "#今日复盘",
+        t("microReflection.tag1"),
+        t("microReflection.tag2"),
+        t("microReflection.tag3"),
+        t("microReflection.tag4"),
+        t("microReflection.tag5"),
+        t("microReflection.tag6"),
     ];
 
-    const targetHeader = deps.targetSectionHeader?.trim() || "今日打卡与行动";
+    const rawTargetHeader = deps.targetSectionHeader?.trim() || "#### 🐴 小驴记录";
+    const displayTargetHeader = rawTargetHeader.startsWith("#") ? rawTargetHeader : `### ${rawTargetHeader}`;
     const previousFocus = (document.activeElement as HTMLElement | null) ?? null;
 
     const energyPillsMarkup = energyLevels.map((lvl) => {
         const active = lvl.level === selectedEnergy ? " is-active" : "";
-        return `<button type="button" class="lc-reflection-energy-btn${active}" data-energy-level="${lvl.level}"><span>${lvl.icon}</span><small>${lvl.label}</small></button>`;
+        return `<button type="button" class="lc-reflection-energy-btn${active}" data-energy-level="${lvl.level}"><span>${lvl.icon}</span><small>${escapeHtml(lvl.label)}</small></button>`;
     }).join("");
 
     const quickTagsMarkup = quickTags.map((tag) => {
@@ -90,7 +91,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         : `<div class="lc-reflection-input-row"><label class="lc-reflection-val-label"><span>${t("microReflection.increment")}</span><input type="number" step="any" min="0.01" class="b3-text-field lc-reflection-val-input" value="${deps.suggestedValue || 1}" /></label><span class="lc-reflection-unit">${escapeHtml(deps.item.unit || defaultUnit)}</span></div>`;
 
     const safeTitleIcon = deps.item.icon && !isSafeIconImage(deps.item.icon) ? deps.item.icon : "💭";
-    const dialogTitle = `${safeTitleIcon} 打卡微反思 · ${deps.item.name}`;
+    const dialogTitle = t("microReflection.dialogTitle", { icon: safeTitleIcon, name: deps.item.name });
     const contentHtml = `
         <div class="lc-checkin lc-reflection-dialog-host ${isMobile ? "is-mobile" : ""}" data-appearance="${escapeHtml(appearance)}"${palette ? ` data-palette="${escapeHtml(palette)}"` : ""}>
             ${isMobile ? `<div class="lc-checkin__mobile-modal-header"><strong class="lc-checkin__mobile-modal-title">${escapeHtml(dialogTitle)}</strong><button type="button" class="lc-checkin__mobile-modal-close" data-reflection-close aria-label="${escapeHtml(t("common.close"))}">✕</button></div>` : ""}
@@ -100,36 +101,36 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
                     <div>
                         <h3 class="lc-reflection-name">${escapeHtml(deps.item.name)}</h3>
                         <div class="lc-reflection-meta">
-                            <span class="lc-reflection-streak-badge" title="当前连续打卡天数">🔥 ${deps.currentStreak} 天</span>
-                            <span class="lc-reflection-resilience-badge is-${deps.resilience.grade.toLowerCase()}" title="${escapeHtml(deps.resilience.hint)}">🛡️ 韧性 ${deps.resilience.score}% (${deps.resilience.label})</span>
+                            <span class="lc-reflection-streak-badge" title="${escapeHtml(t("microReflection.streakTitle"))}">${escapeHtml(t("microReflection.streakBadge", { n: deps.currentStreak }))}</span>
+                            <span class="lc-reflection-resilience-badge is-${deps.resilience.grade.toLowerCase()}" title="${escapeHtml(deps.resilience.hint)}">${escapeHtml(t("microReflection.resilienceBadge", { score: deps.resilience.score, label: deps.resilience.label }))}</span>
                         </div>
                     </div>
                 </div>
             </div>
 
-            ${deps.resilience.inResilienceBuffer ? `<div class="lc-reflection-buffer-tip">💡 <strong>自律韧性保护中：</strong>即便偶有间断，习惯核心心流依旧稳固，持续打卡即重回巅峰。</div>` : ""}
+            ${deps.resilience.inResilienceBuffer ? `<div class="lc-reflection-buffer-tip"><strong>${escapeHtml(t("microReflection.bufferTipTitle"))}</strong>${escapeHtml(t("microReflection.bufferTipDesc"))}</div>` : ""}
 
             <form class="lc-reflection-form">
                 ${statusLine}
 
                 <div class="lc-reflection-field-group">
-                    <label class="lc-reflection-field-label"><span>精力与心流状态</span></label>
+                    <label class="lc-reflection-field-label"><span>${escapeHtml(t("microReflection.energyLabel"))}</span></label>
                     <div class="lc-reflection-energy-bar">${energyPillsMarkup}</div>
                 </div>
 
                 <div class="lc-reflection-field-group">
                     <div class="lc-reflection-label-between">
-                        <label class="lc-reflection-field-label"><span>当下微反思与感悟</span></label>
+                        <label class="lc-reflection-field-label"><span>${escapeHtml(t("microReflection.noteLabel"))}</span></label>
                         <span class="lc-reflection-word-count">0/200</span>
                     </div>
-                    <textarea class="b3-text-field fn__block lc-reflection-textarea" rows="3" maxlength="200" placeholder="写下一两句当下的微反思或关键收获（例如：跑步配速平稳、递归思路比昨天清晰、专注30分钟未看手机）...">${escapeHtml(existingNote)}</textarea>
+                    <textarea class="b3-text-field fn__block lc-reflection-textarea" rows="3" maxlength="200" placeholder="${escapeHtml(t("microReflection.notePlaceholder"))}">${escapeHtml(existingNote)}</textarea>
                     <div class="lc-reflection-tags-bar">${quickTagsMarkup}</div>
                 </div>
 
                 <div class="lc-reflection-target-row">
                     <label class="lc-reflection-sync-label">
                         <input type="checkbox" checked class="lc-reflection-sync-chk" />
-                        <span>📓 增量回写至今日 Daily Note (小节：<strong>### ${escapeHtml(targetHeader)}</strong>)</span>
+                        <span>${escapeHtml(t("microReflection.writebackPrefix"))}<strong>${escapeHtml(displayTargetHeader)}</strong>${escapeHtml(t("microReflection.writebackSuffix"))}</span>
                     </label>
                 </div>
 

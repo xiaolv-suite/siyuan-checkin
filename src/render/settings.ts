@@ -644,6 +644,8 @@ export function renderSettingsView(ctx: SettingsViewContext): string {
                     <div class="lc-checkin__source-category" data-appearance-section="shortcuts">${t("set.groupShortcuts")}</div>
                     ${kbdRow(t("set.shortcutsOpen"), t("set.shortcutsOpenHint"), ["Alt", "Shift", "C"])}
                     ${kbdRow(t("set.shortcutsQuick"), t("set.shortcutsQuickHint"), ["Alt", "1-9"])}
+                    ${kbdRow(t("set.shortcutsCardNav"), t("set.shortcutsCardNavHint"), ["J / K"])}
+                    ${kbdRow(t("set.shortcutsEdit"), t("set.shortcutsEditHint"), ["E"])}
                     ${kbdRow(t("set.shortcutsReorder"), t("set.shortcutsReorderHint"), ["Alt", "↑ / ↓"])}
                     <div class="lc-checkin__source-category" data-appearance-section="dialog">${t("set.groupDialog")}</div>
                     <label class="${R_SEL}"><span class="lc-checkin__settings-label"><span>${t("set.openMode")}</span><small>${t("set.openModeHint")}</small></span><select data-setting-open-mode aria-label="${t("set.openMode")}"><option value="quick" ${ctx.defaultOpenMode === "quick" ? "selected" : ""}>${t("set.openModeQuick")}</option><option value="tab" ${ctx.defaultOpenMode === "tab" ? "selected" : ""}>${t("set.openModeTab")}</option></select></label>
@@ -887,7 +889,7 @@ export function renderSettingsView(ctx: SettingsViewContext): string {
             body: `
                     <div class="lc-checkin__settings-row"><span class="lc-checkin__settings-label"><span>${t("set.versionLabel")}</span><small>${t("set.versionHint")}</small></span><span class="lc-checkin__settings-value"><span class="lv-dialog-version-badge">v${PLUGIN_VERSION}</span></span></div>
                     <div class="lc-checkin__settings-row"><span class="lc-checkin__settings-label"><span>${t("set.homepage")}</span><small>${t("set.homepageHint")}</small></span><a class="lc-checkin__settings-link" href="https://github.com/xiaolv-suite/siyuan-checkin" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div>
-                    <div class="lc-checkin__settings-row" data-ecosystem-status-badge><span class="lc-checkin__settings-label"><span>${t("set.ecosystemStatusTitle")}</span><small>${escapeHtml(statusBadgeText)}</small></span><span class="lc-checkin__settings-value is-success" role="status">● 协同在线</span></div>`,
+                    <div class="lc-checkin__settings-row" data-ecosystem-status-badge><span class="lc-checkin__settings-label"><span>${t("set.ecosystemStatusTitle")}</span><small>${escapeHtml(statusBadgeText)}</small></span><span class="lc-checkin__settings-value is-success" role="status">${t("set.ecosystemOnlineBadge")}</span></div>`,
         },
     ];
     return `<div class="lc-checkin lc-checkin--settings" data-appearance="${ctx.resolvedAppearanceValue}">

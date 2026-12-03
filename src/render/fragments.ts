@@ -63,6 +63,8 @@ export interface TodayViewContext extends TodayItemContext {
     supportsCustomTab: boolean;
     appearance: "light" | "dark";
     reducedMotion: boolean;
+    /** 移动端视口标记：移动端隐藏 next-hero，禁用 foldPriorityIntoHero 确保优先提醒完整可见。 */
+    isMobile?: boolean;
     bestStreakItem?: CheckinItem;
     bestStreakValue: number;
     reminderUserActions?: ReminderUserAction[];
@@ -237,7 +239,7 @@ export function renderWeekLoadView(store: CheckinStore, now: Date): string {
     const head = preview.dates.map((date) => `<span>${escapeHtml(date.slice(5).replace("-", "/"))}</span>`).join("");
     const rows = preview.items.map((item) => `<div class="lc-checkin__week-load-row"><button class="lc-checkin__text-button" type="button" data-week-load-edit="${escapeHtml(item.itemId)}" aria-label="${escapeHtml(t("item.editAria", {name: item.name}))}">${escapeHtml(item.name)}</button>${item.days.map((day) => `<span class="${day.scheduled ? "is-on" : "is-off"}"${day.scheduled ? ` title="${escapeHtml(formatNumber(item.target))}${escapeHtml(item.unit)}"` : ""}>${day.scheduled ? "●" : "·"}</span>`).join("")}</div>`).join("");
     const quotaRows = preview.quotaItems.map((item) => `<div class="lc-checkin__week-load-row is-quota"><button class="lc-checkin__text-button" type="button" data-week-load-edit="${escapeHtml(item.itemId)}" aria-label="${escapeHtml(t("item.editAria", {name: item.name}))}">${escapeHtml(item.name)}</button><span>${escapeHtml(t("today.weekLoadQuota", {amount: formatNumber(item.quota?.amount ?? 0), period: t((item.quota?.period ?? "week") === "week" ? "today.weekLoadWeek" : "today.weekLoadMonth")}))}</span></div>`).join("");
-    const emptySkeleton = !rows && quotaRows ? `<div class="lc-checkin__week-load-empty-skeleton" style="padding:8px 0;text-align:center;color:var(--lc-checkin-muted);font-size:11px;">未来七天暂无固定按日排期项目（见下方周期配额）</div>` : "";
+    const emptySkeleton = !rows && quotaRows ? `<div class="lc-checkin__week-load-empty-skeleton" style="padding:8px 0;text-align:center;color:var(--lc-checkin-muted);font-size:11px;">${escapeHtml(t("today.weekLoadNoDaily"))}</div>` : "";
     return `<details class="lc-checkin__week-load" data-week-load><summary><span>${t("today.weekLoadTitle")}</span><small>${t("today.weekLoadHint")}</small></summary><div class="lc-checkin__week-load-body"><div class="lc-checkin__week-load-head"><span></span>${head}</div>${rows || emptySkeleton}${quotaRows ? `<div class="lc-checkin__week-load-quota-title">${escapeHtml(t("today.weekLoadQuotaTitle"))}</div>${quotaRows}` : ""}</div></details>`;
 }
 
@@ -334,10 +336,10 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
     const isDockTomatoFocusing = ctx.activeFocusItemId === item.id && (ctx.activeFocusAdapterId === DOCK_TOMATO_ADAPTER_ID || completionSource === "tomato");
     const hasTimer = (ctx.focusTimerItemId === item.id && completionSource !== "tomato") || isDockTomatoFocusing;
     const focusLabel = isDockTomatoFocusing
-        ? "🍅 专注中 · 点击结束"
+        ? t("item.focusingTapEnd")
         : t(hasTimer ? "item.focusView" : "item.focus");
     const focusShortLabel = isDockTomatoFocusing
-        ? "🍅 专注中"
+        ? t("item.focusingShort")
         : t(hasTimer ? "item.focusViewShort" : "item.focusShort");
     const manualLabelKey = revision.kind === "duration" ? "item.manualDuration" : "item.manualEntry";
     const exactLabel = t(canFocus ? manualLabelKey : isBinary ? "item.noteEntry" : "item.exact");
@@ -352,7 +354,7 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
         ? `<span class="lc-checkin__item-tag is-freeze" title="${escapeHtml(t("today.singleFreezeHint"))}">🛡️ ${escapeHtml(t("today.singleFreezeTag"))}</span>`
         : "";
     const resilienceBadge = resilience.score > 0
-        ? `<span class="lc-checkin__resilience-badge is-${resilience.grade.toLowerCase()}" title="${escapeHtml(`习惯韧性指数: ${resilience.score}% (${resilience.label}) · ${resilience.hint}`)}">🛡️ ${resilience.score}%</span>`
+        ? `<span class="lc-checkin__resilience-badge is-${resilience.grade.toLowerCase()}" title="${escapeHtml(t("today.resilienceAria", {score: resilience.score, label: resilience.label, hint: resilience.hint}))}">🛡️ ${resilience.score}%</span>`
         : "";
     const longStep = stepText.length > 4 || [...unit].length > 4;
     const icon = isBinary && !ctx.bulkMode
@@ -600,17 +602,14 @@ function renderTodayDashboardStrip(
     /* T-1577：行动台收束为「下一步」行动条——进度展示唯一归 overview 大环
        （原环+总数重复已并入 overview 计数）；跳过计数与专注警告为行动台独有信息保留；
        记录仍走原卡片路径（撤销/失败回滚不变）。 */
-    const parts: string[] = [];
     const nextItem = typeof nextItemOrName === "object" ? nextItemOrName : undefined;
     const nextItemName = typeof nextItemOrName === "string" ? nextItemOrName : nextItem?.name;
-    if (dashboard.nextAction?.type === "record" && nextItemName) {
-        parts.push(`<span class="lc-checkin__console-next">${t("today.consoleNext", {name: escapeHtml(nextItemName)})}</span>`);
-    } else if (dashboard.nextAction?.type === "review") {
-        parts.push(`<span class="lc-checkin__console-next">${t("today.consoleAllDone")}</span>`);
-    }
-    if (dashboard.totals.skipped) parts.push(`<span class="lc-checkin__console-skipped">${t("today.consoleSkipped", {count: dashboard.totals.skipped})}</span>`);
-    if (!dashboard.focus.available) parts.push(`<span class="lc-checkin__console-focus-warning">${t("today.consoleFocusMissing")}</span>`);
-    if (!parts.length) return "";
+    const nextLine = dashboard.nextAction?.type === "record" && nextItemName
+        ? `<span class="lc-checkin__console-next">${t("today.consoleNext", {name: escapeHtml(nextItemName)})}</span>`
+        : dashboard.nextAction?.type === "review"
+            ? `<span class="lc-checkin__console-next">${t("today.consoleAllDone")}</span>`
+            : "";
+    if (!nextLine && !dashboard.totals.skipped && dashboard.focus.available) return "";
 
     const auxiliary = (dashboard.totals.skipped || !dashboard.focus.available) ? `
         <div class="lc-checkin__console-aux">
@@ -665,7 +664,7 @@ function renderTodayDashboardStrip(
         </section>`;
     }
 
-    return `<section class="lc-checkin__console" data-today-dashboard aria-label="${t("today.consoleNextAria")}">${parts.join("")}</section>`;
+    return `<section class="lc-checkin__console" data-today-dashboard aria-label="${t("today.consoleNextAria")}">${nextLine}${dashboard.totals.skipped ? `<span class="lc-checkin__console-skipped">${t("today.consoleSkipped", {count: dashboard.totals.skipped})}</span>` : ""}${!dashboard.focus.available ? `<span class="lc-checkin__console-focus-warning">${t("today.consoleFocusMissing")}</span>` : ""}</section>`;
 }
 
 export function renderTodayView(ctx: TodayViewContext): string {
@@ -719,7 +718,8 @@ export function renderTodayView(ctx: TodayViewContext): string {
         return item.direction !== "atMost" && (kind === "duration" || item.completionSource === "tomato" && kind !== "binary");
     });
     const foldPriorityIntoHero = Boolean(
-        nextActionItem
+        !ctx.isMobile
+        && nextActionItem
         && dashboard.nextAction?.type === "record"
         && !priorityEntries.some((entry) => entry.source === "occasion"),
     );
@@ -948,17 +948,17 @@ export function renderTodayEcosystemActivityView(
 
     const statsBar = (records.length > 0 || (stats.total || 0) > 0) ? `
         <div class="lc-checkin__today-lifelog-stats" data-ecosystem-daily-stats>
-            <span class="lc-checkin__activity-badge">📊 今日产出 ${stats.total ?? records.length} 项</span>
-            ${stats.habit ? `<span class="lc-checkin__activity-badge">✅ 打卡 ${stats.habit}</span>` : ""}
-            ${stats.clip ? `<span class="lc-checkin__activity-badge">🔖 剪藏 ${stats.clip}</span>` : ""}
-            ${stats.task ? `<span class="lc-checkin__activity-badge">📌 待办 ${stats.task}</span>` : ""}
-            ${stats.card ? `<span class="lc-checkin__activity-badge">🎴 复习 ${stats.card}</span>` : ""}
-            ${stats.exam ? `<span class="lc-checkin__activity-badge">📝 刷题 ${stats.exam}</span>` : ""}
+            <span class="lc-checkin__activity-badge">${t("today.ecoStatsTotal", {n: stats.total ?? records.length})}</span>
+            ${stats.habit ? `<span class="lc-checkin__activity-badge">${t("today.ecoStatsHabit", {n: stats.habit})}</span>` : ""}
+            ${stats.clip ? `<span class="lc-checkin__activity-badge">${t("today.ecoStatsClip", {n: stats.clip})}</span>` : ""}
+            ${stats.task ? `<span class="lc-checkin__activity-badge">${t("today.ecoStatsTask", {n: stats.task})}</span>` : ""}
+            ${stats.card ? `<span class="lc-checkin__activity-badge">${t("today.ecoStatsCard", {n: stats.card})}</span>` : ""}
+            ${stats.exam ? `<span class="lc-checkin__activity-badge">${t("today.ecoStatsExam", {n: stats.exam})}</span>` : ""}
         </div>` : "";
 
     const aiSummaryHtml = todayAiPolishedSummary ? `
         <div class="lc-checkin__today-ai-summary" data-today-ai-summary>
-            <strong>✨ 今日 AI 成长总结：</strong>
+            <strong>${t("today.aiSummaryHeading")}</strong>
             <p>${escapeHtml(todayAiPolishedSummary)}</p>
         </div>` : "";
 
@@ -969,7 +969,7 @@ export function renderTodayEcosystemActivityView(
     const polishGuideHtml = options?.guide ? `
         <div class="lc-checkin__ai-coach-guide" data-today-ai-guide role="status">
             <span>${escapeHtml(options.guide)}</span>
-            <button type="button" class="lc-checkin__text-button" data-action="open-ai-settings">⚙️ 前往罗盘 AI 调度设置</button>
+            <button type="button" class="lc-checkin__text-button" data-action="open-ai-settings">${t("today.openAiSettings")}</button>
         </div>` : "";
 
     return `<details class="lc-checkin__today-lifelog-fold lc-checkin__today-activity-fold" data-today-activity-fold${open || polishLoading ? " open" : ""}>
@@ -983,11 +983,11 @@ export function renderTodayEcosystemActivityView(
             <div class="lc-checkin__today-lifelog-actions">
                 <button type="button" class="lc-checkin__primary-button" data-action="append-daily-achievement-card">🌅 ${t("today.appendAchievementCard")}</button>
                 <button type="button" class="lc-checkin__primary-button" data-action="append-bedtime-ecosystem-diary">🌙 ${t("today.appendBedtimeEcosystemDiary")}</button>
-                <button type="button" class="lc-checkin__text-button" data-action="ai-polish-today-journal" ${polishLoading ? 'disabled aria-busy="true"' : ""}>${polishLoading ? "⏳ 正在润色总结..." : `✨ ${t("today.aiPolishTodayJournal")}`}</button>
+                <button type="button" class="lc-checkin__text-button" data-action="ai-polish-today-journal" ${polishLoading ? 'disabled aria-busy="true"' : ""}>${polishLoading ? t("today.aiPolishing") : `✨ ${t("today.aiPolishTodayJournal")}`}</button>
                 <button type="button" class="lc-checkin__text-button" data-action="append-ecosystem-activities-to-daily-note">📝 ${t("today.appendEcosystemActivities")}</button>
                 <button type="button" class="lc-checkin__text-button" data-action="open-daily-note">${t("today.openDailyNote")}</button>
             </div>
-            <p class="lc-checkin__ai-privacy-note" data-today-ai-privacy>🔒 AI 润色仅发送脱敏后的今日记录与备注（自动遮蔽手机号/邮箱/密钥/路径）${options?.destinationLabel ? ` · 当前去向：${escapeHtml(options.destinationLabel)}` : ""}</p>
+            <p class="lc-checkin__ai-privacy-note" data-today-ai-privacy>${options?.destinationLabel ? escapeHtml(t("today.aiPrivacyNoteWithDest", {dest: options.destinationLabel})) : t("today.aiPrivacyNote")}</p>
         </div>
     </details>`;
 }
@@ -999,7 +999,7 @@ export function renderTodayLifelogTimelineView(store: CheckinStore, now: Date, o
     const todayEvents = store.events.filter((e) => e.localDate === todayKey);
     const timeline = buildLifelogTimeline(todayEvents, itemNames);
     const rows = timeline.map((entry) => {
-        const badgeText = entry.durationLabel || `${entry.minutes} 分钟`;
+        const badgeText = entry.durationLabel || t("review.lifelogMinutes", {n: entry.minutes});
         return `<li class="lc-checkin__lifelog-row" data-lifelog-color="${entry.colorIndex}"><time>${escapeHtml(entry.time)}</time><div><strong>${escapeHtml(entry.type || entry.itemName)}</strong>${entry.text ? `<span>${renderLifelogTextWithTags(entry.text)}</span>` : ""}</div><span class="lc-checkin__lifelog-duration">${escapeHtml(badgeText)}</span></li>`;
     }).join("");
     const bodyContent = timeline.length

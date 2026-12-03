@@ -2568,19 +2568,33 @@
 @container review-records (min-width: 600px) {
     .lc-checkin.lc-checkin--review [data-review-workspace-panel="records"] {
         .lc-checkin__history-event {
-            grid-template-columns: minmax(0, 1fr) minmax(96px, 120px) auto;
+            grid-template-columns: minmax(180px, 1fr) minmax(88px, 112px) auto;
             align-items: center;
-            gap: 8px 16px;
+            gap: 8px 14px;
         }
-        .lc-checkin__history-event-actions { grid-column: 3; grid-row: 1; }
+        .lc-checkin__history-event-main { min-width: min(180px, 100%); }
+        .lc-checkin__history-event-actions { grid-column: 3; grid-row: 1; flex-wrap: wrap; justify-content: flex-end; }
         .lc-checkin__history-event-value,
         .lc-checkin__history-event-actions { align-self: center; }
         .lc-checkin__history-event-value { padding-top: 0; }
         .lc-checkin__history-event--has-thumb {
-            grid-template-columns: 44px minmax(0, 1fr) minmax(96px, 120px) auto;
+            grid-template-columns: 44px minmax(180px, 1fr) minmax(88px, 112px);
+        }
+        .lc-checkin__history-event--has-thumb > .lc-checkin__history-event-actions {
+            grid-column: 2 / -1;
+            grid-row: 2;
+        }
+    }
+}
+
+@container review-records (min-width: 740px) {
+    .lc-checkin.lc-checkin--review [data-review-workspace-panel="records"] {
+        .lc-checkin__history-event--has-thumb {
+            grid-template-columns: 44px minmax(180px, 1fr) minmax(96px, 120px) auto;
         }
         .lc-checkin__history-event--has-thumb > .lc-checkin__history-event-actions {
             grid-column: 4;
+            grid-row: 1;
         }
     }
 }

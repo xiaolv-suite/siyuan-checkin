@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.5** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.6** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,7 +22,7 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.5 (2026-12-03 Ecosystem Release)
+## 🚀 What's New in v2026.12.6 (2026-12-03 Ecosystem Release)
 
 - **Monthly Sharding, Cross-Plugin Reconciliation & `lifelogJournal` Governance**: `events[]` check-in history is sharded by month (`event-shards.ts`), `occasions` syncs via a single channel, cross-plugin IFTTT reconciliation syncs habits with Home/Cards/Glean/Exam, and daily journal writes cleanly into the 4-level collapsible `#### 🐴 小驴记录` zone;
 - **UI P0 Fixes & Polish**: Fixed narrow-screen vertical privacy text wrapping, 3-button alignment, and micro-reflection dialog layout;
@@ -168,10 +168,12 @@ Accessible via **More** -> **Settings**, organized into four clear sections:
 
 | Shortcut | Action | Context |
 | :--- | :--- | :--- |
-| `Alt + Shift + C` | Toggle Lv Check-in main window | Global |
-| `Alt + 1` ~ `Alt + 9` | Quick record items #1 to #9 in today list | Today panel |
-| `J` / `K` | Move focus down / up across habit cards | Today panel |
-| `Enter` | Trigger primary record action on focused card | Habit cards |
+| `Alt + Shift + C` | Toggle quick check-in dialog (or dedicated tab if configured on desktop) | Global |
+| `Alt + 1` ~ `Alt + 9` | Quick record items #1 to #9 (starts focus for duration/tomato items) | Today view (desktop) |
+| `J` / `K` (or `↓` / `↑`) | Move focus down / up across habit cards | Today view (desktop) |
+| `E` | Open editor for the currently focused habit card | Today view (desktop) |
+| `Alt + ↑` / `↓` | Reorder focused Today card (manual sort mode) | Today view (desktop) |
+| `Enter` | Trigger NLP quick entry or focus single match in Today search; submit inside exact-entry / note inputs (IME-safe) | Search & exact-entry inputs |
 | `Esc` | Clear search, dismiss dropdown, or close dialog | Inputs & Modals |
 
 ---
