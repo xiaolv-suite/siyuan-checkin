@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.6** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.7** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,11 +26,10 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.6 · 2026-12-03 生态罗盘 Phase 3 与缺陷清零版）
+## 🚀 本次更新要点（v2026.12.7 · 2026-12-05 移动端操作区与通知避让版）
 
-- **全生态小驴罗盘 Phase 3 组合宏与精选预设包**：同步 `lv-kit-compass-dock.js`（组合动作宏、精选场景预设包、20 项内置动作 / 日常·写作·复盘 3 套场景 / 短别名直触发 / 无代码工坊）与 `doc#68` 底座 7 项清零；
-- **实机视觉、写月分片与 `lifelogJournal` 治理**：替换纯浅色多核心子页 `preview.png` 与轻量 `assets/demo-siyuan-checkin.webp`；`events[]` 历史流水采用写月分片（`event-shards.ts`），支持跨插件 IFTTT 自动化对账与 `#### 🐴 小驴记录` 四级折叠日记区治理；
-- **全生态 `lv-kit` 共享底座升级**：极简统一通知中心（诊断分离）、`Alt+B` 块助手、`lvAiGate` 隐私闸门、设备独占分片跨机容灾（`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`）、SiYuan 3.9 原生闪卡图标避让与 `390px` 防溢出，保持 `disabledInPublish: false` 与 0 `:has(`。
+- **移动端卡片操作区两列布局（topic#51）**：操作区改为整行两列排布，修复移动端底部溢出、dock 遮挡与旧三列对话框冲突，390/320 宽度与深浅主题下保持稳定；
+- **全生态 `lv-kit` 通知卡片移动端避让（topic#50）**：窄屏下清理桌面端 inline right/bottom 偏移与避让标记，桌面分支仍保留避让，避免通知卡片被裁切或遮挡。
 
 ![实机演示](assets/demo-siyuan-checkin.webp)
 

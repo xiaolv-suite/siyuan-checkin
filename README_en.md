@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.6** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.7** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,11 +22,10 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.6 (2026-12-03 Ecosystem Release)
+## 🚀 What's New in v2026.12.7 (2026-12-05 Maintenance Release)
 
-- **Monthly Sharding, Cross-Plugin Reconciliation & `lifelogJournal` Governance**: `events[]` check-in history is sharded by month (`event-shards.ts`), `occasions` syncs via a single channel, cross-plugin IFTTT reconciliation syncs habits with Home/Cards/Glean/Exam, and daily journal writes cleanly into the 4-level collapsible `#### 🐴 小驴记录` zone;
-- **UI P0 Fixes & Polish**: Fixed narrow-screen vertical privacy text wrapping, 3-button alignment, and micro-reflection dialog layout;
-- **Shared `lv-kit` Ecosystem Upgrade**: Integrated **Lv Compass & Quick Action Dock** (20 built-in actions / 3 scene presets / short-alias direct trigger / no-code Custom Action Workshop), minimalist `lvNotify` center (with diagnostic separation), `Alt+B` Block Assistant, `lvAiGate` privacy guard, per-device cross-machine Vault (`/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/`), and SiYuan 3.9 native flashcard icon avoidance while keeping `disabledInPublish: false` and zero `:has(`.
+- **Mobile Card Action Area (topic#51)**: Reworked the action area into a two-column full-width layout, fixing bottom overflow, dock occlusion, and legacy three-column dialog conflicts at 390/320 px in both light and dark themes;
+- **Shared `lv-kit` Notice Mobile Avoidance (topic#50)**: Cleared desktop inline right/bottom offsets and avoidance markers on narrow screens while keeping the desktop avoidance branch intact.
 
 ![Live Demo](assets/demo-siyuan-checkin.webp)
 
