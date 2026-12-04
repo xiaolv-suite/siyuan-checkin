@@ -556,6 +556,27 @@
     }
 }
 
+/* T-2051：移动端（全屏移动页 / 移动对话框 / 带顶栏的移动页签）卡片操作区独占
+   正文下一行。原来操作区被塞进 108px 的右侧窄列，打卡、跳过、备注只能折成
+   两三层，右侧还留下竖条空白；现在整行右对齐，主操作永远最右，仍保留 44px
+   触控高度与原有 DOM 顺序（键盘 Tab 顺序不变）。 */
+@container lc5 (max-width: 719px) {
+    :is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host.lc-checkin-has-mobile-topbar):not(.lc-checkin-dock-host) .lc-checkin.lc-checkin--today[data-density]:not([data-bulk="true"]) {
+        .lc-checkin__item,
+        .lc-checkin__item--focus-primary { grid-template-columns: 44px minmax(0, 1fr); grid-template-areas: "icon body" "action action" "exact exact"; }
+        .lc-checkin__item-action,
+        .lc-checkin__item-action--focus-primary { width: 100%; max-width: 100%; margin-top: 4px; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+        .lc-checkin__item-action > :is(.lc-checkin__quick-button, .lc-checkin__record-button),
+        .lc-checkin__item-action > .lc-checkin__focus-button.lc-checkin__focus-primary { order: 3; flex: 0 0 auto; width: auto; min-width: 64px; max-width: 100%; padding-inline: 12px; }
+        .lc-checkin__item-action--no-focus.lc-checkin__item-action--has-more > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { flex: 0 0 auto; width: auto; min-width: 64px; padding-inline: 12px; }
+        /* 数值卡（chips + 填写）不让主按钮排到最后：DOM 里主按钮本就在 chips
+           之前，按原顺序排列后 390 宽可以整行放下；否则 +1步 会被单独挤到
+           第二行最右，重新出现「单个控件 + 大片留白」。 */
+        .lc-checkin__item--multi-action > .lc-checkin__item-action { gap: 4px; }
+        .lc-checkin__item--multi-action > .lc-checkin__item-action > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { order: 0; flex: 0 1 auto; min-width: 44px; max-width: 100%; padding-inline: 10px; }
+    }
+}
+
 .lc-checkin.lc-checkin--today:is([data-density="compact"], [data-bulk="true"]) .lc-checkin__item { contain-intrinsic-size: auto 53px; }
 .lc-checkin.lc-checkin--today .lc-checkin__item[data-kind="custom"] .lc-checkin__item-meta { display: block; }
 .lc-checkin.lc-checkin--today .lc-checkin__focus-icon > img { display: block; max-width: 100%; max-height: 100%; width: 28px; height: 28px; object-fit: contain; }

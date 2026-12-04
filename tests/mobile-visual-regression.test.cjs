@@ -38,6 +38,43 @@ assert.match(v5Components, /@container lc5 \(max-width: 719px\) \{[\s\S]*?\.lc-c
 assert.match(v5Components, /@container lc5 \(max-width: 719px\) \{[\s\S]*?\.lc-checkin--today \.lc-checkin__item-action :is\(\.lc-checkin__record-button, \.lc-checkin__quick-button\) \{ order: 3;/,
     "the check-in primary button must be the rightmost action");
 
+/* T-2051：移动端卡片操作区独占正文下一行。
+   旧布局把操作区塞进 108px 右侧窄列，打卡/跳过/备注被折成 2-3 行并在右侧留下
+   竖条空白；移动宿主改为整行右对齐，主按钮最右，批量模式保持原样。 */
+const workbenchSource = fs.readFileSync(path.join(root, "src", "ui", "workbench.scss"), "utf8");
+const todaySource = fs.readFileSync(path.join(root, "src", "ui", "components", "_today.scss"), "utf8");
+assert.match(workbenchSource,
+    /:is\(\.lc-checkin-host--mobile, \.lc-checkin-dialog-host--mobile, \.lc-checkin-tab-host\.lc-checkin-has-mobile-topbar\):not\(\.lc-checkin-dock-host\) \.lc-checkin\.lc-checkin--today\[data-density\]:not\(\[data-bulk="true"\]\)/,
+    "the mobile action-row layout must be scoped to phone hosts, exclude dock hosts and skip bulk mode");
+assert.match(workbenchSource,
+    /\.lc-checkin__item,\s*\.lc-checkin__item--focus-primary \{ grid-template-columns: 44px minmax\(0, 1fr\); grid-template-areas: "icon body" "action action" "exact exact"; \}/,
+    "mobile card actions must own a full-width row under the body");
+assert.match(workbenchSource,
+    /\.lc-checkin__item-action,\s*\.lc-checkin__item-action--focus-primary \{ width: 100%; max-width: 100%; margin-top: 4px; gap: 6px; justify-content: flex-end; flex-wrap: wrap; \}/,
+    "mobile action row must stretch and stay right-aligned");
+assert.match(workbenchSource,
+    /\.lc-checkin__item-action > :is\(\.lc-checkin__quick-button, \.lc-checkin__record-button\)[\s\S]*?order: 3;/,
+    "the primary check-in button must remain the rightmost action on phones");
+/* 对话框宿主的旧 !important 三列/45% 上限必须让位给整行布局，否则会形成
+   三轨道 + 两列 areas 的混合网格（空第三列 + 8px 间距）。 */
+assert.match(todaySource,
+    /\.lc-checkin-dialog-host--mobile \.lc-checkin--today \.lc-checkin__item \{ min-height: 56px !important; grid-template-columns: 44px minmax\(0, 1fr\) !important;/,
+    "mobile dialog cards must use two tracks, matching the T-2051 areas");
+assert.doesNotMatch(todaySource, /grid-template-columns: 44px minmax\(0, 1fr\) auto !important/,
+    "the old three-track !important override must not come back");
+assert.doesNotMatch(todaySource, /max-width: min\(140px, 45%\)/,
+    "the old 45% action cap must not come back");
+assert.match(todaySource,
+    /\.lc-checkin__item-action :is\(\.lc-checkin__record-button, \.lc-checkin__quick-button\) \{ min-height: 44px !important; min-width: 44px; flex-shrink: 0; \}/,
+    "dialog primary buttons keep 44px touch height while releasing the old forced min-width");
+/* 数值卡：主按钮与 chips 同排，填写留在行尾，避免 +1步 孤落第二行。 */
+assert.match(workbenchSource,
+    /\.lc-checkin__item--multi-action > \.lc-checkin__item-action \{ gap: 4px; \}/,
+    "multi-action cards need a tighter gap so chips and the primary button share one row");
+assert.match(workbenchSource,
+    /\.lc-checkin__item--multi-action > \.lc-checkin__item-action > :is\(\.lc-checkin__quick-button, \.lc-checkin__record-button\) \{ order: 0; flex: 0 1 auto; min-width: 44px;/,
+    "multi-action primary keeps its DOM order so the note entry stays last");
+
 // Snapshot contract: each supported viewport keeps the same semantic card hooks.
 for (const width of [320, 360, 390, 430]) {
     assert.match(fragments, /lc-checkin__item-name/);

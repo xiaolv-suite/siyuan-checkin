@@ -486,10 +486,15 @@
 
 @container lc5 (max-width: 719px) {
   :is(.lc-checkin-dialog-host--mobile, .lc-checkin-tab-host.lc-checkin-has-mobile-topbar) .lc-checkin--today .lc-checkin__group-header { position: static !important; top: auto; background: transparent; backdrop-filter: none; }
-  .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__item { min-height: 56px !important; grid-template-columns: 44px minmax(0, 1fr) auto !important; padding: 8px 10px; border-radius: 12px; touch-action: manipulation; min-width: 0; }
+  /* T-2051：操作区移到正文下一行后，卡片只保留图标/正文两条列轨道；
+     旧的三列 auto 轨道会与 workbench 的两列 areas 混成三轨道 + 两列区域的
+     混合网格，多出一条空列和 8px 间距。这里与 T-2051 保持一致。 */
+  .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__item { min-height: 56px !important; grid-template-columns: 44px minmax(0, 1fr) !important; padding: 8px 10px; border-radius: 12px; touch-action: manipulation; min-width: 0; }
   .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__item-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-overflow: ellipsis; white-space: normal; line-height: 1.3; }
-  .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__item-action { flex-shrink: 0; max-width: min(140px, 45%); flex-wrap: wrap; }
-  .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__item-action :is(.lc-checkin__record-button, .lc-checkin__quick-button) { min-height: 44px !important; min-width: 44px !important; flex-shrink: 0; }
+  /* 旧 45% 宽上限与 44px !important 已由 T-2051 的整行布局接管；保留最小
+     触控高度，最小宽度交还给主按钮规则（移动端 64px、多操作卡 44px）。 */
+  .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__item-action { flex-shrink: 0; flex-wrap: wrap; }
+  .lc-checkin-dialog-host--mobile .lc-checkin--today .lc-checkin__item-action :is(.lc-checkin__record-button, .lc-checkin__quick-button) { min-height: 44px !important; min-width: 44px; flex-shrink: 0; }
   .lc-checkin-tab-host.lc-checkin-has-mobile-topbar .lc-checkin--today .lc-checkin__item { min-height: 46px; padding-block: 5px; }
   .lc-checkin--today .lc-checkin__list { padding-bottom: 8px; }
 }
