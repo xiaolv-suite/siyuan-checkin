@@ -1773,6 +1773,36 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__streak-repair-success { color: var(--lc-checkin-success-text); font-weight: 600; font-size: 12px; white-space: nowrap; }
 
+/* P1-1（2026-12-05，msg#8891）：桌面 390px 窄窗下补卡卡片仍是横向 flex，
+   右侧「免死金牌 / 立即补卡」按钮不收缩，左侧文案列被压到 0 宽，中文逐字
+   竖排并压住按钮。窄容器改为纵向分组：文案占满一行，按钮换行到下方。
+   宽屏（>480）与原生移动端（.lc-mobile 有更高优先级）保持原布局。 */
+@container lc5 (max-width: 480px) {
+    .lc-checkin__streak-repair-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .lc-checkin__streak-repair-content {
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        min-width: 0;
+    }
+
+    .lc-checkin__streak-repair-text {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .lc-checkin__streak-repair-actions {
+        flex: 0 0 auto;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        width: 100%;
+    }
+}
+
 /* organize row: one slim line */
 
 /* groups + item rows */

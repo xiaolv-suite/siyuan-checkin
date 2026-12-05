@@ -1,5 +1,5 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
-import {bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findOrCreateTodayDailyNoteDocId, findTodayDailyNoteProbe, isLvSyncLockError, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, XIAOLV_DIARY_ZONE_HEADING, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
+import {bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findOrCreateTodayDailyNoteDocId, findTodayDailyNoteProbe, isLvSyncLockError, isSiyuanSyncInProgress, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, XIAOLV_DIARY_ZONE_HEADING, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
@@ -2016,12 +2016,61 @@ export default class CheckinPlugin extends Plugin {
             return {status: "confirmed-missing"};
         };
 
+        const countSameDayByDateAttr = async (): Promise<number | null> => {
+            const date8 = ymd;
+            const dateHyphen = targetDateKey;
+            const like = (val: string) => [
+                `ial LIKE '%custom-dailynote-${val}%'`,
+                `ial LIKE '%custom-dailynote="${val}"%'`,
+                `ial LIKE '%custom-dailynote=''${val}''%'`,
+            ].join(" OR ");
+            try {
+                const res = await this.kernelPost("/api/query/sql", {
+                    stmt: `SELECT count(1) as cnt FROM blocks WHERE type='d' AND box='${escapedBox}' AND (${like(date8)} OR ${like(dateHyphen)}) LIMIT 1`,
+                }) as {code?: number; data?: unknown};
+                if (!res || res.code !== 0 || !Array.isArray(res.data)) return null;
+                if (!res.data[0]) return 0;
+                const cnt = Number((res.data[0] as {cnt?: unknown}).cnt);
+                return Number.isFinite(cnt) && cnt >= 0 ? cnt : null;
+            } catch {
+                return null;
+            }
+        };
+
+        const preDayCount = await countSameDayByDateAttr();
+        if (preDayCount === null) return {docId: "", docName: "", reason: "cross-day-same-day-count-failed"};
+        if (preDayCount > 1) return {docId: "", docName: "", reason: "cross-day-ambiguous-same-day"};
+
         const preProbe = await probeExisting();
         if (preProbe.status === "unknown") return {docId: "", docName: "", reason: preProbe.reason};
         if (preProbe.status === "found") return {docId: preProbe.docId, docName: targetDateKey};
         if (!create) return {docId: "", docName: "", reason: "not-written"};
 
+        // P0 同步门禁：历史日期补记同样禁止在云同步进行中抢建，避免多端生成重复年/月目录
+        if (isSiyuanSyncInProgress()) return {docId: "", docName: "", reason: "cross-day-sync-in-progress"};
+
+        const findConflictingAncestor = async (): Promise<string> => {
+            const parts = targetHPath.split("/").filter(Boolean);
+            for (let i = 1; i < parts.length; i++) {
+                const ancPath = `/${parts.slice(0, i).join("/")}`;
+                let ancRes: {code?: number; data?: unknown} | undefined;
+                try {
+                    ancRes = await this.kernelPost("/api/filetree/getIDsByHPath", {notebook, path: ancPath}) as {code?: number; data?: unknown};
+                } catch {
+                    return "cross-day-ancestor-verify-failed";
+                }
+                if (!ancRes || ancRes.code !== 0 || !Array.isArray(ancRes.data)) {
+                    return "cross-day-ancestor-verify-failed";
+                }
+                if (ancRes.data.length > 1) return "cross-day-ancestor-ambiguous";
+            }
+            return "";
+        };
+
         return await withDailyNoteLock(`${notebook}:${ymd}`, async () => {
+            const insideDayCount = await countSameDayByDateAttr();
+            if (insideDayCount === null) return {docId: "", docName: "", reason: "cross-day-same-day-count-failed"};
+            if (insideDayCount > 1) return {docId: "", docName: "", reason: "cross-day-ambiguous-same-day"};
             const insideProbe = await probeExisting();
             if (insideProbe.status === "unknown") return {docId: "", docName: "", reason: insideProbe.reason};
             if (insideProbe.status === "found") {
@@ -2033,6 +2082,22 @@ export default class CheckinPlugin extends Plugin {
                 }
                 return {docId: insideProbe.docId, docName: targetDateKey};
             }
+
+            // 锁内双重核验 + 同步门禁：拿到锁后再确认一次目标仍未出现、且当前不在同步中
+            if (isSiyuanSyncInProgress()) return {docId: "", docName: "", reason: "cross-day-sync-in-progress"};
+            const confirmProbe = await probeExisting();
+            if (confirmProbe.status === "unknown") return {docId: "", docName: "", reason: confirmProbe.reason};
+            if (confirmProbe.status === "found") {
+                if (confirmProbe.needsAttr) {
+                    await this.kernelPost("/api/attr/setBlockAttrs", {
+                        id: confirmProbe.docId,
+                        attrs: {[`custom-dailynote-${ymd}`]: ymd},
+                    }).catch(() => undefined);
+                }
+                return {docId: confirmProbe.docId, docName: targetDateKey};
+            }
+            const ancestorConflict = await findConflictingAncestor();
+            if (ancestorConflict) return {docId: "", docName: "", reason: ancestorConflict};
 
             let createdDocId = "";
             try {
@@ -2055,6 +2120,9 @@ export default class CheckinPlugin extends Plugin {
                             attrs: {[`custom-dailynote-${ymd}`]: ymd},
                         }).catch(() => undefined);
                     }
+                    const recoveredCount = await countSameDayByDateAttr();
+                    if (recoveredCount === null) return {docId: "", docName: "", reason: "cross-day-same-day-count-failed"};
+                    if (recoveredCount > 1) return {docId: "", docName: "", reason: "cross-day-ambiguous-same-day"};
                     return {docId: recovered.docId, docName: targetDateKey};
                 }
                 return {docId: "", docName: "", reason: "cross-day-create-failed"};
@@ -2064,6 +2132,9 @@ export default class CheckinPlugin extends Plugin {
                 id: createdDocId,
                 attrs: {[`custom-dailynote-${ymd}`]: ymd},
             }).catch(() => undefined);
+            const postCount = await countSameDayByDateAttr();
+            if (postCount === null) return {docId: "", docName: "", reason: "cross-day-same-day-count-failed"};
+            if (postCount > 1) return {docId: "", docName: "", reason: "cross-day-ambiguous-same-day"};
             return {docId: createdDocId, docName: targetDateKey};
         });
     }

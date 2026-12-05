@@ -147,4 +147,23 @@ assertEffectiveStyle(".lc-checkin-dock-host > .lc-checkin__mobile-nav > button",
 assertEffectiveStyle(".lc-checkin-dock-host > .lc-checkin__rail > button", {flex: /1 1 0/, "min-width": "72px"},
     "wide dock rail buttons must distribute evenly while retaining a usable minimum");
 
+/* 2026-12-05 P1-1（msg#8891）：桌面 390px 窄窗补卡卡片文字容器塌缩为 0。
+   基础卡片是横向 flex 且右侧按钮不收缩，窄容器下文字列被压到 0 宽，中文
+   逐字竖排并压住「免死金牌 / 立即补卡」。修复必须在 lc5 <=480 容器内改为
+   纵向分组：卡片换列、文案列可增长且有可读宽度、按钮换行到文字下方。 */
+const baseScss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components", "_base.scss"), "utf8");
+const narrowRuleStart = baseScss.indexOf("@container lc5 (max-width: 480px) {");
+assert.ok(narrowRuleStart >= 0, "390 窄窗补卡卡片缺少 lc5 <=480 容器修正规则");
+const narrowRule = baseScss.slice(narrowRuleStart, narrowRuleStart + 1400);
+assert.match(narrowRule, /\.lc-checkin__streak-repair-card\s*\{[^}]*flex-direction:\s*column;[^}]*align-items:\s*stretch;/s,
+    "390 窄窗补卡卡片必须改为纵向分组，按钮换到文字下方");
+assert.match(narrowRule, /\.lc-checkin__streak-repair-content\s*\{[^}]*flex:\s*1 1 auto;[^}]*flex-wrap:\s*wrap;/s,
+    "补卡文案容器必须在窄容器占满可用宽度并允许换行");
+assert.match(narrowRule, /\.lc-checkin__streak-repair-text\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-width:\s*0;/s,
+    "补卡文案列必须有可读宽度，不得塌缩为 0 导致逐字竖排");
+assert.match(narrowRule, /\.lc-checkin__streak-repair-actions\s*\{[^}]*flex-wrap:\s*wrap;[^}]*justify-content:\s*flex-end;/s,
+    "补卡按钮组在窄容器必须换行并右对齐，不挤压文案");
+assert.ok(narrowRuleStart > baseScss.indexOf(".lc-checkin__streak-repair-card { display: flex; align-items: center;"),
+    "窄容器修正必须位于基础横向卡片声明之后，才能覆盖基础层");
+
 console.log("Responsive surface layout checks passed.");
