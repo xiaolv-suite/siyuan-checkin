@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.7** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.8** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,10 +22,11 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.7 (2026-12-05 Maintenance Release)
+## 🚀 What's New in v2026.12.8 (2026-12-07 Maintenance Release)
 
-- **Mobile Card Action Area (topic#51)**: Reworked the action area into a two-column full-width layout, fixing bottom overflow, dock occlusion, and legacy three-column dialog conflicts at 390/320 px in both light and dark themes;
-- **Shared `lv-kit` Notice Mobile Avoidance (topic#50)**: Cleared desktop inline right/bottom offsets and avoidance markers on narrow screens while keeping the desktop avoidance branch intact.
+- **Startup persistence hardening (topic#67)**: the init/migration storage-lock timeout rises from 4s to 20s, `AbortError` retries once, and the premature watchdog is removed; slow or hanging saves now show a retryable error page instead of writing empty data.
+- **Card “More” menu and header (topic#67)**: fixed the desktop left-click failure to expand the menu, and stopped key header info from being squeezed off on narrow screens.
+- **Unified mobile scale (topic#75)**: body text, buttons and touch targets normalized at 390×844 with ≥44px touch targets.
 
 ![Live Demo](assets/demo-siyuan-checkin.webp)
 

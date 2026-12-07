@@ -91,11 +91,16 @@ export function getVisibleOccasions(store: OccasionStore, date: Date): VisibleOc
         .sort((left, right) => left.daysUntil - right.daysUntil || left.name.localeCompare(right.name, "zh-CN"));
 }
 
+export function occasionReminderHorizon(item: Pick<Occasion, "remindBeforeDays" | "remindOffsets">): number {
+    const offsets = Array.isArray(item.remindOffsets) ? item.remindOffsets : [];
+    return Math.max(0, Number(item.remindBeforeDays) || 0, ...offsets.map((value) => Number(value) || 0));
+}
+
 export function toVisibleOccasion(item: Occasion, localDate: string): VisibleOccasion | undefined {
     const occurrenceDate = getOccurrenceDate(item, localDate);
     if (!occurrenceDate) return undefined;
     const daysUntil = differenceInDays(localDate, occurrenceDate);
-    if (daysUntil < 0 || daysUntil > item.remindBeforeDays) return undefined;
+    if (daysUntil < 0 || daysUntil > occasionReminderHorizon(item)) return undefined;
     return {...item, occurrenceDate, status: daysUntil === 0 ? "today" : "upcoming", daysUntil, completionKey: item.id + ":" + occurrenceDate};
 }
 

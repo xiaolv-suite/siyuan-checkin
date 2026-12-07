@@ -84,11 +84,35 @@ export function projectOverdueOccasionReminders(store: OccasionStore, date: Date
 
 export function projectCheckinReminders(store: CheckinStore, date: Date): ReminderEntry[] {
     const dueDate = dateKey(date);
-    /* T-1223：跳过日不再提醒——用户显式跳过（且未完成）的当日机会不进入提醒中心。 */
-    const reminders = store.items.filter((item) => !item.archived && isItemAvailableOnDate(item, date) && isScheduledToday(item, date))
-        .filter((item) => isComplete(store, item, date)
-            || !getEventsForDay(store, item.id, date).some((event) => isSkipEvent(event)))
-        .map((item): ReminderEntry => ({
+    const PREPARATION_DUE_WINDOW_DAYS = 7;
+    /* T-1223：跳过日不再提醒——用户显式跳过（且未完成）的当日机会不进入提醒中心。
+       topic#66：带 dueDate 的筹备子任务按真实截止日投影，远期任务不每天硬推；
+       无 dueDate 的普通习惯保持原有行为 100% 不变。 */
+    const reminders = store.items.filter((item) => {
+        if (item.archived || !isItemAvailableOnDate(item, date)) return false;
+        if (item.dueDate) {
+            if (isComplete(store, item, date)) return false;
+            const daysUntil = daysBetweenHalfOpen(dueDate, item.dueDate);
+            return daysUntil !== undefined && daysUntil <= PREPARATION_DUE_WINDOW_DAYS;
+        }
+        if (!isScheduledToday(item, date)) return false;
+        return isComplete(store, item, date)
+            || !getEventsForDay(store, item.id, date).some((event) => isSkipEvent(event));
+    }).map((item): ReminderEntry => {
+        if (item.dueDate) {
+            const daysUntil = daysBetweenHalfOpen(dueDate, item.dueDate) ?? 0;
+            return {
+                id: `checkin:${item.id}:${item.dueDate}`,
+                source: "checkin",
+                sourceId: item.id,
+                title: item.name,
+                dueDate: item.dueDate,
+                daysUntil,
+                status: daysUntil < 0 ? "overdue" : daysUntil === 0 ? "today" : "upcoming",
+                note: `截止 ${item.dueDate}`,
+            };
+        }
+        return {
             id: `checkin:${item.id}:${dueDate}`,
             source: "checkin",
             sourceId: item.id,
@@ -97,7 +121,8 @@ export function projectCheckinReminders(store: CheckinStore, date: Date): Remind
             daysUntil: 0,
             status: isComplete(store, item, date) ? "completed" : "today",
             note: "",
-        }));
+        };
+    });
     return sortReminderEntries(reminders);
 }
 
@@ -163,6 +188,11 @@ export function projectOverdueOccurrenceHistory(store: OccasionStore, date: Date
         || left.id.localeCompare(right.id));
 }
 
+function occasionHorizon(occasion: {remindBeforeDays?: number; remindOffsets?: number[]}): number {
+    const offsets = Array.isArray(occasion.remindOffsets) ? occasion.remindOffsets : [];
+    return Math.max(0, Number(occasion.remindBeforeDays) || 0, ...offsets.map((value) => Number(value) || 0));
+}
+
 /** T-1495 提前提醒「仅一次」：开启后提前提醒只在窗口首日（daysUntil === remindBeforeDays）
     出现一次，不再逐日重复；当天提醒（daysUntil === 0）不受影响；关闭时保持原行为。
     非法输入 fail-closed 回落可见（不隐藏既有信息）。 */
@@ -209,8 +239,8 @@ export function projectReminderCenter(store: CheckinStore, occasions: OccasionSt
         const occurrenceDate = getOccurrenceDate(occasion, today);
         if (!occurrenceDate) continue;
         const daysUntil = differenceInLocalDays(today, occurrenceDate);
-        if (daysUntil < 0 || daysUntil > occasion.remindBeforeDays) continue;
-        if (!advanceReminderVisible(daysUntil, occasion.remindBeforeDays, options.advanceOnce === true)) continue;
+        if (daysUntil < 0 || daysUntil > occasionHorizon(occasion)) continue;
+        if (!advanceReminderVisible(daysUntil, occasionHorizon(occasion), options.advanceOnce === true)) continue;
         const completed = isOccasionCompleted(occasion, occurrenceDate);
         occasionEntries.push({
             id: `occasion:${occasion.id}:${occurrenceDate}`,

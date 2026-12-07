@@ -844,7 +844,7 @@
 
 @container lc5 (min-width: 720px) {
   .lc-checkin--review .lc-checkin__month-nav { padding: 2px 5px; }
-  .lc-checkin--review .lc-checkin__month-nav button, .lc-checkin--today .lc-checkin__item-action :is(.lc-checkin__more-button, .lc-checkin__focus-button, .lc-checkin__drag-handle) { width: 30px; height: 30px; }
+  .lc-checkin--review .lc-checkin__month-nav button, .lc-checkin--today .lc-checkin__item-action :is(.lc-checkin__more-button, .lc-checkin__focus-button, .lc-checkin__drag-handle, .lc-checkin__menu-btn) { width: 30px; height: 30px; }
   .lc-checkin--review .lc-checkin__calendar { gap: 4px; }
   .lc-checkin--review .lc-checkin__calendar-day { height: 44px; min-height: 44px; aspect-ratio: auto; }
   .lc-checkin--review .lc-checkin__review-hero {

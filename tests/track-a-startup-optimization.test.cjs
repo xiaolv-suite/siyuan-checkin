@@ -19,8 +19,18 @@ console.log("=== 1. 轨道 A 启动减负静态与架构守门测试 ===");
 // 1. 静态代码锚点与模式断言
 assert.match(
     indexSource,
-    /const \[\s*stored,\s*rawPreferences,\s*\] = await Promise\.all\(\[\s*this\.loadData\(STORAGE_NAME\),\s*this\.loadData\(VIEW_PREFERENCES_NAME\),\s*\]\);/,
-    "onLayoutReady 关键路径必须只读取 Tier 1 核心槽（STORAGE_NAME 与 VIEW_PREFERENCES_NAME）"
+    /const stored = await withInitReadTimeout\(\s*safeWithSyncRetry\(\(\) => this\.loadData\(STORAGE_NAME\)\),\s*"load-store",\s*INIT_READ_TIMEOUT_MS,\s*\);/,
+    "onLayoutReady 关键路径必须只读取 Tier 1 核心槽（STORAGE_NAME），且有界超时"
+);
+assert.match(
+    indexSource,
+    /const rawPreferences = await withInitReadTimeout\(\s*safeWithSyncRetry\(\(\) => this\.loadData\(VIEW_PREFERENCES_NAME\)\),\s*"load-preferences",\s*INIT_READ_TIMEOUT_MS,\s*\);/,
+    "onLayoutReady 关键路径必须只读取 Tier 1 核心槽（VIEW_PREFERENCES_NAME），且有界超时"
+);
+assert.doesNotMatch(
+    indexSource,
+    /await this\.withStorageLock\(async \(\) => \{\s*const \[/,
+    "初始化读取不得占用写锁（写锁只包迁移落盘）"
 );
 
 assert.match(
@@ -96,7 +106,7 @@ const requiredGuardSites = [
     {site: "restoreData", pattern: /async restoreData\(data: Record<string, unknown>\): Promise<boolean> \{\s*await this\.ensureTier2Loaded\(\);/},
     {site: "persistOccasions", pattern: /private async persistOccasions\([\s\S]*?\): Promise<void> \{\s*await this\.ensureTier2Loaded\(\);/},
     {site: "saveJournalData", pattern: /private async saveJournalData\(\): Promise<void> \{\s*await this\.ensureTier2Loaded\(\);/},
-    {site: "openJournalEntry", pattern: /private async openJournalEntry\(itemId: string\): Promise<void> \{\s*if \(this\.disposed \|\| this\.disposing \|\| !this\.acceptingOperations\) return;\s*await this\.ensureTier2Loaded\(\);/},
+    {site: "openJournalEntry", pattern: /private async openJournalEntry\(itemId: string\): Promise<void> \{\s*if \(this\.disposed \|\| this\.disposing \|\| !this\.acceptingOperations\) return;\s*(?:if \(typeof this\.ensureTier2Loaded === "function"\) )?await this\.ensureTier2Loaded\(\);/},
     {site: "persistUserTemplates", pattern: /private async persistUserTemplates\(next: UserTemplate\[\]\): Promise<void> \{\s*await this\.ensureTier2Loaded\(\);/},
     {site: "persistCustomIconLibrary", pattern: /private async persistCustomIconLibrary\(next: string\[\]\): Promise<void> \{\s*await this\.ensureTier2Loaded\(\);/},
     {site: "persistExternalPendingBox", pattern: /private async persistExternalPendingBox\([\s\S]*?\): Promise<boolean> \{\s*if \(!options\?\.internalTier2\) await this\.ensureTier2Loaded\(\);/},
@@ -119,7 +129,7 @@ for (const {site, pattern} of requiredGuardSites) {
 // 4. UI 打开入口 catch 异常捕获断言
 const uiEntryCatchSites = [
     {site: "openOccasionsEntry", pattern: /openOccasionsEntry\(\): void \{\s*void this\.ensureTier2Loaded\(\)\.catch\(/},
-    {site: "openReviewEntry", pattern: /openReviewEntry\(\): void \{\s*void this\.ensureTier2Loaded\(\)\.catch\(/},
+    {site: "openReviewEntry", pattern: /openReviewEntry\([^)]*\): void \{\s*void this\.ensureTier2Loaded\(\)\.catch\(/},
     {site: "showOccasions", pattern: /showOccasions\(root\?: HTMLElement\) \{\s*void this\.ensureTier2Loaded\(\)\.catch\(/},
     {site: "showSettings", pattern: /showSettings\(root\?: HTMLElement\) \{\s*void this\.ensureTier2Loaded\(\)\.catch\(/},
     {site: "openSetting", pattern: /public openSetting\(\): void \{\s*void this\.ensureTier2Loaded\(\)\.catch\(/},
@@ -187,9 +197,49 @@ global.document = {
     addEventListener() {},
     removeEventListener() {},
     getElementById() { return null; },
+    getElementsByTagName() { return []; },
     querySelector() { return null; },
     querySelectorAll() { return []; },
-    body: { classList: { contains: () => false }, querySelector: () => null },
+    createElement() {
+        const element = {
+            charset: "",
+            src: "",
+            className: "",
+            innerHTML: "",
+            dataset: {},
+            style: { setProperty() {}, removeProperty() {} },
+            classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+            parentNode: null,
+            setAttribute() {},
+            getAttribute() { return null; },
+            appendChild() {},
+            removeChild() {},
+            remove() {},
+            addEventListener() {},
+            removeEventListener() {},
+            querySelector() { return null; },
+            querySelectorAll() { return []; },
+            focus() {},
+        };
+        return element;
+    },
+    head: {
+        appendChild(element) {
+            setTimeout(() => {
+                if (typeof element.onerror === "function") element.onerror({ type: "error", target: element });
+            }, 0);
+        },
+    },
+    body: {
+        classList: { contains: () => false, add() {}, remove() {}, toggle() {} },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        appendChild() {},
+        removeChild() {},
+        insertBefore() {},
+        contains: () => false,
+        children: [],
+    },
     documentElement: { classList: { contains: () => false }, dataset: {}, style: { setProperty() {}, removeProperty() {} } },
 };
 
@@ -313,6 +363,7 @@ const CheckinPlugin = PluginModule.default || PluginModule;
         const handle2 = plugin2.tier2IdleId;
         assert.ok(handle2 !== undefined);
         plugin2.onunload();
+        await new Promise((resolve) => setImmediate(resolve));
         assert.ok(cancelledIdleIds.includes(handle2), "插件 onunload 必须触发 cancelIdleCallback 避免 idle 泄漏");
         assert.equal(plugin2.tier2IdleId, undefined);
         console.log("  ✓ Blocker 2 回归验证通过：tier2IdleId 句柄登记、主动唤醒取消与 onunload 清理 100% 可靠！");

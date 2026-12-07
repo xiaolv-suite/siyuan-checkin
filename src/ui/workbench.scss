@@ -336,7 +336,7 @@
     .lc-checkin__item-value small { flex: 0 1 auto; margin-left: auto; font-size: 12px; }
     .lc-checkin__item-step { order: 3; margin-top: 4px; color: var(--lc-checkin-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
     &[data-density] .lc-checkin__item-action { display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 8px; width: 100%; max-width: none; overflow: visible; grid-area: action; margin-top: 12px; padding: 0; }
-    .lc-checkin__item-action > :is(.lc-checkin__focus-button, .lc-checkin__more-button, .lc-checkin__drag-handle) { flex: 0 0 32px; width: 32px; min-width: 32px; min-height: 36px; }
+    .lc-checkin__item-action > :is(.lc-checkin__focus-button, .lc-checkin__more-button, .lc-checkin__drag-handle, .lc-checkin__menu-btn) { flex: 0 0 32px; width: 32px; min-width: 32px; min-height: 36px; }
     .lc-checkin__item-action > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { flex: 0 1 auto; min-width: 100px; max-width: 200px; width: auto; padding: 0 16px; min-height: 38px; font-size: 13px; border-radius: 12px; color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); box-shadow: none; }
     .lc-checkin__item-action > :is(.lc-checkin__focus-button, .lc-checkin__more-button) { opacity: 1; }
     .lc-checkin__item-action > .lc-checkin__focus-button { color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); border-radius: 999px; }
@@ -473,7 +473,7 @@
         .lc-checkin__item-action > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { order: -1; flex: 0 0 88px; width: 88px; min-width: 0; min-height: 44px; padding-inline: 5px; }
         .lc-checkin__item-action--no-focus.lc-checkin__item-action--has-more > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { flex-basis: 44px; width: 44px; padding-inline: 2px; }
         .lc-checkin__quick-button > span, .lc-checkin__item-action > .lc-checkin__drag-handle, .lc-checkin__overview-caption, .lc-checkin__priority-reminder-more:not([open]) .lc-checkin__reminder-more-label, .lc-checkin__focus-label { display: none; }
-        .lc-checkin__item-action > :is(.lc-checkin__focus-button, .lc-checkin__more-button, .lc-checkin__bulk-check, .lc-checkin__drag-handle) { flex: 0 0 44px; width: 44px; min-width: 44px; min-height: 44px; }
+        .lc-checkin__item-action > :is(.lc-checkin__focus-button, .lc-checkin__more-button, .lc-checkin__bulk-check, .lc-checkin__drag-handle, .lc-checkin__menu-btn) { flex: 0 0 44px; width: 44px; min-width: 44px; min-height: 44px; }
         .lc-checkin__item.lc-checkin__item--multi-action {
             grid-template-rows: auto auto auto;
             grid-template-areas: "icon body" "action action" "exact exact";

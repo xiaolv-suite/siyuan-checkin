@@ -84,6 +84,16 @@ export function normalizeOccasion(value: unknown): Occasion | undefined {
         ? (rawKindStr as OccasionCategory)
         : undefined;
     const category = normalizeOccasionCategory(source.category) || categoryFromKind;
+    const remindOffsets = Array.isArray(source.remindOffsets)
+        ? [...new Set(source.remindOffsets
+            .map((value) => Math.trunc(Number(value)))
+            .filter((value) => Number.isFinite(value) && value >= 0 && value <= 365))]
+            .sort((left, right) => right - left)
+            .slice(0, 8)
+        : [];
+    const externalRef = typeof source.externalRef === "string" && source.externalRef.trim()
+        ? source.externalRef.trim().slice(0, 200)
+        : "";
     return {
         id: typeof source.id === "string" && source.id.trim() ? source.id : makeOccasionId(),
         name, kind, date, recurrence,
@@ -105,6 +115,8 @@ export function normalizeOccasion(value: unknown): Occasion | undefined {
         ...(blockId ? {blockId} : {}),
         ...(contextBlockId ? {contextBlockId} : {}),
         ...(category ? {category} : {}),
+        ...(externalRef ? {externalRef} : {}),
+        ...(remindOffsets.length ? {remindOffsets} : {}),
         createdAt: typeof source.createdAt === "string" ? source.createdAt : now,
         updatedAt: typeof source.updatedAt === "string" ? source.updatedAt : now,
     };

@@ -822,6 +822,7 @@ export function normalizeItem(value: unknown): CheckinItem | undefined {
     const timeSlot = normalizeCheckinTimeSlot(value.timeSlot ?? value.timeOfDay);
     const completionSource = value.completionSource === "tomato" ? "tomato" as const : "manual" as const;
     const tomatoMode = value.tomatoMode === "sessions" ? "sessions" as const : "minutes" as const;
+    const dueDate = normalizeDueDate(value.dueDate);
     const recordStep = normalizeRecordStep(kind, value.recordStep);
     /* T-1462 数值快捷增量：仅数值/时长项目物化（≤4 个正数升序）；缺省不写字段。 */
     const quickSteps = normalizeQuickSteps(kind, value.quickSteps);
@@ -855,6 +856,9 @@ export function normalizeItem(value: unknown): CheckinItem | undefined {
         completionSource,
         tomatoMode,
         linkedOccasionId: typeof value.linkedOccasionId === "string" && value.linkedOccasionId.trim() ? value.linkedOccasionId.trim().slice(0, 64) : undefined,
+        ...(dueDate ? {dueDate} : {}),
+        ...(typeof value.externalRef === "string" && value.externalRef.trim() ? {externalRef: value.externalRef.trim().slice(0, 200)} : {}),
+        ...(typeof value.parentOccasionId === "string" && value.parentOccasionId.trim() ? {parentOccasionId: value.parentOccasionId.trim().slice(0, 64)} : {}),
         ...(direction ? {direction} : {}),
         ...(tieredSpec ? {tieredSpec} : {}),
         ...(normalizeNoteAnchor(value.noteAnchor) ? {noteAnchor: normalizeNoteAnchor(value.noteAnchor)} : {}),
@@ -870,6 +874,14 @@ export function normalizeItem(value: unknown): CheckinItem | undefined {
         /* T-1465（D-273）问卷日记绑定：只校验 slug 格式；模板存在性在运行时解析（可后删回退）。 */
         ...(normalizeJournalBinding(value.journal) ? {journal: normalizeJournalBinding(value.journal)} : {}),
     };
+}
+
+/** 筹备任务截止日：仅接受严格 YYYY-MM-DD；其余视为无截止，避免污染旧数据。 */
+function normalizeDueDate(value: unknown): string | undefined {
+    const raw = typeof value === "string" ? value.trim() : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return undefined;
+    const parsed = new Date(`${raw}T00:00:00Z`);
+    return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== raw ? undefined : raw;
 }
 
 /** T-1465：问卷日记绑定规范化——templateId 仅接受 [a-z0-9-] slug（与 journal-templates 同口径，

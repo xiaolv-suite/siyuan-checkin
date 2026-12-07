@@ -13,7 +13,7 @@ assert.doesNotMatch(indexSource, /\nconst STORAGE_LOCK_NAME = "siyuan-checkin-st
 assert.doesNotMatch(indexSource, /\nlet fallbackStorageQueue: Promise<void>/, "index.ts 不得保留重复的 fallbackStorageQueue");
 
 // 1.2 生产类方法委托断言
-assert.match(indexSource, /private withStorageLock<T>\(operation: \(\) => Promise<T>\): Promise<T> \{[\s\S]*?return runWithStorageLock\(operation\);/, "withStorageLock 必须直接委托至 storage/store 统一锁模块");
+assert.match(indexSource, /private withStorageLock<T>\(operation: \(\) => Promise<T>, timeoutMs\?: number\): Promise<T> \{[\s\S]*?return runWithStorageLock\(operation, timeoutMs\);/, "withStorageLock 必须直接委托至 storage/store 统一锁模块（支持首启迁移 20s 超时）");
 assert.match(indexSource, /registerLockAdapters\(\{[\s\S]*?docLock:\s*withDocLock[\s\S]*?syncRetry:\s*lvWithSyncRetry[\s\S]*?isSyncLockError:\s*isLvSyncLockError[\s\S]*?\}\)/, "onload 必须向 storage/locks 登记 lv-kit 外部适配器");
 assert.match(indexSource, /acquireStorageLockIfAvailable[\s\S]*?await write\(\);[\s\S]*?return "teardown-flushed"/, "teardownFinalFlush 必须使用 acquireStorageLockIfAvailable");
 

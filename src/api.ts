@@ -53,6 +53,8 @@ export interface CheckinApi {
     completeOccasion: (id: string, occurrenceDate: string, completed: boolean) => Promise<boolean>;
     parseQuickOccasion: (text: string, baseDateKey?: string) => QuickOccasionDraft | undefined;
     addOccasionQuick: (text: string, baseDateKey?: string) => Promise<{ok: boolean; occasion?: Occasion; alreadyExisted?: boolean; reason?: string}>;
+    createOccasion: (input: CreateOccasionInput) => Promise<CreateOccasionResult>;
+    createPreparationTasks: (input: CreatePreparationTasksInput) => Promise<CreatePreparationTasksResult>;
     createItemFromBlock: (options: CreateItemFromBlockOptions) => Promise<CreateItemFromBlockResult>;
     syncBirthdaysFromContacts: () => Promise<{ok: boolean; count: number; reason?: string}>;
     getSummaryContext: (range: SummaryRange) => ReturnType<typeof buildSummaryContext>;
@@ -118,9 +120,53 @@ export interface CheckinApiHost {
     renderBackgroundUpdate(): void;
     suggestionWorkflow?: SuggestionWorkflowState;
     createOccasionQuick?: (rawText: string, baseDateKey?: string) => Promise<{ok: boolean; occasion?: Occasion; alreadyExisted?: boolean; reason?: string}>;
+    createOccasion?: (input: CreateOccasionInput) => Promise<CreateOccasionResult>;
+    createPreparationTasks?: (input: CreatePreparationTasksInput) => Promise<CreatePreparationTasksResult>;
     createItemFromBlock?: (options: CreateItemFromBlockOptions) => Promise<CreateItemFromBlockResult>;
     syncBirthdaysFromContacts?: () => Promise<{ok: boolean; count: number; reason?: string}>;
     openDefaultEntry?: () => void;
+}
+
+export interface CreateOccasionInput {
+    name: string;
+    date: string;
+    kind?: "birthday" | "anniversary" | "scheduled";
+    recurrence?: "once" | "annual" | "monthly" | "weekly" | "quarterly" | "halfyearly" | "interval";
+    calendar?: "solar" | "lunar";
+    lunarLeap?: boolean;
+    remindBeforeDays?: number;
+    remindOffsets?: number[];
+    note?: string;
+    enabled?: boolean;
+    category?: string;
+    externalRef?: string;
+}
+
+export interface CreateOccasionResult {
+    ok: boolean;
+    occasion?: Occasion;
+    alreadyExisted?: boolean;
+    reason?: string;
+}
+
+export interface CreatePreparationTaskInput {
+    title: string;
+    dueDate?: string;
+    externalRef?: string;
+}
+
+export interface CreatePreparationTasksInput {
+    tasks: CreatePreparationTaskInput[];
+    occasionId?: string;
+    group?: string;
+}
+
+export interface CreatePreparationTasksResult {
+    ok: boolean;
+    items?: CheckinItem[];
+    created?: number;
+    alreadyExisted?: number;
+    reason?: string;
 }
 
 export interface CreateItemFromBlockOptions {
@@ -312,6 +358,31 @@ export function createCheckinApi(host: CheckinApiHost): CheckinApi {
             const cleanBase = typeof baseDateKey === "string" && isValidLocalDateInput(baseDateKey) ? baseDateKey : undefined;
             return host.enqueueMutation(() => host.createOccasionQuick!(text, cleanBase))
                 .then((result) => result ?? {ok: false, reason: "打卡插件宿主未就绪"});
+        },
+        createOccasion: async (input) => {
+            if (host.disposed) return {ok: false, reason: "host_disposed"};
+            if (host.disposing) return {ok: false, reason: "host_disposing"};
+            if (host.initializationState === "loading") await host.readyPromise;
+            if (!host.acceptingOperations) return {ok: false, reason: "not_accepting_operations"};
+            if (host.initializationState !== "ready") return {ok: false, reason: `init_state_${host.initializationState}`};
+            if (!host.createOccasion) return {ok: false, reason: "missing_createOccasion_method"};
+            if (!input || typeof input !== "object" || typeof input.name !== "string" || !input.name.trim()
+                || typeof input.date !== "string" || !isValidLocalDateInput(input.date)) {
+                return {ok: false, reason: "invalid_occasion_input"};
+            }
+            return host.enqueueMutation(() => host.createOccasion!(input));
+        },
+        createPreparationTasks: async (input) => {
+            if (host.disposed) return {ok: false, reason: "host_disposed"};
+            if (host.disposing) return {ok: false, reason: "host_disposing"};
+            if (host.initializationState === "loading") await host.readyPromise;
+            if (!host.acceptingOperations) return {ok: false, reason: "not_accepting_operations"};
+            if (host.initializationState !== "ready") return {ok: false, reason: `init_state_${host.initializationState}`};
+            if (!host.createPreparationTasks) return {ok: false, reason: "missing_createPreparationTasks_method"};
+            if (!input || !Array.isArray(input.tasks) || input.tasks.length === 0) {
+                return {ok: false, reason: "invalid_preparation_tasks"};
+            }
+            return host.enqueueMutation(() => host.createPreparationTasks!(input));
         },
         createItemFromBlock: async (options) => {
             if (host.disposed) return {ok: false, reason: "host_disposed"};

@@ -275,6 +275,31 @@ export function bindMobileNavFor(host: PluginOpsHost, root: HTMLElement): void {
             }
         });
     }
+    root.querySelectorAll<HTMLElement>("[data-topnav-search]").forEach((button) => {
+        if (button.dataset.searchBound === "true") return;
+        button.dataset.searchBound = "true";
+        button.addEventListener("click", () => {
+            host.showToday(root);
+            const focusSearch = () => {
+                const input = root.querySelector<HTMLInputElement>("[data-today-search]");
+                input?.focus();
+                input?.select?.();
+            };
+            if (typeof requestAnimationFrame === "function") {
+                requestAnimationFrame(() => {
+                    focusSearch();
+                    requestAnimationFrame(focusSearch);
+                });
+            } else {
+                focusSearch();
+            }
+        });
+    });
+    root.querySelectorAll<HTMLElement>("[data-topbar-more]").forEach((button) => {
+        if (button.dataset.moreBound === "true") return;
+        button.dataset.moreBound = "true";
+        button.addEventListener("click", () => host.showMore(root));
+    });
     root.querySelectorAll<HTMLElement>("[data-mobile-nav]").forEach((button) => {
         if (button.dataset.navBound === "true") return;
         button.dataset.navBound = "true";

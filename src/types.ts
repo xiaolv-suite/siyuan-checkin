@@ -82,6 +82,12 @@ export interface CheckinItem {
     timeSlot?: CheckinTimeSlot;
     /** Set on one-shot items generated from a date occasion; links completion back to it. */
     linkedOccasionId?: string;
+    /** 筹备任务到期日（YYYY-MM-DD）；缺省表示无明确截止。 */
+    dueDate?: string;
+    /** 外部插件幂等键；用于跨插件筹备任务防重。 */
+    externalRef?: string;
+    /** 筹备任务的父事项 ID（不参与 linkedOccasionId 的完成回写语义）。 */
+    parentOccasionId?: string;
     /** How completion is supplied. Tomato mode is written by a compatible plugin. */
     completionSource?: CompletionSource;
     /** Whether tomato completion contributes minutes or completed sessions. */

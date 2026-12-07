@@ -8,6 +8,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
+const external = process.env.XIAOLV_E2E_EXTERNAL === "1";
 const defaultWorkspace = path.join(repoRoot, ".artifacts", "e2e-isolated-workspace");
 
 function isPortFree(port, host = "127.0.0.1") {
@@ -26,19 +27,36 @@ async function pickFreePort(startPort = 6807) {
     throw new Error(`未找到空闲 E2E 端口（已尝试 ${startPort}~${startPort + 29}）`);
 }
 
-const workspace = process.env.CHECKIN_E2E_WORKSPACE
-    ? path.resolve(process.env.CHECKIN_E2E_WORKSPACE)
-    : defaultWorkspace;
+const workspace = external
+    ? path.resolve(process.env.XIAOLV_E2E_WORKSPACE || "")
+    : (process.env.CHECKIN_E2E_WORKSPACE ? path.resolve(process.env.CHECKIN_E2E_WORKSPACE) : defaultWorkspace);
+if (external) {
+    const portValue = Number(process.env.XIAOLV_E2E_PORT);
+    const runId = process.env.XIAOLV_E2E_RUN_ID;
+    const pluginId = process.env.XIAOLV_E2E_PLUGIN_ID;
+    const tokenValue = process.env.XIAOLV_E2E_TOKEN;
+    const markerPath = path.join(workspace, ".xiaolv-sandbox.json");
+    if (!process.env.XIAOLV_E2E_WORKSPACE || !path.isAbsolute(workspace) || !Number.isInteger(portValue) || portValue < 1024 || portValue > 65535 ||
+        !runId || !/^[A-Za-z0-9._-]+$/.test(runId) || pluginId !== "siyuan-checkin" || !tokenValue || !fs.existsSync(markerPath) || fs.lstatSync(markerPath).isSymbolicLink()) {
+        throw new Error("[E2E-INJECTION-FAIL-CLOSED] Invalid shared workspace/port/run/plugin/token contract");
+    }
+    const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+    const canonical = fs.realpathSync(workspace);
+    if (marker.marker !== "xiaolv-wave0-sandbox" || marker.pluginId !== pluginId || marker.runId !== runId || Number(marker.port) !== portValue ||
+        String(marker.canonicalRealpath).toLowerCase() !== canonical.toLowerCase()) throw new Error("[E2E-INJECTION-FAIL-CLOSED] Shared sandbox marker identity mismatch");
+}
 fs.mkdirSync(path.dirname(workspace), {recursive: true});
-if (workspace === defaultWorkspace && fs.existsSync(path.join(workspace, "checkin-e2e.json"))) {
+if (!external && workspace === defaultWorkspace && fs.existsSync(path.join(workspace, "checkin-e2e.json"))) {
     fs.rmSync(workspace, {recursive: true, force: true});
 }
 
-const port = process.env.CHECKIN_E2E_PORT
-    ? Number(process.env.CHECKIN_E2E_PORT)
-    : await pickFreePort(6807);
+const port = external
+    ? Number(process.env.XIAOLV_E2E_PORT)
+    : (process.env.CHECKIN_E2E_PORT ? Number(process.env.CHECKIN_E2E_PORT) : await pickFreePort(6807));
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("[E2E-INJECTION-FAIL-CLOSED] Invalid E2E port");
 
-let token = process.env.SIYUAN_TOKEN || process.env.CHECKIN_E2E_TOKEN || "";
+let token = external ? (process.env.XIAOLV_E2E_TOKEN || "") : (process.env.SIYUAN_TOKEN || process.env.CHECKIN_E2E_TOKEN || "");
+if (external && !token) throw new Error("[E2E-INJECTION-FAIL-CLOSED] Missing XIAOLV_E2E_TOKEN");
 if (!token) {
     const confPath = path.join(workspace, "conf", "conf.json");
     if (fs.existsSync(confPath)) {

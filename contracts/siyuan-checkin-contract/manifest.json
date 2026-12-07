@@ -63,6 +63,18 @@
       "localOnly": true
     },
     {
+      "name": "occasions.create",
+      "since": 5,
+      "effect": "write",
+      "localOnly": true
+    },
+    {
+      "name": "tasks.create",
+      "since": 5,
+      "effect": "write",
+      "localOnly": true
+    },
+    {
       "name": "summary.read",
       "since": 4,
       "effect": "read",
@@ -132,6 +144,12 @@
       "name": "calendar.read",
       "since": 5,
       "effect": "read",
+      "localOnly": true
+    },
+    {
+      "name": "items.create",
+      "since": 5,
+      "effect": "write",
       "localOnly": true
     }
   ],

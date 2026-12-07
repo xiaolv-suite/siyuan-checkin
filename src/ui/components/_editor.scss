@@ -705,14 +705,25 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
         height: auto;
         overflow: visible;
         flex-wrap: wrap;
+        row-gap: 9px;
     }
   .lc-checkin--editor .lc-checkin__filter-row button {
+        position: relative;
         min-width: 0;
-        height: auto;
-        min-height: 28px;
+        height: 36px;
+        min-height: 36px;
         padding: 4px 12px;
         color: var(--lc-checkin-text);
         overflow: visible;
+    }
+  /* topic#67 FINAL FIX：视觉 36px，上下各扩 4px 补到 44 热区；行距 9px 防换行重叠。 */
+  .lc-checkin--editor .lc-checkin__filter-row button::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -4px;
+        bottom: -4px;
     }
   .lc-checkin--editor .lc-checkin__filter-row button.is-selected { color: var(--lc-checkin-accent-text); }
   .lc-checkin--editor .lc-checkin__templates { max-height: none; overflow: visible; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }

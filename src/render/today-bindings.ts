@@ -268,6 +268,7 @@ export function bindItemContextMenuFor(host: TodayBindingsHost, root: HTMLElemen
         root.querySelectorAll(".lc-checkin__item-context-menu").forEach((node) => node.remove());
         const trigger = menuTrigger;
         menuTrigger = undefined;
+        if (trigger?.hasAttribute?.("data-card-menu-trigger")) trigger.setAttribute("aria-expanded", "false");
         if (restoreFocus && trigger?.isConnected) trigger.focus();
     };
     let suppressContextMenuUntil = 0;
@@ -285,7 +286,9 @@ export function bindItemContextMenuFor(host: TodayBindingsHost, root: HTMLElemen
         const item = getActiveItemById(host.store, card.dataset.itemId || "");
         if (!item) return;
         closeMenus();
-        menuTrigger = visiblePrimaryAction(card);
+        const cardMenuButton = card.querySelector<HTMLElement>("[data-card-menu-trigger]");
+        menuTrigger = cardMenuButton ?? visiblePrimaryAction(card);
+        if (cardMenuButton) cardMenuButton.setAttribute("aria-expanded", "true");
         /* T-1222：当日排期且未完成的项可跳过/取消跳过（D-216 一等记录态）。 */
         const actionDate = currentCalendarDate();
         const scheduledToday = isItemAvailableOnDate(item, actionDate) && isScheduledToday(item, actionDate);
@@ -368,8 +371,24 @@ export function bindItemContextMenuFor(host: TodayBindingsHost, root: HTMLElemen
                 if (!target || (typeof root.contains === "function" && root.contains(target))) return;
                 closeMenus(false);
             };
+            /* Some hosts consume Escape during document capture before it reaches
+               the menu. Listen in the window capture phase (keydown and keyup)
+               so the card menu can still close and restore focus. */
+            const onWindowEscape = (ev: KeyboardEvent) => {
+                if (ev.key !== "Escape") return;
+                if (!root.querySelector(".lc-checkin__item-context-menu")) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                closeMenus(true);
+            };
             document.addEventListener("click", onDocumentOutsideClick);
-            docOutsideCleanup = () => document.removeEventListener("click", onDocumentOutsideClick);
+            window.addEventListener("keydown", onWindowEscape, true);
+            window.addEventListener("keyup", onWindowEscape, true);
+            docOutsideCleanup = () => {
+                document.removeEventListener("click", onDocumentOutsideClick);
+                window.removeEventListener("keydown", onWindowEscape, true);
+                window.removeEventListener("keyup", onWindowEscape, true);
+            };
         }
         menu.addEventListener("click", async (ev) => {
             const actionButton = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-menu-action]");
@@ -463,6 +482,12 @@ export function bindItemContextMenuFor(host: TodayBindingsHost, root: HTMLElemen
             const actions = [...menu.querySelectorAll<HTMLButtonElement>("[data-menu-action]")];
             const current = actions.indexOf(document.activeElement as HTMLButtonElement);
             if (!actions.length) return;
+            if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                closeMenus(true);
+                return;
+            }
             if (event.key === "Tab") {
                 event.preventDefault();
                 closeMenus(true);
@@ -515,7 +540,20 @@ export function bindItemContextMenuFor(host: TodayBindingsHost, root: HTMLElemen
     root.addEventListener("pointerup", cancelLongPress);
     root.addEventListener("pointercancel", cancelLongPress);
     root.addEventListener("click", (event) => {
+        const trigger = (event.target as HTMLElement).closest<HTMLElement>("[data-card-menu-trigger]");
+        if (!trigger) return;
+        const card = trigger.closest<HTMLElement>(".lc-checkin__item");
+        if (!card) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const rect = typeof trigger.getBoundingClientRect === "function" ? trigger.getBoundingClientRect() : undefined;
+        const x = rect ? rect.left : (typeof trigger.offsetLeft === "number" ? trigger.offsetLeft : 12);
+        const y = rect ? rect.bottom + 6 : 12;
+        openMenu(card, x, y);
+    });
+    root.addEventListener("click", (event) => {
         const target = event.target as HTMLElement;
+        if (target.closest("[data-card-menu-trigger]")) return;
         if (!target.closest(".lc-checkin__item-context-menu")) {
             closeMenus(!target.closest("button, a, input, select, textarea, [tabindex]"));
         }

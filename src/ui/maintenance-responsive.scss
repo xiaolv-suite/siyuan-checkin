@@ -291,3 +291,80 @@
         }
     }
 }
+/* topic#67：重要日子手机端紧凑化。仅作用于移动壳（对话框/带移动顶栏的页签），桌面不命中。 */
+.lc-checkin__occasion-fab { display: none; }
+@media (min-width: 761px) {
+    .lc-checkin__occasion-toolbar .lc-checkin__occasion-filter-fold { flex: 1 1 100%; }
+}
+@media (max-width: 760px) {
+    :is(.lc-checkin-dialog-host--mobile, .lc-checkin-tab-host.lc-checkin-has-mobile-topbar) .lc-checkin--occasions {
+        .lc-checkin__occasion-positioning { display: none; }
+        .lc-checkin__occasion-fab {
+            display: inline-flex; align-items: center; justify-content: center;
+            position: fixed; right: 16px; bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+            width: 48px; height: 48px; padding: 0; box-sizing: border-box;
+            border: 1px solid color-mix(in srgb, var(--lc-checkin-accent) 55%, var(--lc-checkin-border));
+            border-radius: 50%; background: var(--lc-checkin-accent); color: var(--lc-checkin-on-accent, #fff);
+            font-size: 24px; line-height: 1; z-index: 20;
+            box-shadow: 0 6px 18px -4px color-mix(in srgb, var(--lc-checkin-accent) 45%, transparent);
+        }        .lc-checkin__occasion-quickbar { margin-bottom: 6px; }
+        .lc-checkin__occasion-quickbar-row { gap: 6px; }
+        .lc-checkin__occasion-quickbar-row input { min-height: 40px; height: 40px; font-size: 12.5px; }
+        .lc-checkin__occasion-quickbar-row > button { min-height: 40px; height: 40px; padding: 0 10px; font-size: 12px; }
+        .lc-checkin__occasion-quick-preview { display: none; }
+
+        .lc-checkin__occasion-list-panel > .lc-checkin__section-heading { margin: 0 0 4px; }
+        .lc-checkin__occasion-cat-bar {
+            display: flex; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+            gap: 6px; margin-bottom: 6px; padding-bottom: 4px;
+            scrollbar-width: none; -webkit-overflow-scrolling: touch;
+            mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+            -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+        }
+        .lc-checkin__occasion-cat-bar::-webkit-scrollbar { display: none; }
+        .lc-checkin__occasion-cat-chip { min-height: 36px; padding: 4px 9px; font-size: 12px; }
+        .lc-checkin__occasion-cat-chip[data-occasion-cat-chip="all"] {
+            position: sticky; left: 0; z-index: 1;
+            background: var(--lc-checkin-bg);
+            box-shadow: 6px 0 10px -8px color-mix(in srgb, var(--lc-checkin-text) 35%, transparent);
+        }
+
+        .lc-checkin__occasion-toolbar {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+            align-items: center; gap: 6px; margin-bottom: 6px;
+        }
+        .lc-checkin__occasion-toolbar .lc-checkin__occasion-search { grid-column: 1; margin: 0; min-width: 0; }
+        .lc-checkin__occasion-toolbar .lc-checkin__occasion-search input {
+            min-height: 40px; height: 40px; padding-inline: 30px 8px; font-size: 12.5px;
+        }
+        .lc-checkin__occasion-toolbar .lc-checkin__occasion-filter { grid-column: 2; }
+        .lc-checkin__occasion-toolbar .lc-checkin__occasion-filter select {
+            min-height: 40px; height: 40px; padding: 0 22px 0 6px; font-size: 12px;
+        }
+        .lc-checkin__occasion-toolbar .lc-checkin__occasion-filter-fold { grid-column: 3; margin: 0; }
+        .lc-checkin__occasion-toolbar .lc-checkin__occasion-filter-fold > summary {
+            display: inline-flex; align-items: center; gap: 3px;
+            min-height: 40px; height: 40px; padding: 0 8px;
+            border: 1px solid var(--lc-checkin-border); border-radius: 9px; font-size: 12px;
+        }
+        .lc-checkin__occasion-toolbar .lc-checkin__occasion-filter-fold[open] { grid-column: 1 / -1; }
+        .lc-checkin__occasion-toolbar .lc-checkin__occasion-filter-fold[open] > summary { margin-bottom: 4px; }
+        .lc-checkin__occasion-toolbar .lc-checkin__occasion-stats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+        .lc-checkin__occasion-toolbar .lc-checkin__occasion-filters { grid-template-columns: 1fr 1fr; gap: 6px; }
+        .lc-checkin__occasion-toolbar .lc-checkin__occasion-filter select { width: 100%; }
+
+        .lc-checkin__occasion-manager-list { gap: 6px; }
+        .lc-checkin__source-category { margin: 6px 0 4px; font-size: 11.5px; }
+        .lc-checkin__occasion-manager-row { padding: 6px 10px; gap: 8px; min-height: 0; grid-template-columns: 30px minmax(0, 1fr) auto !important; }
+        .lc-checkin__occasion-icon { width: 30px; height: 30px; font-size: 15px; }
+        .lc-checkin__occasion-row-body { grid-column: 2; grid-row: 1; gap: 1px; }
+        .lc-checkin__occasion-row-title strong { font-size: 13.5px; }
+        .lc-checkin__occasion-row-meta { font-size: 11px; line-height: 1.35; }
+        .lc-checkin__occasion-row-note { font-size: 11px; line-height: 1.35; }
+        .lc-checkin__occasion-row-actions { grid-column: 3 !important; grid-row: 1 !important; justify-self: end; align-self: start; min-width: 0; gap: 2px; }
+        .lc-checkin__occasion-row-actions .lc-checkin__small-button,
+        .lc-checkin__occasion-row-actions button { min-width: 30px; width: 30px; min-height: 30px; height: 30px; padding: 0; }
+        .lc-checkin__occasion-row-actions .lc-checkin__action-label { display: none; }
+        .lc-checkin__occasion-detail-fold > summary { min-height: 24px; font-size: 10.5px; }
+    }
+}

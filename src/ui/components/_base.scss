@@ -3108,6 +3108,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 .b3-dialog__container.lc-checkin-dialog--mobile {
     position: fixed !important;
     inset: 0 !important;
+    z-index: 1 !important;
     width: 100vw !important;
     height: var(--lc-vv-h, 100dvh) !important;
     max-width: 100vw !important;
@@ -3150,7 +3151,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 /* 顶部关闭与上下文按钮 */
 
-.lc-checkin__mobile-topbar :is(.lc-checkin__topbar-close, .lc-checkin__topbar-context) {
+.lc-checkin__mobile-topbar :is(.lc-checkin__topbar-close, .lc-checkin__topbar-context, .lc-checkin__topbar-utility) {
     display: inline-grid;
     place-items: center;
     width: 44px;
@@ -3171,6 +3172,8 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 /* 顶栏标题和右侧占位 */
 
 .lc-checkin__topbar-title { min-width: 0; color: var(--lc-checkin-text); font-size: 14px; font-weight: 680; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lc-checkin__mobile-topbar .lc-checkin__topbar-utility svg { display: block; width: 18px; height: 18px; }
 
 .lc-checkin__topbar-leading,
 .lc-checkin__topbar-trailing { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 0 0 auto; }
@@ -3643,6 +3646,47 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     background: transparent;
     cursor: pointer; border-radius: 9px;
 }
+
+.lc-checkin__topnav-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 4px 12px;
+    border: 0;
+    border-radius: 8px;
+    color: var(--lc-checkin-muted);
+    background: transparent;
+    font-size: 12.5px;
+    font-weight: 620;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.lc-checkin__topnav-more svg { display: block; width: 18px; height: 18px; }
+.lc-checkin__topnav-more small { font: inherit; }
+.lc-checkin__topnav-more:hover { color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); }
+.lc-checkin__topnav-more.is-selected { color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); }
+
+.lc-checkin__topnav-badge,
+.lc-checkin__mobile-nav-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    color: var(--lc-checkin-accent-contrast);
+    background: var(--lc-checkin-accent-fill);
+    font-size: 10px;
+    font-style: normal;
+    font-weight: 720;
+    line-height: 1;
+}
+
+.lc-checkin__mobile-nav button > span { position: relative; }
+.lc-checkin__mobile-nav-badge { position: absolute; top: -4px; right: -10px; }
 
 /* Selected navigation uses one quiet pill; no nested icon tile or underline. */
 
@@ -4891,6 +4935,21 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     .lc-checkin-tab-host > .lc-checkin__mobile-nav {
         display: grid !important;
         grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+    /* Bottom navigation owns the destinations at this width. Keep the host top
+       bar compact: brand + search/more utilities only, never a half-clipped tab. */
+    .lc-checkin-tab-host > .lc-checkin__topnav {
+        min-height: 56px;
+        padding-block: 6px;
+        padding-inline: 12px;
+        gap: 8px;
+    }
+    .lc-checkin-tab-host > .lc-checkin__topnav .lc-checkin__topnav-tabs-wrap {
+        display: none !important;
+    }
+    /* The compact top bar already owns "more" here; keep four bottom cells. */
+    .lc-checkin-tab-host > .lc-checkin__mobile-nav > [data-mobile-nav="more"] {
+        display: none !important;
     }
 }
 
@@ -6600,4 +6659,47 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
         color: var(--lc-checkin-accent-contrast);
         border-color: transparent;
     }
+}
+
+/* topic#67: four primary destinations on phones, five on narrow desktop (more has no top bar there). */
+.lc-checkin__mobile-nav { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)) !important; }
+.lc-checkin__mobile-nav--compact { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.lc-checkin-dock-host > .lc-checkin__mobile-nav { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+
+/* topic#75 第一批：手机端尺度 token（仅 .lc-mobile 作用域，桌面不生效）。 */
+.lc-mobile {
+    --lv-m-text-body: 14.5px;
+    --lv-m-text-meta: 12.5px;
+    --lv-m-control: 44px;
+    --lv-m-chip-visual: 36px;
+    --lv-m-hit: 44px;
+}
+
+/* 底栏单项 47 → 44，保留 44 触控热区；今日卡片行 56 不动。 */
+.lc-mobile .lc-checkin__mobile-nav {
+    min-height: var(--lv-m-control);
+    height: calc(var(--lv-m-control) + env(safe-area-inset-bottom, 0px));
+    padding: 0 5px env(safe-area-inset-bottom, 0px) !important;
+}
+
+.lc-mobile .lc-checkin__mobile-nav button {
+    min-height: var(--lv-m-control);
+    height: var(--lv-m-control);
+    padding: 2px;
+}
+
+/* 数值快捷 chip：视觉 36，上下各扩 4px 伪元素补到 44 热区，不缩放。 */
+.lc-mobile .lc-checkin__chip-button {
+    position: relative;
+    min-height: var(--lv-m-chip-visual);
+    height: var(--lv-m-chip-visual);
+}
+
+.lc-mobile .lc-checkin__chip-button::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -4px;
+    bottom: -4px;
 }

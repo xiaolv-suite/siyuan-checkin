@@ -401,12 +401,12 @@ import type {CheckinAppearance, FocusTimerProvider, PluginLanguageSetting, Today
 import {applyOccasionTemplate, cleanOccasionBlockRef, createDefaultOccasionStore, deleteOccasion, describeOccasionMilestone, describeRecurrence, findMatchingQuickOccasion, findSimilarOccasions, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, markOccasionCompleted, mergeOccasionCompletions, nextOccasionMilestones, normalizeOccasion, normalizeOccasionStore, OCCASION_TEMPLATES, occasionTemplateName, parseQuickOccasionInput, resolveOccasionCategory, setOccasionOverride, upsertOccasion, weekdayName, type MonthlySubtype} from "./occasions";
 import type {Occasion, OccasionCategory, OccasionKind, OccasionRecurrence, OccasionStore, VisibleOccasion} from "./occasions";
 import {ensureOccasionBookDoc, reconcileOccasionsFromSiyuanBlocks, removeOccasionMirroredBlock, syncOccasionToSiyuanBlock} from "./features/occasion-siyuan-sync";
-import {buildFederatedEntries, federatedBirthdayGreetKey, fetchContactsForFederation, readHomeRemindersForFederation, sendContactsBirthdayGreetedReceipt, type FederatedContactPerson, type FederatedHomeBridge, type FederatedOccasionEntry} from "./features/occasion-federation";
+import {buildFederatedEntries, federatedBirthdayGreetKey, fetchContactsForFederation, fetchContactsAnniversariesForFederation, readHomeRemindersForFederation, sendContactsBirthdayGreetedReceipt, type FederatedContactPerson, type FederatedContactAnniversary, type FederatedHomeBridge, type FederatedOccasionEntry} from "./features/occasion-federation";
 import {createDurableJsonIO, JsonFileError} from "./features/durable-json";
 import {createOccasionMirrorCoordinator, withOccasionMirrorLock, readMirrorJournal, assertMirrorRestore, MIRROR_JOURNAL_NAME, formatOccasionMirrorDiagnosticDetail} from "./features/occasion-mirror-coordinator";
 import {CHECKIN_API_PROTOCOL, CHECKIN_API_VERSION, CHECKIN_CAPABILITIES, getCheckinApiDescriptor, getCheckinCapabilityInfo, hasCheckinCapability} from "./api-contract";
 import type {CheckinApiDescriptor, CheckinCapability, CheckinCapabilityInfo} from "./api-contract";
-import {createCheckinApi, type CheckinApiHost} from "./api";
+import {createCheckinApi, type CheckinApiHost, type CreateOccasionInput, type CreatePreparationTasksInput, type CreatePreparationTasksResult, type CreateOccasionResult} from "./api";
 import {clearDockTomatoCompletionIssueArchive, getDockTomatoCompletionIssues, inspectDockTomatoProvider, installDockTomatoBridge, mergeDockTomatoCompletionIssueArchives, resolveDockTomatoCompletionWriteIssue, restoreDockTomatoCompletionIssues, serializeDockTomatoCompletionIssues} from "./dock-tomato";
 import {inboxDueEntries, inboxNextWakeDelayMs, markInboxBlocked, markInboxRetry, mergeInboxStores, normalizeInboxStore, projectInboxEntries, removeInboxEntry, serializeInboxStore, upsertInboxEntry, dockTomatoCompletionValue, DOCKTOMATO_INBOX_CAPACITY, type DockTomatoCompletionWriteResult, type DockTomatoInboxStore, type DockTomatoPendingCompletion} from "./features/docktomato-inbox";
 import {buildExternalPendingEntry, enqueueExternalPending, mergeExternalPendingBoxes, normalizeExternalPendingBox, planExternalPendingRetry, pruneExternalPending, projectExternalPendingEntries, removeExternalPendingEntry, serializeExternalPendingBox, settleExternalPendingAfterRetry, EXTERNAL_PENDING_CAPACITY, EXTERNAL_PENDING_RETENTION_DAYS, type ExternalPendingBox, type ExternalPendingEntry, type ExternalWriteOutcome} from "./features/external-pending";
@@ -450,6 +450,19 @@ import {
     safeWithSyncRetry,
     isSyncLockError,
 } from "./storage/store";
+import {
+    INIT_READ_TIMEOUT_MS,
+    INIT_WATCHDOG_MS,
+    INIT_PERSIST_LOCK_TIMEOUT_MS,
+    INIT_PERSIST_ATTEMPT_TIMEOUT_MS,
+    createInitStageTrace,
+    createInitWatchdog,
+    withInitPersistRetry,
+    withInitReadTimeout,
+    isInitPersistRetryable,
+    type InitStageTrace,
+    type InitWatchdog,
+} from "./storage/init-guard";
 import {
     OCCASIONS_MIGRATION_BAK_STORAGE_NAME,
     CheckinEventShardManager,
@@ -1051,6 +1064,13 @@ export default class CheckinPlugin extends Plugin {
     /* T-1361 会话诊断（环形容量 20，内存态不落盘；导出经设置页）。 */
     private diagnostics: CheckinDiagnostic[] = [];
     private lastInitError?: string;
+    /* topic#67：初始化阶段追踪与看门狗。trace 只留内存，随 copyInitDiagnostics 导出。 */
+    private initStageTrace: InitStageTrace = createInitStageTrace();
+    private initWatchdog?: InitWatchdog;
+    private initAttemptSeq = 0;
+    private initTimedOutAttempt = 0;
+    private currentInitStage?: string;
+    private lastInitTimeoutStage?: string;
 
     recordDiagnostic(code: CheckinDiagnosticCode, detail?: string): void {
         const sanitized = detail ? sanitizeDiagnosticDetail(detail) : undefined;
@@ -3640,6 +3660,7 @@ export default class CheckinPlugin extends Plugin {
     private occasionFederationEnabled = DEFAULT_VIEW_PREFERENCES.occasionFederationEnabled;
     private federatedOccasions: FederatedOccasionEntry[] = [];
     private federatedContactsCache: FederatedContactPerson[] = [];
+    private federatedContactAnniversariesCache: FederatedContactAnniversary[] = [];
     private greetedBirthdayKeys = new Set<string>();
     private weekStripVisible = DEFAULT_VIEW_PREFERENCES.showWeekStrip;
     private hostThemeObserver?: MutationObserver;
@@ -4542,7 +4563,12 @@ private reviewCompatibilitySnapshot?: {
             actionPlugin: "siyuan-checkin",
             actionName: "create-todo",
             execute: async (item: any) => {
-                await this.addTemporaryTodoItem(item?.title || item?.name, item?.dueDate);
+                await this.addTemporaryTodoItem(item?.title || item?.name, {
+                    ...(item?.dueDate ? {dueDate: item.dueDate} : {}),
+                    ...(item?.group ? {group: item.group} : {}),
+                    ...(item?.externalRef ? {externalRef: item.externalRef} : {}),
+                    ...(item?.parentOccasionId ? {parentOccasionId: item.parentOccasionId} : {}),
+                });
                 return true;
             }
         });
@@ -4560,6 +4586,17 @@ private reviewCompatibilitySnapshot?: {
         if (typeof performance !== "undefined" && typeof performance.mark === "function") {
             try { performance.mark("siyuan-checkin-layoutready-start"); } catch { /* ignore */ }
         }
+        /* topic#67：每次初始化/重试都有独立 attemptId。初始化读取一旦在宿主文件 API 上挂起，
+           由读取超时（8s）与看门狗（10s）把它转成 failed/重试界面，绝不再无限停在骨架屏。 */
+        const attemptId = ++this.initAttemptSeq;
+        this.initTimedOutAttempt = 0;
+        this.initStageTrace.reset();
+        this.currentInitStage = undefined;
+        this.lastInitTimeoutStage = undefined;
+        this.traceInitStage("start");
+        this.clearInitWatchdog();
+        this.initWatchdog = createInitWatchdog(() => this.handleInitWatchdogTimeout(attemptId), INIT_WATCHDOG_MS);
+        this.initWatchdog.arm();
         if (!this.layoutReadyBindingsInstalled) {
             this.layoutReadyBindingsInstalled = true;
             const topBarEl = this.addTopBar({
@@ -4608,50 +4645,79 @@ private reviewCompatibilitySnapshot?: {
         let initializationFailurePhase: string = "load";
         let legacyWereadApiKeyToMigrate = "";
         try {
-            await this.withStorageLock(async () => {
-                const [
-                    stored,
-                    rawPreferences,
-                ] = await Promise.all([
-                    safeWithSyncRetry(() => this.loadData(STORAGE_NAME)),
-                    safeWithSyncRetry(() => this.loadData(VIEW_PREFERENCES_NAME)),
-                ]);
-                const preferences = normalizeViewPreferences(rawPreferences);
-                if (rawPreferences && typeof rawPreferences === "object" && typeof (rawPreferences as Record<string, unknown>).occasionBookMirror === "boolean") {
-                    this.occasionBookMirrorExplicit = true;
+            this.traceInitStage("load");
+            /* 读不占写锁：Web Locks 的 4s 只包抢锁不包 operation，主机文件 API 一旦永不返回，
+               旧写法会把锁和初始化一起挂死。读失败/超时由 catch 统一转 failed，不回落空 store。 */
+            const stored = await withInitReadTimeout(
+                safeWithSyncRetry(() => this.loadData(STORAGE_NAME)),
+                "load-store",
+                INIT_READ_TIMEOUT_MS,
+            );
+            this.traceInitStage("load-store", {ok: true});
+            const rawPreferences = await withInitReadTimeout(
+                safeWithSyncRetry(() => this.loadData(VIEW_PREFERENCES_NAME)),
+                "load-preferences",
+                INIT_READ_TIMEOUT_MS,
+            );
+            this.traceInitStage("load-preferences", {ok: true});
+            if (this.disposed || this.disposing || attemptId !== this.initAttemptSeq || this.initTimedOutAttempt === attemptId) return;
+            const preferences = normalizeViewPreferences(rawPreferences);
+            if (rawPreferences && typeof rawPreferences === "object" && typeof (rawPreferences as Record<string, unknown>).occasionBookMirror === "boolean") {
+                this.occasionBookMirrorExplicit = true;
+            }
+            legacyWereadApiKeyToMigrate = preferences.wereadIntegration.apiKey;
+            const storedObj = stored && typeof stored === "object"
+                ? (stored as {items?: unknown[]; events?: unknown[]; eventTombstones?: unknown[]; shardedEvents?: unknown})
+                : undefined;
+            const hasShardsOrFacts = Boolean(
+                storedObj?.shardedEvents === true
+                || (Array.isArray(storedObj?.items) && storedObj.items.length > 0)
+                || (Array.isArray(storedObj?.events) && storedObj.events.length > 0)
+                || (Array.isArray(storedObj?.eventTombstones) && storedObj.eventTombstones.length > 0),
+            );
+            let needsLegacyStrip = false;
+            if (hasShardsOrFacts) {
+                this.traceInitStage("shard-migrate");
+                const shardManager = await this.ensureEventShardManager();
+                const migration = await shardManager.dualReadAndMigrate(stored);
+                this.store = migration.mergedStore;
+                needsLegacyStrip = migration.needsLegacyStrip;
+                this.pendingTier2ShardSync = false;
+                this.traceInitStage("shard-migrate", {ok: true});
+            } else {
+                this.store = normalizeStore(stored);
+                this.pendingTier2ShardSync = true;
+            }
+            this.lastPersistedStore = this.cloneStore(this.store);
+            this.lastPersistedPreferences = normalizeViewPreferences(preferences);
+            this.applyViewPreferences(preferences);
+            this.storageReady = true;
+            this.traceInitStage("store-ready");
+            if (needsLegacyStrip || storeNeedsMigration(stored, this.store)) {
+                initializationFailurePhase = "persist";
+                this.traceInitStage("persist");
+                /* 首启迁移落盘慢于普通写：暂停 10s 看门狗，改用 20s 锁 + 21s 外层上限，
+                   AbortError/超时自动重试 1 次；避免手机同步期把迁移误杀成 failed。 */
+                this.initWatchdog?.clear();
+                try {
+                    await withInitPersistRetry(
+                        (attempt) => this.withStorageLock(() => this.persist(), INIT_PERSIST_LOCK_TIMEOUT_MS),
+                        INIT_PERSIST_ATTEMPT_TIMEOUT_MS,
+                        2,
+                        (attempt, error) => {
+                            this.traceInitStage("persist-retry", {error: isInitPersistRetryable(error) ? `attempt-${attempt}` : "non-retryable"});
+                            this.recordDiagnostic("save-failed", "init-persist-abort-retry");
+                        },
+                    );
+                    this.traceInitStage("persist", {ok: true});
+                } catch (error) {
+                    this.traceInitStage("persist", {error: isInitPersistRetryable(error) ? "abort" : "failed"});
+                    throw error;
                 }
-                legacyWereadApiKeyToMigrate = preferences.wereadIntegration.apiKey;
-                if (this.disposed || this.disposing) return;
-                const storedObj = stored && typeof stored === "object"
-                    ? (stored as {items?: unknown[]; events?: unknown[]; eventTombstones?: unknown[]; shardedEvents?: unknown})
-                    : undefined;
-                const hasShardsOrFacts = Boolean(
-                    storedObj?.shardedEvents === true
-                    || (Array.isArray(storedObj?.items) && storedObj.items.length > 0)
-                    || (Array.isArray(storedObj?.events) && storedObj.events.length > 0)
-                    || (Array.isArray(storedObj?.eventTombstones) && storedObj.eventTombstones.length > 0),
-                );
-                let needsLegacyStrip = false;
-                if (hasShardsOrFacts) {
-                    const shardManager = await this.ensureEventShardManager();
-                    const migration = await shardManager.dualReadAndMigrate(stored);
-                    this.store = migration.mergedStore;
-                    needsLegacyStrip = migration.needsLegacyStrip;
-                    this.pendingTier2ShardSync = false;
-                } else {
-                    this.store = normalizeStore(stored);
-                    this.pendingTier2ShardSync = true;
-                }
-                this.lastPersistedStore = this.cloneStore(this.store);
-                this.lastPersistedPreferences = normalizeViewPreferences(preferences);
-                this.applyViewPreferences(preferences);
-                this.storageReady = true;
-                if (needsLegacyStrip || storeNeedsMigration(stored, this.store)) {
-                    initializationFailurePhase = "persist";
-                    await this.persist();
-                }
-            });
-            if (this.disposed || this.disposing) return;
+            }
+            if (this.disposed || this.disposing || attemptId !== this.initAttemptSeq || this.initTimedOutAttempt === attemptId) return;
+            this.clearInitWatchdog();
+            this.traceInitStage("ready");
             if (legacyWereadApiKeyToMigrate) {
                 void this.migrateLegacyWereadSecret(legacyWereadApiKeyToMigrate);
             }
@@ -4671,8 +4737,10 @@ private reviewCompatibilitySnapshot?: {
             /* 轨道 A 存储分级：Tier 2 业务与审计槽位推迟至空闲或按需加载，带互斥锁与读写守卫 */
             this.scheduleTier2Load();
         } catch (error) {
-            if (this.disposed || this.disposing) return;
+            this.clearInitWatchdog();
+            if (this.disposed || this.disposing || attemptId !== this.initAttemptSeq || this.initTimedOutAttempt === attemptId) return;
             this.lastInitError = String(error);
+            this.traceInitStage("failed", {error: initializationFailurePhase});
             this.storageReady = false;
             this.initializationState = "failed";
             this.settleReady(false);
@@ -5190,6 +5258,9 @@ private reviewCompatibilitySnapshot?: {
         this.cancelReviewSummary();
         this.closeAvatarEditor?.();
         this.disposing = true;
+        /* topic#67：让仍在挂起的初始化 attempt 失效，并清掉看门狗，避免卸载后回调重绘。 */
+        this.initAttemptSeq += 1;
+        this.clearInitWatchdog();
         this.notifyApiStateChanged("unavailable");
         /* 拆除预算由宿主统一计时，这里从 onunload 入口开始自计一个更小的预算，
            让队列排空与补写都在被强制销毁之前给出确定的结果或提示。 */
@@ -5795,18 +5866,30 @@ private reviewCompatibilitySnapshot?: {
         return results;
     }
 
-    async addTemporaryTodoItem(title?: string, dueDate?: string): Promise<CheckinItem | undefined> {
+    async addTemporaryTodoItem(
+        title?: string,
+        dueOrOptions?: string | {dueDate?: string; group?: string; externalRef?: string; parentOccasionId?: string},
+    ): Promise<CheckinItem | undefined> {
         if (this.disposed || this.disposing || this.initializationState !== "ready" || !this.storageReady || !this.store || !Array.isArray(this.store.items)) {
             return undefined;
         }
+        const options = typeof dueOrOptions === "string" ? {dueDate: dueOrOptions} : (dueOrOptions || {});
         const name = (title || "管家到期待办").trim();
         if (!name || name === "测试待办项") return undefined;
+        const dueDate = typeof options.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(options.dueDate.trim())
+            ? options.dueDate.trim()
+            : undefined;
+        const externalRef = typeof options.externalRef === "string" ? options.externalRef.trim().slice(0, 200) : "";
+        const parentOccasionId = typeof options.parentOccasionId === "string" ? options.parentOccasionId.trim().slice(0, 64) : "";
+        const group = typeof options.group === "string" && options.group.trim() ? options.group.trim().slice(0, 30) : "管家待办";
 
         let resultItem: CheckinItem | undefined;
         let createdNew = false;
 
         await this.enqueueMutation(async () => {
-            const existing = this.store.items.find((i) => !i.archived && i.name === name);
+            const existing = externalRef
+                ? this.store.items.find((i) => i.externalRef === externalRef)
+                : this.store.items.find((i) => !i.archived && i.name === name);
             if (existing) {
                 resultItem = existing;
                 return;
@@ -5822,10 +5905,13 @@ private reviewCompatibilitySnapshot?: {
                 unit: "次",
                 schedule: {type: "daily"},
                 priority: "high",
-                group: "管家待办",
+                group,
                 createdDate: today,
                 createdAt: now,
                 updatedAt: now,
+                ...(dueDate ? {dueDate} : {}),
+                ...(externalRef ? {externalRef} : {}),
+                ...(parentOccasionId ? {parentOccasionId} : {}),
             });
             if (!created) return;
             this.store = {...this.store, items: [...this.store.items, created]};
@@ -11219,23 +11305,31 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         const trailingClose = contextBackAction
             ? `<button class="lc-checkin__topbar-close" type="button" data-action="close-dialog" aria-label="${t("common.close")}">${uiIcon("close")}</button>`
             : "";
-        const trailingAction = page === "occasions"
-            ? `<button class="lc-checkin__topbar-context" type="button" data-action="new-occasion" aria-label="${t("occ.newAria")}" title="${t("occ.newAria")}">${uiIcon("add")}</button>${trailingClose}`
-            : trailingClose;
-        return `<div class="lc-checkin__mobile-topbar" data-appearance="${this.resolvedAppearance()}" data-palette="${this.palette}" data-page="${page}"><div class="lc-checkin__topbar-leading">${leadingAction}</div><strong class="lc-checkin__topbar-title">${this.getPageTitle(page)}</strong><div class="lc-checkin__topbar-trailing">${progress ? `<span class="lc-checkin__topbar-meta" role="status" aria-label="${t("today.progressAria")}">${progress}</span>` : ""}${trailingAction}</div></div>`;
+        const trailingAction = trailingClose;
+        const searchTool = `<button class="lc-checkin__topbar-utility" type="button" data-topnav-search aria-label="${t("more.searchTitle")}" title="${t("more.searchTitle")}">${uiIcon("search")}</button>`;
+        const moreTool = `<button class="lc-checkin__topbar-utility" type="button" data-topbar-more aria-label="${t("nav.more")}" title="${t("nav.more")}">${uiIcon("more")}</button>`;
+        // topic#67：重要日子页手机顶栏只保留 返回 + 标题 + 更多 + 关闭；
+        // 搜索由列表内紧凑工具条承担，新建入口由底栏「新建打卡」承担，避免 6 个动作挤在一行。
+        const trailingTools = page === "occasions" ? moreTool : `${searchTool}${moreTool}`;
+        return `<div class="lc-checkin__mobile-topbar" data-appearance="${this.resolvedAppearance()}" data-palette="${this.palette}" data-page="${page}"><div class="lc-checkin__topbar-leading">${leadingAction}</div><strong class="lc-checkin__topbar-title">${this.getPageTitle(page)}</strong><div class="lc-checkin__topbar-trailing">${progress ? `<span class="lc-checkin__topbar-meta" role="status" aria-label="${t("today.progressAria")}">${progress}</span>` : ""}${trailingTools}${trailingAction}</div></div>`;
     }
 
     private renderMobileNav(page: CheckinPageId, moreActive = false): string {
-        const entries = [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["record", t("nav.record"), "add"], ["more", t("nav.more"), "more"]] as const;
+        const badgeCount = this.upcomingOccasionBadgeCount();
+        const entries = this.isMobileFrontend
+            ? [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["occasions", t("nav.occasions"), "calendar"], ["record", t("nav.record"), "add"]] as const
+            : [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["occasions", t("nav.occasions"), "calendar"], ["record", t("nav.record"), "add"], ["more", t("nav.more"), "more"]] as const;
         const isSelected = (navPage: string) => navPage === "today" ? page === "today"
             : navPage === "review" ? page === "review" || page === "insights"
             : navPage === "record" ? page === "editor"
-            : navPage === "more" ? page === "more" || moreActive || page === "settings" || page === "archived" || page === "occasions"
+            : navPage === "occasions" ? page === "occasions"
+            : navPage === "more" ? page === "more" || moreActive || page === "settings" || page === "archived"
             : page === navPage;
+        const buttons = entries.map(([navPage, label, icon]) => `<button type="button" data-mobile-nav="${navPage}" class="${navPage === "record" ? "lc-checkin__mobile-nav-add " : ""}${isSelected(navPage) ? "is-selected" : ""}" aria-current="${isSelected(navPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}${navPage === "occasions" && badgeCount > 0 ? `<em class="lc-checkin__mobile-nav-badge" aria-hidden="true">${badgeCount}</em>` : ""}</span><small>${label}</small></button>`).join("");
         if (this.isMobileFrontend) {
-            return `<nav class="lc-checkin__mobile-nav lc-checkin__mobile-nav--compact" aria-label="${t("app.navAria")}">${entries.map(([navPage, label, icon]) => `<button type="button" data-mobile-nav="${navPage}" class="${navPage === "record" ? "lc-checkin__mobile-nav-add " : ""}${isSelected(navPage) ? "is-selected" : ""}" aria-current="${isSelected(navPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}</span><small>${label}</small></button>`).join("")}</nav>`;
+            return `<nav class="lc-checkin__mobile-nav lc-checkin__mobile-nav--compact" aria-label="${t("app.navAria")}">${buttons}</nav>`;
         }
-        return `<nav class="lc-checkin__mobile-nav" aria-label="${t("app.navAria")}">${entries.map(([navPage, label, icon]) => `<button type="button" data-mobile-nav="${navPage}" class="${navPage === "record" ? "lc-checkin__mobile-nav-add " : ""}${isSelected(navPage) ? "is-selected" : ""}" aria-current="${isSelected(navPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}</span><small>${label}</small></button>`).join("")}</nav>`;
+        return `<nav class="lc-checkin__mobile-nav" aria-label="${t("app.navAria")}">${buttons}</nav>`;
     }
     /* 顶栏进度：与今日页口径一致（未归档 + 当日可用 + 当日排期）。 */
     private todayProgressLabel(): string {
@@ -11246,37 +11340,56 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         return `${done}/${items.length}`;
     }
 
+    /* 桌面顶栏「重要日子」角标：只统计已启用且 7 天内到期的条目，避免长期数字噪音。 */
+    private upcomingOccasionBadgeCount(): number {
+        const today = dateKey(currentCalendarDate());
+        return this.occasionStore.occasions.reduce((count, item) => {
+            if (!item.enabled) return count;
+            const next = getOccurrenceDate(item, today);
+            if (!next) return count;
+            const days = daysBetweenHalfOpen(today, next);
+            return days !== undefined && days >= 0 && days <= 7 ? count + 1 : count;
+        }, 0);
+    }
+
     /* Desktop-wide containers show a labelled left rail instead of the bottom bar.
        Both use data-mobile-nav so one binding covers them. */
     private renderRail(page: CheckinPageId, moreActive = false): string {
-        const entries = [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["record", t("nav.record"), "add"], ["more", t("nav.more"), "more"]] as const;
+        const entries = [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["occasions", t("nav.occasions"), "calendar"], ["record", t("nav.record"), "add"], ["more", t("nav.more"), "more"]] as const;
         const isSelected = (navPage: string) => navPage === "today" ? page === "today"
             : navPage === "review" ? page === "review" || page === "insights"
             : navPage === "record" ? page === "editor"
-            : navPage === "more" ? page === "more" || moreActive || page === "settings" || page === "archived" || page === "occasions"
+            : navPage === "occasions" ? page === "occasions"
+            : navPage === "more" ? page === "more" || moreActive || page === "settings" || page === "archived"
             : page === navPage;
         return `<nav class="lc-checkin__rail" aria-label="${t("app.navAria")}">${entries.map(([railPage, label, icon]) => `<button type="button" data-mobile-nav="${railPage}" class="${isSelected(railPage) ? "is-selected" : ""}" aria-current="${isSelected(railPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}</span><small>${label}</small></button>`).join("")}</nav>`;
     }
 
     /* 桌面顶栏与移动端统一收敛为 4 项一级导航：今日 | 回顾 | 记录 | 更多；重要日子中心从今日胶囊/回顾/更多进入。 */
     private renderTopNav(root: HTMLElement, page: CheckinPageId, moreActive = false): string {
-        const entries = [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["record", t("nav.record"), "add"], ["more", t("nav.more"), "more"]] as const;
+        const entries = [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["record", t("nav.record"), "add"], ["occasions", t("nav.occasions"), "calendar"]] as const;
+        const badgeCount = this.upcomingOccasionBadgeCount();
         const isSelected = (navPage: string) => navPage === "today" ? page === "today"
             : navPage === "review" ? page === "review" || page === "insights"
             : navPage === "record" ? page === "editor"
-            : navPage === "more" ? page === "more" || moreActive || page === "settings" || page === "archived" || page === "occasions"
+            : navPage === "occasions" ? page === "occasions"
+            : navPage === "more" ? page === "more" || moreActive || page === "settings" || page === "archived"
             : page === navPage;
         const ownsDialogChrome = Boolean(this.quickDialog) && root === this.quickDialogElement && !this.isMobileFrontend;
         const fullscreen = ownsDialogChrome
             ? `<button class="lc-checkin__topnav-action" type="button" data-action="toggle-fullscreen" aria-label="${t(this.quickDialogFullscreen ? "common.exitFullscreen" : "common.fullscreen")}" title="${t(this.quickDialogFullscreen ? "common.exitFullscreen" : "common.fullscreen")}">${uiIcon("expand")}</button>`
             : "";
-        const dialogActions = ownsDialogChrome
-            ? `<div class="lc-checkin__topnav-actions">${fullscreen}<button class="lc-checkin__topnav-action" type="button" data-action="close-dialog" aria-label="${t("common.closeQuickWindow")}" title="${t("common.closeQuickWindow")}">${uiIcon("close")}</button></div>`
+        const searchMore = `<button class="lc-checkin__topnav-action" type="button" data-topnav-search aria-label="${t("more.searchTitle")}" title="${t("more.searchTitle")}">${uiIcon("search")}</button><button class="lc-checkin__topnav-more${isSelected("more") ? " is-selected" : ""}" type="button" data-mobile-nav="more" aria-current="${isSelected("more") ? "page" : "false"}" aria-label="${t("nav.more")}" title="${t("nav.more")}">${uiIcon("more")}<small>${t("nav.more")}</small></button>`;
+        const dialogChrome = ownsDialogChrome
+            ? `${fullscreen}<button class="lc-checkin__topnav-action" type="button" data-action="close-dialog" aria-label="${t("common.closeQuickWindow")}" title="${t("common.closeQuickWindow")}">${uiIcon("close")}</button>`
             : "";
+        /* Search and more stay reachable on every page, including quick windows
+           that add their own fullscreen/close chrome on the right. */
+        const utilityActions = `<div class="lc-checkin__topnav-actions lc-checkin__topnav-actions--utilities">${searchMore}${dialogChrome}</div>`;
         const avatar = this.avatarImage
             ? `<img src="${escapeHtml(this.avatarImage)}" alt="" width="34" height="34" decoding="async" />`
             : `<span class="lv-dialog-title-icon"><svg class="lc-checkin__icon" aria-hidden="true" style="width:14px;height:14px;color:var(--b3-theme-on-primary, #fff);"><use xlink:href="#iconLvCheckin"></use></svg></span>`;
-        return `<nav class="lc-checkin__topnav" aria-label="${t("app.navAria")}"><span class="lc-checkin__topnav-brand"><span class="lc-checkin__topnav-avatar" aria-hidden="true">${avatar}</span>${t("dock.title")}</span><div class="lc-checkin__topnav-tabs-wrap"><div class="lc-checkin__topnav-tabs" data-nav-scroller data-prevent-swipe="true">${entries.map(([navPage, label, icon]) => `<button type="button" data-mobile-nav="${navPage}" class="${isSelected(navPage) ? "is-selected" : ""}" aria-current="${isSelected(navPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}</span><small>${label}</small></button>`).join("")}</div></div>${dialogActions}</nav>`;
+        return `<nav class="lc-checkin__topnav" aria-label="${t("app.navAria")}"><span class="lc-checkin__topnav-brand"><span class="lc-checkin__topnav-avatar" aria-hidden="true">${avatar}</span>${t("dock.title")}</span><div class="lc-checkin__topnav-tabs-wrap"><div class="lc-checkin__topnav-tabs" data-nav-scroller data-prevent-swipe="true">${entries.map(([navPage, label, icon]) => `<button type="button" data-mobile-nav="${navPage}" class="${isSelected(navPage) ? "is-selected" : ""}" aria-current="${isSelected(navPage) ? "page" : "false"}" aria-label="${label}" title="${label}"><span>${uiIcon(icon)}</span><small>${label}</small>${navPage === "occasions" && badgeCount > 0 ? `<em class="lc-checkin__topnav-badge" aria-hidden="true">${badgeCount}</em>` : ""}</button>`).join("")}</div></div>${utilityActions}</nav>`;
     }
 
     /* 8.6 连续记录：按项目统计当前连续打卡天数（自然日粒度，从事件推导，结合休假冷冻期守护）。 */
@@ -16405,6 +16518,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         occurrenceDate,
                         blockId: item.blockId,
                         contextBlockId: item.contextBlockId,
+                        ...(item.externalRef ? {externalRef: item.externalRef} : {}),
                         at: new Date().toISOString(),
                     },
                 }));
@@ -16618,6 +16732,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             localOccasions: this.occasionStore.occasions,
             greetedKeys: persistedGreetKeys,
             contactsPeople: this.federatedContactsCache,
+            contactAnniversaries: this.federatedContactAnniversariesCache,
             homeReminders: homeData.reminders,
             homeSummary: homeData.summary,
         });
@@ -16830,6 +16945,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             }
             try {
                 const people = await fetchContactsForFederation(contacts);
+                this.federatedContactAnniversariesCache = await fetchContactsAnniversariesForFederation(contacts, 30);
                 if (!people.length) {
                     if (shouldNotify) showMessage(t("occ.syncContactsNone"));
                     return {ok: true, count: 0, reason: t("occ.syncContactsNone")};
@@ -16859,6 +16975,123 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.syncBirthdaysInFlight = null;
             }
         }
+    }
+
+    /** 跨插件结构化创建事项：支持 externalRef 幂等与 remindOffsets 多档筹备。 */
+    private async createOccasion(input: CreateOccasionInput): Promise<CreateOccasionResult> {
+        if (this.disposed || this.disposing || !this.acceptingOperations) return {ok: false, reason: "打卡插件未就绪"};
+        const externalRef = typeof input.externalRef === "string" ? input.externalRef.trim().slice(0, 200) : "";
+        if (externalRef) {
+            const existing = this.occasionStore.occasions.find((item) => item.externalRef === externalRef);
+            if (existing) return {ok: true, occasion: {...existing, completedDates: [...existing.completedDates]}, alreadyExisted: true};
+        }
+        const offsets = Array.isArray(input.remindOffsets)
+            ? [...new Set(input.remindOffsets.map((value) => Math.trunc(Number(value))).filter((value) => Number.isFinite(value) && value >= 0 && value <= 365))]
+                .sort((left, right) => right - left)
+                .slice(0, 8)
+            : [];
+        const now = new Date().toISOString();
+        const normalized = normalizeOccasion({
+            id: makeId("occ"),
+            name: input.name,
+            date: input.date,
+            kind: input.kind || "scheduled",
+            recurrence: input.recurrence || "once",
+            calendar: input.calendar || "solar",
+            lunarLeap: input.lunarLeap === true,
+            remindBeforeDays: Number.isFinite(Number(input.remindBeforeDays))
+                ? Math.trunc(Number(input.remindBeforeDays))
+                : (offsets.length ? offsets[0] : 0),
+            ...(offsets.length ? {remindOffsets: offsets} : {}),
+            note: input.note || "",
+            enabled: input.enabled !== false,
+            ...(input.category ? {category: input.category as Occasion["category"]} : {}),
+            ...(externalRef ? {externalRef} : {}),
+            completedDates: [],
+            createdAt: now,
+            updatedAt: now,
+        });
+        if (!normalized) return {ok: false, reason: "事项数据校验失败"};
+        const duplicate = this.occasionStore.occasions.find((item) =>
+            item.name === normalized.name && item.date === normalized.date && item.recurrence === normalized.recurrence);
+        if (duplicate) {
+            return {ok: true, occasion: {...duplicate, completedDates: [...duplicate.completedDates]}, alreadyExisted: true};
+        }
+        const previous = this.occasionStore;
+        this.occasionStore = upsertOccasion(previous, normalized);
+        try {
+            await this.persistOccasions(this.occasionStore);
+        } catch {
+            this.occasionStore = previous;
+            return {ok: false, reason: "持久化保存失败"};
+        }
+        void this.mirrorSingleOccasionToBook(normalized);
+        this.renderBackgroundUpdate();
+        return {ok: true, occasion: normalized, alreadyExisted: false};
+    }
+
+    /** 跨插件批量创建带到期日的筹备打卡项；externalRef 幂等，默认 group=纪念日筹备。
+        调用方（公共 API）已持有 mutation 锁，这里只做单次归一化 + 单次持久化，避免嵌套入队死锁。 */
+    private async createPreparationTasks(input: CreatePreparationTasksInput): Promise<CreatePreparationTasksResult> {
+        if (this.disposed || this.disposing || !this.acceptingOperations) return {ok: false, reason: "打卡插件未就绪"};
+        if (!input || !Array.isArray(input.tasks) || input.tasks.length === 0 || input.tasks.length > 50) {
+            return {ok: false, reason: "筹备任务数量无效"};
+        }
+        const group = typeof input.group === "string" && input.group.trim() ? input.group.trim().slice(0, 30) : "纪念日筹备";
+        const parentOccasionId = typeof input.occasionId === "string" ? input.occasionId.trim().slice(0, 64) : "";
+        const now = new Date().toISOString();
+        const today = dateKey(currentCalendarDate());
+        const nextItems = [...this.store.items];
+        const items: CheckinItem[] = [];
+        let created = 0;
+        let alreadyExisted = 0;
+        for (const task of input.tasks) {
+            const title = typeof task?.title === "string" ? task.title.trim().slice(0, 120) : "";
+            if (!title) continue;
+            const externalRef = typeof task.externalRef === "string" ? task.externalRef.trim().slice(0, 200) : "";
+            const existing = externalRef ? nextItems.find((item) => item.externalRef === externalRef) : undefined;
+            if (existing) {
+                items.push(existing);
+                alreadyExisted += 1;
+                continue;
+            }
+            const dueDate = typeof task.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate.trim())
+                ? task.dueDate.trim()
+                : undefined;
+            const item = normalizeCheckinItem({
+                id: makeId("item"),
+                name: title,
+                icon: "🎁",
+                kind: "binary",
+                target: 1,
+                unit: "次",
+                schedule: {type: "daily"},
+                priority: "high",
+                group,
+                createdDate: today,
+                createdAt: now,
+                updatedAt: now,
+                ...(dueDate ? {dueDate} : {}),
+                ...(externalRef ? {externalRef} : {}),
+                ...(parentOccasionId ? {parentOccasionId} : {}),
+            });
+            if (!item) continue;
+            nextItems.push(item);
+            items.push(item);
+            created += 1;
+        }
+        if (created > 0) {
+            const previousStore = this.store;
+            this.store = {...this.store, items: nextItems};
+            try {
+                await this.persist();
+            } catch {
+                this.store = previousStore;
+                return {ok: false, reason: "持久化保存失败", items: [], created: 0, alreadyExisted};
+            }
+            this.render();
+        }
+        return {ok: items.length > 0, items, created, alreadyExisted};
     }
 
     private async createOccasionQuick(rawText: string, baseDateKey?: string): Promise<{ok: boolean; occasion?: Occasion; alreadyExisted?: boolean; reason?: string}> {
@@ -16996,9 +17229,12 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.renderBackgroundUpdate();
             }
             if (this.occasionFederationEnabled) {
-                const contacts = await fetchContactsForFederation(getBridgeSafely<ContactsBridgeApi>("contacts"));
+                const contactsBridge = getBridgeSafely<ContactsBridgeApi>("contacts");
+                const contacts = await fetchContactsForFederation(contactsBridge);
+                const anniversaries = await fetchContactsAnniversariesForFederation(contactsBridge, 30);
                 if (!this.disposed && !this.disposing) {
                     this.federatedContactsCache = contacts;
+                    this.federatedContactAnniversariesCache = anniversaries;
                     const nextFed = this.getActiveFederatedOccasions(30);
                     const prevFedSig = this.federatedOccasions.map((x) => `${x.id}:${x.occurrenceDate}:${x.greeted}`).join("|");
                     const nextFedSig = nextFed.map((x) => `${x.id}:${x.occurrenceDate}:${x.greeted}`).join("|");
@@ -17519,9 +17755,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         return tail;
     }
 
-    private withStorageLock<T>(operation: () => Promise<T>): Promise<T> {
+    private withStorageLock<T>(operation: () => Promise<T>, timeoutMs?: number): Promise<T> {
         if (typeof runWithStorageLock === "function") {
-            return runWithStorageLock(operation);
+            return runWithStorageLock(operation, timeoutMs);
         }
         const run = fallbackStorageQueue.then(operation, operation);
         fallbackStorageQueue = run.then(() => undefined, () => undefined);
@@ -17584,12 +17820,42 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         });
     }
 
+    /* topic#67：初始化 stage trace / 看门狗。 */
+    private traceInitStage(stage: string, detail?: {ok?: boolean; error?: string}): void {
+        this.currentInitStage = stage;
+        this.initStageTrace.record(stage, detail);
+    }
+
+    private clearInitWatchdog(): void {
+        this.initWatchdog?.clear();
+        this.initWatchdog = undefined;
+    }
+
+    private handleInitWatchdogTimeout(attemptId: number): void {
+        if (this.disposed || this.disposing) return;
+        if (attemptId !== this.initAttemptSeq) return;
+        if (this.initializationState !== "loading") return;
+        const stage = this.currentInitStage || "unknown";
+        this.initTimedOutAttempt = attemptId;
+        this.lastInitTimeoutStage = stage;
+        this.lastInitError = `init-watchdog-timeout:${stage}`;
+        this.traceInitStage("watchdog-timeout", {error: stage});
+        this.storageReady = false;
+        this.initializationState = "failed";
+        this.settleReady(false);
+        this.notifyApiStateChanged("failed");
+        this.recordDiagnostic("load-failed", `init-watchdog:${stage}`);
+        this.render();
+    }
+
     /** 初始化失败页的显式恢复入口：重用同一插件实例，避免重复注册宿主监听。 */
     private async retryInitialization(): Promise<void>;
     private async retryInitialization(originRoot?: HTMLElement): Promise<void>;
     private async retryInitialization(originRoot?: HTMLElement): Promise<void> {
         if (this.disposed || this.disposing || this.initializationState === "ready") return;
         if (this.initializationRetryPromise) return this.initializationRetryPromise;
+        this.clearInitWatchdog();
+        this.initTimedOutAttempt = 0;
         this.initializationState = "loading";
         this.storageReady = false;
         this.resetReadyPromise();
@@ -17614,6 +17880,12 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const payload = JSON.stringify({
             state: this.initializationState,
             lastInitError: this.lastInitError,
+            init: {
+                attempt: this.initAttemptSeq,
+                currentStage: this.currentInitStage,
+                timedOutStage: this.lastInitTimeoutStage,
+                stages: this.initStageTrace.snapshot(),
+            },
             diagnostics: this.diagnostics,
             time: new Date().toISOString(),
         }, null, 2);

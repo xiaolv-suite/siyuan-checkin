@@ -21,6 +21,23 @@ export interface FederatedHomeReminder {
     daysLeft: number;
     level: string;
     moduleId: string;
+    kind?: string;
+    lunar?: boolean;
+    memberId?: string;
+}
+
+export interface FederatedContactAnniversary {
+    id: string;
+    personDocId: string;
+    personName: string;
+    title: string;
+    category?: string;
+    nextDateKey: string;
+    daysUntil: number;
+    isLunar?: boolean;
+    lunarLeap?: boolean;
+    remindOffsets?: number[];
+    muted?: boolean;
 }
 
 export interface FederatedHomeBridge extends HomeBridgeApi {
@@ -30,7 +47,7 @@ export interface FederatedHomeBridge extends HomeBridgeApi {
 
 export interface FederatedOccasionEntry {
     id: string;
-    source: "contacts" | "home";
+    source: "contacts" | "home" | "contacts-anniversary";
     name: string;
     icon: string;
     occurrenceDate: string;
@@ -41,6 +58,10 @@ export interface FederatedOccasionEntry {
     homeReminderId?: string;
     homeModuleId?: string;
     greeted?: boolean;
+    externalRef?: string;
+    remindOffsets?: number[];
+    kind?: string;
+    memberId?: string;
 }
 
 export interface CollectFederationOptions {
@@ -49,6 +70,7 @@ export interface CollectFederationOptions {
     localOccasions?: readonly Occasion[];
     greetedKeys?: ReadonlySet<string>;
     contactsPeople?: readonly FederatedContactPerson[];
+    contactAnniversaries?: readonly FederatedContactAnniversary[];
     homeReminders?: readonly FederatedHomeReminder[];
     homeSummary?: {overdue: number; soon: number; today: number};
 }
@@ -124,6 +146,28 @@ export function buildFederatedEntries(options: CollectFederationOptions): Federa
         });
     }
 
+    for (const anniversary of options.contactAnniversaries || []) {
+        if (!anniversary || anniversary.muted === true) continue;
+        if (!anniversary.id || !anniversary.nextDateKey || !anniversary.title) continue;
+        const daysUntil = Number.isFinite(Number(anniversary.daysUntil))
+            ? Math.trunc(Number(anniversary.daysUntil))
+            : daysBetweenHalfOpen(options.todayKey, anniversary.nextDateKey);
+        if (daysUntil === undefined || daysUntil < 0 || daysUntil > windowDays) continue;
+        entries.push({
+            id: `contacts-anniversary:${anniversary.id}`,
+            source: "contacts-anniversary",
+            name: anniversary.title,
+            icon: "💍",
+            occurrenceDate: anniversary.nextDateKey,
+            daysUntil,
+            isLunar: anniversary.isLunar === true,
+            lunarLeap: anniversary.lunarLeap === true,
+            personDocId: anniversary.personDocId,
+            ...(anniversary.remindOffsets?.length ? {remindOffsets: [...anniversary.remindOffsets]} : {}),
+            externalRef: anniversary.id,
+        });
+    }
+
     const reminders = options.homeReminders || [];
     if (reminders.length > 0) {
         for (const rem of reminders) {
@@ -137,6 +181,9 @@ export function buildFederatedEntries(options: CollectFederationOptions): Federa
                 daysUntil: rem.daysLeft,
                 homeReminderId: rem.id,
                 homeModuleId: rem.moduleId,
+                ...(rem.lunar ? {isLunar: true} : {}),
+                ...(rem.kind ? {kind: rem.kind} : {}),
+                ...(rem.memberId ? {memberId: rem.memberId} : {}),
             });
         }
     } else if (options.homeSummary && options.homeSummary.today > 0) {
@@ -179,6 +226,28 @@ export async function fetchContactsForFederation(contacts?: ContactsBridgeApi): 
             enriched.push(raw);
         }
         return enriched;
+    } catch {
+        return [];
+    }
+}
+
+export async function fetchContactsAnniversariesForFederation(
+    contacts?: ContactsBridgeApi,
+    days = 30,
+): Promise<FederatedContactAnniversary[]> {
+    if (!contacts || typeof contacts.getUpcomingAnniversaries !== "function") return [];
+    try {
+        const list = await contacts.getUpcomingAnniversaries(Math.max(1, Math.min(90, Math.trunc(days))));
+        if (!Array.isArray(list)) return [];
+        return list
+            .filter((item): item is FederatedContactAnniversary => Boolean(item && item.id && item.title && item.nextDateKey))
+            .slice(0, 200)
+            .map((item) => ({
+                ...item,
+                ...(Array.isArray(item.remindOffsets)
+                    ? {remindOffsets: [...item.remindOffsets].map((value) => Math.trunc(Number(value))).filter((value) => Number.isFinite(value) && value >= 0 && value <= 365)}
+                    : {}),
+            }));
     } catch {
         return [];
     }

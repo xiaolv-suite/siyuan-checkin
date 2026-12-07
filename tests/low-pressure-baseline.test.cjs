@@ -46,11 +46,21 @@ for (const line of scss.split("\n").filter((entry) => /\.lc-yearheatmap \.is-lev
     assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(line), `heatmap level color must not use raw hex (red/green risk): ${line.trim()}`);
 }
 
-/* —— 5. 移动触控基线：44px 规则块在位并覆盖主要打卡目标。 —— */
+/* —— 5. 移动触控基线：44px 规则块在位并覆盖主要打卡目标；chip 按 topic#75 视觉 36 + 伪元素热区 44。 —— */
 assert.match(scss, /T-1461 低压力触控基线/, "touch baseline block is present in components.scss");
-for (const target of [".lc-checkin__record-button", ".lc-checkin__quick-button", ".lc-checkin__chip-button", ".lc-checkin__renderblock-today-record", ".lc-checkin__mobile-nav button"]) {
+for (const target of [".lc-checkin__record-button", ".lc-checkin__quick-button", ".lc-checkin__renderblock-today-record", ".lc-checkin__mobile-nav button"]) {
     assert.match(scss, new RegExp(`[^{}]*${target.replace(/[-_]/g, "\\$&")}[^{}]*\\{ min-height: 44px; \\}`), `44px baseline covers ${target}`);
 }
+assert.match(
+    scss,
+    /\.lc-mobile \.lc-checkin__chip-button\s*\{[^}]*min-height:\s*var\(--lv-m-chip-visual\);[^}]*height:\s*var\(--lv-m-chip-visual\);/s,
+    "chip visual stays 36px via --lv-m-chip-visual",
+);
+assert.match(
+    scss,
+    /\.lc-mobile \.lc-checkin__chip-button::before\s*\{[^}]*top:\s*-4px;[^}]*bottom:\s*-4px;/s,
+    "chip pseudo expands 4px above/below to keep a 44px hit area",
+);
 assert.match(scss, /lc-checkin-dock-host[^]*30px/, "dock density exception stays documented (pointer context)");
 
 /* —— 6. 完成/撤销语义：记录按钮文字随状态切换（非仅颜色），撤销通道为既有路径。 —— */

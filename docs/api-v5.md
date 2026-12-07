@@ -31,18 +31,21 @@ if (!checkin.hasCapability("events.record")) return;            // 3. 能力协�
 - `capabilitiesSince`：每项能力首次出现的协议版本，供 v4 消费方在 v5 宿主上探测「这条能力在我的版本里有没有」。
 - `describe().deprecated`：已宣布弃用的能力数组（当前为空）。弃用流程：进入该数组 ≥ 一个大版本 → 提供迁移说明 → 下一大版本才可移除；期间行为与签名保持不变。
 
-## 3. 能力清单（20 项）
+## 3. 能力清单（24 项）
 
 | 能力 | 自版本 | effect | localOnly | 主要方法 |
 | --- | --- | --- | --- | --- |
 | `items.read` | 4 | read | 是 | `getItems()` |
 | `items.query` | 5 | read | 是 | `queryItems(options?)` |
+| `daily.read` | 5 | read | 是 | `getDailyProjection(localDate?)` |
 | `events.read` | 4 | read | 是 | `getEvents()` |
 | `events.range.read` | 5 | read | 是 | `getEventsInRange(range, options?)` |
 | `events.record` | 4 | write | 是 | `recordEvent(input)` |
 | `events.record.batch` | 5 | write | 是 | `recordEventsBatch(inputs)` |
 | `occasions.read` | 4 | read | 是 | `getOccasions()` / `getTodayOccasions()` |
 | `occasions.complete` | 4 | write | 是 | `completeOccasion(id, occurrenceDate, completed)` |
+| `occasions.create` | 5 | write | 是 | `createOccasion(input)`（externalRef 幂等、remindOffsets 多档） |
+| `tasks.create` | 5 | write | 是 | `createPreparationTasks(input)`（dueDate / externalRef / parentOccasionId） |
 | `summary.read` | 4 | read | 是 | `getSummary()` |
 | `summary.custom` | 4 | read | 是 | `getCustomSummary(range)` |
 | `analytics.read` | 4 | read | 是 | `getAnalyticsSnapshot()` / `getAnalyticsSummary()` / `getStrengthSummary(options?)` |
@@ -55,6 +58,7 @@ if (!checkin.hasCapability("events.record")) return;            // 3. 能力协�
 | `export.json` | 4 | export | 是 | JSON 备份导出 |
 | `export.csv` | 4 | export | 是 | CSV 记录导出 |
 | `calendar.read` | 5 | read | 是 | `getCalendarProjection(range)` |
+| `items.create` | 5 | write | 是 | `createItemFromBlock(options)` |
 
 返回值一律为**受校验的防御性副本**（冻结/克隆），外部修改不会影响插件内部状态，也不得依赖内部对象引用。
 

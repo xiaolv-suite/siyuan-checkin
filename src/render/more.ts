@@ -15,17 +15,8 @@ export interface MoreNavigationHost {
    分三组：快捷操作（动作）、项目与数据（管理）、偏好与帮助（配置与支持）。 */
 const MORE_GROUPS: Array<{heading: string; tone?: "accent"; destinations: ReadonlyArray<readonly [string, string, string]>}> = [
     {
-        heading: "more.groupActions",
-        tone: "accent",
-        destinations: [
-            ["search", "more.searchTitle", "more.searchHint"],
-            ["new-project", "more.newProjectTitle", "more.newProjectHint"],
-        ],
-    },
-    {
         heading: "more.groupItemsData",
         destinations: [
-            ["occasions", "more.occasionsTitle", "more.occasionsHint"],
             ["archived", "more.archivedTitle", "more.archivedHint"],
             ["data", "more.dataTitle", "more.dataHint"],
         ],
@@ -52,19 +43,6 @@ export function renderMoreView(): string {
 export function bindMoreNavigationFor(host: MoreNavigationHost, root: HTMLElement): void {
     root.querySelectorAll<HTMLButtonElement>("[data-more-action]").forEach((button) => button.addEventListener("click", () => {
         const action = button.dataset.moreAction;
-        if (action === "search") {
-            host.showToday(root);
-            if (host.pageForRoot?.(root) === "today" || !host.pageForRoot) root.querySelector<HTMLInputElement>("[data-today-search]")?.focus();
-            return;
-        }
-        if (action === "new-project") {
-            host.showEditor(undefined, "more", root);
-            return;
-        }
-        if (action === "occasions") {
-            host.showOccasions?.(root);
-            return;
-        }
         if (action === "archived") {
             host.showArchived(root);
             return;

@@ -47,6 +47,10 @@ export interface Occasion {
     contextBlockId?: string;
     /** T-2028 语义化细分分类（生日/纪念日/定期支出/会员续费/健康与车辆/节日/日程），供筛选及跨插件联动消费。 */
     category?: OccasionCategory;
+    /** 外部插件幂等键（跨插件结构化创建时使用）。 */
+    externalRef?: string;
+    /** 多档提前筹备偏移（天），如 [30,14,7,1]；缺省回退 remindBeforeDays。 */
+    remindOffsets?: number[];
     createdAt: string;
     updatedAt: string;
 }

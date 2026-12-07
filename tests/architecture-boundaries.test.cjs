@@ -63,6 +63,7 @@ const HOST_API_ALLOWLIST = new Set([
     "src/features/occasion-mirror-coordinator.ts", // WebLocks 跨窗口互斥与持久化镜像协调
     "src/features/weread-secret.ts", // 微信读书 API Key 宿主安全槽位 (/api/setting/setSecrets) 边界
     "src/storage/locks.ts", // WebLocks 跨窗口排他存储锁与降级调度
+    "src/storage/init-guard.ts", // 初始化读取超时/看门狗：有界 setTimeout 与 stage trace 时间戳（时钟仅用于诊断）
     "src/lifecycle/disposer.ts", // 树状级联 CompositeDisposer 定时器与事件监听治理
 ]);
 for (const file of allFiles) {

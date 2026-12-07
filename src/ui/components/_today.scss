@@ -63,7 +63,7 @@
 
 .lc-checkin__chip-button:hover { border-color: var(--lc-checkin-accent-text); }
 
-.lc-mobile :is(.lc-checkin__record-button, .lc-checkin__quick-button, .lc-checkin__chip-button, .lc-checkin__renderblock-today-record, .lc-checkin__journal-answer, .lc-checkin__mobile-nav button),
+.lc-mobile :is(.lc-checkin__record-button, .lc-checkin__quick-button, .lc-checkin__renderblock-today-record, .lc-checkin__journal-answer, .lc-checkin__mobile-nav button),
 .lc-mobile .lc-checkin__journal-actions button { min-height: 44px; }
 
 .lc-checkin__linkage-card strong, .lc-checkin--today .lc-checkin__empty--onboard .lc-checkin__onboard-steps strong { font-size: 12px; }
@@ -163,7 +163,7 @@
 }
 
 @media (max-width: 600px) {
-  .lc-checkin__item-action .lc-checkin__more-button, .lc-checkin__item-action .lc-checkin__focus-button, .lc-checkin__item-action .lc-checkin__drag-handle { flex: 0 0 28px; }
+  .lc-checkin__item-action .lc-checkin__more-button, .lc-checkin__item-action .lc-checkin__focus-button, .lc-checkin__item-action .lc-checkin__drag-handle, .lc-checkin__item-action .lc-checkin__menu-btn { flex: 0 0 28px; }
   .lc-checkin--today .lc-checkin__item-action { grid-column: 1 / -1; }
   .lc-checkin--today .lc-checkin__item-action .lc-checkin__amount { flex: 0 1 64px; }
   .lc-checkin--today .lc-checkin__item-progress { grid-column: 2; }
@@ -406,7 +406,7 @@
   .lc-checkin--today .lc-checkin__group-header::after { content: ""; flex: 1; height: 1px; margin-left: 9px; background: color-mix(in srgb, var(--lc-checkin-border-strong) 45%, transparent); }
   .lc-checkin--today .lc-checkin__group-header em { padding: 2px 7px; border-radius: 99px; }
   .lc-checkin--today .lc-checkin__completed-section .lc-checkin__item:active, .lc-checkin--today .lc-checkin__completed-section .lc-checkin__item:focus-within, .lc-checkin--today .lc-checkin__item.is-complete .lc-checkin__item-action { opacity: 1; }
-  .lc-checkin__item-action .lc-checkin__more-button { min-width: 34px; min-height: 34px; }
+  .lc-checkin__item-action .lc-checkin__more-button, .lc-checkin__item-action .lc-checkin__menu-btn { min-width: 34px; min-height: 34px; }
   .lc-checkin__item:active { transform: translateY(1px); box-shadow: 0 0 0 2px var(--lc-checkin-accent-soft); }
   .lc-checkin[data-reduced-motion="true"] .lc-checkin__item,
     .lc-checkin[data-reduced-motion="true"] .lc-checkin__mobile-nav button,
@@ -753,7 +753,7 @@
     --lc-action-primary: 92px;
     grid-area: action;
     display: grid;
-    grid-template-columns: var(--lc-action-slot) minmax(64px, var(--lc-action-primary)) var(--lc-action-slot);
+    grid-template-columns: var(--lc-action-slot) minmax(64px, var(--lc-action-primary)) var(--lc-action-slot) var(--lc-action-slot);
     gap: 6px;
     align-items: center;
     justify-content: end;
@@ -765,14 +765,16 @@
 }
 
 .lc-checkin--today .lc-checkin__item--draggable .lc-checkin__item-action {
-    grid-template-columns: var(--lc-action-slot) minmax(64px, var(--lc-action-primary)) var(--lc-action-slot) var(--lc-action-slot);
+    grid-template-columns: var(--lc-action-slot) minmax(64px, var(--lc-action-primary)) var(--lc-action-slot) var(--lc-action-slot) var(--lc-action-slot);
 }
 
 .lc-checkin--today .lc-checkin__item-action .lc-checkin__focus-button, .lc-checkin--today .lc-checkin__item-action .lc-checkin__bulk-check { grid-column: 1; }
 
 .lc-checkin--today .lc-checkin__item-action :is(.lc-checkin__record-button, .lc-checkin__quick-button) { grid-column: 2; justify-self: stretch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.lc-checkin--today .lc-checkin__item-action .lc-checkin__drag-handle { grid-column: 4; justify-self: center; }
+.lc-checkin--today .lc-checkin__item-action .lc-checkin__menu-btn { grid-column: 4; justify-self: center; }
+
+.lc-checkin--today .lc-checkin__item-action .lc-checkin__drag-handle { grid-column: 5; justify-self: center; }
 
 @container lc5 (min-width: 1000px) {
     .lc-checkin--today .lc-checkin__item-action { --lc-action-primary: 104px; }
@@ -1127,6 +1129,11 @@
 
 @container lc5 (min-width: 900px) and (max-width: 1360px) {
     .lc-checkin--today .lc-checkin__drag-handle { display: none; }
+    /* The drag handle is hidden in this range; drop its empty fifth track so
+       the remaining menu button keeps the fourth column and no blank gap. */
+    .lc-checkin--today .lc-checkin__item--draggable .lc-checkin__item-action {
+        grid-template-columns: var(--lc-action-slot) minmax(64px, var(--lc-action-primary)) var(--lc-action-slot) var(--lc-action-slot);
+    }
 }
 
 @container lc5 (min-width: 720px) {
@@ -1139,6 +1146,35 @@
 
 .lc-checkin--today .lc-checkin__item-tag,
 .lc-checkin--today .lc-checkin__item-topline .lc-checkin__small-button { flex-shrink: 0; }
+
+.lc-checkin__menu-btn {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    color: var(--lc-checkin-muted);
+    background: transparent;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+
+.lc-checkin__menu-btn:hover {
+    color: var(--lc-checkin-accent-text);
+    background: var(--lc-checkin-accent-soft);
+}
+
+.lc-checkin__menu-btn[aria-expanded="true"] {
+    color: var(--lc-checkin-accent-text);
+    background: var(--lc-checkin-accent-soft);
+}
+
+.lc-checkin--today .lc-checkin__item:hover .lc-checkin__drag-handle,
+.lc-checkin--today .lc-checkin__item:focus-within .lc-checkin__drag-handle { opacity: .65; }
 
 .lc-checkin__drag-handle {
     display: grid;
@@ -1154,11 +1190,6 @@
     touch-action: none;
     transition: opacity var(--lc-checkin-motion-fast), background-color var(--lc-checkin-motion-fast);
 }
-
-.lc-checkin__drag-handle .lc-checkin__glyph { transform: rotate(90deg); }
-
-.lc-checkin--today .lc-checkin__item:hover .lc-checkin__drag-handle,
-.lc-checkin--today .lc-checkin__item:focus-within .lc-checkin__drag-handle { opacity: .65; }
 
 .lc-checkin__drag-handle:hover { background: var(--lc-checkin-accent-soft); opacity: 1; }
 

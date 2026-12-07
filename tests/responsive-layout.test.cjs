@@ -52,11 +52,13 @@ assert.match(components, /\.lc-checkin--today \.lc-checkin__section-toggle/,
     "completed items must collapse behind one toggle row");
 
 /* Navigation: four unified destinations, shared by top nav, rail, and bottom bar across desktop & mobile. */
-const navEntries = source.includes(`const entries = [["today", t("nav.today"), "home"], ["review", t("nav.review"), "summary"], ["record", t("nav.record"), "add"], ["more", t("nav.more"), "more"]] as const;`);
-assert.ok(navEntries, "navigation must expose today/review/record/more in that order");
+const navEntries = /\["today", t\("nav\.today"\), "home"\][\s\S]*?\["review", t\("nav\.review"\), "summary"\][\s\S]*?\["occasions", t\("nav\.occasions"\), "calendar"\][\s\S]*?\["record", t\("nav\.record"\), "add"\]/.test(source);
+assert.ok(navEntries, "navigation must expose today/review/occasions/record in that order");
 assert.match(source, /private renderTopNav\(root: HTMLElement, page: CheckinPageId, moreActive = false\): string/, "desktop surfaces need host-aware labelled top navigation (T-1621 per-root highlight)");
-assert.match(components, /\.lc-checkin__mobile-nav \{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/,
-    "bottom navigation keeps four equal cells for the primary destinations");
+assert.match(components, /\.lc-checkin__mobile-nav--compact \{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/,
+    "phone bottom navigation keeps four equal cells for the primary destinations");
+assert.match(components, /\.lc-checkin-dock-host > \.lc-checkin__mobile-nav \{[^}]*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/,
+    "narrow desktop keeps a fifth cell for more");
 assert.match(components, /\.lc-checkin__mobile-nav-add \{/,
     "the add action lives inside the bottom bar instead of floating over the list");
 assert.ok(!source.includes("lc-checkin__mobile-fab"),

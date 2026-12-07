@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.7** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.8** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,10 +26,11 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.7 · 2026-12-05 移动端操作区与通知避让版）
+## 🚀 本次更新要点（v2026.12.8 · 2026-12-07 移动端操作区与通知避让版）
 
-- **移动端卡片操作区两列布局（topic#51）**：操作区改为整行两列排布，修复移动端底部溢出、dock 遮挡与旧三列对话框冲突，390/320 宽度与深浅主题下保持稳定；
-- **全生态 `lv-kit` 通知卡片移动端避让（topic#50）**：窄屏下清理桌面端 inline right/bottom 偏移与避让标记，桌面分支仍保留避让，避免通知卡片被裁切或遮挡。
+- **启动落盘加固（topic#67）**：初始化迁移锁超时由 4s 提升到 20s、`AbortError` 自动重试一次并移除过早看门狗；保存慢或挂起时给出可重试错误页，不再空写。
+- **卡片「更多」菜单与顶栏（topic#67）**：修复桌面左键展开失效，顶栏关键信息在窄屏下不再被压缩截断。
+- **手机端尺度统一（topic#75）**：390×844 下正文、按钮与触控热区统一收敛，触控目标 ≥44px。
 
 ![实机演示](assets/demo-siyuan-checkin.webp)
 

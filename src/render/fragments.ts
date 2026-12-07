@@ -365,7 +365,7 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
         : [];
     const hasQuickChips = quickStepChips.length > 0;
     const hasMultiActionNumeric = !ctx.bulkMode && !isBinary && !canFocus && (hasQuickChips || canRecordDetails);
-    const hasDragHandle = ctx.todaySortMode === "manual" && !complete;
+    const hasDragHandle = ctx.todaySortMode === "manual" && !complete && !ctx.bulkMode;
     const atMostExceeded = atMost && (revision.kind === "binary" ? lapseExists : progress > displayTarget);
     const itemClasses = [
         "lc-checkin__item",
@@ -422,7 +422,8 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
                     : `<button class="lc-checkin__quick-button" type="button" data-action="quick-record" data-amount="${stepText}" aria-label="${t("item.recordStep", {value: stepText, unit})}" title="${escapeHtml(t("item.recordStep", {value: stepText, unit}))}">${longStep ? t("item.record") : `+${stepText} <span>${escapeHtml(unit)}</span>`}</button>
                     ${quickStepChips.map((value) => `<button class="lc-checkin__chip-button" type="button" data-action="quick-record" data-amount="${formatNumber(value)}" aria-label="${t("item.recordStep", {value: formatNumber(value), unit})}" title="${escapeHtml(t("item.recordStep", {value: formatNumber(value), unit}))}">+${escapeHtml(formatNumber(value))}</button>`).join("")}`}
                 ${canRecordDetails ? `<button class="lc-checkin__more-button lc-checkin__entry-trigger" type="button" data-action="toggle-exact" aria-label="${exactLabel}" title="${exactLabel}" aria-expanded="${exactExpanded}" aria-controls="lc-exact-entry-${escapeHtml(item.id)}">${t(canFocus ? "item.manualShort" : isBinary ? "item.noteShort" : "item.exactShort")}</button>` : ""}
-                ${ctx.todaySortMode === "manual" && !complete ? `<button class="lc-checkin__drag-handle" type="button" data-drag-handle aria-label="${escapeHtml(t("item.dragSort", {name: item.name}))}" title="${escapeHtml(t("item.dragSort", {name: item.name}))}">${uiIcon("more")}</button>` : ""}
+                <button class="lc-checkin__menu-btn" type="button" data-card-menu-trigger aria-haspopup="menu" aria-expanded="false" aria-label="${escapeHtml(t("item.moreAria", {name: item.name}))}" title="${escapeHtml(t("item.moreAria", {name: item.name}))}">${uiIcon("more")}</button>
+                ${ctx.todaySortMode === "manual" && !complete ? `<button class="lc-checkin__drag-handle" type="button" data-drag-handle aria-label="${escapeHtml(t("item.dragSort", {name: item.name}))}" title="${escapeHtml(t("item.dragSort", {name: item.name}))}">${uiIcon("sort")}</button>` : ""}
                 `}
             </div>
             ${ctx.bulkMode || !canRecordDetails ? "" : `<div class="lc-checkin__exact-entry" id="lc-exact-entry-${escapeHtml(item.id)}" data-exact-entry${exactExpanded ? "" : " hidden"}>
