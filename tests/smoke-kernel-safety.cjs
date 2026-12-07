@@ -41,7 +41,7 @@ const load = relative => import(pathToFileURL(path.join(repository, relative)).h
     const foreign = {id: "foreign", name: "Personal notes"};
     for (const shared of [undefined, "0", "true", "yes"]) {
         const mock = mockApi([scratch, foreign]);
-        await assert.rejects(safety.prepareScratch(mock.api, {base, env: {SIYUAN_E2E_ALLOW_SHARED: shared}}), /隔离靶场.*6807.*SIYUAN_E2E_ALLOW_SHARED/);
+        await assert.rejects(safety.prepareScratch(mock.api, {base, env: {SIYUAN_E2E_ALLOW_SHARED: shared}}), /隔离靶场.*32000.*SIYUAN_E2E_ALLOW_SHARED/);
         assert.deepEqual(mock.calls.map(call => call.route), ["/api/notebook/lsNotebooks"], "default refusal does not delete even our own orphan");
     }
     const shared = mockApi([scratch, foreign, {id: "legacy", name: "E2E nb 123"}]);
@@ -122,7 +122,7 @@ const load = relative => import(pathToFileURL(path.join(repository, relative)).h
         assert.equal(cfg.port, 6831);
         assert.equal(cfg.token, token);
         const defaultCfg = e2e.e2eConfig({workspaceArg: workspace, tokenArg: token, env: {}});
-        assert.equal(defaultCfg.port, 6807, "自管写型靶场默认顺延到 6807");
+        assert.equal(defaultCfg.port, 32010, "自管写型靶场默认使用 32000 段安全端口");
         const unmarked = path.join(temporary, "unmarked");
         fs.mkdirSync(unmarked);
         assert.throws(() => e2e.prepareWorkspace(unmarked), /标记/);

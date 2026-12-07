@@ -78,8 +78,19 @@ export async function seedStore(client, baseStore, items) {
 }
 
 export async function recordedEvents(client, itemId) {
+    const events = new Map();
     const store = await client.getFile("checkin-store");
-    return (store?.events || []).filter((event) => event.itemId === itemId);
+    for (const event of store?.events || []) {
+        if (event?.id) events.set(event.id, event);
+    }
+    const manifest = await client.getFile("checkin-events-manifest");
+    for (const shardKey of manifest?.shardKeys || []) {
+        const shard = await client.getFile(shardKey);
+        for (const event of shard?.events || []) {
+            if (event?.id) events.set(event.id, event);
+        }
+    }
+    return [...events.values()].filter((event) => event.itemId === itemId);
 }
 
 /**

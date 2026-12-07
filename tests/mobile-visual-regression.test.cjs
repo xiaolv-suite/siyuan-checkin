@@ -46,12 +46,17 @@ const todaySource = fs.readFileSync(path.join(root, "src", "ui", "components", "
 assert.match(workbenchSource,
     /:is\(\.lc-checkin-host--mobile, \.lc-checkin-dialog-host--mobile, \.lc-checkin-tab-host\.lc-checkin-has-mobile-topbar\):not\(\.lc-checkin-dock-host\) \.lc-checkin\.lc-checkin--today\[data-density\]:not\(\[data-bulk="true"\]\)/,
     "the mobile action-row layout must be scoped to phone hosts, exclude dock hosts and skip bulk mode");
+/* topic#83 P1：手机端卡片恢复「操作与标题同排」，高度 111→64–88px；
+   只有真带数值快捷 chips 的卡片才回退整行动作区。 */
 assert.match(workbenchSource,
-    /\.lc-checkin__item,\s*\.lc-checkin__item--focus-primary \{ grid-template-columns: 44px minmax\(0, 1fr\); grid-template-areas: "icon body" "action action" "exact exact"; \}/,
-    "mobile card actions must own a full-width row under the body");
+    /\.lc-checkin__item \{\s*grid-template-columns: 44px minmax\(0, 1fr\) auto;\s*grid-template-areas: "icon body action" "exact exact exact";/,
+    "mobile card actions must sit inline with the title row");
 assert.match(workbenchSource,
-    /\.lc-checkin__item-action,\s*\.lc-checkin__item-action--focus-primary \{ width: 100%; max-width: 100%; margin-top: 4px; gap: 6px; justify-content: flex-end; flex-wrap: wrap; \}/,
-    "mobile action row must stretch and stay right-aligned");
+    /\.lc-checkin__item-action \{\s*width: auto;\s*max-width: 172px;\s*margin-top: 0;/,
+    "mobile inline action area must stay compact and right-aligned");
+assert.match(workbenchSource,
+    /\.lc-checkin__item--multi-action\.lc-checkin__item--has-quick-chips \{\s*grid-template-columns: 44px minmax\(0, 1fr\);\s*grid-template-areas: "icon body" "action action" "exact exact";/,
+    "cards with quick chips must keep the full-width action row");
 assert.match(workbenchSource,
     /\.lc-checkin__item-action > :is\(\.lc-checkin__quick-button, \.lc-checkin__record-button\)[\s\S]*?order: 3;/,
     "the primary check-in button must remain the rightmost action on phones");
@@ -72,7 +77,7 @@ assert.match(workbenchSource,
     /\.lc-checkin__item--multi-action > \.lc-checkin__item-action \{ gap: 4px; \}/,
     "multi-action cards need a tighter gap so chips and the primary button share one row");
 assert.match(workbenchSource,
-    /\.lc-checkin__item--multi-action > \.lc-checkin__item-action > :is\(\.lc-checkin__quick-button, \.lc-checkin__record-button\) \{ order: 0; flex: 0 1 auto; min-width: 44px;/,
+    /\.lc-checkin__item--multi-action > \.lc-checkin__item-action > :is\(\.lc-checkin__quick-button, \.lc-checkin__record-button\) \{ order: 0; flex: 0 1 auto; min-width: 64px;/,
     "multi-action primary keeps its DOM order so the note entry stays last");
 
 // Snapshot contract: each supported viewport keeps the same semantic card hooks.

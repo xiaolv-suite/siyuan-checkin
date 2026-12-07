@@ -374,6 +374,7 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
         skipToday ? "is-skip" : "",
         canFocus ? "lc-checkin__item--focus-primary" : "",
         hasMultiActionNumeric ? "lc-checkin__item--multi-action" : "",
+        hasQuickChips ? "lc-checkin__item--has-quick-chips" : "",
         hasDragHandle ? "lc-checkin__item--draggable" : "",
     ].filter(Boolean).join(" ");
     const actionClasses = [

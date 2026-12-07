@@ -4,13 +4,34 @@
 import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
+import os from "node:os";
+import {createHash} from "node:crypto";
 import {spawn} from "node:child_process";
 import {assertAiAllowed, assertLoopback, isScratchName, resolveTarget} from "../lib/smoke-kernel.mjs";
 
 export const PLUGIN_NAME = "siyuan-checkin";
 export const STORAGE_DIR = `storage/petal/${PLUGIN_NAME}`;
 export const MARKER_FILE = "checkin-e2e.json";
-export const DEFAULT_E2E_PORT = 6807;
+export const DEFAULT_E2E_PORT = 32010;
+
+/** 宿主 SiYuan 配置基线：E2E 前后必须零变化。 */
+export function captureHostConfigHashes() {
+    const root = path.join(process.env.USERPROFILE || os.homedir(), ".config", "siyuan");
+    const hash = (name) => {
+        const file = path.join(root, name);
+        return fs.existsSync(file) ? createHash("sha256").update(fs.readFileSync(file)).digest("hex") : null;
+    };
+    return {workspaceJson: hash("workspace.json"), portJson: hash("port.json")};
+}
+
+export function assertHostUnchanged(before) {
+    const after = captureHostConfigHashes();
+    return {
+        ok: before.workspaceJson === after.workspaceJson && before.portJson === after.portJson,
+        before,
+        after,
+    };
+}
 
 export function e2eConfig({baseArg, tokenArg, workspaceArg, env = process.env} = {}) {
     const workspace = workspaceArg ?? env.CHECKIN_E2E_WORKSPACE;
@@ -146,14 +167,40 @@ export function installPlugin(workspace, repoRoot) {
 
 /** extraArgs 必须是 serve 子命令的旗标（如 --readonly true），放在子命令之后；全局旗标只有 --workspace/--log-level。 */
 export async function startKernel({kernel, appDir, workspace, port, host = "127.0.0.1", extraArgs = []}) {
+    if ([6806, 6807, 6808, 3727, 14680, 2727].includes(Number(port))) {
+        throw new Error(`E2E 禁止使用宿主/保留端口 ${port}；请使用 32000–32999 或临时随机端口`);
+    }
     const readonlyIndex = extraArgs.indexOf("--readonly");
     if (readonlyIndex !== -1 && extraArgs[readonlyIndex + 1] === "true") assertOwnedWorkspace(workspace);
     else assertScratchWorkspace(workspace);
     await assertPortAvailable({host, port});
-    const child = spawn(kernel, ["--workspace", workspace, "serve", "--wd", appDir, "--port", String(port), ...extraArgs], {
+    // 五维隔离：USERPROFILE/HOME/TEMP 与 --home-dir 全部落在靶场内，禁止写宿主 port.json。
+    const homeDir = path.join(workspace, ".e2e-home");
+    const tmpDir = path.join(workspace, ".e2e-tmp");
+    for (const dir of [
+        homeDir,
+        path.join(homeDir, ".config"),
+        path.join(homeDir, "AppData", "Roaming"),
+        path.join(homeDir, "AppData", "Local"),
+        tmpDir,
+    ]) {
+        fs.mkdirSync(dir, {recursive: true});
+    }
+    const child = spawn(kernel, ["--workspace", workspace, "serve", "--wd", appDir, "--home-dir", homeDir, "--port", String(port), "--fixed-port=false", ...extraArgs], {
         stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
-        env: {...process.env, SIYUAN_WORKSPACE_PATH: workspace},
+        env: {
+            ...process.env,
+            SIYUAN_WORKSPACE_PATH: workspace,
+            USERPROFILE: homeDir,
+            HOME: homeDir,
+            XDG_CONFIG_HOME: path.join(homeDir, ".config"),
+            TEMP: tmpDir,
+            TMP: tmpDir,
+            TMPDIR: tmpDir,
+            APPDATA: path.join(homeDir, "AppData", "Roaming"),
+            LOCALAPPDATA: path.join(homeDir, "AppData", "Local"),
+        },
     });
     const lines = [];
     const capture = (stream) => stream.on("data", (chunk) => {

@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.8** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.9** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,11 +26,10 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.8 · 2026-12-07 移动端操作区与通知避让版）
+## 🚀 本次更新要点（v2026.12.9 · 2026-12-08 390 卡片密度回归版）
 
-- **启动落盘加固（topic#67）**：初始化迁移锁超时由 4s 提升到 20s、`AbortError` 自动重试一次并移除过早看门狗；保存慢或挂起时给出可重试错误页，不再空写。
-- **卡片「更多」菜单与顶栏（topic#67）**：修复桌面左键展开失效，顶栏关键信息在窄屏下不再被压缩截断。
-- **手机端尺度统一（topic#75）**：390×844 下正文、按钮与触控热区统一收敛，触控目标 ≥44px。
+- **390 卡片密度收口（topic#90）**：390×844 下卡片高度收敛至 70–81px，列表信息密度与操作区同步回归。
+- **触控与主题自适应**：卡片操作区保持 ≥44px 触控热区，深浅主题下间距与对比度一致，桌面布局不受影响。
 
 ![实机演示](assets/demo-siyuan-checkin.webp)
 

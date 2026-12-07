@@ -6,6 +6,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {captureHostConfigHashes, assertHostUnchanged} from "./lib.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 const external = process.env.XIAOLV_E2E_EXTERNAL === "1";
@@ -19,7 +20,7 @@ function isPortFree(port, host = "127.0.0.1") {
     });
 }
 
-async function pickFreePort(startPort = 6807) {
+async function pickFreePort(startPort = 32000) {
     for (let p = startPort; p < startPort + 30; p += 1) {
         if (p === 6808) continue; // 6808 为思源默认本地 HTTPS 保留端口，HTTP 客户端必须避开
         if (await isPortFree(p)) return p;
@@ -52,7 +53,7 @@ if (!external && workspace === defaultWorkspace && fs.existsSync(path.join(works
 
 const port = external
     ? Number(process.env.XIAOLV_E2E_PORT)
-    : (process.env.CHECKIN_E2E_PORT ? Number(process.env.CHECKIN_E2E_PORT) : await pickFreePort(6807));
+    : (process.env.CHECKIN_E2E_PORT ? Number(process.env.CHECKIN_E2E_PORT) : await pickFreePort(32000));
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("[E2E-INJECTION-FAIL-CLOSED] Invalid E2E port");
 
 let token = external ? (process.env.XIAOLV_E2E_TOKEN || "") : (process.env.SIYUAN_TOKEN || process.env.CHECKIN_E2E_TOKEN || "");
@@ -89,11 +90,17 @@ if (keepPreview && extraArgs.length === 0) {
     process.exit(previewRes.status ?? 0);
 }
 console.log(`[e2e:isolated] 靶场工作区: ${workspace} · 端口: ${port}`);
+const hostBefore = captureHostConfigHashes();
 const result = spawnSync(
     process.execPath,
     [cliPath, "test", "--config", "playwright.e2e.config.mjs", ...extraArgs],
     {cwd: repoRoot, stdio: "inherit", env},
 );
+const hostCheck = assertHostUnchanged(hostBefore);
+console.log(`[e2e:isolated] 宿主哈希复核: ${JSON.stringify(hostCheck)}`);
+if (!hostCheck.ok) {
+    console.error(`[HOST-POLLUTION] Host workspace/port changed during E2E! ${JSON.stringify(hostCheck)}`);
+}
 if ((result.status ?? 1) === 0 && keepPreview) {
     spawnSync(
         process.execPath,
@@ -101,4 +108,4 @@ if ((result.status ?? 1) === 0 && keepPreview) {
         {cwd: repoRoot, stdio: "inherit", env: process.env},
     );
 }
-process.exit(result.status ?? 1);
+process.exit(hostCheck.ok ? (result.status ?? 1) : 1);

@@ -15,6 +15,8 @@ import {
     SiyuanClient,
     startKernel,
     stopKernel,
+    captureHostConfigHashes,
+    assertHostUnchanged,
 } from "../../scripts/e2e/lib.mjs";
 import {prepareScratch} from "../../scripts/lib/smoke-kernel.mjs";
 
@@ -24,10 +26,11 @@ export const targetFile = path.join(artifactDir, "target.json");
 
 export default async function globalSetup() {
     fs.mkdirSync(artifactDir, {recursive: true});
+    const hostBefore = captureHostConfigHashes();
     const cfg = e2eConfig();
     const external = process.env.XIAOLV_E2E_EXTERNAL === "1";
     const install = resolveInstall();
-    if (!external) await assertPortAvailable(cfg);
+    await assertPortAvailable(cfg);
     const prepared = prepareWorkspace(cfg.workspace);
     const token = external ? (process.env.XIAOLV_E2E_TOKEN || "") : configureAccessToken(cfg.workspace, {token: cfg.token, created: prepared.created});
     if (external && !token) throw new Error("[E2E-INJECTION-FAIL-CLOSED] Missing XIAOLV_E2E_TOKEN");
@@ -37,7 +40,8 @@ export default async function globalSetup() {
     }
     console.log(`[e2e] 工作区 ${cfg.workspace}（${prepared.created ? "新建" : "复用"}）· 插件 v${installed.version} · 内核 ${install.kernel}`);
 
-    const running = external ? null : await startKernel({kernel: install.kernel, appDir: install.appDir, ...cfg});
+    // 编排器只负责注入 workspace/port/token；无论 external 与否都由本仓起内核（home-dir 落靶场）。
+    const running = await startKernel({kernel: install.kernel, appDir: install.appDir, ...cfg});
     const client = new SiyuanClient({baseURL: cfg.baseURL, token});
     let kernelVersion;
     let booted = false;
@@ -53,7 +57,11 @@ export default async function globalSetup() {
         if (booted) await prepareScratch((route, body) => client.post(route, body), {base: cfg.baseURL}).catch(cleanupError => {
             console.error(`[e2e] 启动失败前清扫临时库失败：${String(cleanupError).slice(0, 240)}`);
         });
-        if (running) await stopKernel({client, child: running.child}).catch(() => undefined);
+        if (running) await stopKernel({client, child: running.child});
+        const hostCheck = assertHostUnchanged(hostBefore);
+        if (!hostCheck.ok) {
+            throw new Error(`[HOST-POLLUTION] Host config changed! ${JSON.stringify(hostCheck)}`);
+        }
         throw error;
     }
     fs.writeFileSync(targetFile, JSON.stringify({baseURL: cfg.baseURL, token, workspace: cfg.workspace, kernelVersion, pluginVersion: installed.version, external}, null, 2));
@@ -75,6 +83,10 @@ export default async function globalSetup() {
         const errors = kernelErrorLines(running.lines);
         fs.writeFileSync(path.join(artifactDir, "kernel-errors.log"), errors.join("\n"));
         if (errors.length) console.warn(`[e2e] 内核日志有 ${errors.length} 行错误，见 .artifacts/e2e/kernel-errors.log`);
+        const hostCheck = assertHostUnchanged(hostBefore);
+        if (!hostCheck.ok) {
+            throw new Error(`[HOST-POLLUTION] Host config changed! ${JSON.stringify(hostCheck)}`);
+        }
         if (cleanupError) throw cleanupError;
     };
 }

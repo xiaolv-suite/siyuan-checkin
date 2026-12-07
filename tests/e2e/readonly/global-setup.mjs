@@ -14,6 +14,8 @@ import {
     SiyuanClient,
     startKernel,
     stopKernel,
+    captureHostConfigHashes,
+    assertHostUnchanged,
 } from "../../../scripts/e2e/lib.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..", "..");
@@ -22,6 +24,7 @@ export const targetFile = path.join(artifactDir, "target-readonly.json");
 
 export default async function globalSetup() {
     fs.mkdirSync(artifactDir, {recursive: true});
+    const hostBefore = captureHostConfigHashes();
     const writable = e2eConfig();
     assertOwnedWorkspace(writable.workspace);
     if (!fs.existsSync(path.join(writable.workspace, "data", "storage", "petal", "petals.json"))) {
@@ -38,6 +41,10 @@ export default async function globalSetup() {
     } catch (error) {
         fs.writeFileSync(path.join(artifactDir, "kernel-readonly-start.log"), running.lines.join("\n"));
         await stopKernel({client, child: running.child}).catch(() => undefined);
+        const hostCheck = assertHostUnchanged(hostBefore);
+        if (!hostCheck.ok) {
+            throw new Error(`[HOST-POLLUTION] Host config changed! ${JSON.stringify(hostCheck)}`);
+        }
         throw error;
     }
     const kernelVersion = await client.version();
@@ -59,5 +66,10 @@ export default async function globalSetup() {
         fs.writeFileSync(path.join(artifactDir, "kernel-readonly.log"), running.lines.join("\n"));
         const errors = kernelErrorLines(running.lines);
         if (errors.length) console.warn(`[e2e] 只读实例内核日志有 ${errors.length} 行错误，见 .artifacts/e2e/kernel-readonly.log`);
+        const hostCheck = assertHostUnchanged(hostBefore);
+        console.log(`[e2e] 只读 E2E 宿主哈希复核: ${JSON.stringify(hostCheck)}`);
+        if (!hostCheck.ok) {
+            throw new Error(`[HOST-POLLUTION] Host config changed! ${JSON.stringify(hostCheck)}`);
+        }
     };
 }

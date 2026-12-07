@@ -79,7 +79,7 @@ function assertScratchNotebooks(notebooks, base, env) {
         throw new Error("无法确认内核笔记本清单，拒绝写型测试");
     }
     if (env.SIYUAN_E2E_ALLOW_SHARED !== "1" && notebooks.some(notebook => !isScratchName(notebook.name) && !BOOTSTRAP_NOTEBOOK_NAMES.has(notebook.name))) {
-        throw new Error(`目标内核 ${base || ""} 不是隔离靶场：存在非小驴打卡测试笔记本或无效清单；拒绝写入和清扫。请改用独立 workspace 的第二实例（默认端口 6807），或确认风险后显式设置 SIYUAN_E2E_ALLOW_SHARED=1`);
+        throw new Error(`目标内核 ${base || ""} 不是隔离靶场：存在非小驴打卡测试笔记本或无效清单；拒绝写入和清扫。请改用独立 workspace 的第二实例（使用 32000–32999 安全端口），或确认风险后显式设置 SIYUAN_E2E_ALLOW_SHARED=1`);
     }
 }
 

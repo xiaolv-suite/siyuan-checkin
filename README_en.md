@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.8** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.9** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,11 +22,10 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.8 (2026-12-07 Maintenance Release)
+## 🚀 What's New in v2026.12.9 (2026-12-08 Card Density Release)
 
-- **Startup persistence hardening (topic#67)**: the init/migration storage-lock timeout rises from 4s to 20s, `AbortError` retries once, and the premature watchdog is removed; slow or hanging saves now show a retryable error page instead of writing empty data.
-- **Card “More” menu and header (topic#67)**: fixed the desktop left-click failure to expand the menu, and stopped key header info from being squeezed off on narrow screens.
-- **Unified mobile scale (topic#75)**: body text, buttons and touch targets normalized at 390×844 with ≥44px touch targets.
+- **390 card density (topic#90)**: card height tightened to 70–81px at 390×844, with list density and action areas tuned alongside.
+- **Touch & theme adaptation**: card actions keep ≥44px touch targets and consistent spacing/contrast in light and dark themes; desktop layout unchanged.
 
 ![Live Demo](assets/demo-siyuan-checkin.webp)
 
