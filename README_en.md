@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.9** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.10** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,10 +22,11 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.9 (2026-12-08 Card Density Release)
+## 🚀 What's New in v2026.12.10 (2026-12-09 Compass Fix Release)
 
-- **390 card density (topic#90)**: card height tightened to 70–81px at 390×844, with list density and action areas tuned alongside.
-- **Touch & theme adaptation**: card actions keep ≥44px touch targets and consistent spacing/contrast in light and dark themes; desktop layout unchanged.
+- **Failed attachments kept**: failed uploads stay queued with a failure count; the receipt counts successes and only clears when all succeed.
+- **Read state survives restarts**: history loading merges `read` state by id, so notifications marked read no longer revert after a restart.
+- **Mobile backups retrievable**: ecosystem backups now write to `/data/assets` and offer a JSON copy fallback instead of only `/temp`.
 
 ![Live Demo](assets/demo-siyuan-checkin.webp)
 

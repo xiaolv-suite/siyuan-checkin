@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.9** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.10** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,10 +26,11 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.9 · 2026-12-08 390 卡片密度回归版）
+## 🚀 本次更新要点（v2026.12.10 · 2026-12-09 罗盘修复版）
 
-- **390 卡片密度收口（topic#90）**：390×844 下卡片高度收敛至 70–81px，列表信息密度与操作区同步回归。
-- **触控与主题自适应**：卡片操作区保持 ≥44px 触控热区，深浅主题下间距与对比度一致，桌面布局不受影响。
+- **附件上传失败保留**：失败附件留在待传队列并显示失败数，回执按成功数统计，只有全部成功才清空。
+- **全部已读跨日不回弹**：历史装载合并 read 状态，重启后已读通知不再变回未读。
+- **移动端备份可取回**：联合备份写入资源库 `/data/assets` 并支持复制 JSON，不再只写 `/temp`。
 
 ![实机演示](assets/demo-siyuan-checkin.webp)
 
