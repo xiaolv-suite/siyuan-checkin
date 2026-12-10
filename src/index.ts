@@ -777,12 +777,15 @@ export default class CheckinPlugin extends Plugin {
             /* 性能护栏：仅在存在活动评审头部时才开启半秒追随采样，避免日常编辑正文时无谓布局回流 */
             if (!document.querySelector(":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile) .lc-checkin--review .lc-checkin__editor-header")) {
                 settleFrames = 0;
+                if (frame) return;
+                frame = window.requestAnimationFrame(apply);
                 return;
             }
             settleFrames = 30;
             if (frame) return;
             frame = window.requestAnimationFrame(apply);
         };
+        this.hostMessageOffsetSchedule = schedule;
         const attachTarget = () => {
             const next = document.getElementById("message") ?? undefined;
             if (next === target) return;
@@ -811,6 +814,7 @@ export default class CheckinPlugin extends Plugin {
             root.style.removeProperty("--lc-checkin-host-message-offset");
             root.style.removeProperty("--lc-checkin-review-header-bottom");
             this.hostMessageOffsetCleanup = undefined;
+            this.hostMessageOffsetSchedule = undefined;
         };
     }
 
@@ -1122,6 +1126,9 @@ export default class CheckinPlugin extends Plugin {
     /* 思源的 #message 是插件外部的 fixed 提示层；移动端回顾工具栏按
        实际几何位置避让，不能写死某个 WebView 的提示高度。 */
     private hostMessageOffsetCleanup?: () => void;
+    /* 导航/重渲染后主动重算宿主提示条避让；仅靠启动/#message/resize 会漏掉
+       从其它页进入回顾页的首帧（移动端实测 offset 一直为空）。 */
+    private hostMessageOffsetSchedule?: () => void;
 
     private handleProtyleLoaded = (event: {detail: {protyle: IProtyle}}) => {
         this.observeRenderBlocks(event.detail.protyle);
@@ -8403,6 +8410,8 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         context.renderedPage = page;
         context.renderedEditor = page === "editor" ? this.editorStateForRoot(root) : undefined;
         context.renderedOccasions = page === "occasions" ? this.occasionStateForRoot(root) : undefined;
+        /* 导航/重绘后主动重算宿主提示条避让变量（移动端回顾头部）。 */
+        if (this.isMobileFrontend) this.hostMessageOffsetSchedule?.();
     }
 
     private syncHostThemeTokens(root: HTMLElement, surface: HTMLElement) {
@@ -10618,8 +10627,14 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     lvNotify.capsule({source: t("dock.title"), message: msg, level: "success"});
                     settingsFeedback(msg);
                 } else {
-                    const msg = t("set.vaultBackupFail", {reason: String(res?.reason || t("msg.saveFailedShort"))});
-                    lvNotify.capsule({source: t("dock.title"), message: msg, level: "warn"});
+                    // 数据安全：本地为空（no_data_skip）或空库护栏拦截（empty_store_refused）属于「已保护」而非失败，
+                    // 不要用「备份失败」吓用户，更不要误导用户反复点击。
+                    const reason = String(res?.reason || "");
+                    const isEmptyGuard = reason === "no_data_skip" || reason === "empty_store_refused";
+                    const msg = isEmptyGuard
+                        ? t("set.vaultBackupSkippedEmpty")
+                        : t("set.vaultBackupFail", {reason: reason || t("msg.saveFailedShort")});
+                    lvNotify.capsule({source: t("dock.title"), message: msg, level: isEmptyGuard ? "info" : "warn"});
                     settingsFeedback(msg);
                 }
             } catch (err) {

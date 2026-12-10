@@ -202,6 +202,16 @@ const deferred = () => {
     assert.equal(plan.planned[0].localDate, "2026-09-20");
     assert.deepEqual(plan.recordedIndices, [0, 13], "recorded indices map back to input order");
 
+    /* 同日多场复习：externalRef 含会话/事件键时，两场都应 recorded；
+       省略 unit 时按完成日修订单位入账，不因「张/次」差异 blocked。 */
+    const multiSessionPlan = planBatchRecord(store, [
+        {itemId: "read", externalRef: "cards:read:2026-09-20:session:1", value: 2, occurredAt: nowIso},
+        {itemId: "read", externalRef: "cards:read:2026-09-20:session:2", value: 3, occurredAt: nowIso},
+    ], nowIso);
+    assert.deepEqual(multiSessionPlan.results.map(({kind}) => kind), ["recorded", "recorded"]);
+    assert.equal(multiSessionPlan.planned.length, 2);
+    assert.deepEqual(multiSessionPlan.planned.map(({unit}) => unit), ["次", "次"]);
+
     /* 批内重复 externalRef 仍只规划一次，但规划结果必须保留首条索引，
        供宿主持久化成功后把同一 eventId 回填到后续 duplicate 回执。 */
     const repeatedFreshRef = planBatchRecord(store, [

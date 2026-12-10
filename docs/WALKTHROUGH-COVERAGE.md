@@ -7,6 +7,8 @@
 - **当前累计覆盖条目**：第一轮 584 节点 100% 闭环 + 第二至十一轮重排专项 100% 闭环 + 第十二轮 12 项优化点全部闭环
 - **全量门禁通过率**：`100.00%`（`check`、`css-hygiene`、`test`、`test:ui`、`test:v18`、`test:mobile`、`test:ecosystem`、`test:perf`、`test:i18n`、`a11y-audit`、`check:stability`、`check:release`、32项 `e2e:isolated` 全部绿灯）
 
+> **2026-12-10 复核（当前 HEAD `0dde6dbe`）**：上面的 100% 是历史台账，不再代表当前树。负责人已拍板 CSS 预算重定 **820 KiB（839,680 B）**，实测 `dist/index.css` = **788,625 B**（在预算内；gzip 101,233 / brotli 73,769）；`tests/visual-qa.cjs` 在补齐宿桩 fetch 后实跑通过（含 390 今日/更多/设置，`cw=sw=390`）；`tests/width-walkthrough.cjs` 已能启动并跑完全部场景，剩余红项为 today binary-note/focus 交互态、mixed manual-375ml、30-habit 高度预算。`css-hygiene` 仍红在 3 个死类（`lc-checkin--loading`、`lv-ai-thinking__cancel`、`protyle-content`），需源码清理+重建。详见 `docs/css-budget-analysis-2026-12-10.md` 与 topic#93 的修复报告。
+
 ---
 
 ## 第十二轮推进台账（12 项体验优化点落地与实测闭环）

@@ -34,6 +34,8 @@ test("公开 API v5 批量写:真实落盘、重载后幂等重放不重复", as
     expect(first.eventIds.every((id) => typeof id === "string" && id), "recorded results must carry event ids").toBe(true);
 
     /* 内核存储文件里必须真有这两条,externalRef 原样保留。 */
+    // 写月分片 coalesce 2s；等分片落盘后再读内核文件。
+    await page.waitForTimeout(2500);
     const persisted = (await recordedEvents(client, item.id)).filter((event) => event.externalRef && event.externalRef.startsWith(`e2e:batch:${runId}`));
     expect(persisted.length).toBe(2);
     expect(persisted.map((event) => event.externalRef).sort()).toEqual([...inputs.map((input) => input.externalRef)].sort());

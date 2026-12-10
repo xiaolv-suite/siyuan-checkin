@@ -28,8 +28,8 @@ test("Obsidian 迁出:设置页导出 H21 习惯文件", async ({browser}) => {
     await page.reload();
     await openCheckin(page, {bundle: "mobile"});
 
-    await page.evaluate(() => window.siyuanCheckin.openQuickDialog());
-    await page.click("[data-mobile-nav='settings']");
+    await page.evaluate(() => window.siyuanCheckin.open());
+    await page.click("[data-topbar-more]");
     await page.click("[data-more-action='data']");
     const exportBtn = page.locator("[data-action='export-obsidian']");
     await expect(exportBtn).toBeVisible();

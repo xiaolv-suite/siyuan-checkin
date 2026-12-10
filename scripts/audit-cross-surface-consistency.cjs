@@ -7,6 +7,12 @@ const assert = require("node:assert/strict");
 console.log("Starting R2-P2 Global Cross-Surface Consistency Audit...\n");
 
 const root = path.join(__dirname, "..");
+/* The component layer was split into src/ui/components/_*.scss; keep this
+   audit on the whole scoped stylesheet set instead of the retired aggregator. */
+const uiScss = fs.readdirSync(path.join(root, "src", "ui"), {recursive: true})
+    .filter((name) => String(name).endsWith(".scss"))
+    .map((name) => fs.readFileSync(path.join(root, "src", "ui", String(name)), "utf8"))
+    .join("\n");
 const results = [];
 
 function check(title, fn) {
@@ -20,13 +26,13 @@ function check(title, fn) {
     }
 }
 
-// 1. CSS 体积与 640KiB 硬上限
-check("CSS 预算锁死在 640 KiB (655,360 B) 内", () => {
+// 1. CSS 体积与 820KiB 基线（2026-12-10 负责人决策；12.10 实测 788,625 B）
+check("CSS 预算锁死在 820 KiB (839,680 B) 内", () => {
     const cssPath = path.join(root, "dist", "index.css");
     const stat = fs.statSync(cssPath);
-    const maxSize = 655360;
-    assert(stat.size <= maxSize, `dist/index.css size (${stat.size}B) exceeds 640KiB limit (${maxSize}B)`);
-    console.log(`       Evidence: Actual CSS size = ${stat.size} B (${(stat.size / 1024).toFixed(2)} KiB) <= 655,360 B`);
+    const maxSize = 839680;
+    assert(stat.size <= maxSize, `dist/index.css size (${stat.size}B) exceeds 820KiB limit (${maxSize}B)`);
+    console.log(`       Evidence: Actual CSS size = ${stat.size} B (${(stat.size / 1024).toFixed(2)} KiB) <= 839,680 B`);
 });
 
 // 2. 图标规范：复用思源宿主原生 SVG 图标，零第三方字体图标库
@@ -37,7 +43,7 @@ check("图标系统一致性：纯原生矢量单路径，零外部第三方图�
     for (const lib of forbiddenLibs) {
         assert(!Object.keys(deps).some(d => d.includes(lib)), `Found forbidden external icon library: ${lib}`);
     }
-    const iconsFile = fs.readFileSync(path.join(root, "src", "ui", "icons.ts"), "utf8");
+    const iconsFile = fs.readFileSync(path.join(root, "src", "render", "ui", "icons.ts"), "utf8");
     assert(iconsFile.includes("viewBox=\"0 0 24 24\""), "Icons conform to uniform 24x24 viewBox");
     assert(iconsFile.includes("currentColor") || iconsFile.includes("lc-checkin__glyph"), "Icons use currentColor for theme adaptation");
     console.log("       Evidence: All icons defined as native single-path SVGs; 0 external font/icon dependencies.");
@@ -56,7 +62,7 @@ check("双主题调色板体系：独立深浅模式 Token 对齐且无宿主全
 
 // 4. 长文本截断与防溢出保护
 check("排版与长文本防御：名称与备注均有 overflow 截断与换行保护", () => {
-    const componentsScss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+    const componentsScss = uiScss;
     assert(componentsScss.includes("text-overflow") || componentsScss.includes("ellipsis"), "Text ellipsis rules present");
     assert(componentsScss.includes("break-word") || componentsScss.includes("overflow-wrap"), "Word break protection present");
     console.log("       Evidence: Ellipsis and word-wrap rules protect cards from unbounded text blowout.");
@@ -64,7 +70,7 @@ check("排版与长文本防御：名称与备注均有 overflow 截断与换行
 
 // 5. 按钮触摸目标尺寸与间距统一
 check("操作与无障碍：交互按钮最小尺寸统一且符合触摸目标规范", () => {
-    const componentsScss = fs.readFileSync(path.join(root, "src", "ui", "components.scss"), "utf8");
+    const componentsScss = uiScss;
     assert(componentsScss.includes("min-height") || componentsScss.includes("height: 32px") || componentsScss.includes("height: 36px"), "Button height standardized");
     console.log("       Evidence: Interactive controls adhere to standard touch sizes with clear spacing.");
 });

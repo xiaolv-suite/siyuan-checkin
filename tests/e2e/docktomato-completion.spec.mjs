@@ -161,13 +161,13 @@ test('跳过日解析旅程:设置页撤销跳过并计入,同单元落库', asy
         return entry ? `${entry.state}:${entry.blockedReason || ""}` : 'missing';
     }, {timeout: 20000}).toBe('blocked:skipped-day');
 
-    await page.evaluate(() => window.siyuanCheckin.openQuickDialog());
-    await page.click("[data-mobile-nav='settings']");
+    await page.evaluate(() => window.siyuanCheckin.open());
+    await page.click("[data-topbar-more]");
     await page.click("[data-more-action='external']");
     const undo = page.locator(`[data-inbox-undo-skip='${sessionId}']`)
     await expect(undo).toBeVisible();
-    page.once("dialog", (dialog) => dialog.accept());
     await undo.click();
+    await page.locator("[data-confirm-ok]").first().click();
 
     await expect.poll(async () => (await recordedEvents(client, item.id)).filter((event) => event.externalRef === `docktomato:${sessionId}`).length, {timeout: 20000}).toBe(1);
     const storeAfter = await client.getFile('checkin-store');

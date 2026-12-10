@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.10** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.11** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,11 +22,14 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.10 (2026-12-09 Compass Fix Release)
+## 🚀 What's New in v2026.12.11 (2026-12-10 Data-Safety & Base Fix Release)
 
-- **Failed attachments kept**: failed uploads stay queued with a failure count; the receipt counts successes and only clears when all succeed.
-- **Read state survives restarts**: history loading merges `read` state by id, so notifications marked read no longer revert after a restart.
-- **Mobile backups retrievable**: ecosystem backups now write to `/data/assets` and offer a JSON copy fallback instead of only `/temp`.
+- **Native diary block refs**: the daily activity digest and bedtime review now write `((blockId "anchor"))` into the diary instead of raw `(([link](siyuan://blocks/…)))` Markdown text.
+- **Activity stream persists per day**: today's activity is stored (today only), so a restart no longer resets it and the 22:30 bedtime digest still assembles.
+- **No more empty-store overwrite**: when there is nothing to back up or the empty-store guard fires, the recovery-center snapshot is no longer force-overwritten; the toast says "skipped", not "failed".
+- **Honest restore wizard**: it now states that the chosen snapshot overwrites data, that local data is backed up first (rollback from the previous version), and that snapshots never include secrets.
+- **Global search cold start**: provider timeout raised from 1s to 2.5s and counted separately, so cold-start providers no longer drop results silently.
+- **Ecosystem base (lv-kit)**: the daily activity digest now writes native SiYuan refs `((blockId "anchor"))` instead of raw Markdown-link text; today's activity is persisted per day so a restart does not reset it; the omnisearch provider timeout is raised to 2.5s with timeouts counted separately; the restore wizard now states that it overwrites from the chosen snapshot and backs up local data first.
 
 ![Live Demo](assets/demo-siyuan-checkin.webp)
 
@@ -169,6 +172,7 @@ Accessible via **More** -> **Settings**, organized into four clear sections:
 | Shortcut | Action | Context |
 | :--- | :--- | :--- |
 | `Alt + Shift + C` | Toggle quick check-in dialog (or dedicated tab if configured on desktop) | Global |
+| `Alt + B` | Open the Little Donkey block assistant for the selected block (enable it in Compass / Block Assistant settings first) | Selected block in SiYuan (desktop) |
 | `Alt + 1` ~ `Alt + 9` | Quick record items #1 to #9 (starts focus for duration/tomato items) | Today view (desktop) |
 | `J` / `K` (or `↓` / `↑`) | Move focus down / up across habit cards | Today view (desktop) |
 | `E` | Open editor for the currently focused habit card | Today view (desktop) |

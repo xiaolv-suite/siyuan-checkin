@@ -14,11 +14,14 @@ test("T-2020~T-2024: 事项 2.0 闪电录入、思源原生任务块属性直通
 
     try {
         await openCheckin(page);
+        /* 事项->思源事项簿镜像现为设置项（默认关闭）；本用例验证镜像协议，先显式开启。 */
+        await client.putFile("checkin-view-preferences", {occasionBookMirror: true});
+        await page.reload();
+        await openCheckin(page);
         await openTodayPage(page);
 
         // 1. 切换至【重要日子】页（4-tab 统一从「更多」入口进入）
-        await page.locator(".lc-checkin-tab-host [data-mobile-nav='more']").first().click();
-        await page.locator(".lc-checkin-tab-host [data-more-action='occasions']").first().click();
+        await page.locator(".lc-checkin-tab-host [data-mobile-nav='occasions']").first().click();
         await page.waitForSelector(".lc-checkin-tab-host .lc-checkin--occasions", {timeout: 15000});
 
         // 2. 在顶部闪电录入框输入一句话并验证实时解析预览
@@ -111,8 +114,7 @@ test("T-2029~T-2035: 事项全高顺畅滚动、7大语义分类胶囊筛选、�
         expect(apiCheck.quickRes?.ok).toBe(true);
 
         // 2. 切换至【重要日子】页
-        await page.locator(".lc-checkin-tab-host [data-mobile-nav='more']").first().click();
-        await page.locator(".lc-checkin-tab-host [data-more-action='occasions']").first().click();
+        await page.locator(".lc-checkin-tab-host [data-mobile-nav='occasions']").first().click();
         await page.waitForSelector(".lc-checkin-tab-host .lc-checkin--occasions", {timeout: 15000});
 
         // 3. 验证滚动未被剪裁 (T-2029 / T-2030)
@@ -154,7 +156,7 @@ test("T-2029~T-2035: 事项全高顺畅滚动、7大语义分类胶囊筛选、�
                     name: "张三",
                     group: "好友",
                     tags: [],
-                    birthday: "1995-10-18",
+                    birthday: (() => { const d = new Date(); d.setDate(d.getDate() + 5); return `1995-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })(),
                     isLunar: false,
                 }),
                 recordInteraction: async (docIds, meta) => {
@@ -172,41 +174,36 @@ test("T-2029~T-2035: 事项全高顺畅滚动、7大语义分类胶囊筛选、�
         await expect(syncBirthdaysBtn).toBeVisible();
         await syncBirthdaysBtn.click();
 
-        // 验证生日事项入库
-        const birthdayCard = page.locator(".lc-checkin-tab-host .lc-checkin__occasion-manager-row").filter({hasText: "张三的生日"});
+        // 验证人脉生日进入「跨插件生日」区（当前契约不再写入本地事项）
+        const birthdayCard = page.locator(".lc-checkin-tab-host .lc-checkin__occasion-federated-row").filter({hasText: "张三的生日"});
         await expect(birthdayCard).toBeVisible({timeout: 10000});
 
-        // 验证生日卡片上出现「👤 人脉档案」
+        // 验证生日卡片上出现「查看人脉档案」
         const contactDocBtn = birthdayCard.locator("[data-occasion-open-block='doc-test-person-1']");
         await expect(contactDocBtn).toBeVisible();
         await expect(contactDocBtn).toContainText("人脉档案");
 
-        // 勾销该生日事项，验证自动调用 LvContacts.recordInteraction 回流交往足迹
-        const birthdayOccId = await page.evaluate(() => {
-            const plugin = window.siyuan.ws.app.plugins.find((p) => p.name === "siyuan-checkin");
-            return plugin?.occasionStore?.occasions?.find((o) => o.name === "张三的生日")?.id;
-        });
-        expect(birthdayOccId).toBeTruthy();
-
-        await page.evaluate(async (id) => {
-            await window.siyuanCheckin.completeOccasion(id, "2026-10-18", true);
-        }, birthdayOccId);
-
+        // 点击生日祝福，验证自动调用 LvContacts.recordInteraction 留下互动痕迹
+        await birthdayCard.locator("[data-occasion-greet-contact='doc-test-person-1']").click();
         const logs = await page.evaluate(() => window.__interactionLog || []);
         expect(logs.length).toBeGreaterThan(0);
         expect(logs[0].docIds).toContain("doc-test-person-1");
-        expect(logs[0].meta?.note).toContain("生日");
+        expect(logs[0].meta?.note).toContain("张三");
 
         // 6. 验证小驴管家（siyuan-home）联动按钮 (T-2034)
         const healthCard = page.locator(".lc-checkin-tab-host .lc-checkin__occasion-manager-row").filter({hasText: "体检复查"}).first();
         await expect(healthCard).toBeVisible();
         const detailFold = healthCard.locator(".lc-checkin__occasion-detail-fold");
-        if ((await detailFold.getAttribute("open")) === null) {
-            await detailFold.locator("summary").click();
-        }
-        await expect(detailFold).toHaveJSProperty("open", true);
         const butlerBtn = healthCard.locator("[data-action='open-butler-reminders']");
-        await expect(butlerBtn).toBeVisible();
+        /* 生日祝福会触发后台重渲染，可能把刚展开的详情折叠回去；在轮询里
+           保持重开，直到管家按钮真正可见。 */
+        await expect.poll(async () => {
+            if ((await detailFold.getAttribute("open")) === null) {
+                await detailFold.locator("summary").click().catch(() => undefined);
+            }
+            return butlerBtn.isVisible().catch(() => false);
+        }, {timeout: 10000}).toBe(true);
+        await expect(detailFold).toHaveJSProperty("open", true);
         await expect(butlerBtn).toContainText("小驴管家");
     } finally {
         await client.post("/api/notebook/removeNotebook", {notebook: nbId}).catch(() => undefined);

@@ -224,7 +224,8 @@ test("真实多 root 交互：开始专注后可用性抖动与多轮重绘下�
     }, {sessionId: currentSessionId, itemId: dtItem.id});
 
     // 关键断言 4：完成入账严格为 1 次，无重复写入
-    await page.waitForTimeout(1000);
+    // 完成事件经 shard coalesce 2s 落盘，等足再读。
+    await page.waitForTimeout(2500);
     const dtEvents = await recordedEvents(client, dtItem.id);
     expect(dtEvents.length, "必须成功且仅入账一次").toBe(1);
 

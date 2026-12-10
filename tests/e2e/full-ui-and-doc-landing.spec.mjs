@@ -90,6 +90,7 @@ test("Part 1 & 2：全界面排列对齐、次级弹窗主题尺寸、双表面�
 
     // 顺手保存一条过去的一次性逾期事项用于后续回顾补记与撤销测试
     await page.locator(".lc-checkin-tab-host .lc-checkin--occasions input[name='name']").fill("补交物业费");
+    await page.locator(".lc-checkin-tab-host .lc-checkin--occasions [data-occasion-advanced-fold]").evaluate((details) => { details.open = true; });
     await page.locator(".lc-checkin-tab-host .lc-checkin--occasions select[name='recurrence']").selectOption("once");
     await page.locator(".lc-checkin-tab-host .lc-checkin--occasions input[name='date']").fill("2026-10-01");
     await page.locator(".lc-checkin-tab-host .lc-checkin--occasions form button[type='submit']").click();
@@ -108,14 +109,19 @@ test("Part 1 & 2：全界面排列对齐、次级弹窗主题尺寸、双表面�
     }
 
     // 2. 同时打开左侧 Dock 面板，验证 Tab 与 Dock 双表面实时联动 + 手动排序（FN-02）
-    const dockIcon = page.locator(".dock .dock__item[aria-label*='小驴打卡'], .dock [data-type*='checkin']").first();
-    if (await dockIcon.count()) {
-        await dockIcon.click();
-    } else {
-        await page.evaluate(() => {
-            const el = document.querySelector(".dock__item[data-title*='小驴打卡'], [aria-label*='小驴打卡']");
-            if (el instanceof HTMLElement) el.click();
-        });
+    /* Dock 面板可能已默认展开；再点一次图标会把它收起（实测 hidden）。
+       只在面板不可见时才点，避免把“打开”变成“关闭”。 */
+    const dockToday = page.locator(".lc-checkin-dock-host .lc-checkin--today");
+    if (!await dockToday.isVisible().catch(() => false)) {
+        const dockIcon = page.locator(".dock .dock__item[aria-label*='小驴打卡'], .dock [data-type*='checkin']").first();
+        if (await dockIcon.count()) {
+            await dockIcon.click();
+        } else {
+            await page.evaluate(() => {
+                const el = document.querySelector(".dock__item[data-title*='小驴打卡'], [aria-label*='小驴打卡']");
+                if (el instanceof HTMLElement) el.click();
+            });
+        }
     }
     await page.waitForSelector(".lc-checkin-dock-host .lc-checkin--today", {timeout: 15000});
 
@@ -215,6 +221,10 @@ test("Part 1 & 2：全界面排列对齐、次级弹窗主题尺寸、双表面�
             plugin.render();
         }
     });
+    await page.waitForFunction(() => {
+        const plugin = window.siyuan?.ws?.app?.plugins?.find((p) => p.name === "siyuan-checkin");
+        return plugin?.tier2Ready === true;
+    }, undefined, {timeout: 20000});
     await page.locator(".lc-checkin-tab-host [data-mobile-nav='more']").first().click();
     await page.waitForSelector(".lc-checkin-tab-host .lc-checkin--more", {timeout: 15000});
     await page.locator(".lc-checkin-tab-host [data-more-action='about']").click();
@@ -461,7 +471,9 @@ test("Part 4：洞察页操作行对齐与编辑返回栈、归档恢复闭环�
     // 1. 回顾页 -> 概览项目行下钻 -> 洞察页（验证操作按钮行对齐、间距 >= 6px、编辑规则返回洞察同一项目）
     await page.locator(".lc-checkin-tab-host [data-mobile-nav='review']").first().click();
     await page.waitForSelector(".lc-checkin-tab-host .lc-checkin--review", {timeout: 15000});
-    const projRow = page.locator(".lc-checkin-tab-host [data-review-insights-id]").first();
+    const activeReviewItemId = await page.evaluate(() => window.siyuanCheckin.getItems().find((item) => !item.archived)?.id);
+    expect(activeReviewItemId, "need one active item for review -> insights").toBeTruthy();
+    const projRow = page.locator(`.lc-checkin-tab-host [data-review-insights-id="${activeReviewItemId}"]`).first();
     await expect(projRow).toBeVisible();
     await projRow.click();
     await page.waitForSelector(".lc-checkin-tab-host .lc-checkin--insights", {timeout: 15000});
@@ -497,14 +509,14 @@ test("Part 4：洞察页操作行对齐与编辑返回栈、归档恢复闭环�
     await page.waitForSelector(".lc-checkin-tab-host .lc-checkin--archived", {timeout: 15000});
     await expect(page.locator(".lc-checkin-tab-host [data-action='restore-archived']").first()).toBeVisible();
     await page.screenshot({path: path.join(shotDir, "06-archived-center.png")});
-    let restoreConfirmMessage = "";
-    page.once("dialog", async (dialog) => {
-        restoreConfirmMessage = dialog.message();
-        await dialog.accept();
-    });
+    /* 恢复确认是 SiYuan 自定义 Dialog（不是原生 confirm）：点 data-confirm-ok。
+       恢复后按“已恢复一行”断言，避免假定仓库里只有一条归档。 */
+    const restoreCount = await page.locator(".lc-checkin-tab-host [data-action='restore-archived']").count();
     await page.locator(".lc-checkin-tab-host [data-action='restore-archived']").first().click();
-    await expect(page.locator(".lc-checkin-tab-host [data-action='restore-archived']")).toHaveCount(0);
-    expect(restoreConfirmMessage.length).toBeGreaterThan(0);
+    const restoreConfirm = page.locator("[data-confirm-ok]").first();
+    await expect(restoreConfirm).toBeVisible({timeout: 5000});
+    await restoreConfirm.click();
+    await expect(page.locator(".lc-checkin-tab-host [data-action='restore-archived']")).toHaveCount(restoreCount - 1);
 
     // 3. 桌面快捷弹窗（Quick Dialog）几何边界与跨表面实时同步
     await page.locator(".lc-checkin-tab-host [data-mobile-nav='today']").first().click();

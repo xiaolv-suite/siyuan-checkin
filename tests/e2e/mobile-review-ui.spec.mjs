@@ -32,11 +32,8 @@ test("移动端回顾页：对齐、浮层与导出通道", async ({browser}) =>
         window.__opens = [];
         window.open = (url) => { window.__opens.push(String(url)); return null; };
     });
-    await page.evaluate(() => window.siyuanCheckin.openQuickDialog());
-    await page.evaluate(() => {
-        const hit = [...document.querySelectorAll("button, a")].find((el) => (el.textContent || "").trim() === "回顾");
-        if (hit) hit.click();
-    });
+    await page.evaluate(() => window.siyuanCheckin.open());
+    await page.click("[data-mobile-nav='review']");
     const exportDisclosure = page.locator('.review-export-disclosure');
     await expect(exportDisclosure).toBeVisible({timeout: 15000});
     const overscroll = await page.evaluate(() => {
@@ -76,6 +73,9 @@ test("移动端回顾页：对齐、浮层与导出通道", async ({browser}) =>
         await page.click(`${selector} > summary`);
     }
 
+    /* 导出工单是浮层；展开时会盖住同一行的自定义范围入口。
+       先收起再测自定义范围，避免把“浮层覆盖”误判成范围入口不可点。 */
+    if (await exportDisclosure.evaluate(element => element.open)) await exportDisclosure.locator('> summary').click();
     const customRange = page.locator('.lc-checkin__custom-range-disclosure');
     if (!await customRange.evaluate(element => element.open)) await customRange.locator('> summary').click();
     await expect.poll(() => page.evaluate(() => {
@@ -90,7 +90,17 @@ test("移动端回顾页：对齐、浮层与导出通道", async ({browser}) =>
 
     /* 前序步骤会留下思源的临时提示条（#message）。插件应按其实际边界
        避让，测试不再删除宿主提示内容。 */
-    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--lc-checkin-host-message-offset").trim()), {timeout: 5000, message: "④ 未建立宿主提示条动态避让变量"}).toMatch(/^\d+px$/);
+    await expect.poll(() => page.evaluate(() => {
+        const candidates = [
+            document.querySelector(".lc-checkin--review"),
+            document.querySelector(":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile)"),
+        ].filter(Boolean);
+        for (const node of candidates) {
+            const value = getComputedStyle(node).getPropertyValue("--lc-checkin-host-message-offset").trim();
+            if (value) return value;
+        }
+        return "";
+    }), {timeout: 5000, message: "④ 未建立宿主提示条动态避让变量"}).toMatch(/^\d+px$/);
     if (!await exportDisclosure.evaluate(element => element.open)) await exportDisclosure.locator('> summary').click();
     await page.locator("[data-action='export-report']").click();
     await expect.poll(() => page.evaluate(() => window.__nativeSaves.length + window.__opens.length), {timeout: 20000, message: "④ 导出没有走宿主原生保存通道"}).toBeGreaterThan(0);

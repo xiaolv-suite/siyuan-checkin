@@ -14,11 +14,13 @@ function loadPlaywright() {
     throw new Error("Playwright is unavailable. Set CHECKIN_PLAYWRIGHT_MODULE to its module path.");
 }
 const {chromium} = loadPlaywright();
+const {installMemoryKernelFs} = require("./helpers/qa-kernel-fs.cjs");
 
 const projectRoot = process.env.CHECKIN_QA_PROJECT_ROOT || path.resolve(__dirname, "..");
 const outputRoot = path.resolve(process.env.CHECKIN_QA_OUTPUT_ROOT || path.join(projectRoot, ".artifacts", "visual-qa"));
 fs.mkdirSync(outputRoot, {recursive: true});
 const initialWidth = Number(process.env.CHECKIN_QA_INITIAL_WIDTH || 420);
+const frameWidth = Number(process.env.CHECKIN_QA_FRAME_WIDTH || 340);
 const narrowWidth = Number(process.env.CHECKIN_QA_NARROW_WIDTH || 320);
 const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
 
@@ -40,7 +42,10 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
     const themeTokens = darkTheme
         ? "--b3-theme-on-background:#dcdcdc;--b3-theme-on-surface-light:#9aa0a6;--b3-theme-background:#1e1e1e;--b3-theme-surface:#262626;--b3-theme-surface-lighter:#303030;--b3-border-color:#3a3a3a;--b3-theme-primary:#3575f0"
         : "--b3-theme-on-background:#202124;--b3-theme-on-surface-light:#6f7378;--b3-theme-background:#fff;--b3-theme-surface:#f7f7f6;--b3-theme-surface-lighter:#eeeeec;--b3-border-color:#dededb";
-    await page.setContent(`<style>:root{${themeTokens};--b3-font-family:Arial,sans-serif}body{margin:8px;background:${darkTheme ? "#1e1e1e" : "#fff"}}</style><main id="frame" style="width:340px;height:720px;border:1px solid ${darkTheme ? "#3a3a3a" : "#ddd"}"><div id="dock" style="width:100%;height:100%"></div></main>`);
+    await page.setContent(`<style>:root{${themeTokens};--b3-font-family:Arial,sans-serif}body{margin:8px;background:${darkTheme ? "#1e1e1e" : "#fff"}}</style><main id="frame" style="width:${frameWidth}px;height:720px;border:1px solid ${darkTheme ? "#3a3a3a" : "#ddd"}"><div id="dock" style="width:100%;height:100%"></div></main>`);
+    /* about:blank has no HTTP origin: install the kernel file API before the
+       bundle boots, otherwise shard migration fails on a relative fetch. */
+    await page.evaluate(installMemoryKernelFs);
     await page.addStyleTag({path: path.join(projectRoot, "dist", "index.css")});
     await page.evaluate(({hostMode, frontend}) => {
         const storageMap = new Map();
@@ -202,6 +207,15 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
     };
 
     const goToday = async () => {
+        /* The editor's dirty-leave guard opens a SiYuan Dialog, which this
+           fake host does not implement (so it resolves false and blocks the
+           nav). This harness is for layout, not the dirty guard: clear the
+           baseline so the user path "leave editor -> Today" can be measured. */
+        await page.evaluate(() => {
+            for (const root of document.querySelectorAll("#dock, #tab, [data-editor-draft-baseline]")) {
+                if (root.dataset) delete root.dataset.editorDraftBaseline;
+            }
+        });
         const btn = page.locator(`.lc-checkin__mobile-nav [data-mobile-nav="today"]`);
         if (await btn.count() && await btn.isVisible().catch(() => false)) await btn.click();
         else if (qaFrontend === "mobile" || qaFrontend === "browser-mobile") {
@@ -871,16 +885,24 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
             api.recordEvent({itemId: "reading", value: 1, unit: "分钟", source: "api", externalRef: "window-one"}),
             secondApi.recordEvent({itemId: "reading", value: 1, unit: "分钟", source: "api", externalRef: "window-two"}),
         ]);
-        const crossInstanceWritesPreserved = ["window-one", "window-two"].every((ref) => window.__store.events.some((event) => event.externalRef === ref));
-        const crossInstanceRefs = window.__store.events.filter((event) => event.externalRef?.startsWith("window-")).map((event) => event.externalRef);
-        const localReconcileEvent = await api.recordEvent({itemId: "reading", value: 1, unit: "分钟", source: "api", externalRef: "reconcile-local"});
+        /* Shards coalesce for 2s (SHARD_COALESCE_MS); let both instances
+           flush before asking the first one to reconcile the shared files. */
+        await new Promise((resolve) => setTimeout(resolve, 2200));
+        await Promise.all([window.__plugin.onDataChanged(), secondPlugin.onDataChanged()]);
+        const crossInstanceEvents = [...api.getEvents(), ...secondApi.getEvents()];
+        const crossInstanceWritesPreserved = ["window-one", "window-two"].every((ref) => crossInstanceEvents.some((event) => event.externalRef === ref));
+        const crossInstanceRefs = crossInstanceEvents.filter((event) => event.externalRef?.startsWith("window-")).map((event) => event.externalRef);
+        await api.recordEvent({itemId: "reading", value: 1, unit: "分钟", source: "api", externalRef: "reconcile-local"});
         /* T-1796: an onDataChanged peer write represents a complete remote
            snapshot. Keep the local event in that snapshot; restore/replace
            semantics that intentionally remove unchanged events are covered by
            storage-transaction fixtures instead of this ordinary merge probe. */
-        window.__store.events.push({...localReconcileEvent, id: "qa-reconcile-remote", externalRef: "reconcile-remote"});
+        await secondApi.recordEvent({itemId: "reading", value: 1, unit: "分钟", source: "api", externalRef: "reconcile-remote"});
+        await new Promise((resolve) => setTimeout(resolve, 2200));
         await window.__plugin.onDataChanged();
-        const dataChangedConverged = ["reconcile-local", "reconcile-remote"].every((ref) => window.__store.events.some((event) => event.externalRef === ref));
+        const dataChangedConverged = ["reconcile-local", "reconcile-remote"].every((ref) => api.getEvents().some((event) => event.externalRef === ref));
+        const reconcileRefs = api.getEvents().filter((event) => event.externalRef?.startsWith("reconcile-")).map((event) => event.externalRef);
+        const secondReconcileRefs = secondApi.getEvents().filter((event) => event.externalRef?.startsWith("reconcile-")).map((event) => event.externalRef);
         const unloadProbePlugin = new PluginClass();
         unloadProbePlugin.onload();
         const unloadProbeApi = unloadProbePlugin.api || window.siyuanCheckin;
@@ -914,6 +936,8 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
             crossInstanceWritesPreserved,
             crossInstanceRefs,
             dataChangedConverged,
+            reconcileRefs,
+            secondReconcileRefs,
             nestedItemIsolated,
             initialEvents,
             afterEvents,
@@ -1049,7 +1073,10 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
         assert.equal(results.moreChrome.inPageTitleVisible, true);
         assert.equal(results.moreChrome.mobileTopbarVisible, false);
     }
-    if (results.moreChrome) assert.equal(results.moreChrome.destinationCount, 7);
+    /* v2026.12.8 (6ec43fb0) intentionally removed the Quick-actions group:
+       More now has 5 destinations (archived/data/appearance/external/about).
+       Keep the count anchored so a silent IA change still fails. */
+    if (results.moreChrome) assert.equal(results.moreChrome.destinationCount, 5);
     assert.equal(results.narrowEditorChrome.templateSummaryVisible, true);
     assert.match(
         results.narrowEditorChrome.templateSummary,
@@ -1076,7 +1103,7 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
     assert.equal(results.api.readyAfterUnload, false);
     assert.equal(results.api.staleRecordRejected, true);
     assert.equal(results.api.crossInstanceWritesPreserved, true, JSON.stringify(results.api.crossInstanceRefs));
-    assert.equal(results.api.dataChangedConverged, true);
+    assert.equal(results.api.dataChangedConverged, true, JSON.stringify({first: results.api.reconcileRefs, second: results.api.secondReconcileRefs}));
     assert.equal(results.api.nestedItemIsolated, true);
     assert.equal(results.api.duplicateFormItems, 1);
     /* 变更队列卡死 = 产品级静默丢保存，必须显式失败并指排查任务（T-115），

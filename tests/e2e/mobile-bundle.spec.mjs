@@ -56,7 +56,7 @@ test("移动端已完成区域可以展开、折叠并保持 hidden 状态", asy
 
     await page.reload();
     await openCheckin(page, {bundle: "mobile"});
-    await page.evaluate(() => window.siyuanCheckin.openQuickDialog());
+    await page.evaluate(() => window.siyuanCheckin.open());
     const today = page.locator(".lc-checkin-dialog-host--mobile .lc-checkin--today");
     const toggle = today.locator("[data-action='toggle-completed']");
     const items = today.locator(".lc-checkin__completed-section > .lc-checkin__group-items");

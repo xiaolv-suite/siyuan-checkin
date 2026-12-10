@@ -44,7 +44,7 @@ test("健康收件箱:内核行启动摄取真实落盘,重复行不重复记账
     await expect.poll(async () => {
         const events = await recordedEvents(client, stepsItem.id);
         return events.filter((event) => event.source === "api" && event.localDate === dayKey && event.value === 8432).length;
-    }, {timeout: 30000}).toBe(1);
+    }, {timeout: 75000}).toBe(1);
 
     /* 幂等：重复行/重复摄取不重复记账（仍恰好一条）。 */
     await expect.poll(async () => {

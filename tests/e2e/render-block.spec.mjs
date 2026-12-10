@@ -34,6 +34,7 @@ test("渲染块:docId 作用域真实渲染,未命中 fail-closed", async ({page
             `<div class="code-block"><div class="protyle-action__language">checkin</div><pre><code class="hljs"><div contenteditable="true">${JSON.stringify({view: "summary", docId: anchoredDocId})}</div></code></pre></div>` +
             `<div class="code-block"><div class="protyle-action__language">checkin</div><pre><code class="hljs"><div contenteditable="true">${JSON.stringify({view: "summary", notebook: notebookId})}</div></code></pre></div>` +
             `<div class="code-block"><div class="protyle-action__language">checkin</div><pre><code class="hljs"><div contenteditable="true">${JSON.stringify({view: "summary", docId: missDocId})}</div></code></pre></div>`;
+        host.className = "protyle-wysiwyg";
         document.body.append(host);
         window.dispatchEvent(new CustomEvent("checkin:event-recorded"));
     }, {anchoredDocId, notebookId, missDocId: "20990101120000-notexist99"});
@@ -69,6 +70,7 @@ test("渲染块:today 视图一键打卡真实写回,缺 itemIds fail-closed", a
         host.innerHTML =
             `<div class="code-block"><div class="protyle-action__language">checkin</div><pre><code class="hljs"><div contenteditable="true">${JSON.stringify({view: "today", itemIds: [itemId]})}</div></code></pre></div>` +
             `<div class="code-block"><div class="protyle-action__language">checkin</div><pre><code class="hljs"><div contenteditable="true">{"view":"today"}</div></code></pre></div>`;
+        host.className = "protyle-wysiwyg";
         document.body.append(host);
         window.dispatchEvent(new CustomEvent("checkin:event-recorded"));
     }, item.id);

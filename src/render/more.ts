@@ -51,19 +51,36 @@ export function bindMoreNavigationFor(host: MoreNavigationHost, root: HTMLElemen
         if (!group) return;
         host.showSettings(root);
         if (host.pageForRoot?.(root) === "settings" || !host.pageForRoot) {
-            const navBtn = root.querySelector<HTMLButtonElement>(`[data-settings-nav="${group}"]`);
-            navBtn?.click();
-            const scrollToGroup = () => {
+            /* 设置页的导航绑定在 settings 动态块加载完成后才建立；而且块加载后的
+               二次 render 会恢复保存的 scrollTop。这里不点 nav、也不 scrollIntoView，
+               直接滚动设置页自己的 scroller，并短时重试到 nav 的 active 同步到目标组，
+               避免“首次点击空转 / 即时滚动打断平滑滚动”两类问题。 */
+            const revealGroup = (tries = 0) => {
+                if (!root.isConnected) return;
+                const scroller = root.querySelector<HTMLElement>(".lc-checkin--settings");
                 const targetCard = root.querySelector<HTMLElement>(`[data-settings-group="${group}"]`);
-                targetCard?.scrollIntoView?.({block: "start", behavior: "instant"});
-                const heading = targetCard?.querySelector<HTMLElement>("h2");
+                if (!scroller || !targetCard) {
+                    if (tries < 60) window.setTimeout(() => revealGroup(tries + 1), 50);
+                    return;
+                }
+                const scrollerRect = scroller.getBoundingClientRect();
+                const cardRect = targetCard.getBoundingClientRect();
+                const nextTop = scroller.scrollTop + cardRect.top - scrollerRect.top - 12;
+                scroller.scrollTo({top: Math.max(0, nextTop), behavior: "auto"});
+                const navBtn = root.querySelector<HTMLButtonElement>(`[data-settings-nav="${group}"]`);
+                const active = Boolean(navBtn?.classList.contains("is-active")
+                    || navBtn?.getAttribute("aria-current") === "true");
+                if (!active && tries < 60) {
+                    window.setTimeout(() => revealGroup(tries + 1), 50);
+                    return;
+                }
+                const heading = targetCard.querySelector<HTMLElement>("h2");
                 if (heading) {
                     heading.setAttribute("tabindex", "-1");
                     heading.focus({preventScroll: true});
                 }
             };
-            scrollToGroup();
-            if (typeof requestAnimationFrame === "function") requestAnimationFrame(scrollToGroup);
+            revealGroup();
         }
     }));
 }
