@@ -10,9 +10,71 @@ import {formSignatureFromData, isEditorFormDirty} from "../features/editor-draft
 import {formatLunar, solarToLunar} from "../lunar";
 import {applyOccasionValidationFeedback} from "../features/a11y-focus-announcer";
 import { showMessage, openConfirmDialog } from "./notice";
-import {lvNotify} from "./lv-notice-kit";
+import {lvNotify, lvSurfaceStack} from "./lv-notice-kit";
 import type {Occasion, OccasionCategory, OccasionStore, OccasionTemplateCategory} from "../occasions";
 import {captureOccasionDraftFor, isCurrentOccasionFormSession, isOccasionsRootOpen, nextOccasionFormSession, readOccasionsRootContext, writeOccasionsRootContext, type OccasionsRootContext} from "./occasion-session";
+
+/* T-2040：页头工具面板的 document/window 级监听与滚动锁；按 root 保存，重绑或卸载时释放。
+   多个表面可能同时挂载：Esc 只关最后打开的那个。 */
+interface OccasionToolsLayer {
+    panel: HTMLElement;
+    isOpen(): boolean;
+    close(returnFocus: boolean): void;
+}
+const occToolsCleanups = new WeakMap<HTMLElement, () => void>();
+const occToolsLayers = new Map<HTMLElement, OccasionToolsLayer>();
+/* 打开顺序栈：Esc 只关最后打开的面板（侧栏 / 页签可能各有一个）。 */
+const occToolsOrder: HTMLElement[] = [];
+/* T-2040（Esc 第二轮）：面板还要在 lv-kit 表面栈里占一层。
+   lv-kit 的窗口捕获 Esc 在部分触发顺序下先于本模块的通道执行，且 dismiss 后会
+   stopImmediatePropagation——只靠本模块的捕获通道并不保证跑到（真机 6807 上表现为
+   快速弹窗被 lv-kit 先关掉、面板还是 open）。面板按 300 档入栈（高于快速弹窗等 200 档），
+   Esc 由表面栈先关面板并 return true，弹窗与其它表面保留。 */
+const OCC_TOOLS_SURFACE_PRIORITY = 300;
+let occToolsSurfaceSeq = 0;
+
+function topOpenOccasionToolsLayer(): OccasionToolsLayer | null {
+    for (let index = occToolsOrder.length - 1; index >= 0; index--) {
+        const root = occToolsOrder[index];
+        const layer = occToolsLayers.get(root);
+        if (!layer || root.isConnected === false || !layer.isOpen()) {
+            occToolsOrder.splice(index, 1);
+            continue;
+        }
+        return layer;
+    }
+    return null;
+}
+
+/* 面板之上若还有别的模态层（确认框 / 命令面板）持有焦点，Esc 归它，面板不能吞掉这次按键。 */
+function hasModalLayerAbove(panel: HTMLElement): boolean {
+    if (typeof document === "undefined") return false;
+    const active = document.activeElement as HTMLElement | null;
+    const layer = active?.closest?.('[aria-modal="true"]') ?? null;
+    if (!layer || layer === panel) return false;
+    return !layer.contains(panel);
+}
+
+/* 单一 Esc 通道，模块加载即注册：面板打开时它先于弹窗 / 表面栈的 Esc 监听执行，
+   因此「Esc 只关面板、弹窗保留」不依赖谁先绑定监听（快速弹窗可能在面板绑定之前就注册了）。 */
+let occToolsEscapeBound = false;
+
+function ensureOccasionToolsEscapeChannel(): void {
+    if (occToolsEscapeBound || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    occToolsEscapeBound = true;
+    window.addEventListener("keydown", (event: KeyboardEvent) => {
+        if (event.isComposing || event.keyCode === 229) return;
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        const layer = topOpenOccasionToolsLayer();
+        if (!layer || hasModalLayerAbove(layer.panel)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        (event as KeyboardEvent & {stopImmediatePropagation?(): void}).stopImmediatePropagation?.();
+        layer.close(true);
+    }, true);
+}
+
+ensureOccasionToolsEscapeChannel();
 
 export interface BindOccasionsHost {
     disposed?: boolean;
@@ -139,6 +201,7 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
     };
     host.bindDialogClose(root);
     host.bindMobileNav(root);
+    bindOccasionToolsPanel(root, host, {writeState});
     root.querySelectorAll<HTMLElement>("[data-action='back'], [data-action='occasion-back']").forEach((btn) => {
         btn.addEventListener("click", () => {
             const returnPage = host.returnPageForRoot?.(root);
@@ -160,6 +223,9 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
         if (shouldScroll) root.querySelector<HTMLElement>(".lc-checkin__occasion-form-panel")?.scrollIntoView({block: "start", behavior: "instant"});
         root.querySelector<HTMLInputElement>("[data-occasion-form] [name='name']")?.focus?.({preventScroll: !shouldScroll});
     };
+    root.querySelector<HTMLDetailsElement>("[data-occasion-help]")?.addEventListener("toggle", (event) => {
+        writeState({helpOpen: (event.currentTarget as HTMLDetailsElement).open});
+    });
     root.querySelector<HTMLDetailsElement>("[data-occasion-form-drawer]")?.addEventListener("toggle", (event) => {
         const open = (event.currentTarget as HTMLDetailsElement).open;
         writeState({formOpen: open});
@@ -841,4 +907,216 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
         occasionDraftForm.addEventListener("input", updateOccurrencePreview);
         occasionDraftForm.addEventListener("change", updateOccurrencePreview);
     }
+}
+
+/* T-2040（方案 B）：页头「工具」面板开合。
+   桌面：锚定浮层（不锁滚动）；≤640 容器：底部抽屉（锁页面滚动、遮罩、焦点陷阱）。
+   Esc / 点遮罩 / 点工具按钮关闭；关闭后焦点回到触发器。按钮动作沿用既有 data-action 绑定。 */
+function bindOccasionToolsPanel(root: HTMLElement, _host: BindOccasionsHost, ctx: {
+    writeState(patch: Partial<OccasionsRootContext>): void;
+}): void {
+    const previousCleanup = occToolsCleanups.get(root);
+    if (previousCleanup) {
+        previousCleanup();
+        occToolsCleanups.delete(root);
+    }
+    const wrap = root.querySelector<HTMLElement>("[data-occ-tools]");
+    const panel = wrap?.querySelector<HTMLElement>(".lc-checkin__occ-tools-panel") ?? null;
+    const trigger = wrap?.querySelector<HTMLButtonElement>("[data-occ-tools-toggle]") ?? null;
+    if (!wrap || !panel || !trigger) return;
+
+    const SHEET_MAX = 640;
+    let lockedOverflow: string | undefined;
+    let locked = false;
+    let lockElement: HTMLElement | null = null;
+    const sheetMode = (): boolean => root.clientWidth > 0 && root.clientWidth <= SHEET_MAX;
+    const isOpen = (): boolean => wrap.dataset.open === "true";
+    const selfCleanupIfDetached = (): boolean => {
+        if (root.isConnected !== false) return false;
+        occToolsCleanups.get(root)?.();
+        occToolsCleanups.delete(root);
+        return true;
+    };
+    const focusables = (): HTMLElement[] => [...panel.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex='-1'])")]
+        .filter((element) => element.getClientRects().length > 0);
+    /* 底部抽屉贴着“可见滚动区”的底边，而不是文档流底部：
+       宿主可能由外层 dock/弹窗滚动，root 自身高度是内容高度。 */
+    const findScroller = (): HTMLElement => {
+        let element: HTMLElement | null = root.parentElement;
+        while (element) {
+            const style = getComputedStyle(element);
+            if (/(auto|scroll)/.test(style.overflowY) && element.clientHeight > 0) return element;
+            element = element.parentElement;
+        }
+        return root;
+    };
+    const positionSheet = () => {
+        lockElement = findScroller();
+        const rect = lockElement.getBoundingClientRect();
+        const left = Math.max(0, rect.left);
+        const top = Math.max(0, rect.top);
+        const width = Math.min(rect.width, window.innerWidth - left);
+        /* 只按“屏幕里真能看到的那部分”算高度：弹窗里的 root 可能比视口高，
+           直接用 rect.height 会让抽屉长到视口外，顶部被挤出屏幕。 */
+        const visibleBottom = Math.min(rect.bottom, window.innerHeight);
+        const height = Math.max(0, visibleBottom - top);
+        wrap.style.setProperty("--occ-tools-sheet-left", `${left}px`);
+        wrap.style.setProperty("--occ-tools-sheet-width", `${width}px`);
+        wrap.style.setProperty("--occ-tools-sheet-bottom", `${Math.max(0, window.innerHeight - visibleBottom)}px`);
+        wrap.style.setProperty("--occ-tools-sheet-max", `${Math.min(Math.max(240, Math.round(height) - 16), Math.round(window.innerHeight * 0.82))}px`);
+        wrap.style.setProperty("--occ-tools-scrim-top", `${top}px`);
+        wrap.style.setProperty("--occ-tools-scrim-left", `${left}px`);
+        wrap.style.setProperty("--occ-tools-scrim-width", `${width}px`);
+        wrap.style.setProperty("--occ-tools-scrim-height", `${height}px`);
+    };
+    const lockScroll = () => {
+        if (locked) return;
+        const element = lockElement ?? root;
+        lockedOverflow = element.style.overflowY;
+        element.style.overflowY = "hidden";
+        locked = true;
+        lockElement = element;
+    };
+    const unlockScroll = () => {
+        if (!locked) return;
+        if (lockElement) lockElement.style.overflowY = lockedOverflow ?? "";
+        lockedOverflow = undefined;
+        locked = false;
+    };
+    const applyLayout = () => {
+        const sheet = isOpen() && sheetMode();
+        root.classList.toggle("lc-checkin--occ-tools-sheet", sheet);
+        panel.setAttribute("aria-modal", sheet ? "true" : "false");
+        if (sheet) {
+            positionSheet();
+            lockScroll();
+        } else {
+            unlockScroll();
+        }
+    };
+    const focusTrigger = () => {
+        if (trigger.isConnected) trigger.focus({preventScroll: true});
+    };
+    /* lv-kit 表面栈的一层：Esc 由表面栈关面板（关闭并回焦），弹窗与其它表面保留。
+       入栈用唯一 id，弹出按 id 幂等，重绑/卸载/关闭都不会留下幽灵层。 */
+    const surfaceId = `lv-checkin-occ-tools-${++occToolsSurfaceSeq}`;
+    let surfaceRegistered = false;
+    const unregisterToolsSurface = () => {
+        if (!surfaceRegistered) return;
+        surfaceRegistered = false;
+        try {
+            lvSurfaceStack.pop(surfaceId);
+        } catch { /* 旧版 lv-kit 无表面栈：保留模块级 Esc 通道兜底 */ }
+    };
+    const registerToolsSurface = () => {
+        if (surfaceRegistered) return;
+        if (typeof lvSurfaceStack?.push !== "function") return;
+        try {
+            lvSurfaceStack.push({
+                id: surfaceId,
+                type: "menu",
+                layer: "popover",
+                priority: OCC_TOOLS_SURFACE_PRIORITY,
+                dismiss: () => {
+                    /* 已被别处关掉（或 root 已卸载）：放行给表面栈继续往下处理。 */
+                    if (!isOpen()) {
+                        unregisterToolsSurface();
+                        return false;
+                    }
+                    setOpen(false, true);
+                    return true;
+                },
+            });
+            surfaceRegistered = true;
+        } catch { surfaceRegistered = false; }
+    };
+    const setOpen = (open: boolean, returnFocus: boolean) => {
+        wrap.dataset.open = open ? "true" : "false";
+        trigger.setAttribute("aria-expanded", open ? "true" : "false");
+        applyLayout();
+        ctx.writeState({occToolsOpen: open});
+        const orderIndex = occToolsOrder.indexOf(root);
+        if (open) {
+            if (orderIndex < 0) occToolsOrder.push(root);
+            registerToolsSurface();
+            panel.focus({preventScroll: true});
+        } else {
+            unregisterToolsSurface();
+            if (orderIndex >= 0) occToolsOrder.splice(orderIndex, 1);
+            if (returnFocus) focusTrigger();
+        }
+    };
+
+    trigger.addEventListener("click", (event) => {
+        event.stopPropagation();
+        setOpen(!isOpen(), false);
+    });
+    wrap.querySelectorAll<HTMLElement>("[data-occ-tools-close]").forEach((element) => {
+        element.addEventListener("click", () => setOpen(false, true));
+    });
+    /* 导航类动作（打开事项簿 / 日历 / 看板）点完即收起；同步类保持打开，让忙碌态与 toast 可见。 */
+    panel.querySelectorAll<HTMLElement>("[data-occ-tools-nav]").forEach((element) => {
+        element.addEventListener("click", () => setOpen(false, false));
+    });
+
+    panel.addEventListener("keydown", (event) => {
+        if (event.key !== "Tab" || !isOpen()) return;
+        const items = focusables();
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (event.shiftKey && (active === first || active === panel)) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && active === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    });
+
+    const onPointerDown = (event: Event) => {
+        if (selfCleanupIfDetached()) return;
+        if (!isOpen()) return;
+        const target = event.target as Node | null;
+        if (target && wrap.contains(target)) return;
+        /* 点外关闭同样把焦点还给触发器：桌面用户点空白处后仍能继续用键盘。
+           不能只依赖 pointerdown 的默认聚焦——浏览器会把焦点给被点的可聚焦祖先
+           （真机上落在 .lc-checkin 容器），所以收起后等这一轮默认聚焦结束再显式回焦；
+           点到别的可交互控件时则尊重它自己的焦点，只关面板。 */
+        const onInteractive = Boolean((target as Element | null)?.closest?.("button, a[href], input, select, textarea, [contenteditable='true'], [role='button']"));
+        setOpen(false, false);
+        if (onInteractive) return;
+        window.setTimeout(() => {
+            if (root.isConnected === false || isOpen()) return;
+            focusTrigger();
+        }, 0);
+    };
+    const onResize = () => {
+        if (selfCleanupIfDetached()) return;
+        if (isOpen()) applyLayout();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("resize", onResize);
+    applyLayout();
+
+    /* Esc 由两处统一处理：lv-kit 表面栈（上面注册的那一层，优先级最高）与模块级通道
+       （见 ensureOccasionToolsEscapeChannel，作为表面栈不可用/别处先跑时的兜底）：
+       只关面板、焦点回触发器，并吃掉这次按键，弹窗/表面栈其余层不会跟着关。 */
+    occToolsLayers.set(root, {panel, isOpen, close: (returnFocus: boolean) => setOpen(false, returnFocus)});
+    if (isOpen()) {
+        if (occToolsOrder.indexOf(root) < 0) occToolsOrder.push(root);
+        registerToolsSurface();
+    }
+
+    occToolsCleanups.set(root, () => {
+        occToolsLayers.delete(root);
+        const orderIndex = occToolsOrder.indexOf(root);
+        if (orderIndex >= 0) occToolsOrder.splice(orderIndex, 1);
+        unregisterToolsSurface();
+        document.removeEventListener("pointerdown", onPointerDown, true);
+        window.removeEventListener("resize", onResize);
+        unlockScroll();
+        root.classList.remove("lc-checkin--occ-tools-sheet");
+    });
 }

@@ -254,6 +254,15 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
         if (action === "close") {
             const top = lvSurfaceStack?.top?.();
             if (top && top.id !== quickSurfaceId) return;
+            /* 页内浮层（页头「工具」面板 / 窄容器底部抽屉）打开时 Esc 只关浮层：
+               先让浮层收口并回焦，弹窗保留。 */
+            const toolsClose = root.querySelector<HTMLElement>('[data-occ-tools][data-open="true"] [data-occ-tools-close]');
+            if (toolsClose) {
+                event.preventDefault();
+                event.stopPropagation();
+                toolsClose.click();
+                return;
+            }
             if (shouldProtectQuickDialogDraft(host, root)) {
                 event.stopImmediatePropagation();
                 event.preventDefault();

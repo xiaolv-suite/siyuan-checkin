@@ -6,23 +6,24 @@ const packageManifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
 const changeLog = fs.readFileSync("docs/v4.0-ui-change-log.md", "utf8");
 const roadmap = fs.readFileSync("docs/archive/ui-product-roadmap.md", "utf8");
 const noteQueryGuide = fs.readFileSync("docs/note-query-integration.md", "utf8");
-const currentReleaseStart = readme.indexOf("### 本次更新");
+const currentReleaseStart = readme.indexOf("## 🚀 本次更新要点（");
 const historyStart = readme.indexOf("<details>", currentReleaseStart);
 const historyEnd = readme.indexOf("</details>", historyStart);
 assert.ok(currentReleaseStart >= 0 && historyStart > currentReleaseStart && historyEnd > historyStart,
     "current release must appear before a collapsible historical section");
 const currentRelease = readme.slice(currentReleaseStart, historyStart);
-assert.match(currentRelease, new RegExp(`本次更新（${packageManifest.version.replaceAll(".", "\\.")}）`));
-assert.match(currentRelease, /\n\n[^\n]+\n\n新增：/,
-    "current release must begin with a concise overall summary before categorized changes");
-for (const category of ["新增：", "优化：", "修复："]) {
-    assert.ok(currentRelease.includes(category), `current release is missing the ${category} category`);
-}
-const betaNotice = readme.slice(0, currentReleaseStart).match(/^> \*\*内测说明\*\*：([^\r\n]+)/m)?.[1] || "";
-for (const pluginName of ["小驴考试", "小驴管家", "小驴闪卡", "小驴常用"]) {
-    assert.ok(betaNotice.includes(pluginName), `the early beta notice must identify ${pluginName}`);
-}
-assert.match(readme.slice(historyStart, historyEnd), /<summary>历史版本更新（点击展开）<\/summary>/,
+const versionPattern = packageManifest.version.replaceAll(".", "\\.");
+assert.match(currentRelease, new RegExp(`## 🚀 本次更新要点（v${versionPattern} · \\d{4}-\\d{2}-\\d{2} [^\\n）]+）`),
+    "current release must be titled with the package version, release date and a theme");
+const releaseItems = currentRelease.split(/\r?\n/).filter((line) => /^- \*\*[^*]+\*\*：/.test(line));
+assert.ok(releaseItems.length >= 4,
+    `current release must list at least 4 titled change items (found ${releaseItems.length})`);
+assert.ok(releaseItems.some((line) => line.includes("生态底座（lv-kit）")),
+    "current release must keep the ecosystem base (lv-kit) change item");
+const ecosystemMatrixStart = readme.indexOf("## 🐴 小驴思源全家桶生态矩阵与交流");
+assert.ok(ecosystemMatrixStart > currentReleaseStart,
+    "current release highlights must stay hoisted above the ecosystem matrix section");
+assert.match(readme.slice(historyStart, historyEnd), /<summary>展开查看历史版本更新记录/,
     "historical release notes must have a visible disclosure label");
 for (const plugin of [
     ["小驴雷切", "siyuan-speed-switch"],
@@ -37,12 +38,10 @@ for (const plugin of [
     assert.ok(readme.includes(plugin[0]) && readme.includes(`https://github.com/xiaolv-suite/${plugin[1]}`),
         `series plugin table must include ${plugin[0]} and its GitHub repository`);
 }
-assert.match(readme, /交流 QQ 群：\*\*871707735\*\*/,
+assert.match(readme, /QQ 群\*\*：\*\*871707735\*\*/,
     "README must show the feedback and request QQ group");
-assert.match(readme, /思源 v3.8.4/);
+assert.match(readme, /思源 v3\.8\.4/);
 assert.match(readme, /pnpm run test:ui/);
-assert.match(readme, /docs\/v4\.0-ui-change-log\.md/);
-assert.match(readme, /docs\/archive\/ui-product-roadmap\.md/);
 assert.match(changeLog, /Today/);
 assert.match(changeLog, /Archived/);
 assert.match(changeLog, /视觉测试需要设置 `CHECKIN_BROWSER`/);

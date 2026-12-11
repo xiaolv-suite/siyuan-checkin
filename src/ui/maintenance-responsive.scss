@@ -122,7 +122,9 @@
     .lc-checkin__occasion-template-categories button:hover { background: var(--lc-checkin-muted-surface); }
     .lc-checkin__occasion-template-categories button.is-active { color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); }
     .lc-checkin__occasion-template { min-height: 44px; font-size: 13px; line-height: 1.5; }
-    .lc-checkin__editor-header > [data-action="new-occasion"] { flex: 0 0 44px; width: 44px; min-width: 44px; max-width: 44px; height: 44px; }
+    .lc-checkin__editor-header > [data-action="new-occasion"],
+    .lc-checkin__editor-header > .lc-checkin__occ-tools-actions > [data-action="new-occasion"] { flex: 0 0 44px; width: 44px; min-width: 44px; max-width: 44px; height: 44px; }
+    .lc-checkin__occ-tools-trigger { min-height: 44px; }
     .lc-checkin__occasion-form-panel form { gap: 10px; }
     .lc-checkin__occasion-form-panel .lc-checkin__field > span { font-size: 13px; font-weight: 600; }
     .lc-checkin__occasion-form-panel .lc-checkin__field :is(input, select) { min-height: 44px; border-radius: 8px; }
@@ -161,7 +163,7 @@
         .lc-checkin__occasion-manager { grid-template-columns: minmax(0, 1fr); gap: 12px; }
         .lc-checkin__occasion-list-panel { grid-column: 1; grid-row: 1; order: 1; }
         :is(.lc-checkin__occasion-form-drawer, .lc-checkin__occasion-form-panel) { grid-column: 1; grid-row: 2; order: 2; position: static; }
-        .lc-checkin__occasion-more-fold { grid-column: 1; grid-row: 3; order: 3; }
+        .lc-checkin__occasion-help { grid-column: 1; grid-row: 3; order: 3; }
         .lc-checkin__occasion-form-drawer:not([open]) > :not(summary) { display: none !important; }
         /* Native list scrolling keeps the form reachable. */
         .lc-checkin__occasion-manager-list { max-height: 52vh; overflow-y: auto; overscroll-behavior-y: auto; scrollbar-gutter: stable; }

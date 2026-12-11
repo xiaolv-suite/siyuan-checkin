@@ -144,11 +144,14 @@ test("T-2029~T-2035: 事项全高顺畅滚动、7大语义分类胶囊筛选、�
         await allChip.click();
 
         // 5. 验证小驴人脉（siyuan-contacts）模拟与双向闭环 (T-2033)
-        await page.evaluate(() => {
+        /* 每次尝试用独立 docId：问候成功会持久化 greeted 键，重试若不换 id
+           会渲染成「已祝贺」状态而让问候按钮消失，测试卡死在点击上。 */
+        const personDocId = `doc-test-person-${Date.now()}`;
+        await page.evaluate((personDocId) => {
             window.LvContacts = {
                 protocol: 2,
                 searchPeople: async () => [
-                    {docId: "doc-test-person-1", itemId: "item-1", name: "张三", group: "好友", tags: []},
+                    {docId: personDocId, itemId: "item-1", name: "张三", group: "好友", tags: []},
                 ],
                 getPerson: async (docId) => ({
                     docId,
@@ -165,29 +168,36 @@ test("T-2029~T-2035: 事项全高顺畅滚动、7大语义分类胶囊筛选、�
                     return {recorded: 1, applied: 1, skipped: 0, failed: 0, unknown: 0, complete: true, results: []};
                 },
             };
-        });
+        }, personDocId);
 
-        // 展开「更多与帮助」折叠区并点击「从『小驴人脉』同步生日」
-        const moreFold = page.locator(".lc-checkin-tab-host .lc-checkin__occasion-more-fold summary");
-        await moreFold.click();
-        const syncBirthdaysBtn = page.locator(".lc-checkin-tab-host [data-action='sync-contacts-birthdays']");
+        // 打开页头「工具」面板并点击「从『小驴人脉』同步生日」
+        /* 内核的 Microsoft Defender 安全提示会浮在右上角，盖住「工具」按钮，
+           造成 actionability 超时；这是评审环境提示，不是产品 UI，先移除。 */
+        await page.evaluate(() => document.querySelectorAll(".b3-message").forEach((n) => n.remove()));
+        const toolsToggle = page.locator(".lc-checkin-tab-host [data-occ-tools-toggle]");
+        await toolsToggle.click();
+        const syncBirthdaysBtn = page.locator(".lc-checkin-tab-host .lc-checkin__occ-tools-panel [data-action='sync-contacts-birthdays']");
         await expect(syncBirthdaysBtn).toBeVisible();
         await syncBirthdaysBtn.click();
+        /* 同步类动作按设计保持面板打开（展示忙碌态/toast）；桌面浮层会覆盖下方
+           联邦生日行的右侧动作按钮。这里按真实用户路径先收起面板，再验证结果。 */
+        await page.locator(".lc-checkin-tab-host button[data-occ-tools-close]").click();
+        await expect(page.locator(".lc-checkin-tab-host [data-occ-tools]")).toHaveAttribute("data-open", "false");
 
         // 验证人脉生日进入「跨插件生日」区（当前契约不再写入本地事项）
         const birthdayCard = page.locator(".lc-checkin-tab-host .lc-checkin__occasion-federated-row").filter({hasText: "张三的生日"});
         await expect(birthdayCard).toBeVisible({timeout: 10000});
 
         // 验证生日卡片上出现「查看人脉档案」
-        const contactDocBtn = birthdayCard.locator("[data-occasion-open-block='doc-test-person-1']");
+        const contactDocBtn = birthdayCard.locator(`[data-occasion-open-block='${personDocId}']`);
         await expect(contactDocBtn).toBeVisible();
         await expect(contactDocBtn).toContainText("人脉档案");
 
         // 点击生日祝福，验证自动调用 LvContacts.recordInteraction 留下互动痕迹
-        await birthdayCard.locator("[data-occasion-greet-contact='doc-test-person-1']").click();
+        await birthdayCard.locator(`[data-occasion-greet-contact='${personDocId}']`).click();
         const logs = await page.evaluate(() => window.__interactionLog || []);
         expect(logs.length).toBeGreaterThan(0);
-        expect(logs[0].docIds).toContain("doc-test-person-1");
+        expect(logs[0].docIds).toContain(personDocId);
         expect(logs[0].meta?.note).toContain("张三");
 
         // 6. 验证小驴管家（siyuan-home）联动按钮 (T-2034)

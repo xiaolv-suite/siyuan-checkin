@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.11** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.12** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,14 +22,14 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.11 (2026-12-10 Data-Safety & Base Fix Release)
+## 🚀 What's New in v2026.12.12 (2026-12-11 Task Tools Panel & Offline Draft Release)
 
-- **Native diary block refs**: the daily activity digest and bedtime review now write `((blockId "anchor"))` into the diary instead of raw `(([link](siyuan://blocks/…)))` Markdown text.
-- **Activity stream persists per day**: today's activity is stored (today only), so a restart no longer resets it and the 22:30 bedtime digest still assembles.
-- **No more empty-store overwrite**: when there is nothing to back up or the empty-store guard fires, the recovery-center snapshot is no longer force-overwritten; the toast says "skipped", not "failed".
-- **Honest restore wizard**: it now states that the chosen snapshot overwrites data, that local data is backed up first (rollback from the previous version), and that snapshots never include secrets.
-- **Global search cold start**: provider timeout raised from 1s to 2.5s and counted separately, so cold-start providers no longer drop results silently.
-- **Ecosystem base (lv-kit)**: the daily activity digest now writes native SiYuan refs `((blockId "anchor"))` instead of raw Markdown-link text; today's activity is persisted per day so a restart does not reset it; the omnisearch provider timeout is raised to 2.5s with timeouts counted separately; the restore wizard now states that it overwrites from the chosen snapshot and backs up local data first.
+- **Task page "Tools" panel (T-2040)**: the task page header now has a "Tools" entry — an anchored popover on desktop and a bottom drawer at ≤640px (focus trap + scrim + scroll lock), with the close button and Esc unwinding one layer at a time; scattered button hints move into a collapsible section at the bottom of the list, so the header is no longer crowded.
+- **Esc closes exactly one layer**: a single Esc channel closes by layer, so Esc on an overlay only closes the overlay and Esc inside a dialog no longer tears the dialog down with it.
+- **Direction reset after "Save and continue" (T-1488)**: creating the next item starts from the default direction instead of inheriting the previous one's restriction.
+- **Honest AI destination, no fake AI drafts**: results are labelled with the real first hop (local / LAN / third party, and whether data leaves the device); with no AI available you get a local rule draft marked "offline draft · not AI", kept in the UI only and never written into notes or check-in records.
+- **AI settings apply immediately**: changing the AI channel or key takes effect on the next call without restarting SiYuan.
+- **Ecosystem base (lv-kit)**: AI routing moves to protocol v2 with one shared router instance per page; the overall wait is now a real hard budget instead of open-ended waiting; a new read-only destination preflight shows each plugin's real first hop and whether data leaves the device; tier 5 is fixed to the "offline rule draft" label; tier copy drops over-promises (tier 4 documents ~45s per call and a 100/day cap).
 
 ![Live Demo](assets/demo-siyuan-checkin.webp)
 

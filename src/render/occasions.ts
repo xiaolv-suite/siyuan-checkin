@@ -16,7 +16,7 @@ import type {OccasionsRootContext} from "./occasion-session";
    多 root 同屏时 input[list] 不再绑到其他表面的同名 datalist。 */
 let occasionRenderSequence = 0;
 
-export interface OccasionsViewContext extends Pick<OccasionsRootContext, "editingOccasionId" | "occasionSearchQuery" | "occasionStatusFilter" | "occasionKindFilter" | "occasionTimeFilter" | "occasionTemplatesOpen" | "occasionTemplateCategory" | "formOpen" | "filtersOpen" | "helpOpen" | "actionsHelpOpen" | "noteExpandedIds" | "occurrenceMoves" | "formDraft" | "submitting" | "deletingOccasionIds" | "occasionActionBusyIds" | "quickDraftText"> {
+export interface OccasionsViewContext extends Pick<OccasionsRootContext, "editingOccasionId" | "occasionSearchQuery" | "occasionStatusFilter" | "occasionKindFilter" | "occasionTimeFilter" | "occasionTemplatesOpen" | "occasionTemplateCategory" | "formOpen" | "filtersOpen" | "occToolsOpen" | "helpOpen" | "actionsHelpOpen" | "noteExpandedIds" | "occurrenceMoves" | "formDraft" | "submitting" | "deletingOccasionIds" | "occasionActionBusyIds" | "quickDraftText"> {
     occasionStore: OccasionStore;
     sharedActionBusyIds?: Set<string>;
     appearance: "light" | "dark";
@@ -301,11 +301,41 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
     const quickText = ctx.quickDraftText || "";
     const quickParsed = quickText.trim() ? parseQuickOccasionInput(quickText, todayKey) : undefined;
     const quickPreviewText = quickParsed ? `${t("occ.quickPreviewPrefix")}${formatQuickOccasionPreview(quickParsed)}` : "";
-    const headerActions = [
-        ctx.occasionBookMirror && ctx.taskHorizonAvailable ? `<button class="lc-checkin__small-button" type="button" data-action="occasion-open-th-calendar" aria-label="${escapeHtml(t("occ.openThCalendarAria"))}" title="${escapeHtml(t("occ.openThCalendarAria"))}">${uiIcon("calendar")}<span>${t("occ.openThCalendar")}</span></button>` : "",
-        ctx.occasionBookMirror ? `<button class="lc-checkin__small-button" type="button" data-action="occasion-open-book" aria-label="${escapeHtml(t("occ.openBookAria"))}" title="${escapeHtml(t("occ.openBookAria"))}">${uiIcon("external")}<span>${t("occ.openBook")}</span></button>` : "",
-        `<button class="lc-checkin__icon-button" type="button" data-action="new-occasion" aria-label="${t("occ.newAria")}" title="${t("occ.newAria")}">+</button>`,
-    ].filter(Boolean).join("");
+    /* T-2040（方案 B）：低频动作收进页头「工具」——桌面锚定浮层、窄容器底部抽屉；
+       分组「同步与联动 / 视图 / 数据」，按钮说明独立成列表底部小折叠（不再混进工具）。
+       面板内按钮沿用既有 data-action，绑定与数据处理零改动。 */
+    const toolsOpen = ctx.occToolsOpen === true;
+    const toolsPanelId = `lc-occasion-tools-${renderId}`;
+    const toolRow = (action: string, icon: Parameters<typeof uiIcon>[0], label: string, hint: string, nav = false): string =>
+        `<button class="lc-checkin__occ-tools-item" type="button" data-action="${action}"${nav ? ` data-occ-tools-nav="true"` : ""}><span class="lc-checkin__occ-tools-icon" aria-hidden="true">${uiIcon(icon)}</span><span class="lc-checkin__occ-tools-text"><strong>${escapeHtml(label)}</strong><small>${escapeHtml(hint)}</small></span>${nav ? `<span class="lc-checkin__occ-tools-go" aria-hidden="true">›</span>` : ""}</button>`;
+    const toolsSyncRows = [
+        toolRow("occasion-open-book", "book", t("occ.openBook"), t("occ.toolsBookHint"), true),
+        toolRow("sync-occasions-book", "refresh", t("occ.syncBookNow"), t("occ.toolsSyncHint")),
+        toolRow("sync-contacts-birthdays", "contacts", t("occ.syncContactsBirthdays"), t("occ.toolsContactsHint")),
+    ].join("");
+    const toolsViewRows = ctx.taskHorizonAvailable ? [
+        toolRow("occasion-open-th-calendar", "calendar", t("occ.openThCalendar"), t("occ.toolsViewHint"), true),
+        toolRow("occasion-open-th-kanban", "layout", t("occ.openThKanban"), t("occ.toolsViewHint"), true),
+    ].join("") : "";
+    const toolsDataRows = [
+        toolRow("copy-upcoming-markdown", "copy", t("occ.copyMarkdown"), t("occ.toolsCopyHint")),
+        toolRow("export-occasion-ics", "download", t("occ.exportIcs"), t("occ.toolsExportHint")),
+        `<label class="lc-checkin__occ-tools-item"><span class="lc-checkin__occ-tools-icon" aria-hidden="true">${uiIcon("upload")}</span><span class="lc-checkin__occ-tools-text"><strong>${escapeHtml(t("occ.importIcs"))}</strong><small>${escapeHtml(t("occ.toolsImportHint"))}</small></span><input type="file" data-action="import-occasion-ics" accept=".ics,text/calendar" /></label>`,
+    ].join("");
+    const toolsPanel = `<div class="lc-checkin__occ-tools" data-occ-tools data-open="${toolsOpen ? "true" : "false"}">
+        <button class="lc-checkin__small-button lc-checkin__occ-tools-trigger" type="button" data-occ-tools-toggle aria-expanded="${toolsOpen ? "true" : "false"}" aria-haspopup="dialog" aria-controls="${toolsPanelId}" title="${escapeHtml(t("occ.toolsButton"))}">${uiIcon("settings")}<span>${escapeHtml(t("occ.toolsButton"))}</span></button>
+        <div class="lc-checkin__occ-tools-scrim" data-occ-tools-close aria-hidden="true"></div>
+        <section class="lc-checkin__occ-tools-panel" id="${toolsPanelId}" role="dialog" aria-modal="false" aria-label="${escapeHtml(t("occ.toolsTitle"))}" tabindex="-1">
+            <header class="lc-checkin__occ-tools-head"><div class="lc-checkin__occ-tools-heading"><span class="lc-checkin__section-kicker">${escapeHtml(t("occ.toolsKicker"))}</span><strong>${escapeHtml(t("occ.toolsTitle"))}</strong></div><button class="lc-checkin__occ-tools-close" type="button" data-occ-tools-close aria-label="${escapeHtml(t("occ.toolsClose"))}">${uiIcon("close")}</button></header>
+            <div class="lc-checkin__occ-tools-body">
+                <div class="lc-checkin__occ-tools-group" role="group" aria-label="${escapeHtml(t("occ.toolsGroupSync"))}"><div class="lc-checkin__occ-tools-label">${escapeHtml(t("occ.toolsGroupSync"))}</div>${toolsSyncRows}</div>
+                ${toolsViewRows ? `<div class="lc-checkin__occ-tools-group" role="group" aria-label="${escapeHtml(t("occ.toolsGroupViews"))}"><div class="lc-checkin__occ-tools-label">${escapeHtml(t("occ.toolsGroupViews"))}</div>${toolsViewRows}</div>` : ""}
+                <div class="lc-checkin__occ-tools-group" role="group" aria-label="${escapeHtml(t("occ.toolsGroupData"))}"><div class="lc-checkin__occ-tools-label">${escapeHtml(t("occ.toolsGroupData"))}</div>${toolsDataRows}</div>
+            </div>
+        </section>
+    </div>`;
+    const helpFold = `<details class="lc-checkin__occasion-help" data-occasion-help${ctx.helpOpen ? " open" : ""}><summary><span class="lc-checkin__section-kicker">${escapeHtml(t("occ.helpSummary"))}</span><span class="lc-checkin__fold-chevron" aria-hidden="true">⌄</span></summary><div class="lc-checkin__occasion-more-help" role="note">${moreHelp}</div></details>`;
+    const headerActions = `<div class="lc-checkin__header-actions lc-checkin__occ-tools-actions">${toolsPanel}<button class="lc-checkin__icon-button" type="button" data-action="new-occasion" aria-label="${t("occ.newAria")}" title="${t("occ.newAria")}">+</button></div>`;
     const priorityDraft = draftValue("priority", editing?.priority || "");
     const primaryKindOptions: Array<[OccasionCategory, string]> = [
         ["anniversary", `💍 ${t("occ.tplCategoryAnniversary")}`],
@@ -439,21 +469,8 @@ export function renderOccasionsView(ctx: OccasionsViewContext, root?: HTMLElemen
                     </div>
                     <div class="lc-checkin__occasion-manager-list" data-occasion-agenda>${agendaRows || agendaEmpty}</div>
                 </section>
+                ${helpFold}
                 <button class="lc-checkin__occasion-fab" type="button" data-action="new-occasion" aria-label="${t("occ.newAria")}" title="${t("occ.newAria")}">＋</button>
-                <details class="lc-checkin__occasion-more-fold" ${ctx.helpOpen ? "open" : ""}>
-                    <summary><span class="lc-checkin__section-kicker">${t("occ.moreKicker")}</span><strong>${t("occ.moreHeading")}</strong><span class="lc-checkin__fold-chevron" aria-hidden="true">⌄</span></summary>
-                    <div class="lc-checkin__occasion-more-body">
-                        <div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="occasion-open-book">${t("occ.openBook")}</button><small>${escapeHtml(t("occ.openBookAria"))}</small></div>
-                        <div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="sync-occasions-book">${t("occ.syncBookNow")}</button><small>${escapeHtml(t("occ.syncBookHint"))}</small></div>
-                        <div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="sync-contacts-birthdays">${t("occ.syncContactsBirthdays")}</button><small>${escapeHtml(t("occ.syncContactsHint"))}</small></div>
-                        ${ctx.taskHorizonAvailable ? `<div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="occasion-open-th-calendar">${t("occ.openThCalendar")}</button><small>${escapeHtml(t("occ.openThCalendarAria"))}</small></div>` : ""}
-                        ${ctx.taskHorizonAvailable ? `<div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="occasion-open-th-kanban">${t("occ.openThKanban")}</button><small>${escapeHtml(t("occ.openThCalendarAria"))}</small></div>` : ""}
-                        <div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="copy-upcoming-markdown" aria-label="${escapeHtml(t("occ.copyMarkdownAria"))}">${t("occ.copyMarkdown")}</button><small>${escapeHtml(t("occ.copyMarkdownHint"))}</small></div>
-                        <div class="lc-checkin__occasion-more-row"><button class="lc-checkin__text-button" type="button" data-action="export-occasion-ics" aria-label="${escapeHtml(t("occ.exportIcsAria"))}">${t("occ.exportIcs")}</button><small>${escapeHtml(t("occ.exportIcsHint"))}</small></div>
-                        <div class="lc-checkin__occasion-more-row"><label class="lc-checkin__file-button"><input type="file" data-action="import-occasion-ics" accept=".ics,text/calendar" />${t("occ.importIcs")}</label><small>${escapeHtml(t("occ.importIcsHint"))}</small></div>
-                        <div class="lc-checkin__occasion-more-help" role="note">${moreHelp}</div>
-                    </div>
-                </details>
             </div>
         </div>`;
 }

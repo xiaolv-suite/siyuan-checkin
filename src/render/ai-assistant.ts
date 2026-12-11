@@ -1,5 +1,12 @@
 import { sanitizeAiInputText } from "../features/privacy-scope";
-import { LvAiRouter, loadAiRouterConfig, sanitizeMessages, type AiChatPayload } from "./lv-ai-router";
+import {
+    describeAiRoute,
+    LvAiRouter,
+    loadAiRouterConfig,
+    sanitizeMessages,
+    type AiChatPayload,
+    type AiRoutePlan,
+} from "./lv-ai-router";
 import {
     assertLvAiChannelAllowed,
     getLvEcosystemToggles,
@@ -24,6 +31,8 @@ export interface UnifiedAiChatResult {
     blocked?: boolean;
     blockedCode?: string;
     guideMessage?: string;
+    /** true=本次 content 是第 5 级本地规则生成的「离线草稿」，不是 AI 结果，调用方不得当成功写回数据 */
+    offlineDraft?: boolean;
 }
 
 export function sanitizeCheckinNoteForAi(note: unknown, maxLength = 200): string {
@@ -84,39 +93,129 @@ function safeAssertAiChannelAllowed(ctx: { source?: string; pluginId?: string; c
     }
 }
 
-export function resolveCheckinAiDestinationInfo(
-    routerConfig = loadAiRouterConfig()
-): { kind: string; label: string; hostname: string; siyuanOnly: boolean } {
-    const toggles = safeGetEcosystemToggles();
-    const siyuanOnly = toggles?.aiSiyuanOnly === true;
-    const preferred = routerConfig?.preferredProvider;
-    if (siyuanOnly || preferred === "siyuan") {
-        const dest = safeResolveDestinationLabel({ channel: "siyuan" });
-        return { kind: dest.kind, label: dest.label, hostname: dest.hostname, siyuanOnly };
+export interface CheckinAiDestinationInfo {
+    /** 首选通道类型（siyuan / user_custom / ollama / public_free / rule_fallback） */
+    kind: string;
+    /** 纯去向名称，如「思源内置 AI」 */
+    label: string;
+    hostname: string;
+    siyuanOnly: boolean;
+    /** 首选通道的数据是否会离开本机 */
+    leavesDevice: boolean;
+    tier?: number;
+    tierName?: string;
+    /** 可直接给 UI 的完整文案：`首选：思源内置 AI · 可能出机（供应商由思源设置决定）` */
+    displayLabel: string;
+}
+
+function endpointHostname(endpoint?: string): string {
+    const raw = String(endpoint || "").trim();
+    if (!raw || raw.startsWith("/")) return "";
+    try {
+        return new URL(raw, "http://127.0.0.1").hostname;
+    } catch {
+        return "";
     }
+}
+
+/** 按真实首个 hop 生成出机说明：本地不外发、可能出机（供应商由思源决定）、明确外发域名。 */
+export function describeCheckinAiEgress(hop: {
+    provider?: string;
+    egress?: string;
+    leavesDevice: boolean;
+    endpoint?: string;
+}): string {
+    if (!hop?.leavesDevice) return "不出机";
+    if (hop.egress === "provider_dependent" || hop.provider === "siyuan") {
+        return "可能出机（供应商由思源设置决定）";
+    }
+    const host = (hop.provider === "user_custom" || hop.provider === "public_free")
+        ? endpointHostname(hop.endpoint)
+        : "";
+    return host ? `出机（${host}）` : "出机";
+}
+
+function legacyCheckinAiDestination(routerConfig: ReturnType<typeof loadAiRouterConfig>, siyuanOnly: boolean) {
+    const preferred = routerConfig?.preferredProvider;
+    if (siyuanOnly || preferred === "siyuan") return safeResolveDestinationLabel({ channel: "siyuan" });
     if (preferred === "user_custom" || (!preferred && (routerConfig?.userCustom?.hasSecret || routerConfig?.userCustom?.apiKey))) {
-        const dest = safeResolveDestinationLabel({
+        return safeResolveDestinationLabel({
             channel: "user_custom",
             endpoint: routerConfig?.userCustom?.baseUrl || "https://api.siliconflow.cn/v1",
         });
-        return { kind: dest.kind, label: dest.label, hostname: dest.hostname, siyuanOnly };
     }
     if (preferred === "ollama" || (!preferred && routerConfig?.ollama?.enabled)) {
-        const dest = safeResolveDestinationLabel({
+        return safeResolveDestinationLabel({
             channel: "ollama",
             endpoint: routerConfig?.ollama?.baseUrl || "http://127.0.0.1:11434",
         });
-        return { kind: dest.kind, label: dest.label, hostname: dest.hostname, siyuanOnly };
     }
     if (preferred === "public_free" || routerConfig?.publicFree?.enabled) {
-        const dest = safeResolveDestinationLabel({
+        return safeResolveDestinationLabel({
             channel: "public_free",
             endpoint: routerConfig?.publicFree?.endpoint || "https://text.pollinations.ai",
         });
-        return { kind: dest.kind, label: dest.label, hostname: dest.hostname, siyuanOnly };
     }
-    const dest = safeResolveDestinationLabel({ channel: "siyuan" });
-    return { kind: dest.kind, label: dest.label, hostname: dest.hostname, siyuanOnly };
+    return safeResolveDestinationLabel({ channel: "siyuan" });
+}
+
+/**
+ * 打卡 AI 的真实首选去向（只读预检，不发请求）。
+ * 以 `describeAiRoute` 的第一项 hop 为准：默认瀑布先试思源内置智能体，不能再笼统报「本地 Ollama」。
+ */
+export function resolveCheckinAiDestinationInfo(
+    routerConfig = loadAiRouterConfig()
+): CheckinAiDestinationInfo {
+    const toggles = safeGetEcosystemToggles();
+    const siyuanOnly = toggles?.aiSiyuanOnly === true;
+
+    let plan: AiRoutePlan | null = null;
+    try {
+        plan = typeof describeAiRoute === "function"
+            ? describeAiRoute(routerConfig, { source: "siyuan-checkin" })
+            : null;
+    } catch {
+        plan = null;
+    }
+
+    const hop = plan?.hops?.[0];
+    if (hop) {
+        // siyuan/rule_fallback 的 hop.endpoint 是人读描述（非 URL），交给标签解析器会误判为「用户自配」
+        const endpoint = hop.provider === "user_custom" || hop.provider === "public_free" || hop.provider === "ollama"
+            ? hop.endpoint
+            : undefined;
+        const dest = safeResolveDestinationLabel({
+            channel: hop.provider,
+            endpoint,
+        });
+        const leavesDevice = hop.leavesDevice === true;
+        const egress = describeCheckinAiEgress(hop);
+        return {
+            kind: dest.kind,
+            label: dest.label,
+            hostname: dest.hostname,
+            siyuanOnly: plan?.aiSiyuanOnly === true || siyuanOnly,
+            leavesDevice,
+            tier: hop.tier,
+            tierName: hop.tierName,
+            displayLabel: `首选：${dest.label} · ${egress}`,
+        };
+    }
+
+    // 老宿主/精简环境没有 describeAiRoute 时退回按配置推导（仍标明是否出机）
+    const dest = legacyCheckinAiDestination(routerConfig || {}, siyuanOnly);
+    const leavesDevice = dest.kind !== "ollama" && dest.kind !== "rule_fallback";
+    const egress = leavesDevice
+        ? (dest.kind === "siyuan" ? "可能出机（供应商由思源设置决定）" : (dest.hostname ? `出机（${dest.hostname}）` : "出机"))
+        : "不出机";
+    return {
+        kind: dest.kind,
+        label: dest.label,
+        hostname: dest.hostname,
+        siyuanOnly,
+        leavesDevice,
+        displayLabel: `首选：${dest.label} · ${egress}`,
+    };
 }
 
 export async function invokeUnifiedAiChat(options: UnifiedAiChatOptions): Promise<UnifiedAiChatResult> {
@@ -254,7 +353,9 @@ export async function invokeUnifiedAiChat(options: UnifiedAiChatOptions): Promis
 
     const router = new LvAiRouter({
         ...routerConfig,
-        enableRuleFallback: false,
+        // 第 5 级允许生成离线规则草稿：全失败时也要给调用方一份可展示的本地初稿，
+        // 由调用方按 offlineDraft 标记展示「离线草稿 · 非 AI 生成」，绝不当作 AI 成功写回数据。
+        enableRuleFallback: routerConfig.enableRuleFallback !== false,
     });
     try {
         const res = await router.chat({
@@ -278,6 +379,17 @@ export async function invokeUnifiedAiChat(options: UnifiedAiChatOptions): Promis
                     : undefined,
             });
             return { ok: true, content: text, provider: res.provider, destinationLabel: dest.label };
+        }
+        if (text && (res?.isFallback === true || res.provider === "rule_fallback")) {
+            const dest = safeResolveDestinationLabel({ channel: "rule_fallback" });
+            return {
+                ok: false,
+                offlineDraft: true,
+                content: text,
+                provider: "rule_fallback",
+                destinationLabel: dest.label,
+                guideMessage: "在线 AI 暂不可用，已生成离线草稿（非 AI 生成，不会写入任何数据）。",
+            };
         }
     } catch (err) {
         if (options.signal?.aborted) {

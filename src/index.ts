@@ -630,11 +630,15 @@ export default class CheckinPlugin extends Plugin {
     private autoRuleCleaner?: () => void;
     private omnisearchCleaner?: () => void;
     private aiCoachAdvice?: string;
+    /** 第 5 级本地规则生成的「离线草稿」：仅展示，绝不写回数据 */
+    private aiCoachDraft?: string;
     private aiCoachLoading = false;
     private aiCoachGuide?: string;
     private aiCoachAbortController?: AbortController;
     private aiCoachRequestId = 0;
     private todayAiPolishedSummary?: string;
+    /** 第 5 级本地规则生成的「离线草稿」：仅展示，绝不写回数据 */
+    private todayAiPolishDraft?: string;
     private todayAiPolishLoading = false;
     private todayAiPolishGuide?: string;
     private todayAiPolishAbortController?: AbortController;
@@ -3698,6 +3702,7 @@ export default class CheckinPlugin extends Plugin {
     private occasionTemplateCategory: "recommended" | import("./occasions").OccasionTemplateCategory = "recommended";
     private occasionFormOpen = false;
     private occasionFiltersOpen = false;
+    private occasionToolsOpen = false;
     private occasionHelpOpen = false;
     private occasionActionsHelpOpen = false;
     private occasionNoteExpandedIds = new Set<string>();
@@ -7774,6 +7779,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             occasionTemplateCategory: this.occasionTemplateCategory,
             formOpen: this.occasionFormOpen,
             filtersOpen: this.occasionFiltersOpen,
+            occToolsOpen: this.occasionToolsOpen,
             helpOpen: this.occasionHelpOpen,
             actionsHelpOpen: this.occasionActionsHelpOpen,
             noteExpandedIds: this.occasionNoteExpandedIds,
@@ -7806,6 +7812,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         this.occasionTemplateCategory = state.occasionTemplateCategory;
         this.occasionFormOpen = Boolean(state.formOpen);
         this.occasionFiltersOpen = Boolean(state.filtersOpen);
+        this.occasionToolsOpen = Boolean(state.occToolsOpen);
         this.occasionHelpOpen = state.helpOpen;
         this.occasionActionsHelpOpen = state.actionsHelpOpen;
         this.occasionNoteExpandedIds = state.noteExpandedIds;
@@ -11574,9 +11581,10 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             todayLifelogFoldOpen: today?.todayLifelogFoldOpen,
             ecosystemActivityOpen: (today as unknown as {ecosystemActivityOpen?: boolean})?.ecosystemActivityOpen,
             todayAiPolishedSummary: this.todayAiPolishedSummary,
+            todayAiPolishDraft: this.todayAiPolishDraft,
             todayAiPolishLoading: this.todayAiPolishLoading,
             todayAiPolishGuide: this.todayAiPolishGuide,
-            aiDestinationLabel: typeof resolveCheckinAiDestinationInfo === "function" ? resolveCheckinAiDestinationInfo().label : undefined,
+            aiDestinationLabel: typeof resolveCheckinAiDestinationInfo === "function" ? resolveCheckinAiDestinationInfo().displayLabel : undefined,
             taskHorizonTodayTasks: this.taskHorizonTodayTasks,
             taskHorizonAvailable: isTaskHorizonAvailable(),
             taskHorizonTodayMixed: this.taskHorizonTodayMixed,
@@ -11748,9 +11756,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 : this.summaryErrorScope === scope ? this.summaryError : undefined,
             agentCapability: {state: this.agentCapabilityState, count: this.agentCapabilityIds.length, error: this.agentCapabilityError},
             aiCoachAdvice: this.aiCoachAdvice,
+            aiCoachDraft: this.aiCoachDraft,
             aiCoachLoading: this.aiCoachLoading,
             aiCoachGuide: this.aiCoachGuide,
-            aiDestinationLabel: typeof resolveCheckinAiDestinationInfo === "function" ? resolveCheckinAiDestinationInfo().label : undefined,
+            aiDestinationLabel: typeof resolveCheckinAiDestinationInfo === "function" ? resolveCheckinAiDestinationInfo().displayLabel : undefined,
             summaryProviderNames: [...this.summaryProviders.values()].map(provider => typeof provider.name === "string" ? provider.name.slice(0, 200) : provider.id),
             reportSections: this.reportSections,
             reportSource: this.reportSource,
@@ -15835,6 +15844,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.todayAiPolishRequestId += 1;
         this.todayAiPolishLoading = true;
         this.todayAiPolishGuide = undefined;
+        this.todayAiPolishDraft = undefined;
         if (button instanceof HTMLButtonElement) {
             button.disabled = true;
             button.setAttribute("aria-busy", "true");
@@ -15857,9 +15867,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             }
             if (response.ok && response.content) {
                 this.todayAiPolishedSummary = response.content;
+                this.todayAiPolishDraft = undefined;
                 this.todayAiPolishGuide = undefined;
                 if (button) lvNotify.inline(button, "AI 润色完成");
                 else lvNotify.capsule({ source: "打卡", message: "今日打卡日记已润色完成！", level: "success" });
+            } else if (response.offlineDraft && response.content) {
+                /* 第 5 级离线草稿：只展示并标记，不写回日记/成就卡（避免规则摘录冒充 AI 润色）。 */
+                this.todayAiPolishedSummary = undefined;
+                this.todayAiPolishDraft = response.content;
+                this.todayAiPolishGuide = undefined;
+                if (button) lvNotify.inline(button, "已生成离线草稿（非 AI）");
+                else lvNotify.capsule({ source: "打卡", message: "在线 AI 暂不可用，已生成离线草稿（非 AI 生成）", level: "info" });
             } else {
                 this.todayAiPolishGuide = response.guideMessage || "尚未配置可用的 AI 服务，请前往「小驴罗盘 → AI 调度中枢」完成配置。";
                 showMessage(this.todayAiPolishGuide);
@@ -15910,6 +15928,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.aiCoachRequestId += 1;
         this.aiCoachLoading = true;
         this.aiCoachGuide = undefined;
+        this.aiCoachDraft = undefined;
         if (button instanceof HTMLButtonElement) {
             button.disabled = true;
             button.setAttribute("aria-busy", "true");
@@ -15956,9 +15975,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             }
             if (response.ok && response.content) {
                 this.aiCoachAdvice = response.content;
+                this.aiCoachDraft = undefined;
                 this.aiCoachGuide = undefined;
                 if (button) lvNotify.inline(button, "AI 教练指南已生成");
                 else lvNotify.capsule({ source: "打卡", message: "AI 习惯教练指南生成成功！", level: "success" });
+            } else if (response.offlineDraft && response.content) {
+                /* 第 5 级离线草稿：只展示并标记，不冒充 AI 教练分析。 */
+                this.aiCoachAdvice = undefined;
+                this.aiCoachDraft = response.content;
+                this.aiCoachGuide = undefined;
+                if (button) lvNotify.inline(button, "已生成离线草稿（非 AI）");
+                else lvNotify.capsule({ source: "打卡", message: "在线 AI 暂不可用，已生成离线草稿（非 AI 生成）", level: "info" });
             } else {
                 this.aiCoachGuide = response.guideMessage || "尚未配置可用的 AI 服务，请前往「小驴罗盘 → AI 调度中枢」完成配置。";
                 showMessage(this.aiCoachGuide);

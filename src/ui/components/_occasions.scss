@@ -285,39 +285,116 @@
 
 .lc-checkin__occasion-toolbar .lc-checkin__occasion-filter { flex: 0 1 auto; }
 
-.lc-checkin__occasion-more-fold {
-    margin-top: 14px;
+/* T-2040（方案 B）：页头工具面板——桌面锚定浮层；≤640 容器为底部抽屉。
+   面板只做收纳，动作语义仍由既有 data-action 承担；按钮说明独立成列表底部小折叠。 */
+.lc-checkin__occ-tools-actions { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+
+/* 页头规则会给直接子 div 加 flex:1（_editor.scss），动作组必须收回并右对齐。 */
+.lc-checkin__editor-header > .lc-checkin__occ-tools-actions { flex: 0 0 auto; margin-left: auto; }
+
+/* 工具按钮 + ＋ 与标题同排；标题区自行收缩（min-width:0 已在基础层），避免换行后压住定位说明。 */
+.lc-checkin--occasions .lc-checkin__editor-header { height: auto; flex-wrap: nowrap; justify-content: flex-start; }
+
+.lc-checkin__occ-tools { position: relative; display: inline-flex; align-items: center; }
+
+.lc-checkin__occ-tools-trigger { gap: 6px; white-space: nowrap; }
+
+.lc-checkin__occ-tools-trigger .lc-checkin__glyph { width: 15px; height: 15px; }
+
+.lc-checkin__occ-tools-trigger[aria-expanded="true"] {
+    border-color: var(--lc-checkin-accent);
+    background: var(--lc-checkin-accent-soft);
+    color: var(--lc-checkin-accent-text);
+}
+
+.lc-checkin__occ-tools-panel {
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 10px);
+    right: 0;
+    display: none;
+    width: 348px;
+    width: min(348px, calc(100cqw - 16px));
+    max-height: min(78vh, 620px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 6px 6px 10px;
     border: 1px solid var(--lc-checkin-border);
-    border-radius: var(--lc-checkin-radius, 12px);
+    border-radius: 16px;
     background: var(--lc-checkin-surface);
+    box-shadow: var(--lc-checkin-shadow-lg);
+    text-align: left;
 }
 
-.lc-checkin__occasion-more-fold > summary {
-    display: flex;
+.lc-checkin__occ-tools[data-open="true"] .lc-checkin__occ-tools-panel { display: block; }
+
+.lc-checkin__occ-tools-scrim { display: none; }
+
+.lc-checkin__occ-tools-head { display: flex; align-items: center; gap: 10px; padding: 8px 4px 6px 10px; }
+
+.lc-checkin__occ-tools-heading { display: grid; gap: 1px; min-width: 0; strong { font-size: 15px; } }
+
+.lc-checkin__occ-tools-close {
+    margin-left: auto;
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
     align-items: center;
-    gap: 10px;
-    min-height: 44px;
-    padding: 8px 14px;
+    justify-content: center;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--lc-checkin-muted);
     cursor: pointer;
-    list-style: none;
-    strong { font-size: 13px; }
+    &:hover { background: var(--lc-checkin-muted-surface); color: var(--lc-checkin-text); }
 }
 
-.lc-checkin__occasion-more-fold > summary::-webkit-details-marker { display: none; }
+.lc-checkin__occ-tools-body { display: grid; gap: 2px; }
 
-.lc-checkin__occasion-more-body {
-    display: grid;
-    gap: 10px;
-    padding: 0 14px 14px;
-}
+.lc-checkin__occ-tools-label { padding: 8px 10px 2px; color: var(--lc-checkin-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
 
-.lc-checkin__occasion-more-row {
+.lc-checkin__occ-tools-item {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
-    small { color: var(--lc-checkin-muted); }
+    width: 100%;
+    min-height: 44px;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover { background: var(--lc-checkin-muted-surface); }
+    &:focus-visible { outline: 2px solid var(--lc-checkin-accent); outline-offset: 1px; }
+    &[disabled], &[aria-busy="true"] { opacity: .6; cursor: progress; }
+    input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 }
+
+.lc-checkin__occ-tools-icon {
+    flex: 0 0 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: var(--lc-checkin-accent-soft);
+    color: var(--lc-checkin-accent-text);
+}
+
+.lc-checkin__occ-tools-text {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 auto;
+    strong { font-size: 13px; font-weight: 600; line-height: 1.35; }
+    small { font-size: 11.5px; line-height: 1.35; color: var(--lc-checkin-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+.lc-checkin__occ-tools-go { flex: 0 0 auto; color: var(--lc-checkin-muted); font-size: 15px; line-height: 1; }
 
 .lc-checkin__occasion-more-help {
     display: grid;
@@ -327,8 +404,96 @@
     span strong { color: var(--lc-checkin-text); font-weight: 600; }
 }
 
-.lc-checkin__occasion-positioning { margin: 2px auto 10px; }
+/* 按钮说明：列表底部的小折叠，归为帮助，不再占用工具面板。 */
+.lc-checkin__occasion-help { margin-top: 10px; border-top: 1px solid var(--lc-checkin-border); }
 
+.lc-checkin__occasion-help > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 2px 4px;
+    list-style: none;
+    color: var(--lc-checkin-muted);
+    cursor: pointer;
+
+    &::-webkit-details-marker { display: none; }
+    .lc-checkin__fold-chevron { margin-left: auto; }
+}
+
+.lc-checkin__occasion-help[open] > summary { color: var(--lc-checkin-text); }
+
+.lc-checkin__occasion-help .lc-checkin__occasion-more-help { padding: 2px 4px 6px; }
+
+@container lc5 (max-width: 640px) {
+    /* 窄屏页头：工具 + ＋ 与标题同排；眉题让位，标题单行不换行（避免压住定位说明）。 */
+    .lc-checkin--occasions .lc-checkin__editor-header .lc-checkin__eyebrow { display: none; }
+    .lc-checkin--occasions .lc-checkin__editor-header .lc-checkin__title { white-space: nowrap; }
+
+    .lc-checkin__occ-tools-panel {
+        position: fixed;
+        top: auto;
+        right: auto;
+        left: var(--occ-tools-sheet-left, 0px);
+        bottom: var(--occ-tools-sheet-bottom, 0px);
+        width: var(--occ-tools-sheet-width, 100%);
+        max-height: var(--occ-tools-sheet-max, min(78dvh, 640px));
+        padding: 0 6px calc(10px + env(safe-area-inset-bottom));
+        border-radius: 18px 18px 0 0;
+        border-bottom: 0;
+        box-shadow: 0 -14px 40px rgba(10, 12, 24, .26);
+    }
+
+    .lc-checkin__occ-tools-panel::before {
+        content: "";
+        display: block;
+        width: 38px;
+        height: 4px;
+        margin: 8px auto 2px;
+        border-radius: 999px;
+        background: var(--lc-checkin-border-strong);
+    }
+
+    .lc-checkin__occ-tools[data-open="true"] .lc-checkin__occ-tools-scrim {
+        display: block;
+        position: fixed;
+        inset: auto;
+        top: var(--occ-tools-scrim-top, 0px);
+        left: var(--occ-tools-scrim-left, 0px);
+        width: var(--occ-tools-scrim-width, 100vw);
+        height: var(--occ-tools-scrim-height, 100vh);
+        z-index: 39;
+        background: rgba(10, 12, 24, .42);
+    }
+}
+
+/* T-2040 移动端入口（390 实测「工具」按钮 0×0 = 整个页内 header 被隐藏，没有任何入口）：
+   .lc-mobile 的窄容器修正层把 occasions 的 editor-header 整块 display:none（顶栏已有页名），
+   工具按钮随之消失。这里只保留动作行——隐藏返回与标题，工具 + 新建右对齐；
+   面板仍是 ≤640 的底部抽屉，顶栏「更多」保持全局更多页，两者不混。 */
+.lc-mobile .lc-checkin--occasions .lc-checkin__editor-header {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-height: 0;
+    height: auto;
+    margin: 0 0 6px;
+    padding: 0;
+    border-bottom: 0;
+    /* 顶栏下方这行会吸顶：必须保留不透明底色，滚动内容不能透出来。 */
+    background: var(--lc-checkin-bg);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+.lc-mobile .lc-checkin--occasions .lc-checkin__editor-header > :is(.lc-checkin__back-button, .lv-dialog-title-wrap, .lc-checkin__eyebrow) { display: none; }
+
+/* 定位说明在移动壳里本来就被 topic#67 隐藏；页内只剩工具行时它会被负外边距顶到按钮后面。 */
+.lc-mobile .lc-checkin--occasions .lc-checkin__occasion-positioning { display: none; }
+
+.lc-checkin__occasion-positioning { margin: 2px auto 10px; }
 .lc-checkin__occasion-toitem-row {
     display: flex;
     flex-wrap: wrap;

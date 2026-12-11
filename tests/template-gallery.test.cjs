@@ -115,6 +115,14 @@ assert.match(viewPrefs, /recentTemplates/, "preferences carry the recent templat
 assert.match(editor, /\$\{!item \? `<button class="lc-checkin__text-button" type="submit" data-save-continue>/, "save-and-continue is creation-only");
 assert.match(bindEditor, /hasAttribute\("data-save-continue"\)/, "submit source decides the continue flow");
 assert.match(bindEditor, /continueCreation && typeof savedId === "string" && savedId/, "form resets only after the item actually saved");
+/* 「保存并继续」不继承戒除方向：成功分支复位 directionAtMost 并广播 change（预览/降级提示同步），
+   分组/类型/排期上下文保持；编辑现有项目的路径不受影响（continueCreation 已排除 editingId）。 */
+assert.match(bindEditor, /const continueCreation = Boolean\(submitter\?\.hasAttribute\("data-save-continue"\)\) && !editingId/, "continue flow is creation-only");
+assert.match(bindEditor, /continueCreation && typeof savedId === "string"[\s\S]{0,900}?resetDirectionAfterContinue\(root\)/, "save-and-continue resets the avoidance direction after a real save");
+const editorContinueSource = fs.readFileSync("src/render/editor-continue.ts", "utf8");
+assert.match(editorContinueSource, /directionInput\.checked = false;[\s\S]{0,240}?directionInput\.dispatchEvent\(new Event\("change", \{bubbles: true\}\)\)/,
+    "the direction checkbox is cleared and listeners are notified");
+assert.match(editorContinueSource, /directionWarning\.hidden = true/, "resetting the direction also hides the daily-schedule fallback warning");
 const saveFormSource = fs.readFileSync("src/render/save-form.ts", "utf8");
 assert.match(saveFormSource, /continueCreation\?: boolean; stayOnPage\?: boolean; root\?: HTMLElement/, "saveEditorForm carries continue, stay-on-page, and originating surface options");
 assert.match(saveFormSource, /if \(!options\?\.continueCreation && !options\?\.stayOnPage\) host\.showToday\(options\?\.root\)/, "continue flow keeps the editor open");
@@ -128,7 +136,9 @@ const transpile = (relative) => {
     fs.mkdirSync(path.dirname(target), {recursive: true});
     fs.writeFileSync(target, ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText);
 };
-["src/i18n.ts", "src/record-step.ts", "src/date-keys.ts", "src/features/view-scope.ts", "src/features/reminder-preferences.ts", "src/features/first-success.ts", "src/features/weekly-review.ts", "src/view-preferences.ts", "src/features/note-anchor.ts", "src/features/summary-resident.ts", "src/features/health-inbox.ts", "src/features/note-query.ts", "src/features/weread-adapter.ts", "src/features/yeguif-adapter.ts", "src/catalog.ts", "src/features/templates.ts"].forEach(transpile);
+["src/i18n.ts", "src/record-step.ts", "src/date-keys.ts", "src/features/view-scope.ts", "src/features/reminder-preferences.ts", "src/features/first-success.ts", "src/features/weekly-review.ts", "src/view-preferences.ts", "src/features/note-anchor.ts", "src/features/summary-resident.ts", "src/features/health-inbox.ts", "src/features/note-query.ts", "src/features/adapter-constants.ts", "src/features/weread-adapter.ts", "src/features/yeguif-adapter.ts", "src/catalog.ts", "src/features/templates.ts", "src/render/editor-continue.ts"].forEach(transpile);
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const {resetDirectionAfterContinue} = require(path.join(outputRoot, "src/render/editor-continue.js"));
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {recordRecentTemplate} = require(path.join(outputRoot, "src/features/templates.js"));
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -150,6 +160,25 @@ assert.deepEqual(
 );
 assert.equal(normalizeViewPreferences({recentTemplates: ["1", "2", "3", "4", "5", "6", "7", "8"]}).recentTemplates.length, RECENT_TEMPLATES_LIMIT,
     "normalize caps recents at the shared limit");
+
+/* T-1488 续建复位运行时：只清方向并广播 change，字段缺失无操作。 */
+const continueEvents = [];
+const directionField = {checked: true, dispatchEvent(event) { continueEvents.push(event); return true; }};
+const directionWarning = {hidden: false};
+const fakeContinueRoot = {
+    querySelector(selector) {
+        if (selector === "input[name='directionAtMost']") return directionField;
+        if (selector === "[data-direction-warning]") return directionWarning;
+        return null;
+    },
+};
+assert.equal(resetDirectionAfterContinue(fakeContinueRoot), true, "continue reset reports the direction field was found");
+assert.equal(directionField.checked, false, "atMost must be cleared for the next record");
+assert.equal(directionWarning.hidden, true, "the schedule-fallback warning must be hidden after the reset");
+assert.equal(continueEvents.length, 1, "exactly one change event is dispatched");
+assert.equal(continueEvents[0].type, "change");
+assert.equal(continueEvents[0].bubbles, true, "the change event must bubble so the editor preview refreshes");
+assert.equal(resetDirectionAfterContinue({querySelector: () => null}), false, "absent direction field is a no-op");
 
 fs.rmSync(outputRoot, {recursive: true, force: true});
 const batchSize = Number(editor.match(/export const TEMPLATE_BATCH_SIZE = (\d+)/)[1]);

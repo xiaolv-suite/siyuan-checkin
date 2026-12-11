@@ -253,6 +253,15 @@ export function bindDialogCloseFor(host: PluginOpsHost, root: HTMLElement): void
     root.addEventListener("keydown", (event) => {
         if (event.isComposing || event.keyCode === 229) return;
         if (event.key !== "Escape" || event.defaultPrevented) return;
+        /* 页内浮层（页头「工具」面板 / 底部抽屉）打开时 Esc 只关浮层：
+           面板自己先收口并回焦，弹窗保留（不依赖两个监听谁先注册）。 */
+        const toolsClose = root.querySelector<HTMLElement>('[data-occ-tools][data-open="true"] [data-occ-tools-close]');
+        if (toolsClose) {
+            event.preventDefault();
+            event.stopPropagation();
+            toolsClose.click();
+            return;
+        }
         event.preventDefault();
         event.stopPropagation();
         host.closeQuickDialog();

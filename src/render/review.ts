@@ -143,6 +143,8 @@ export interface ReviewViewContext {
     streakFreezePeriods?: readonly import("../model").StreakFreezePeriod[];
     analyticsSnapshot: AnalyticsSnapshot;
     aiCoachAdvice?: string;
+    /** 第 5 级本地规则离线草稿（仅展示，不冒充 AI 教练结论） */
+    aiCoachDraft?: string;
     aiCoachLoading?: boolean;
     aiCoachGuide?: string;
     aiDestinationLabel?: string;
@@ -779,6 +781,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             ${ctx.aiCoachLoading ? `<div class="lc-checkin__ai-thinking-host" data-ai-coach-thinking-host></div>` : ""}
             ${ctx.aiCoachGuide ? `<div class="lc-checkin__ai-coach-guide" data-ai-coach-guide role="status"><span>${escapeHtml(ctx.aiCoachGuide)}</span><button type="button" class="lc-checkin__text-button" data-action="open-ai-settings">${t("today.openAiSettings")}</button></div>` : ""}
             ${ctx.aiCoachAdvice ? `<div class="lc-checkin__ai-coach-result" data-ai-coach-result>${escapeHtml(ctx.aiCoachAdvice)}</div>` : ""}
+            ${!ctx.aiCoachAdvice && ctx.aiCoachDraft ? `<div class="lc-checkin__ai-coach-result is-offline-draft" data-ai-coach-draft><div class="lc-checkin__ai-coach-draft-head"><span class="lc-checkin__ai-draft-chip" data-ai-offline-draft-tag>${t("ai.offlineDraftTag")}</span><small>${t("ai.offlineDraftHint")}</small></div><div>${escapeHtml(ctx.aiCoachDraft)}</div></div>` : ""}
         </section>`;
         const hasGenerated = Boolean(ctx.summaryText) && ctx.summaryCacheState !== "stale";
         const generatedDate = ctx.analysisLastGeneratedAt ? new Date(ctx.analysisLastGeneratedAt) : undefined;

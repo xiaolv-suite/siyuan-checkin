@@ -1,3 +1,15 @@
+# 2026-12-10 AI 去向告知改用真实路由 + 第 5 级离线草稿可见（topic#98）
+
+- **P0-1 去向告知以 `describeAiRoute` 首个 hop 为准**：
+  - `src/render/ai-assistant.ts` 的 `resolveCheckinAiDestinationInfo` 改为读取 `describeAiRoute(loadAiRouterConfig(), {source:"siyuan-checkin"})` 的 `hops[0]`，返回 `kind/label/hostname/siyuanOnly/leavesDevice/tier/tierName/displayLabel`；默认先试思源内置智能体，不再笼统报「本地 Ollama」。
+  - `displayLabel` 统一为 `首选：<去向> · <出机性质>`：思源为「可能出机（供应商由思源设置决定）」，Ollama/规则为「不出机」，外部 Key/公用池标出真实域名；旧环境缺少 `describeAiRoute` 时按配置推导兜底。
+  - `src/i18n.ts` 的 `today.aiPrivacyNoteWithDest` / `review.aiCoachPrivacyNoteWithDest` 改用 `{dest}` 直接承载上述文案。
+- **第 5 级离线草稿可见且不写回**：
+  - `invokeUnifiedAiChat` 不再 `enableRuleFallback:false`；当路由返回 `isFallback/rule_fallback` 且内容非空时，返回 `ok:false + offlineDraft:true`，保留草稿内容但不冒充 AI 成功。
+  - `index.ts` 新增 `todayAiPolishDraft` / `aiCoachDraft` 内存字段：只在 `renderTodayEcosystemActivityView` / 回顾教练区渲染「⚠️ 离线草稿 · 非 AI 生成」chip，不进入 `todayAiPolishedSummary`，因此成就卡、睡前日记与统计写回通道拿不到草稿。
+  - `_base.scss` 新增 `.lc-checkin__ai-draft-chip` 与 `.is-offline-draft` 琥珀色标记，深浅主题走 `color-mix` 令牌。
+- **验证**：新增 `tests/ai-destination-and-offline-draft.test.cjs`（去向/出机/e2e 草稿标记/不写回静态契约），已入 `pnpm test` 链；`pnpm check`、`ecosystem-phase6-ai`、`wave2-vault-and-polish`、`deepfix-round-regressions`、`r9-checkin-fixes`、`i18n-hygiene`、`i18n-parity`、`review-presentation`、`review-workspace`、`responsive-layout`、`ui-theme` 全通过；未 build / 未 commit / 未 push。
+
 # 2026-11-08 Station 5 多阶里程碑、休假防断签冷冻模式、Protyle 反向打卡与自律成就卡闭环
 
 - **UI/功能/交互全量深度梳理与隐患清零**：

@@ -24,6 +24,7 @@ import { showMessage, openConfirmDialog } from "./notice";
 import {cleanAnchorBlockId, validateAnchorBlockId} from "../features/note-anchor";
 import {buildAnchorDocumentPath, filterAnchorChoices} from "../features/note-anchor-picker";
 import {describeEditorPreviewActions, describeEditorPreviewMeta} from "./editor";
+import {resetDirectionAfterContinue} from "./editor-continue";
 import {lvNotify} from "./lv-notice-kit";
 import {runExclusiveAction} from "./action-busy";
 import {buildSchedulePreview, type SchedulePreviewDraft} from "../features/schedule-preview";
@@ -1497,6 +1498,9 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
                     const nameInput = root.querySelector<HTMLInputElement>("input[name='name']");
                     if (nameInput?.value !== String(data.get("name") || "")) return;
                     nameInput.value = "";
+                    /* 「保存并继续」保留分组/类型/排期上下文，但戒除方向属于上一条记录的语义，
+                       不复用给下一条（否则静默继承 atMost）；复位同时同步预览与降级提示。 */
+                    resetDirectionAfterContinue(root);
                     renderLinkageCard(root, host, undefined);
                     const inferenceRow = root.querySelector<HTMLElement>("[data-name-inference]");
                     if (inferenceRow) { inferenceRow.hidden = true; inferenceRow.innerHTML = ""; delete inferenceRow.dataset.dismissedFor; }

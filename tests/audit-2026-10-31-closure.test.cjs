@@ -23,6 +23,81 @@ function transpile(relPath) {
     return require(outPath);
 }
 
+/* T-2040（方案 B）之后，事项页的 ICS 导出按钮由 toolRow() 统一产出并收进「工具」面板，
+   源码里不再有 data-action="export-occasion-ics" 字面量。这里改为把 render/occasions.ts
+   整棵依赖树转译后调用真实 renderOccasionsView()，断言用户可见入口真的出现在渲染结果里
+   （行为守门，不再对源码文本做字面量匹配）。 */
+const renderTmp = path.join(tmp, "render-tree");
+const renderDone = new Set();
+
+function transpileRenderTree(relPath) {
+    const key = relPath.replace(/\\/g, "/");
+    if (renderDone.has(key)) return;
+    renderDone.add(key);
+    const source = fs.readFileSync(path.join(root, "src", key), "utf8");
+    const target = path.join(renderTmp, key.replace(/\.ts$/, ".js"));
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    const depth = key.split("/").length - 1;
+    const stubSpec = JSON.stringify((depth ? "../".repeat(depth) : "./") + "siyuan-stub.js");
+    fs.writeFileSync(target, ts.transpileModule(source.replace(/from "siyuan"/g, `from ${stubSpec}`), {compilerOptions}).outputText);
+    for (const match of source.match(/from "(\.[^"]+)"/g) || []) {
+        const base = path.posix.join(path.posix.dirname(key), match.slice(6, -1));
+        for (const candidate of [`${base}.ts`, path.posix.join(base, "index.ts")]) {
+            if (fs.existsSync(path.join(root, "src", candidate))) transpileRenderTree(candidate);
+        }
+    }
+}
+
+function loadOccasionsView() {
+    transpileRenderTree("render/occasions.ts");
+    fs.writeFileSync(path.join(renderTmp, "siyuan-stub.js"), "module.exports = {showMessage: () => {}};\n");
+    return require(path.join(renderTmp, "render", "occasions.js"));
+}
+
+function renderOccasionsFixture(overrides = {}) {
+    const {renderOccasionsView} = loadOccasionsView();
+    const pad = (value) => String(value).padStart(2, "0");
+    const day = new Date();
+    const key = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const upcoming = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 3);
+    return renderOccasionsView({
+        occasionStore: {version: 1, occasions: [{id: "occ-1", name: "体检预约", kind: "scheduled", date: key(upcoming), recurrence: "once", remindBeforeDays: 1, enabled: true, completedDates: []}]},
+        linkedItems: [],
+        reminderUserActions: [],
+        occasionSearchQuery: "",
+        occasionStatusFilter: "all",
+        occasionKindFilter: "all",
+        occasionTimeFilter: "all",
+        occasionSortMode: "next",
+        occasionTemplatesOpen: false,
+        occasionTemplateCategory: "recommended",
+        occasionPreviewOpen: false,
+        editingOccasionId: undefined,
+        appearance: "light",
+        reducedMotion: false,
+        supportsCustomTab: false,
+        bestStreakValue: 0,
+        currentStreaks: new Map(),
+        weekStripVisible: false,
+        bulkMode: false,
+        reminderQuiet: false,
+        firstSuccessSkipped: true,
+        quickEntryNlp: false,
+        pendingOnly: false,
+        saveState: "idle",
+        isMobileFrontend: false,
+        todaySortMode: "manual",
+        completedCollapsed: false,
+        priorityReminderExpanded: false,
+        focusAvailable: false,
+        todayQuery: "",
+        quickEntryCancelled: new Set(),
+        reviewFoldSections: new Set(),
+        recordDetailsExpanded: new Set(),
+        ...overrides,
+    });
+}
+
 try {
     // 1. BP-001: editor.ts AI 起草区零内联 style 硬编码
     const editorSrc = fs.readFileSync(path.join(root, "src", "render", "editor.ts"), "utf8");
@@ -142,7 +217,22 @@ try {
     assert.match(indexSrc, /exportInsightRecordsCsv/, "index.ts must implement exportInsightRecordsCsv");
     assert.match(indexSrc, /exportOccasionsIcs/, "index.ts must implement exportOccasionsIcs");
     const occasionsSrc = fs.readFileSync(path.join(root, "src", "render", "occasions.ts"), "utf8");
-    assert.match(occasionsSrc, /data-action="export-occasion-ics"/, "Occasions view must render ICS export button");
+    assert.match(occasionsSrc, /toolRow\("export-occasion-ics"/, "Occasions view must build the ICS export tool row");
+    const occasionsHtml = renderOccasionsFixture();
+    const toolsToggleAt = occasionsHtml.indexOf("data-occ-tools-toggle");
+    const toolsPanelStart = occasionsHtml.indexOf("lc-checkin__occ-tools-panel");
+    const toolsPanelEnd = occasionsHtml.indexOf("</section>", toolsPanelStart);
+    const icsButtonAt = occasionsHtml.indexOf('data-action="export-occasion-ics"');
+    assert.ok(toolsToggleAt > 0 && toolsPanelStart > toolsToggleAt,
+        "Occasions view must render the reachable tools trigger before its panel");
+    assert.ok(icsButtonAt > toolsPanelStart && icsButtonAt < toolsPanelEnd,
+        "Occasions view must render the ICS export button inside the tools panel data group");
+    assert.match(occasionsHtml.slice(icsButtonAt - 120, icsButtonAt + 200),
+        /<button class="lc-checkin__occ-tools-item" type="button" data-action="export-occasion-ics">/,
+        "ICS export entry must be a real clickable button in the data group");
+    const bindOccasionsSrc = fs.readFileSync(path.join(root, "src", "render", "bind-occasions.ts"), "utf8");
+    assert.match(bindOccasionsSrc, /\[data-action='export-occasion-ics'\][\s\S]{0,200}exportOccasionsIcs\?\.\(\)/,
+        "ICS export button must keep a real click handler wired to exportOccasionsIcs");
 
     const csvOut = insightRecords.serializeInsightRecordsCsv(archivedItem, store.events.slice(0, 2));
     assert.match(csvOut, /eventId,itemId,itemName/, "Insight CSV export must include standard header");

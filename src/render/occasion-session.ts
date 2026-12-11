@@ -19,6 +19,8 @@ export interface OccasionsRootContext {
     occasionTemplateCategory: "recommended" | OccasionTemplateCategory;
     formOpen?: boolean;
     filtersOpen?: boolean;
+    /** 页头「工具」面板（桌面浮层 / 窄容器底部抽屉）；跨重绘保留，切页不保留。 */
+    occToolsOpen?: boolean;
     helpOpen: boolean;
     actionsHelpOpen: boolean;
     noteExpandedIds: Set<string>;
@@ -55,6 +57,7 @@ export function createOccasionsRootContext(seed: Partial<OccasionsRootContext> =
     return {
         occasionSearchQuery: "", occasionStatusFilter: "all", occasionKindFilter: "all", occasionTimeFilter: "all", occasionSortMode: "next",
         occasionTemplatesOpen: false, occasionTemplateCategory: "recommended", helpOpen: false, actionsHelpOpen: false,
+        occToolsOpen: false,
         formSession: 0, submitting: false, ...seed,
         noteExpandedIds: new Set(seed.noteExpandedIds),
         deletingOccasionIds: new Set(seed.deletingOccasionIds),

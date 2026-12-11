@@ -81,6 +81,8 @@ export interface TodayViewContext extends TodayItemContext {
     todayLifelogFoldOpen?: boolean;
     ecosystemActivityOpen?: boolean;
     todayAiPolishedSummary?: string;
+    /** 第 5 级本地规则离线草稿（仅展示，绝不写回数据） */
+    todayAiPolishDraft?: string;
     todayAiPolishLoading?: boolean;
     todayAiPolishGuide?: string;
     aiDestinationLabel?: string;
@@ -909,7 +911,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
                 <button class="lc-checkin__text-button" type="button" data-action="bulk-exit">${t("today.bulkExit")}</button>
             </div>` : ""}
             ${ctx.celebration ? `<div class="lc-checkin__celebration" role="status"><span class="lc-checkin__celebration-icon" aria-hidden="true">🎉</span><span>${escapeHtml(t("today.focusCelebration", {message: ctx.celebration.message, name: ctx.celebration.itemName}))}</span></div>` : ""}
-            <main class="${listClasses}">${list}${renderOffScheduleSection(collectOffScheduleItems(ctx.store, now))}${renderTodayLifelogTimelineView(ctx.store, now, ctx.todayLifelogFoldOpen)}${renderTodayEcosystemActivityView(ctx.ecosystemActivityOpen, ctx.todayAiPolishedSummary, {loading: ctx.todayAiPolishLoading, guide: ctx.todayAiPolishGuide, destinationLabel: ctx.aiDestinationLabel})}${thisDayHtml}${weekLoadHtml}</main>
+            <main class="${listClasses}">${list}${renderOffScheduleSection(collectOffScheduleItems(ctx.store, now))}${renderTodayLifelogTimelineView(ctx.store, now, ctx.todayLifelogFoldOpen)}${renderTodayEcosystemActivityView(ctx.ecosystemActivityOpen, ctx.todayAiPolishedSummary, {loading: ctx.todayAiPolishLoading, guide: ctx.todayAiPolishGuide, destinationLabel: ctx.aiDestinationLabel, draft: ctx.todayAiPolishDraft})}${thisDayHtml}${weekLoadHtml}</main>
 	            ${recentRecord}
 	        </div>`;
 }
@@ -918,7 +920,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
 export function renderTodayEcosystemActivityView(
     open = false,
     todayAiPolishedSummary?: string,
-    options?: { loading?: boolean; guide?: string; destinationLabel?: string },
+    options?: { loading?: boolean; guide?: string; destinationLabel?: string; draft?: string },
 ): string {
     let records: LvActivityRecord[] = [];
     let stats: Record<string, number> = {};
@@ -964,6 +966,15 @@ export function renderTodayEcosystemActivityView(
             <p>${escapeHtml(todayAiPolishedSummary)}</p>
         </div>` : "";
 
+    /* 第 5 级离线草稿：真实 AI 不可用时也要让用户看见本地初稿，但必须显式标注来源，
+       并且不进入日记/成就卡写回通道（写回只读 todayAiPolishedSummary）。 */
+    const aiDraftHtml = !todayAiPolishedSummary && options?.draft ? `
+        <div class="lc-checkin__today-ai-summary is-offline-draft" data-today-ai-draft>
+            <strong><span class="lc-checkin__ai-draft-chip" data-ai-offline-draft-tag>${t("ai.offlineDraftTag")}</span> ${t("today.aiSummaryHeading")}</strong>
+            <p>${escapeHtml(options.draft)}</p>
+            <small class="lc-checkin__ai-privacy-note">${t("ai.offlineDraftHint")}</small>
+        </div>` : "";
+
     const polishLoading = Boolean(options?.loading);
     const polishThinkingHostHtml = polishLoading
         ? `<div class="lc-checkin__ai-thinking-host" data-today-ai-thinking-host></div>`
@@ -980,6 +991,7 @@ export function renderTodayEcosystemActivityView(
             ${statsBar}
             ${polishThinkingHostHtml}
             ${aiSummaryHtml}
+            ${aiDraftHtml}
             ${polishGuideHtml}
             ${bodyContent}
             <div class="lc-checkin__today-lifelog-actions">

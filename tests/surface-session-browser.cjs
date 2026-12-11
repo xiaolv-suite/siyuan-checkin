@@ -750,6 +750,33 @@ const artifactRoot = path.join(projectRoot, ".artifacts", "surface-session");
                 assert.deepEqual(await page.evaluate(() => ({page: window.__plugin.pageForRoot(window.__plugin.dockElement),
                     otherDraft: document.querySelector('#secondary input[name="name"]').value,
                     created: window.__buckets.get("checkin-store").items.filter(item => item.name === "保存并继续").length})), {page: "editor", otherDraft: "替换会话草稿", created: 1});
+                /* 戒除方向不随「保存并继续」继承：提交时勾选 atMost，新条目按 atMost 落盘，
+                   继续后的表单必须复位为未勾选（否则下一条静默变成戒除类）。 */
+                await page.evaluate(() => {
+                    const plugin = window.__plugin;
+                    plugin.showEditor(undefined, undefined, plugin.dockElement);
+                    const form = plugin.dockElement.querySelector("form");
+                    form.querySelector('input[name="name"]').value = "保存并继续戒除";
+                    const atMost = form.querySelector('input[name="directionAtMost"]');
+                    atMost.checked = true;
+                    atMost.dispatchEvent(new Event("change", {bubbles: true}));
+                    window.__gateNextSave();
+                });
+                await page.locator("#dock form").evaluate(form => form.requestSubmit(form.querySelector("[data-save-continue]")));
+                await page.waitForFunction(() => window.__saveStarted);
+                await page.evaluate(async () => { window.__releaseSave(false); await window.__plugin.mutationQueue; });
+                await page.waitForFunction(() => document.querySelector('#dock input[name="name"]').value === "");
+                assert.deepEqual(await page.evaluate(() => {
+                    const form = document.querySelector("#dock form");
+                    const created = window.__buckets.get("checkin-store").items.filter(item => item.name === "保存并继续戒除");
+                    return {
+                        checked: form.querySelector('input[name="directionAtMost"]').checked,
+                        warningHidden: form.querySelector("[data-direction-warning]").hidden,
+                        schedule: form.querySelector('select[name="schedule"]').value,
+                        direction: created.map(item => item.direction),
+                    };
+                }), {checked: false, warningHidden: true, schedule: "daily", direction: ["atMost"]},
+                    "save-and-continue must keep context but reset the avoidance direction for the next record");
                 await page.evaluate(() => {
                     const plugin = window.__plugin;
                     plugin.dockElement.querySelector('input[name="name"]').value = "继续时的新输入";
@@ -764,6 +791,8 @@ const artifactRoot = path.join(projectRoot, ".artifacts", "surface-session");
                 });
                 await page.waitForFunction(() => !window.__plugin.editorStateForRoot(window.__plugin.dockElement).submitting);
                 assert.equal(await page.locator('#dock input[name="name"]').inputValue(), "下一条草稿");
+                assert.equal(await page.evaluate(() => window.__buckets.get("checkin-store").items.find(item => item.name === "继续时的新输入").direction), undefined,
+                    "the record created after the reset must not inherit atMost");
                 await page.evaluate(() => {
                     const plugin = window.__plugin;
                     plugin.persist = window.__nativePersist;

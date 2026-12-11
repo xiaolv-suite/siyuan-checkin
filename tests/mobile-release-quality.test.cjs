@@ -106,9 +106,9 @@ assertEffectiveStyle(".lc-checkin__item-topline .lc-checkin__streak-badge", {hei
 /* 移动端页内标题与顶栏重复:窄档隐藏文字保留按钮 */
 assert.match(components, /:is\(\.lc-checkin-host--mobile, \.lc-checkin-dialog-host--mobile, \.lc-checkin-tab-host\.lc-checkin-has-mobile-topbar\)[\s\S]*?\.lc-checkin__editor-header \.lc-checkin__title,[\s\S]*?\.lc-checkin__editor-header \.lc-checkin__eyebrow \{ display: none; \}/,
     "duplicate in-page titles must hide only on hosts that provide a mobile topbar");
-assert.match(components, /:is\(\.lc-checkin--review, \.lc-checkin--editor, \.lc-checkin--occasions, \.lc-checkin--archived, \.lc-checkin--more\)/,
+assert.match(components, /:is\(\.lc-checkin--review, \.lc-checkin--editor, \.lc-checkin--occasions, \.lc-checkin--archived, \.lc-checkin--more(?:, \.lc-checkin--settings)?\)/,
     "More must follow the same mobile topbar title de-duplication rule");
-assert.match(components, /:is\(\.lc-checkin-host--mobile, \.lc-checkin-dialog-host--mobile, \.lc-checkin-tab-host\.lc-checkin-has-mobile-topbar\)\s+\.lc-checkin--more \.lc-checkin__editor-header \{ display: none; \}/,
+assert.match(components, /:is\(\.lc-checkin-host--mobile, \.lc-checkin-dialog-host--mobile, \.lc-checkin-tab-host\.lc-checkin-has-mobile-topbar\)\s+:is\(\.lc-checkin--more(?:, \.lc-checkin--settings)?\) \.lc-checkin__editor-header \{ display: none; \}/,
     "More must hide its duplicate page header at every width when a mobile topbar is present");
 const deliveryScss = fs.readFileSync(path.join(root, "src", "ui", "reminder-delivery.scss"), "utf8");
 assert.ok(!polish.includes("lc-checkin__daily-reminder-notice"), "dead bottom reminder banner styles must stay removed from polish.scss");

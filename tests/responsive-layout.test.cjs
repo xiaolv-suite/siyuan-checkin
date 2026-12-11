@@ -119,10 +119,19 @@ assert.match(components, /Review jump rail:[\s\S]*\.lc-checkin--review \.lc-chec
    layout space before the user opens them. */
 assertEffectiveStyle(".lc-checkin--review .lc-checkin__review-more:not([open]) > .lc-checkin__review-more-menu", {display: "none"},
     "the review more-tools menu must stay hidden while its details element is closed");
-/* T-1987：事项页低频工具并入「其他」details 折叠板块；旧 ? 气泡结构已移除，
-   关闭态隐藏由下方通用 details:not([open]) 规则与该板块自身结构共同守护。 */
-assert.match(occasionsSource, /lc-checkin__occasion-more-fold[\s\S]*data-action="export-occasion-ics"/,
-    "occasion low-frequency tools must live in the dedicated more-fold section");
+/* T-2040（方案 B）：低频工具收进页头「工具」浮层/底部抽屉，按钮说明独立为列表底部小折叠。 */
+assert.match(occasionsSource, /lc-checkin__occ-tools-panel[\s\S]*toolsSyncRows[\s\S]*toolsViewRows[\s\S]*toolsDataRows/,
+    "tools panel renders sync / views / data groups in order");
+assert.match(occasionsSource, /toolsDataRows[\s\S]*"export-occasion-ics"/,
+    "occasion low-frequency tools must live in the header tools panel");
+assert.match(occasionsSource, /lc-checkin__occasion-help[\s\S]*data-occasion-help[\s\S]*lc-checkin__occasion-more-help/,
+    "the button guide is a separate fold at the list bottom");
+assertEffectiveStyle(".lc-checkin__occ-tools-panel", {display: "none"},
+    "the closed tools panel must stay out of layout");
+assertEffectiveStyle(".lc-checkin__occ-tools[data-open=\"true\"] .lc-checkin__occ-tools-panel", {display: "block"},
+    "the tools panel shows only when opened");
+assertEffectiveStyle(".lc-checkin__occ-tools-panel", {position: "fixed"},
+    "narrow containers dock the tools panel as a bottom sheet", "lc5 (max-width: 640px)");
 assertEffectiveStyle("details:not([open]) > :not(summary)", {display: /none/},
     "all closed details bodies must stay out of layout in embedded WebViews");
 assert.match(source, /replaceOccasionIcon[\s\S]*data-occasion-edit/, "icon normalization must preserve occasion action labels");
