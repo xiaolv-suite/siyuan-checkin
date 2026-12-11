@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.12** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.13** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,7 +26,11 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.12 · 2026-12-11 事项页工具面板与离线草稿版）
+## 🚀 本次更新要点（v2026.12.13 · 统一版本号与生态同步）
+
+> 本版为统一版本号与生态同步，本仓无功能改动；功能承接 2026.12.12。
+
+### 2026.12.12 功能承接
 
 - **事项页「工具」面板（T-2040）**：事项页页头新增「工具」入口——桌面为锚定浮层，≤640 宽自动变为底部抽屉（焦点陷阱 + 遮罩 + 滚动锁），关闭按钮与 Esc 都能逐层退出；零散按钮说明收纳为列表底部的可折叠小节，页头不再拥挤。
 - **Esc 只关一层**：全插件统一为单一 Esc 通道并按层级关闭，浮层打开时 Esc 只关浮层，弹窗里的 Esc 不再连同整个弹窗一起关掉。

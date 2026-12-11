@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.12** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.13** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,7 +22,11 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.12 (2026-12-11 Task Tools Panel & Offline Draft Release)
+## 🚀 What's New in v2026.12.13 (Unified Version & Ecosystem Sync Release)
+
+> This release is a unified version number and ecosystem sync; this plugin has no functional changes. Features carry over from 2026.12.12.
+
+### Features carried over from v2026.12.12
 
 - **Task page "Tools" panel (T-2040)**: the task page header now has a "Tools" entry — an anchored popover on desktop and a bottom drawer at ≤640px (focus trap + scrim + scroll lock), with the close button and Esc unwinding one layer at a time; scattered button hints move into a collapsible section at the bottom of the list, so the header is no longer crowded.
 - **Esc closes exactly one layer**: a single Esc channel closes by layer, so Esc on an overlay only closes the overlay and Esc inside a dialog no longer tears the dialog down with it.
