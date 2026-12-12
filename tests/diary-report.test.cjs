@@ -76,7 +76,7 @@ assert.match(indexSource, /async writeDiaryReport\(\): Promise<void>/, "host imp
 assert.match(indexSource, /appendAnchorNote\(\(url, payload\) => this\.kernelPost\(url, payload\), docId, markdown\)/, "write must reuse the anchor append channel (/api/block/appendBlock)");
 assert.match(indexSource, /withBoundedRetry\(\s*\(\) => appendAnchorNote/, "write must be wrapped in the bounded retry");
 assert.match(indexSource, /type: "anchor", at: new Date\(\)\.toISOString\(\), details: \{channel: "diary-report"/, "write outcome must land in the audit ledger");
-assert.match(indexSource, /if \(!docId\) \{\s*showMessage\(t\("msg\.diaryNotBound"\)\)/, "write must refuse only when even the daily-note fallback has no target");
+assert.match(indexSource, /if \(!docId\) \{\s*this\.showJournalTargetFailure\(fallback\.reason\)/, "write must refuse only when even the daily-note fallback has no target (加密本原因不得被未绑定提示覆盖)");
 assert.match(indexSource, /buildWeeklyReportMarkdown\(summary, title, this\.reportSections, comparison, \{\.\.\.sourceOptions, viewScope, contextAggregation, contextWeekdayPatterns, stalledItems, missedByWeekday, missedByTimeSlot, targetLoad, correlationInsights\}\)/, "diary report must reuse the exact review export path (incl. T-1425 scope + T-1433 context + T-1452 weekday cross + T-1436 miss-time + stalled + T-1450 target-load + R-17.1 correlation)");
 assert.ok(!indexSource.includes("data-diary-toggle"), "toggle binding must stay retired");
 /* T-1995 零配置目标：绑定优先，未绑定回退今日日记（resolveJournalTarget）。 */

@@ -31,7 +31,7 @@ if (!checkin.hasCapability("events.record")) return;            // 3. 能力协�
 - `capabilitiesSince`：每项能力首次出现的协议版本，供 v4 消费方在 v5 宿主上探测「这条能力在我的版本里有没有」。
 - `describe().deprecated`：已宣布弃用的能力数组（当前为空）。弃用流程：进入该数组 ≥ 一个大版本 → 提供迁移说明 → 下一大版本才可移除；期间行为与签名保持不变。
 
-## 3. 能力清单（24 项）
+## 3. 能力清单（25 项）
 
 | 能力 | 自版本 | effect | localOnly | 主要方法 |
 | --- | --- | --- | --- | --- |
@@ -42,6 +42,7 @@ if (!checkin.hasCapability("events.record")) return;            // 3. 能力协�
 | `events.range.read` | 5 | read | 是 | `getEventsInRange(range, options?)` |
 | `events.record` | 4 | write | 是 | `recordEvent(input)` |
 | `events.record.batch` | 5 | write | 是 | `recordEventsBatch(inputs)` |
+| `events.delete.externalRef` | 5 | write | 是 | `deleteEventsByExternalRef(externalRef, options?)` |
 | `occasions.read` | 4 | read | 是 | `getOccasions()` / `getTodayOccasions()` |
 | `occasions.complete` | 4 | write | 是 | `completeOccasion(id, occurrenceDate, completed)` |
 | `occasions.create` | 5 | write | 是 | `createOccasion(input)`（externalRef 幂等、remindOffsets 多档） |
@@ -119,13 +120,34 @@ recordEventsBatch(inputs: Array<{
 - 单批上限 200；单条 `recordEvent()` 保持兼容签名与行为：新事件返回事件副本、重复返回已有事件副本；`undefined` 仅表示没有成功回执，不能据此证明事实不存在。存储失败可能进入小驴待处理箱，并在启动恢复时自动补写。保留原始身份供核验，详见 §5.2。
 - 新的 Task Horizon 普通任务合作优先使用本批量接口，即使一次只有一条，也保存带时区的源 `occurredAt`、显式单位和同一 `itemId + source + externalRef`。合作拟限定新事实为 `count + daily + atLeast`、`value: 1`、身份日与落账本地日相同且非未来，并拒绝创建前/归档区间/SKIP 等条件；W-03 专用校验当前尚未完整就绪，不是通用批量接口已承诺的完整合作限制。
 
+### events.delete.externalRef → `deleteEventsByExternalRef(externalRef, options?)`
+
+```ts
+deleteEventsByExternalRef(
+    externalRef: string,                 // 必填，trim 后 1–200 字符
+    options?: {itemId?: string},         // 仅撤销该项目的同 externalRef 事件
+): Promise<{
+    ok: boolean;
+    deleted: number;                     // 本次实际撤销的事件数
+    eventIds: string[];                  // 被撤销的事件 ID（按删除集顺序）
+    reason?: string;                     // ok=false 时的稳定原因码
+}>;
+```
+
+- **撤销桥语义（契约 B-3）**：按 `externalRef` 精确匹配本插件写入的事实，可再以 `itemId` 收窄；撤销走与「最近一次打卡撤销」相同的 `removeEvents` 原语，逐条写 `eventTombstones`（含 `itemId + source + externalRef` 身份），同一身份的重放不会复活旧事件。
+- **幂等**：无匹配事件返回 `{ok: true, deleted: 0, eventIds: []}`；重复调用不会报错。非法 `externalRef`（空串或超 200 字符）返回 `{ok: false, reason: "invalid-external-ref"}` 且 0 写；宿主未就绪返回 `not-ready`；宿主未实现该能力返回 `unsupported`（消费方应先 `hasCapability("events.delete.externalRef")`）。
+- **单次持久化**：与批量写入共用队列、单次 persist；持久化失败时内存回滚并返回 `{ok: false, reason: "persist-failed"}`。跨窗口场景下，`ok:false` 期间另一窗口可能已经删除了同一事实——重试前先用 `getDailyProjection` / `getEventRangeSummary` 复核，避免把「已被别人删掉」误判为需要补偿。
+- 典型消费方：人脉撤销一次互动时回滚对应打卡事实（`revokeCheckinEventForInteraction`），调用方保留原始 `externalRef` 即可对账；本能力只删事件，不改项目规则、不做跨插件删除。
+
 ### metrics.read → `getStreaks(itemIds?)`
 
 ```ts
-getStreaks(itemIds?: string[]): Array<{itemId: string; current: number; longest: number; milestones?: {achieved: number; next?: number; progressPct: number}}>;
+getStreaks(itemIds?: string[]): Array<{itemId: string; current: number; longest: number; milestones?: {achieved: number; next?: number; progressPct: number}; holding?: boolean}>;
 ```
 
 连续计算走插件单一实现（`computeEventStreaks`/`computeLongestStreaks`）；**禁止消费端自算 streak**，避免口径漂移。跳过日中性、AUTO 桥接等语义与回顾页展示完全一致。
+
+**T-1774 ②（v5 增量，可选字段）**：at-most（戒除类）项目额外携带 `holding`——今日尚未破戒时为 `true`（“今日暂时守住”，连胜仍按当天计入，`isComplete` 语义不变）；已破戒为 `false`；非 at-most 项目无该字段。它与 `daily.read` 的 `state: "holding"` 同一口径。
 
 **T-1415 戒断里程碑（v5 增量，可选字段）**：at-most（戒除类）项目额外携带 `milestones`——`achieved`（已达成最高阶梯，1/3/7/14/30/60/90/180/365）、`next`（下一阶梯，登顶后缺省）、`progressPct`（通往下一级进度 0–100）。与今日卡片、summary 渲染块同一口径；非 at-most 项目无该字段。
 
@@ -256,9 +278,11 @@ legacy 单条接口按调用时刻捕获 `occurredAt/localDate`，externalRef �
 
 ## 变更记录
 
-- v5（2026-09）：新增 `items.query`、`events.range.read`、`events.record.batch`、`metrics.read` 与 `capabilitiesSince` 协商补强；externalRef 登记处新增 `obsidian21`；同月新增 `calendar.read` 日历投影能力（T-1391）。
+- v5（2026-09）：新增 `items.query`、`events.range.read`、`events.record.batch`、`metrics.read` 与 `capabilitiesSince` 协商补强；externalRef 登记处新增 `obsidian21`；同月新增 `calendar.read` 日历投影能力（T-1391）；2026-12 新增 `events.delete.externalRef` 撤销桥（契约 B-3）。
 - v4（冻结）：14 项能力与 8 个集成事件。
 
 ## 2026-11-09 新增 `daily.read`
 
 getDailyProjection(localDate?: YYYY-MM-DD) 返回指定本地日的权威排期项目：itemId/name/group/value/target/unit/completed，以及 totalItems/truncated。最多1000项，未就绪返回空集；非法日期抛TypeError。排期、配额、上限、跳过、历史修订由提供端模型裁定，不含备注、附件或externalRef。消费方必须检查truncated，不能假定空集代表零计划。getStreaks的current/longest现均纳入宿主休假冷冻期。
+
+**T-1774 ③（2026-12，v5 增量字段）**：每项新增 `direction: "atLeast" | "atMost"` 与 `state: "holding" | "settled" | "breached" | "open"`。`completed` / `isComplete` 语义不变；`holding` 表示 at-most 项目今日尚未破戒（暂时守住，连胜照常计入），`settled` 表示已闭合日期的完成（at-most 历史守住或 atLeast 完成），`breached` 表示 at-most 当天已破戒，`open` 表示未完成或未来日期。消费方应展示 `holding` 与 `settled` 的区别，但不得用 `state` 重算完成率。

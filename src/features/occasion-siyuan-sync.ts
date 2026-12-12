@@ -33,6 +33,37 @@ export class OccasionTaskBlockReadError extends Error {}
 export class OccasionTaskBlockMissingError extends Error {}
 export class OccasionTaskBlockStructureError extends Error {}
 
+/* 3.9 加密本写入口卫兵（doc#139 v2 · 契约 A）：由组合根绑定；未绑定时放行（单测 / 极早期）。 */
+export interface OccasionWriteGuard {
+    assertNotebookWritable(notebookId: string): Promise<{ok: boolean; reason?: string}>;
+    assertBlocksWritable(blockIds: readonly string[]): Promise<{ok: boolean; reason?: string}>;
+}
+
+let occasionWriteGuard: OccasionWriteGuard | null = null;
+
+export function bindOccasionWriteGuard(guard: OccasionWriteGuard | null): void {
+    occasionWriteGuard = guard;
+}
+
+async function guardOccasionNotebook(notebookId: string): Promise<{ok: boolean; reason?: string}> {
+    if (!occasionWriteGuard || !notebookId) return {ok: true};
+    try {
+        return await occasionWriteGuard.assertNotebookWritable(notebookId);
+    } catch (error) {
+        return {ok: false, reason: error instanceof Error ? error.message : String(error)};
+    }
+}
+
+async function guardOccasionBlocks(blockIds: readonly string[]): Promise<{ok: boolean; reason?: string}> {
+    const ids = (blockIds ?? []).filter(Boolean);
+    if (!occasionWriteGuard || !ids.length) return {ok: true};
+    try {
+        return await occasionWriteGuard.assertBlocksWritable(ids);
+    } catch (error) {
+        return {ok: false, reason: error instanceof Error ? error.message : String(error)};
+    }
+}
+
 export interface OccasionTaskSyncPayload {
     effectiveDate: string;
     done: boolean;
@@ -172,6 +203,8 @@ export async function ensureOccasionBookDoc(
     }
 
     const run = async (): Promise<{ok: boolean; docId: string; reason?: string}> => {
+        const notebookGuard = await guardOccasionNotebook(notebookId);
+        if (!notebookGuard.ok) return {ok: false, docId: "", reason: notebookGuard.reason || "encrypted-notebook"};
         const byAttr = await safePost(post, "/api/query/sql", {
             stmt: `SELECT id FROM blocks WHERE type = 'd' AND ial LIKE '%${OCCASION_BOOK_DOC_ATTR}="1"%' ORDER BY id ASC LIMIT 1`,
         });
@@ -310,6 +343,10 @@ export async function incrementalUpdateExistingOccasionTaskBlock(
     preloadedRow?: ExistingTaskBlockRow,
 ): Promise<{ok: boolean; blockId: string; bookDocId?: string; reason?: string}> {
     const bookDocId = options.bookDocId || "";
+    const blockGuard = await guardOccasionBlocks([existingTaskBlockId, bookDocId]);
+    if (!blockGuard.ok) {
+        return {ok: false, blockId: existingTaskBlockId, ...(bookDocId ? {bookDocId} : {}), reason: blockGuard.reason || "encrypted-notebook"};
+    }
     let row = preloadedRow;
     if (!row || typeof row.markdown !== "string") {
         const res = await safePost(post, "/api/query/sql", {
@@ -410,6 +447,8 @@ async function doSyncOccasionToSiyuanBlock(
     item: Occasion,
     options: {notebookId: string; todayKey: string; nowMs: number; bookDocId?: string; allowAppend?: boolean; beforeAppend?: () => Promise<void>; onAppended?: (blockId: string, bookDocId: string) => Promise<void>},
 ): Promise<{ok: boolean; blockId?: string; bookDocId?: string; reason?: string}> {
+    const entryGuard = await guardOccasionNotebook(options.notebookId);
+    if (!entryGuard.ok) return {ok: false, ...(options.bookDocId ? {bookDocId: options.bookDocId} : {}), reason: entryGuard.reason || "encrypted-notebook"};
     let existingTaskBlockId = "";
     let preloadedRow: ExistingTaskBlockRow | undefined;
 
@@ -464,6 +503,8 @@ async function doSyncOccasionToSiyuanBlock(
         if (!book.ok || !book.docId) return {ok: false, reason: book.reason || "book-unavailable"};
         finalBookDocId = book.docId;
     }
+    const bookGuard = await guardOccasionBlocks([finalBookDocId]);
+    if (!bookGuard.ok) return {ok: false, ...(finalBookDocId ? {bookDocId: finalBookDocId} : {}), reason: bookGuard.reason || "encrypted-notebook"};
     await options.beforeAppend?.();
     const appended = await safePost(post, "/api/block/appendBlock", {
         parentID: finalBookDocId,
@@ -511,6 +552,8 @@ export async function removeOccasionMirroredBlock(
         if (rows.length && rows[0]?.block_id) targetId = String(rows[0].block_id);
     }
     if (!targetId) return {ok: true, deleted: false};
+    const deleteGuard = await guardOccasionBlocks([targetId]);
+    if (!deleteGuard.ok) return {ok: false, deleted: false};
 
     // 检查父列表容器是否仅有这一个子项，避免留下空列表壳
     let deleteId = targetId;

@@ -351,12 +351,27 @@ export async function invokeUnifiedAiChat(options: UnifiedAiChatOptions): Promis
         }
     }
 
-    const router = new LvAiRouter({
+    const routerOptions = {
         ...routerConfig,
         // 第 5 级允许生成离线规则草稿：全失败时也要给调用方一份可展示的本地初稿，
         // 由调用方按 offlineDraft 标记展示「离线草稿 · 非 AI 生成」，绝不当作 AI 成功写回数据。
         enableRuleFallback: routerConfig.enableRuleFallback !== false,
-    });
+    };
+    /* WO-05：优先复用生态共享路由单例（window.getSharedAiRouter），避免同页多个路由器
+       各自缓存/超时；仅在未挂载（旧宿主 / 单测）时才回退本地实例。 */
+    let router: LvAiRouter;
+    const sharedFactory = typeof window !== "undefined"
+        ? (window as unknown as {getSharedAiRouter?: (config?: typeof routerOptions) => LvAiRouter}).getSharedAiRouter
+        : undefined;
+    if (typeof sharedFactory === "function") {
+        try {
+            router = sharedFactory(routerOptions);
+        } catch {
+            router = new LvAiRouter(routerOptions);
+        }
+    } else {
+        router = new LvAiRouter(routerOptions);
+    }
     try {
         const res = await router.chat({
             source: "siyuan-checkin",

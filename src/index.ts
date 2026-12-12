@@ -160,7 +160,8 @@ import {persistNormalizedStoreWithVerification, persistStoreWithReconciliation, 
 import {createTeardownDeadline, createTeardownWriteGate, TEARDOWN_DRAIN_BUDGET_MS, TEARDOWN_FLUSH_BUDGET_MS, waitWithinDeadline} from "./teardown";
 import {bindDialogCloseFor, bindMobileNavFor, changeHistoryMonthFor, downloadBackupEnvelopeFor, downloadDiagnosticsFor, downloadDockTomatoDiagnosticsFor, downloadExportFor, downloadLoopExportFor, downloadReportMarkdownFor, downloadSnapshotHistoryFor, downloadStoreAuditFor, downloadSuggestionAuditFor, focusTodaySearchFor, getQuickTodayItems, importCsvRowsInto, downloadObsidianExportFor, importLoopPlanInto, importObsidianHabitsInto, invalidateSummaryFor, renderBackgroundUpdateFor, restoreItemFor, settleReadyFor, showSyncNoticeFor, type ImportConflictDisposition, type PluginOpsHost} from "./plugin-ops";
 import type {LoopImportPlan} from "./features/loop-csv";
-import {ANCHOR_ATTR_KEY, appendAnchorNote, buildAnchorAttrValue, buildAnchorNoteMarkdown, clearAnchorAttr, resolveAnchorBlock, validateAnchorBlockId, withBoundedRetry, writeAnchorAttr} from "./features/note-anchor";
+import {ANCHOR_ATTR_KEY, appendAnchorNote, bindAnchorWriteGuard, buildAnchorAttrValue, buildAnchorNoteMarkdown, clearAnchorAttr, resolveAnchorBlock, validateAnchorBlockId, withBoundedRetry, writeAnchorAttr} from "./features/note-anchor";
+import {CHECKIN_ENCRYPTED_ACTION, bindCheckinEncryptedNotebookGuard, checkinEncryptedNotebookGuard, createCheckinEncryptedNotebookGuard, encryptedNotebookTargetFailureReason, isEncryptedNotebookBlockedText, type CheckinEncryptedNotebookGuard} from "./features/encrypted-notebook";
 import { normalizeAnchorDocumentTitle } from "./features/note-anchor-picker";
 import {buildDailySummaryLine, buildSummaryDuplicateQuery, extractSummaryRows} from "./features/summary-resident";
 import {buildCorrelationInsights as computeCorrelationInsights, type CorrelationInsight, type CorrelationItemSeries} from "./features/correlation-insights";
@@ -400,13 +401,13 @@ import {mergeUserTemplates, normalizeUserTemplate, upsertUserTemplate, deleteUse
 import type {CheckinAppearance, FocusTimerProvider, PluginLanguageSetting, TodayGroupMode} from "./view-preferences";
 import {applyOccasionTemplate, cleanOccasionBlockRef, createDefaultOccasionStore, deleteOccasion, describeOccasionMilestone, describeRecurrence, findMatchingQuickOccasion, findSimilarOccasions, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, markOccasionCompleted, mergeOccasionCompletions, nextOccasionMilestones, normalizeOccasion, normalizeOccasionStore, OCCASION_TEMPLATES, occasionTemplateName, parseQuickOccasionInput, resolveOccasionCategory, setOccasionOverride, upsertOccasion, weekdayName, type MonthlySubtype} from "./occasions";
 import type {Occasion, OccasionCategory, OccasionKind, OccasionRecurrence, OccasionStore, VisibleOccasion} from "./occasions";
-import {ensureOccasionBookDoc, reconcileOccasionsFromSiyuanBlocks, removeOccasionMirroredBlock, syncOccasionToSiyuanBlock} from "./features/occasion-siyuan-sync";
+import {ensureOccasionBookDoc, bindOccasionWriteGuard, reconcileOccasionsFromSiyuanBlocks, removeOccasionMirroredBlock, syncOccasionToSiyuanBlock} from "./features/occasion-siyuan-sync";
 import {buildFederatedEntries, federatedBirthdayGreetKey, fetchContactsForFederation, fetchContactsAnniversariesForFederation, readHomeRemindersForFederation, sendContactsBirthdayGreetedReceipt, type FederatedContactPerson, type FederatedContactAnniversary, type FederatedHomeBridge, type FederatedOccasionEntry} from "./features/occasion-federation";
 import {createDurableJsonIO, JsonFileError} from "./features/durable-json";
 import {createOccasionMirrorCoordinator, withOccasionMirrorLock, readMirrorJournal, assertMirrorRestore, MIRROR_JOURNAL_NAME, formatOccasionMirrorDiagnosticDetail} from "./features/occasion-mirror-coordinator";
 import {CHECKIN_API_PROTOCOL, CHECKIN_API_VERSION, CHECKIN_CAPABILITIES, getCheckinApiDescriptor, getCheckinCapabilityInfo, hasCheckinCapability} from "./api-contract";
 import type {CheckinApiDescriptor, CheckinCapability, CheckinCapabilityInfo} from "./api-contract";
-import {createCheckinApi, type CheckinApiHost, type CreateOccasionInput, type CreatePreparationTasksInput, type CreatePreparationTasksResult, type CreateOccasionResult} from "./api";
+import {createCheckinApi, type CheckinApiHost, type CreateOccasionInput, type CreatePreparationTasksInput, type CreatePreparationTasksResult, type CreateOccasionResult, type DeleteEventsByExternalRefOptions, type DeleteEventsByExternalRefResult} from "./api";
 import {clearDockTomatoCompletionIssueArchive, getDockTomatoCompletionIssues, inspectDockTomatoProvider, installDockTomatoBridge, mergeDockTomatoCompletionIssueArchives, resolveDockTomatoCompletionWriteIssue, restoreDockTomatoCompletionIssues, serializeDockTomatoCompletionIssues} from "./dock-tomato";
 import {inboxDueEntries, inboxNextWakeDelayMs, markInboxBlocked, markInboxRetry, mergeInboxStores, normalizeInboxStore, projectInboxEntries, removeInboxEntry, serializeInboxStore, upsertInboxEntry, dockTomatoCompletionValue, DOCKTOMATO_INBOX_CAPACITY, type DockTomatoCompletionWriteResult, type DockTomatoInboxStore, type DockTomatoPendingCompletion} from "./features/docktomato-inbox";
 import {buildExternalPendingEntry, enqueueExternalPending, mergeExternalPendingBoxes, normalizeExternalPendingBox, planExternalPendingRetry, pruneExternalPending, projectExternalPendingEntries, removeExternalPendingEntry, serializeExternalPendingBox, settleExternalPendingAfterRetry, EXTERNAL_PENDING_CAPACITY, EXTERNAL_PENDING_RETENTION_DAYS, type ExternalPendingBox, type ExternalPendingEntry, type ExternalWriteOutcome} from "./features/external-pending";
@@ -1001,6 +1002,37 @@ export default class CheckinPlugin extends Plugin {
     private clearJournalTargetCache(): void {
         this.journalTargetCache = undefined;
     }
+    /* doc#139 v2（契约 A）：3.9 加密本准入 guard；首次写入时懒建并绑定给纯 DI 模块。
+       通知去重保证同一条中文原因每个会话只提示一次，避免多次打卡刷屏。 */
+    private encryptedNotebookGuardCache?: CheckinEncryptedNotebookGuard;
+    private encryptedNotebookNotices = new Set<string>();
+    private get encryptedNotebookGuard(): CheckinEncryptedNotebookGuard {
+        if (!this.encryptedNotebookGuardCache) {
+            const guard = createCheckinEncryptedNotebookGuard((url, payload) => this.kernelPost(url, payload));
+            this.encryptedNotebookGuardCache = guard;
+            bindCheckinEncryptedNotebookGuard(guard);
+            bindAnchorWriteGuard({
+                assertBlockWritable: (blockId: string) => guard.guardBlocks([blockId], CHECKIN_ENCRYPTED_ACTION),
+            });
+            bindOccasionWriteGuard({
+                assertNotebookWritable: (notebookId: string) => guard.guardNotebook(notebookId, CHECKIN_ENCRYPTED_ACTION),
+                assertBlocksWritable: (blockIds: readonly string[]) => guard.guardBlocks(blockIds, CHECKIN_ENCRYPTED_ACTION),
+            });
+        }
+        return this.encryptedNotebookGuardCache;
+    }
+    /** 静默旁路（LifeLog / 事项同步）命中加密本：按原因去重提示一次。 */
+    private notifyEncryptedNotebookBlocked(reason?: string): void {
+        const text = String(reason ?? "").trim();
+        if (!text || !isEncryptedNotebookBlockedText(text) || this.encryptedNotebookNotices.has(text)) return;
+        this.encryptedNotebookNotices.add(text);
+        showMessage(text);
+    }
+    /** 用户可见的日记目标失败：保留加密本中文原因，其余仍回退「未绑定目标文档」。 */
+    private showJournalTargetFailure(reason?: string): void {
+        const text = String(reason ?? "").trim();
+        showMessage(text && isEncryptedNotebookBlockedText(text) ? text : t("msg.diaryNotBound"));
+    }
     /* T-1465（D-273）问卷日记：自建模板与写入目标存独立 journal.json（不进 view-preferences，避免加载器级联）。 */
     private journalCustomTemplates: JournalTemplateDef[] = [];
     private journalIntegrationPref: JournalIntegration = normalizeJournalIntegration(undefined);
@@ -1359,7 +1391,7 @@ export default class CheckinPlugin extends Plugin {
             const fallback = await this.resolveJournalTarget();
             docId = fallback.docId;
             if (!docId) {
-                showMessage(t("msg.diaryNotBound"));
+                this.showJournalTargetFailure(fallback.reason);
                 return;
             }
         }
@@ -1439,7 +1471,7 @@ export default class CheckinPlugin extends Plugin {
         if (!docId) {
             const fallback = await this.resolveJournalTarget(this.journalIntegrationPref, true, localDate);
             docId = fallback.docId;
-            if (!docId) return {ok: false, duplicate: false, reason: "no-target"};
+            if (!docId) return {ok: false, duplicate: false, reason: fallback.reason || "no-target"};
         }
         const writeKey = `${docId}:${localDate}`;
         if (this.summaryResidentInFlight || this.summaryResidentWritten.has(writeKey)) return {ok: false, duplicate: false, reason: "busy"};
@@ -1779,6 +1811,13 @@ export default class CheckinPlugin extends Plugin {
         };
 
         const run = async (): Promise<{docId: string; docName: string; reason?: string}> => {
+            /* P2-4：锁定加密本被「打开本」列表过滤后，失败原因不再退化为 notebook-not-found。 */
+            const targetFailureReason = (fallback: string) => encryptedNotebookTargetFailureReason(
+                this.encryptedNotebookGuard,
+                integration.notebookId,
+                fallback,
+                CHECKIN_ENCRYPTED_ACTION,
+            );
             if (integration.mode === "doc") {
                 const docId = integration.docId;
                 if (!docId) return {docId: "", docName: "", reason: "missing-doc-id"};
@@ -1789,7 +1828,7 @@ export default class CheckinPlugin extends Plugin {
                 return cacheAndReturn({docId: rows[0].root_id || rows[0].id, docName: t("journal.targetDoc")});
             }
             const notebooks = await this.listNotebooksForJournal(integration.notebookId);
-            if (!notebooks.length) return {docId: "", docName: "", reason: "no-notebook"};
+            if (!notebooks.length) return {docId: "", docName: "", reason: await targetFailureReason("no-notebook")};
 
             let storageDailyBox = "";
             if (!integration.notebookId) {
@@ -1843,7 +1882,7 @@ export default class CheckinPlugin extends Plugin {
                 nonEcoNotebooks.find((entry) => /日记|daily\s*note|journal/i.test(entry.name || "")) ||
                 nonEcoNotebooks[0];
             const notebook = notebooks.find((entry) => entry.id === integration.notebookId)?.id || (!integration.notebookId ? (defaultEntry?.id || "") : "");
-            if (!notebook) return {docId: "", docName: "", reason: "notebook-not-found"};
+            if (!notebook) return {docId: "", docName: "", reason: await targetFailureReason("notebook-not-found")};
 
             const realTodayKey = dateKey(currentCalendarDate());
             if (resolvedDateKey && resolvedDateKey !== realTodayKey) {
@@ -1874,6 +1913,11 @@ export default class CheckinPlugin extends Plugin {
                         : (probe.status === "unknown" ? probe.reason : "midnight-crossed"),
                 };
             }
+
+            /* doc#139 v2（契约 A）：今日日记同样会在 findOrCreate 内部即时建档；
+               在建档前过共享卫兵（与跨日分支一致），命中加密本（含已解锁）时 0 写并回传中文原因。 */
+            const admission = await this.encryptedNotebookGuard?.guardNotebook(notebook, CHECKIN_ENCRYPTED_ACTION);
+            if (admission && !admission.ok) return {docId: "", docName: "", reason: admission.reason};
 
             const docId = await findOrCreateTodayDailyNoteDocId(notebook, kitOpts);
             if (!docId || dateKey(getNow()) !== todayKey) {
@@ -1909,6 +1953,11 @@ export default class CheckinPlugin extends Plugin {
         };
         if (!notebook || !isValidIsoDate(targetDateKey)) {
             return {docId: "", docName: "", reason: "invalid-cross-day-target"};
+        }
+        /* doc#139 v2：历史补记在建/写前校验目标笔记本；读路径（create=false）不受影响。 */
+        if (create) {
+            const admission = await this.encryptedNotebookGuard?.guardNotebook(notebook, CHECKIN_ENCRYPTED_ACTION);
+            if (admission && !admission.ok) return {docId: "", docName: "", reason: admission.reason};
         }
         const [yyyy, mm, dd] = targetDateKey.split("-");
         const ymd = `${yyyy}${mm}${dd}`;
@@ -2175,6 +2224,8 @@ export default class CheckinPlugin extends Plugin {
         try {
             const target = await this.resolveJournalTarget(integration);
             if (!target.docId) return {ok: false, updated: false, docId: "", docName: "", reason: target.reason || "target"};
+            const admission = await this.encryptedNotebookGuard?.guardBlocks([target.docId], CHECKIN_ENCRYPTED_ACTION);
+            if (admission && !admission.ok) return {ok: false, updated: false, docId: target.docId, docName: target.docName, reason: admission.reason};
             const cacheHolder = this as unknown as {_journalBlockCache?: Map<string, string>};
             const cache = cacheHolder._journalBlockCache || (cacheHolder._journalBlockCache = new Map<string, string>());
             const cacheKey = `${target.docId}::${template.id}::${localDate}`;
@@ -2204,7 +2255,7 @@ export default class CheckinPlugin extends Plugin {
                     target: template.id,
                     date: localDate,
                 });
-                if (!zoneWrite.ok) throw new Error("append-failed");
+                if (!zoneWrite.ok) throw new Error(zoneWrite.reason || "append-failed");
                 appendedId = zoneWrite.blockId || "";
             } else {
                 const response = await this.kernelPost("/api/block/appendBlock", {data: markdown, dataType: "markdown", parentID: target.docId});
@@ -4229,6 +4280,10 @@ private reviewCompatibilitySnapshot?: {
             syncRetry: lvWithSyncRetry,
             isSyncLockError: isLvSyncLockError,
         });
+        /* doc#139 v2：3.9 加密本准入 guard 在 onload 即绑定，编辑器建锚点等入口无需先触发写入。 */
+        if (!checkinEncryptedNotebookGuard()) {
+            this.encryptedNotebookGuard.invalidate();
+        }
         if (typeof performance !== "undefined" && typeof performance.mark === "function") {
             try { performance.mark("siyuan-checkin-onload-start"); } catch { /* ignore */ }
         }
@@ -5239,6 +5294,11 @@ private reviewCompatibilitySnapshot?: {
 
     async onunload() {
         unbindTrustedBridgeCaller(this);
+        bindCheckinEncryptedNotebookGuard(null);
+        bindAnchorWriteGuard(null);
+        bindOccasionWriteGuard(null);
+        this.encryptedNotebookGuardCache = undefined;
+        this.encryptedNotebookNotices.clear();
         this.bridgeCallerProof = undefined;
         this.anchorJumpRequestId += 1;
         /* T-1684：自增所有外部来源代际，阻断已在排队或网络挂起中的迟到片段写入。 */
@@ -6486,6 +6546,60 @@ private reviewCompatibilitySnapshot?: {
         /* 通用队列为旧调用方保留 undefined 哨兵；批量契约将未执行/刷新失败映射为主机级拒绝。 */
         if (!Array.isArray(results) || results.length !== snapshot.length) throw new Error("checkin: batch was not executed");
         return results;
+    }
+
+    /**
+     * v5（doc#139 v2 · 契约 B-3 撤销桥）：按 `externalRef` 撤销本插件写入的事件。
+     * 复用 `model.removeEvents` 的既有原语——逐条写 `eventTombstones` 防复活，
+     * 与「最近一次打卡撤销」共用同一队列（`enqueueMutation`）与广播语义。
+     */
+    private async deleteEventsByExternalRef(externalRef: string, options?: DeleteEventsByExternalRefOptions): Promise<DeleteEventsByExternalRefResult> {
+        const refuse = (reason: string): DeleteEventsByExternalRefResult => ({ok: false, deleted: 0, eventIds: [], reason});
+        if (this.disposed || this.disposing || !this.acceptingOperations || this.initializationState !== "ready" || !this.storageReady) {
+            return refuse("not-ready");
+        }
+        const ref = typeof externalRef === "string" ? externalRef.trim() : "";
+        if (!ref || ref.length > 200) return refuse("invalid-external-ref");
+        const itemId = typeof options?.itemId === "string" && options.itemId.trim() ? options.itemId.trim() : "";
+        const matches = (store: CheckinStore) => store.events.filter((event) => event.externalRef === ref && (!itemId || event.itemId === itemId));
+        if (!matches(this.store).length) return {ok: true, deleted: 0, eventIds: []};
+        const deletedAt = new Date().toISOString();
+        return this.enqueueMutation(async (): Promise<DeleteEventsByExternalRefResult> => {
+            if (this.disposed || this.disposing || !this.acceptingOperations || this.initializationState !== "ready" || !this.storageReady) {
+                return refuse("not-ready");
+            }
+            const previous = this.store;
+            const removals = matches(previous);
+            if (!removals.length) return {ok: true, deleted: 0, eventIds: []};
+            const next = removeEvents(previous, removals, deletedAt);
+            if (next === previous) return {ok: true, deleted: 0, eventIds: []};
+            this.store = next;
+            try {
+                await this.persist();
+            } catch {
+                this.store = previous;
+                return refuse("persist-failed");
+            }
+            const eventIds = removals.map((event) => event.id);
+            this.invalidateSummary();
+            const byItem = new Map<string, CheckinEvent[]>();
+            for (const event of removals) {
+                const list = byItem.get(event.itemId) || [];
+                list.push(event);
+                byItem.set(event.itemId, list);
+            }
+            for (const [affectedItemId, deletedEvents] of byItem) {
+                this.broadcast({type: "event-deleted", item: getItemById(this.store, affectedItemId), deletedEvents});
+            }
+            const last = removals[removals.length - 1];
+            if (last) {
+                this.pendingLocalItemId = last.itemId;
+                this.pendingLocalItemDate = last.localDate;
+                this.broadcast({type: "analytics-updated", analyticsAsOf: last.localDate});
+            }
+            this.renderBackgroundUpdate();
+            return {ok: true, deleted: eventIds.length, eventIds};
+        }).then((result) => result ?? refuse("not-ready"));
     }
 
         /* ===== 收件箱手动管理（T-1270）：设置页的重试/丢弃/撤销跳过并计入。 ===== */
@@ -10251,6 +10365,11 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     showMessage(t("msg.diaryNoNotebook"));
                     return;
                 }
+                const admission = await this.encryptedNotebookGuard?.guardNotebook(notebook, CHECKIN_ENCRYPTED_ACTION);
+                if (admission && !admission.ok) {
+                    showMessage(admission.reason || t("msg.diaryNoNotebook"));
+                    return;
+                }
                 try {
                     const safeTitle = normalizeAnchorDocumentTitle(title);
                     if (!safeTitle) {
@@ -11496,6 +11615,11 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         const rootID = editor?.editor?.protyle?.block?.rootID;
         if (!rootID) {
             showMessage(t("blockPreset.noEditor"), 2600);
+            return;
+        }
+        const admission = await this.encryptedNotebookGuard?.guardBlocks([rootID], CHECKIN_ENCRYPTED_ACTION);
+        if (admission && !admission.ok) {
+            this.notifyEncryptedNotebookBlocked(admission.reason);
             return;
         }
         try {
@@ -14541,7 +14665,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     }
 
     /** 在思源文档指定 Markdown 小节（或默认「#### 🐴 小驴记录」折叠区）下按时间顺序追加块（思源标题块 h 为叶子节点，不可作为 appendBlock 的 parentID）。 */
-    private async appendUnderMarkdownSection(docId: string, sectionHeader: string | undefined, markdown: string): Promise<{parentID: string; createdBlockId?: string; ok: boolean}> {
+    private async appendUnderMarkdownSection(docId: string, sectionHeader: string | undefined, markdown: string): Promise<{parentID: string; createdBlockId?: string; ok: boolean; reason?: string}> {
+        /* doc#139 v2：所有「追加到用户日记」的底层入口统一 fail-closed（成就卡 / 睡前大盘 / LifeLog 同步等）。 */
+        const admission = await this.encryptedNotebookGuard?.guardBlocks([docId], CHECKIN_ENCRYPTED_ACTION);
+        if (admission && !admission.ok) {
+            this.notifyEncryptedNotebookBlocked(admission.reason);
+            return {parentID: docId, ok: false, reason: admission.reason};
+        }
         const header = sectionHeader?.trim();
         const extractBlockId = (res: unknown): string | undefined => {
             const data = (res as {data?: Array<{doOperations?: Array<{id?: string}>}>})?.data;
@@ -14710,6 +14840,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         markdown: string,
         lifeLog: {type: string; module: string; eventId: string; target?: string; body?: string; date?: string},
     ): Promise<{ok: boolean; blockId?: string; zoneWritten?: boolean; attrsWritten?: boolean; reason?: string}> {
+        /* doc#139 v2：日记目标落在加密本时 fail-closed，给出可读中文原因（不带标签的写入也不放行）。 */
+        const admission = await this.encryptedNotebookGuard?.guardBlocks([docId], CHECKIN_ENCRYPTED_ACTION);
+        if (admission && !admission.ok) return {ok: false, zoneWritten: false, attrsWritten: false, reason: admission.reason};
         const extractBlockId = (res: unknown): string | undefined => {
             const data = (res as {data?: Array<{doOperations?: Array<{id?: string}>}>})?.data;
             return Array.isArray(data) ? data[0]?.doOperations?.[0]?.id : undefined;
@@ -15112,7 +15245,15 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }
         try {
             const target = await this.resolveJournalTarget(this.journalIntegrationPref, true, event.localDate);
-            if (!target.docId) return;
+            if (!target.docId) {
+                this.notifyEncryptedNotebookBlocked(target.reason);
+                return;
+            }
+            const admission = await this.encryptedNotebookGuard?.guardBlocks([target.docId], CHECKIN_ENCRYPTED_ACTION);
+            if (admission && !admission.ok) {
+                this.notifyEncryptedNotebookBlocked(admission.reason);
+                return;
+            }
             await withDocLockAdapter(target.docId, async () => {
                 if (this.undoneLifelogEventIds.has(event.id)) {
                     this.undoneLifelogEventIds.delete(event.id);
@@ -15275,7 +15416,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             if (this.disposed || this.disposing || !this.acceptingOperations) return false;
             try {
                 const target = await this.resolveJournalTarget(this.journalIntegrationPref, true, event.localDate);
-                if (!target.docId) return false;
+                if (!target.docId) {
+                    this.notifyEncryptedNotebookBlocked(target.reason);
+                    return false;
+                }
                 return await withDocLockAdapter(target.docId, async () => {
                     const timeStr = formatTimeOnly(event.occurredAt);
                     const blockMarkdown = formatLifelogMarkdownBlock({
@@ -15532,7 +15676,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const tomorrowKey = dateKey(new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate() + 1));
         const target = await this.resolveJournalTarget();
         if (!target.docId) {
-            showMessage(t("msg.diaryNotBound"));
+            this.showJournalTargetFailure(target.reason);
             return {total: 0, synced: 0, docName: ""};
         }
         return await withDocLockAdapter(target.docId, async () => {
@@ -15650,7 +15794,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             if (target.docId) {
                 await this.openDocOrBlockInHost(target.docId);
             } else {
-                showMessage(t("msg.diaryNotBound"));
+                this.showJournalTargetFailure(target.reason);
             }
         } catch (error) {
             showMessage(t("msg.diaryOpenFail", {reason: safeUserErrorDetail(error)}));
@@ -15662,7 +15806,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (this.disposed || this.disposing || !this.acceptingOperations) return;
         const target = await this.resolveJournalTarget();
         if (!target.docId) {
-            showMessage(t("msg.diaryNotBound"));
+            this.showJournalTargetFailure(target.reason);
             return;
         }
         const records = lvActivity.getTodayRecords();
@@ -15697,7 +15841,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (this.disposed || this.disposing || !this.acceptingOperations) return;
         const target = await this.resolveJournalTarget();
         if (!target.docId) {
-            showMessage(t("msg.diaryNotBound"));
+            this.showJournalTargetFailure(target.reason);
             return;
         }
         const now = currentCalendarDate();
@@ -15769,7 +15913,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (this.disposed || this.disposing || !this.acceptingOperations) return;
         const target = await this.resolveJournalTarget();
         if (!target.docId) {
-            showMessage(t("msg.diaryNotBound"));
+            this.showJournalTargetFailure(target.reason);
             return;
         }
         const records = lvActivity.getTodayRecords();
@@ -16786,6 +16930,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         try {
             const notebookId = await this.resolvePrimaryNotebookId();
             if (!notebookId && !item.blockId) return;
+            if (notebookId) {
+                const admission = await this.encryptedNotebookGuard?.guardNotebook(notebookId, CHECKIN_ENCRYPTED_ACTION);
+                if (admission && !admission.ok) {
+                    this.notifyEncryptedNotebookBlocked(admission.reason);
+                    return;
+                }
+            }
             const result = await this.syncCoordinatedOccasion(item.id, notebookId);
             if (!result.ok) this.recordDiagnostic("save-failed", "occasion-mirror-not-confirmed");
             if (result.blockId) this.renderBackgroundUpdate();
@@ -16818,6 +16969,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const notebookId = await this.resolvePrimaryNotebookId();
             if (!notebookId) {
                 if (showToast) showMessage(t("occ.syncBookFailed"));
+                return {synced: 0, docId: ""};
+            }
+            const admission = await this.encryptedNotebookGuard?.guardNotebook(notebookId, CHECKIN_ENCRYPTED_ACTION);
+            if (admission && !admission.ok) {
+                this.notifyEncryptedNotebookBlocked(admission.reason);
                 return {synced: 0, docId: ""};
             }
             let docId = "";
@@ -16853,6 +17009,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const notebookId = await this.resolvePrimaryNotebookId();
             if (notebookId) {
                 const book = await ensureOccasionBookDoc(this.kernelPost.bind(this), notebookId);
+                this.notifyEncryptedNotebookBlocked(book.reason);
                 targetDocId = book.docId;
             }
         }
@@ -17335,7 +17492,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             if (this.disposed || this.disposing) return;
             try {
                 const target = await this.resolveJournalTarget(this.journalIntegrationPref, true, occurrenceDate);
-                if (!target.docId) return;
+                if (!target.docId) {
+                    this.notifyEncryptedNotebookBlocked(target.reason);
+                    return;
+                }
                 const existingSql = await this.kernelPost("/api/query/sql", {
                     stmt: `SELECT b.id FROM attributes a JOIN blocks b ON a.block_id = b.id WHERE b.root_id = '${target.docId.replace(/'/g, "''")}' AND a.name = 'custom-lv-event-id' AND a.value = '${lifelogKey.replace(/'/g, "''")}' LIMIT 1`,
                 }).catch(() => undefined) as {code?: number; data?: Array<{id?: string}>} | undefined;

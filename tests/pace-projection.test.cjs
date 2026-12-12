@@ -131,7 +131,13 @@ const blockSource = fs.readFileSync(path.join(root, "src", "features", "checkin-
 assert.match(blockSource, /abstinenceMilestones/, "summary 渲染块必须消费戒断里程碑（同口径）");
 assert.match(blockSource, /today\.abstinenceDay/, "渲染块必须展示戒断天数");
 const apiSource = fs.readFileSync(path.join(root, "src", "api.ts"), "utf8");
-assert.match(apiSource, /milestones = directionById\.get\(itemId\) === "atMost" \? abstinenceMilestones\(base\.current\) : undefined/, "API getStreaks 必须为 at-most 附里程碑（同口径）");
+/* T-1774：getStreaks 的 at-most 判定已改为按「当日生效修订」的方向（getItemDirectionForDate），
+   不再读项目静态 direction；里程碑与 holding 都从同一 atMostToday 派生，保持与今日卡片同口径。 */
+assert.match(apiSource, /const atMostToday = Boolean\(item && getItemDirectionForDate\(item, todayDate\) === "atMost"\)/, "API getStreaks 必须按当日修订方向判定 at-most（不再用静态 item.direction）");
+assert.match(apiSource, /const milestones = atMostToday \? abstinenceMilestones\(base\.current\) : undefined/, "API getStreaks 必须为 at-most 附里程碑（同口径）");
+assert.match(apiSource, /const holding = atMostToday \? isComplete\(host\.store, item!, todayDate\) : undefined/, "at-most 今日未破戒必须标记 holding，且沿用既有 isComplete 语义");
+assert.match(apiSource, /holding\?: boolean/, "API getStreaks 返回类型必须声明可选 holding 标记");
+assert.doesNotMatch(apiSource, /directionById\.get\(itemId\) === "atMost"/, "不得回退到静态方向判定（会漏掉按日修订的方向切换）");
 const docsSource = fs.readFileSync(path.join(root, "docs", "api-v5.md"), "utf8");
 assert.match(docsSource, /milestones\?: \{achieved: number; next\?: number; progressPct: number\}/, "API 文档必须同步 milestones 字段");
 const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");

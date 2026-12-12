@@ -8,6 +8,19 @@
 
 ---
 
+## [v2026.12.14] - 2026-12-11
+
+### 生态 2026.12.14 · 连胜 holding/settled、撤销桥与加密本准入
+> 承接 `v2026.12.13` 统一 CalVer 序列，全生态 8 款插件同步晋级 `2026.12.14`；本版为 Wave 1 功能版。
+
+- **上限类习惯区分「暂时守住 / 已结算」（T-1774 ②/③）**：atMost 习惯今天未破戒时，连胜照常按当天计入（`isComplete` 语义不变）；`getStreaks` 增加 `holding`，每日投影增加 `direction` / `state`（holding / settled / breached / open），复盘日历与当日统计用「暂时守住」标记区分今日与历史已结算日。
+- **v5 撤销桥**：新增 `deleteEventsByExternalRef` API 与 `events.delete.externalRef` 能力，按 `externalRef`（可附 `itemId`）撤销本插件写入的事件，复用 `removeEvents` 墓碑防复活与同一 `enqueueMutation` 队列；未就绪、非法引用或宿主未实现时返回稳定结果，不抛错。
+- **3.9 加密本 fail-closed 准入**：日记、事项镜像、锚点属性、块预设与 LifeLog 回流等写入入口统一在落盘前校验目标笔记本/块；命中加密（未解锁）笔记本时给出可读中文原因并停止写入，同一原因每会话只提示一次。
+- **共享加密本实现**：`src/features/encrypted-notebook.ts` 适配层绑定 WO-01 落地的 `src/libs/lv-encrypted-notebook.ts`，不再保留第二套加密本判定。
+- **AI 共享路由**：AI 助手优先复用 `window.getSharedAiRouter` 的共享路由实例，未挂载时回退本地实例。
+- **契约与文档**：`docs/api-v5.md`、`docs/contracts/checkin-api-v5.json` 补充撤销桥能力与结果结构；新增 `docs/v2026.12.14-change-log.md` 与 `docs/releases/release-notes-2026.12.14.md`，产物摘要以最终构建为准。
+- **验证口径**：本版未做 6807 真机点击验证；发布前仍需按 `pnpm check` / `pnpm test` / `pnpm build` 与 `tests/release-assets.test.cjs` 串行复核。
+
 ## [v2026.12.13] - 2026-12-11
 
 ### 生态 2026.12.13 · 统一版本号与生态同步

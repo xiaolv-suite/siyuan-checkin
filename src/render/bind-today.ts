@@ -16,6 +16,7 @@ import type {CheckinItem, CheckinItemSortMode, CheckinStore, TodayRootContext} f
 import type {OccasionStore} from "../occasions";
 import type {FocusTimerProvider, TodayGroupMode} from "../view-preferences";
 import {applyQuickEntryCancellations, parseQuickEntryText, resolveQuickEntryRecordTarget} from "../features/quick-entry-nlp";
+import {bindDailyNoteEntry} from "./daily-note-entry";
 
 export interface BindTodayHost {
     disposed?: boolean;
@@ -1193,9 +1194,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
             return ok;
         }), button, "button");
     }));
-    root.querySelectorAll<HTMLElement>("[data-action='open-daily-note']").forEach((button) => button.addEventListener("click", () => {
-        void host.openDailyNote?.(root)?.catch(() => undefined);
-    }));
+    bindDailyNoteEntry(root, (target) => host.openDailyNote?.(target));
     root.querySelectorAll<HTMLElement>("[data-action='append-daily-achievement-card']").forEach((button) => {
         button.addEventListener("click", () => {
             if (host.appendDailyAchievementCard) {

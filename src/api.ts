@@ -2,7 +2,7 @@
    CheckinApiHost 以结构化接口声明插件宿主成员；index.ts 通过
    `createCheckinApi(this as unknown as CheckinApiHost)` 接线，绕开 private 可见性（仅编译期）。 */
 import {getEventsInCustomRange, getEventRangeSummary, buildCustomSummaryContext, buildSummaryContext, diagnoseWeakestDayOfWeek, type CustomSummaryRange, type SummaryRange, type EventRangeSummary, type EventRangeSummaryOptions} from "./analytics";
-import {computeEventStreaks, computeLongestStreaks, getEventsInDateRange, getItemRevisionForDate, dateKey, queryTodayItems, isComplete, getProgress, type StreakFreezePeriod} from "./model";
+import {computeEventStreaks, computeLongestStreaks, getEventsInDateRange, getItemDirectionForDate, getItemRevisionForDate, dateKey, queryTodayItems, isComplete, getProgress, type StreakFreezePeriod} from "./model";
 import {buildHabitScoreSeries, collectHabitScoreDays, scheduleFrequency} from "./features/habit-score";
 import {filterEventsInRange, isValidEventSource, planBatchRecord, projectItems, type BatchEntryResult} from "./features/api-v5";
 import {abstinenceMilestones} from "./features/pace-projection";
@@ -44,7 +44,7 @@ export interface CheckinApi {
     /** v5:统一项目投影(归档语义二选一 + 类型过滤 + 限量)。 */
     queryItems: (options?: {includeArchived?: boolean; archivedOnly?: boolean; kinds?: CheckinKind[]; limit?: number}) => CheckinItem[];
     /** v5:派生指标门面——当前连续(与成就/洞察同一模型实现)。 */
-    getStreaks: (itemIds?: string[]) => readonly {itemId: string; current: number; longest: number; milestones?: {achieved: number; next?: number; progressPct: number}}[];
+    getStreaks: (itemIds?: string[]) => readonly {itemId: string; current: number; longest: number; milestones?: {achieved: number; next?: number; progressPct: number}; holding?: boolean}[];
     /** T-1361:会话诊断原因码(环形容量 20,防御性副本)。 */
     getDiagnostics: () => readonly {code: string; at: string; detail?: string}[];
     getOccasions: () => Occasion[];
@@ -72,6 +72,8 @@ export interface CheckinApi {
     recordEvent: (input: {itemId: string; value?: number; unit?: string; source?: CheckinEvent["source"]; note?: string; externalRef?: string}) => Promise<CheckinEvent | undefined>;
     /** v5:幂等批量写入——单次持久化,结果与输入严格 1:1;宿主级失败(未就绪/持久化失败/取消)整体拒绝。 */
     recordEventsBatch: (inputs: readonly {itemId: string; value?: number; unit?: string; source?: "api"; externalRef?: string; note?: string; occurredAt?: string}[], options?: {signal?: AbortSignal}) => Promise<BatchEntryResult[]>;
+    /** v5（契约 B-3 撤销桥）：按 externalRef 撤销本插件写入的事件；复用 removeEvents 墓碑防复活。 */
+    deleteEventsByExternalRef: (externalRef: string, options?: DeleteEventsByExternalRefOptions) => Promise<DeleteEventsByExternalRefResult>;
     startFocus: (itemId: string) => Promise<boolean>;
     stopFocus: () => Promise<boolean>;
     getFocusAdapters: () => ReadonlyArray<{id: string; name: string}>;
@@ -110,6 +112,8 @@ export interface CheckinApiHost {
     setOccasionCompleted(id: string, occurrenceDate: string, completed: boolean): Promise<boolean>;
     recordExternalEvent(input: {itemId: string; value?: number; unit?: string; source?: CheckinEvent["source"]; note?: string; externalRef?: string}, moment: {occurredAt: string; localDate: string}, expectedRevisionFingerprint?: string): Promise<CheckinEvent | undefined>;
     recordEventsBatch(inputs: readonly {itemId: string; value?: number; unit?: string; source?: "api"; externalRef?: string; note?: string; occurredAt?: string}[], options?: {signal?: AbortSignal}): Promise<BatchEntryResult[]>;
+    /** v5（契约 B-3）：按 externalRef（可附 itemId）撤销事件并写墓碑；宿主未实现时 API 返回 unsupported。 */
+    deleteEventsByExternalRef?(externalRef: string, options?: DeleteEventsByExternalRefOptions): Promise<DeleteEventsByExternalRefResult>;
     revisionFingerprint(item: CheckinItem, date: Date): string;
     itemFingerprint(item: CheckinItem): string;
     startFocus(itemId: string): Promise<boolean>;
@@ -199,9 +203,32 @@ const cloneOccasionForApi = <T extends Occasion>(occasion: T): T => ({
 
 export interface CheckinDailyProjection {
     date: string;
-    items: Array<{itemId: string; name: string; group: string; value: number; target: number; unit: string; completed: boolean}>;
+    items: Array<{itemId: string; name: string; group: string; value: number; target: number; unit: string; completed: boolean; direction: "atLeast" | "atMost"; state: CheckinDailyState}>;
     totalItems: number;
     truncated: boolean;
+}
+
+/**
+ * T-1774 ②/③（孙堃裁定）：今日未破戒的上限类习惯保持连胜按当天计入，
+ * 数据层 `isComplete` 语义不变；只在 API / 复盘展示中区分 holding 与 settled。
+ * - holding：atMost 项目在「今天」尚未破戒（暂时守住，连胜照常计入）；
+ * - settled：已闭合日期的完成（atMost 历史守住，或任意 atLeast 完成）；
+ * - breached：atMost 当天已破戒（不完成）；
+ * - open：尚未完成 / 未来日期。
+ */
+export type CheckinDailyState = "holding" | "settled" | "breached" | "open";
+
+export interface DeleteEventsByExternalRefOptions {
+    /** 可选：只撤销该项目的同 externalRef 事件（人脉撤销互动时带上 itemId 更安全）。 */
+    itemId?: string;
+}
+
+export interface DeleteEventsByExternalRefResult {
+    ok: boolean;
+    deleted: number;
+    eventIds: string[];
+    /** 失败原因；ok=false 时供调用方展示或重试。 */
+    reason?: string;
 }
 
 export function createCheckinApi(host: CheckinApiHost): CheckinApi {
@@ -250,10 +277,19 @@ export function createCheckinApi(host: CheckinApiHost): CheckinApi {
             if (!isValidLocalDateInput(key)) throw new TypeError("invalid local date");
             if (!host.acceptingOperations || host.disposed || host.disposing || host.initializationState !== "ready") return {date: key, items: [], totalItems: 0, truncated: false};
             const at = calendarDateFromKey(key);
+            const todayKey = dateKey(currentCalendarDate());
             const visible = queryTodayItems(host.store, at);
             return {date: key, totalItems: visible.length, truncated: visible.length > 1000, items: visible.slice(0, 1000).map((item) => {
                 const revision = getItemRevisionForDate(item, at);
-                return {itemId: item.id, name: item.name, group: item.group || "", value: getProgress(host.store, item, at), target: revision.schedule.type === "quota" ? revision.schedule.quota?.amount || 0 : revision.target, unit: revision.unit, completed: isComplete(host.store, item, at)};
+                const direction = getItemDirectionForDate(item, at);
+                const completed = isComplete(host.store, item, at);
+                /* T-1774 ②/③：不改变 completed/isComplete 语义，只补 holding/settled 展示状态。 */
+                const state: CheckinDailyState = key > todayKey
+                    ? "open"
+                    : direction === "atMost"
+                        ? (completed ? (key === todayKey ? "holding" : "settled") : "breached")
+                        : (completed ? "settled" : "open");
+                return {itemId: item.id, name: item.name, group: item.group || "", value: getProgress(host.store, item, at), target: revision.schedule.type === "quota" ? revision.schedule.quota?.amount || 0 : revision.target, unit: revision.unit, completed, direction, state};
             })};
         },
         getEvents: () => host.store.events.map((event) => ({...event})),
@@ -309,11 +345,21 @@ export function createCheckinApi(host: CheckinApiHost): CheckinApi {
                 ids = ids.filter((id) => wanted.has(id));
             }
             /* T-1415：at-most 项目附戒断里程碑（阶梯 1/3/7/14/30/60/90/180/365），与今日卡片/渲染块同口径。 */
-            const directionById = new Map(host.store.items.map((item) => [item.id, item.direction]));
+            const todayDate = currentCalendarDate();
+            const itemById = new Map(host.store.items.map((item) => [item.id, item]));
             return Object.freeze(ids.slice(0, 200).map((itemId) => {
                 const base = {itemId, current: current.get(itemId) || 0, longest: longest.get(itemId) || 0};
-                const milestones = directionById.get(itemId) === "atMost" ? abstinenceMilestones(base.current) : undefined;
-                return Object.freeze(milestones ? {...base, milestones} : base);
+                const item = itemById.get(itemId);
+                const atMostToday = Boolean(item && getItemDirectionForDate(item, todayDate) === "atMost");
+                const milestones = atMostToday ? abstinenceMilestones(base.current) : undefined;
+                /* T-1774 ②：上限类今天未破戒时连胜按当天计入（isComplete 语义不变），
+                   API 用 holding=true 明确「今日暂时守住」而不是已结算。 */
+                const holding = atMostToday ? isComplete(host.store, item!, todayDate) : undefined;
+                return Object.freeze({
+                    ...base,
+                    ...(milestones ? {milestones} : {}),
+                    ...(holding !== undefined ? {holding} : {}),
+                });
             }));
         },
         /* T-1361 / T-1670：会话诊断原因码（环形容量 20；严格脱敏凭据与路径）。 */
@@ -456,6 +502,27 @@ export function createCheckinApi(host: CheckinApiHost): CheckinApi {
                 return Promise.reject(new Error("checkin: batch recording was aborted"));
             }
             return host.recordEventsBatch(inputs, options);
+        },
+        /* v5（契约 B-3 撤销桥）：按 externalRef 撤销，复用宿主 removeEvents 墓碑防复活。
+           入口先做形状校验，未就绪 / 非法参数 / 宿主未实现都返回稳定结果而不是抛错。 */
+        deleteEventsByExternalRef: (externalRef, options) => {
+            if (!host.acceptingOperations || host.disposed || host.disposing || host.initializationState !== "ready") {
+                return Promise.resolve({ok: false, deleted: 0, eventIds: [], reason: "not-ready"});
+            }
+            const ref = typeof externalRef === "string" ? externalRef.trim() : "";
+            if (!ref || ref.length > 200) {
+                return Promise.resolve({ok: false, deleted: 0, eventIds: [], reason: "invalid-external-ref"});
+            }
+            if (!host.deleteEventsByExternalRef) {
+                return Promise.resolve({ok: false, deleted: 0, eventIds: [], reason: "unsupported"});
+            }
+            const itemId = typeof options?.itemId === "string" && options.itemId.trim() ? options.itemId.trim() : undefined;
+            return host.deleteEventsByExternalRef(ref, itemId ? {itemId} : undefined).then((result) => ({
+                ok: result?.ok === true,
+                deleted: Number.isFinite(result?.deleted) && result.deleted > 0 ? Math.floor(result.deleted) : 0,
+                eventIds: Array.isArray(result?.eventIds) ? result.eventIds.filter((id): id is string => typeof id === "string") : [],
+                ...(result?.reason ? {reason: result.reason} : {}),
+            }));
         },
         recordEvent: (input) => {
             if (!host.acceptingOperations) return Promise.resolve(undefined);

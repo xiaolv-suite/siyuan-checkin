@@ -175,6 +175,55 @@ const atMostOverview = render({store: {...store, items: [{...store.items[0], id:
 assert.equal((atMostOverview.match(/class="is-complete" data-review-rhythm-date=/g) || []).length, 7,
     "successful at-most days remain visible without check-in events");
 
+/* T-1774 ③：复盘页区分 holding（今日暂时守住）与 settled（历史闭合完成）。
+   - 今日 at-most 未破戒：日历角标 is-holding + 当日统计 data-day-holding；
+   - 历史日保持原有完成态，不追加 holding 标记；
+   - completed/isComplete 与连胜语义不变（asOf 由快照决定）。 */
+const holdingStore = {...store, items: [{...store.items[0], id: "quit-holding", name: "戒烟", kind: "binary", target: 1, direction: "atMost"}], events: []};
+const holdingHtml = render({store: holdingStore, reviewWorkspace: "records", historyScope: "day", selectedHistoryDate: "2026-09-20"});
+assert.match(holdingHtml, /class="[^"]*lc-checkin__calendar-day[^"]*is-holding[^"]*"[^>]*data-history-date="2026-09-20"/,
+    "today's at-most held day carries the is-holding calendar marker");
+assert.match(holdingHtml, /data-day-holding="1"/, "review day stats expose the holding count");
+assert.ok(holdingHtml.includes(t("today.atMostHoldingTitle")), "day stats label holding items in user language");
+assert.ok(holdingHtml.includes(t("today.holdingCount", {n: 1})), "day stats reuse the existing holding count copy");
+assert.ok(holdingHtml.includes("戒烟"), "day stats list the held item without touching completion semantics");
+const heldDay19 = holdingHtml.match(/<button class="[^"]*"[^>]*data-history-date="2026-09-19"[^>]*>/)?.[0] || "";
+assert.doesNotMatch(heldDay19, /is-holding/, "closed historical days stay settled, never holding");
+const settledHtml = render({store: holdingStore, reviewWorkspace: "records", historyScope: "day", selectedHistoryDate: "2026-09-19"});
+assert.doesNotMatch(settledHtml, /data-day-holding=/, "historical settled day does not render a holding stats row");
+
+/* 6807 P2-4：「按周期记录」落在今天（今天/本周范围）同样要把 holding 解释出来。
+   记录列表是事件投影，at-most 项目没有事件，不能只显示「0 条记录」让人误判为空。 */
+for (const [label, range] of [["today", "day"], ["week ending today", "week"]]) {
+    const periodHolding = render({store: holdingStore, reviewWorkspace: "records", historyScope: "period", summaryRange: range, summaryCustomRange: undefined});
+    assert.match(periodHolding, /data-day-holding="1"/, `${label}: period records expose today's holding count`);
+    assert.ok(periodHolding.includes(t("today.atMostHoldingTitle")), `${label}: holding band has a readable title`);
+    assert.ok(periodHolding.includes(t("today.holdingCount", {n: 1})), `${label}: holding band has a readable count`);
+    assert.ok(periodHolding.includes("戒烟"), `${label}: holding band names the held item`);
+    assert.ok(periodHolding.includes(`${t("review.recordsCount", {n: 0})} · ${t("today.holdingCount", {n: 1})}`),
+        `${label}: the zero-record line explains the holding count instead of reading as empty data`);
+}
+// A past period must never show today's holding band.
+const pastPeriod = render({store: holdingStore, reviewWorkspace: "records", historyScope: "period", summaryCustomRange: {startDate: "2026-09-13", endDate: "2026-09-19"}});
+assert.doesNotMatch(pastPeriod, /data-day-holding=/, "a past period does not show today's holding status");
+
+// Normal (at-least) items are unaffected: completed today, no holding band/mark.
+const normalTodayStore = {...store, items: [{...store.items[0], id: "normal-today", name: "普通项目", kind: "binary", target: 1}], events: [{...event("normal-today-event", "20"), itemId: "normal-today", value: 1}]};
+const normalToday = render({store: normalTodayStore, reviewWorkspace: "records", historyScope: "period", summaryRange: "day", summaryCustomRange: undefined});
+assert.match(normalToday, /data-history-event-id="normal-today-event"/, "normal completed item still renders its record");
+assert.doesNotMatch(normalToday, /data-day-holding=|is-holding-mark/, "normal completed items never receive a holding mark");
+assert.ok(!normalToday.includes(t("today.holdingCount", {n: 1})), "normal completed items do not inflate the holding count");
+
+// Empty data / breached at-most items: no fake marker or empty holding panel.
+const emptyToday = render({store: {...store, items: [], events: []}, reviewWorkspace: "records", historyScope: "period", summaryRange: "day", summaryCustomRange: undefined});
+assert.doesNotMatch(emptyToday, /data-day-holding=|is-holding-mark|lc-checkin__history-holding/, "empty data renders no fake holding marker");
+const breachedStore = {...holdingStore, events: [{...event("lapse-today", "20"), itemId: "quit-holding", value: 1, unit: "ml"}]};
+const breachedToday = render({store: breachedStore, reviewWorkspace: "records", historyScope: "period", summaryRange: "day", summaryCustomRange: undefined});
+assert.doesNotMatch(breachedToday, /data-day-holding=|lc-checkin__history-holding/, "a breached at-most item is not mislabelled as holding");
+const breachedDay = render({store: breachedStore, reviewWorkspace: "records", historyScope: "day", selectedHistoryDate: "2026-09-20"});
+const breachedCell = breachedDay.match(/<button class="[^"]*"[^>]*data-history-date="2026-09-20"[^>]*>/)?.[0] || "";
+assert.doesNotMatch(breachedCell, /is-holding/, "a breached today cell does not carry the holding marker");
+
 resetCalls();
 const analysis = render({reviewWorkspace: "analysis"});
 assert.equal(svgCount(analysis), 1, "analysis starts with one selected trend chart");

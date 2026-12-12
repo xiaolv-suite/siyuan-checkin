@@ -55,6 +55,27 @@ async function postKernel(post: KernelPost, url: string, payload: unknown): Prom
 
 const ok = (response: KernelPostResult): boolean => response?.code === 0;
 
+/* 3.9 加密本写入口卫兵（doc#139 v2 · 契约 A）：由组合根绑定，纯 DI 模块不直接依赖内核传输层。
+   命中加密本时返回可读中文原因并 fail-closed；未绑定（单测 / 极早期）放行。 */
+export interface AnchorWriteGuard {
+    assertBlockWritable(blockId: string): Promise<{ok: boolean; reason?: string}>;
+}
+
+let anchorWriteGuard: AnchorWriteGuard | null = null;
+
+export function bindAnchorWriteGuard(guard: AnchorWriteGuard | null): void {
+    anchorWriteGuard = guard;
+}
+
+async function guardAnchorWrite(blockId: string): Promise<{ok: boolean; reason?: string}> {
+    if (!anchorWriteGuard || !blockId) return {ok: true};
+    try {
+        return await anchorWriteGuard.assertBlockWritable(blockId);
+    } catch (error) {
+        return {ok: false, reason: error instanceof Error ? error.message : String(error)};
+    }
+}
+
 /** 解析锚点块（T-1233 悬挂检测的基础；T-1387/v18.1.x 起同时返回根文档信息：
     rootID 用于打开归属文档，块被移动后重解析即可跟随，不依赖陈旧缓存）。 */
 export async function resolveAnchorBlock(post: KernelPost, blockId: string): Promise<{ok: boolean; reason?: string; rootID?: string; notebook?: string}> {
@@ -70,18 +91,24 @@ export async function resolveAnchorBlock(post: KernelPost, blockId: string): Pro
 
 /** 写状态属性（合并语义，只动本插件键）。 */
 export async function writeAnchorAttr(post: KernelPost, blockId: string, value: string): Promise<{ok: boolean; reason?: string}> {
+    const blocked = await guardAnchorWrite(blockId);
+    if (!blocked.ok) return blocked;
     const response = await postKernel(post, "/api/attr/setBlockAttrs", {id: blockId, attrs: {[ANCHOR_ATTR_KEY]: value}});
     return ok(response) ? {ok: true} : {ok: false, reason: response?.msg || "set-attrs-failed"};
 }
 
 /** 解绑/卸载清理：空串即移除本插件键，不触碰块内其他属性。 */
 export async function clearAnchorAttr(post: KernelPost, blockId: string): Promise<{ok: boolean; reason?: string}> {
+    const blocked = await guardAnchorWrite(blockId);
+    if (!blocked.ok) return blocked;
     const response = await postKernel(post, "/api/attr/setBlockAttrs", {id: blockId, attrs: {[ANCHOR_ATTR_KEY]: ""}});
     return ok(response) ? {ok: true} : {ok: false, reason: response?.msg || "clear-attrs-failed"};
 }
 
 /** 附加一条备注块到锚点文档（T-1232）：appendBlock 以 markdown 追加为子块。 */
 export async function appendAnchorNote(post: KernelPost, blockId: string, markdown: string): Promise<{ok: boolean; reason?: string}> {
+    const blocked = await guardAnchorWrite(blockId);
+    if (!blocked.ok) return blocked;
     const response = await postKernel(post, "/api/block/appendBlock", {data: markdown, dataType: "markdown", parentID: blockId});
     return ok(response) ? {ok: true} : {ok: false, reason: response?.msg || "append-block-failed"};
 }

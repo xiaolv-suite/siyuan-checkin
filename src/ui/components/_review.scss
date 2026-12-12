@@ -332,6 +332,39 @@
 
 .lc-checkin__calendar-day span { line-height: 1; }
 
+/* T-1774 ③：今日 at-most 未破戒 = holding，日历角标 + 当日统计条（只做展示，不改完成态）。 */
+.lc-checkin__calendar-day .is-holding-mark {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--lc-checkin-accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--lc-checkin-surface) 85%, transparent);
+    pointer-events: none;
+}
+
+.lc-checkin__history-holding {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 4px;
+    padding: 8px 10px;
+    border: 1px dashed color-mix(in srgb, var(--lc-checkin-accent) 45%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--lc-checkin-accent) 8%, transparent);
+}
+
+.lc-checkin__history-holding strong { color: var(--lc-checkin-accent); font-size: 12px; }
+
+.lc-checkin__history-holding > span { color: var(--lc-checkin-muted); font-size: 11px; }
+
+.lc-checkin__history-holding ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+
+.lc-checkin__history-holding li { padding: 1px 6px; border-radius: 999px; background: var(--lc-checkin-surface); color: var(--lc-checkin-text); font-size: 11px; }
+
 .lc-checkin__calendar-day b {
     position: absolute;
     right: 3px;

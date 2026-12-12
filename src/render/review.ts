@@ -1,6 +1,6 @@
 /* 回顾页视图：从 index.ts 外置；依赖以 ReviewViewContext 显式传入。 */
 import {t, getPluginLocale} from "../i18n";
-import {dateKey, getEventDateKey, getEventsInDateRange, getEventsForDate, getItemRevisionForDate, getStoreIndex, isSkipEvent, getItemById, isComplete, isItemAvailableOnDate, isScheduledToday, isDateInFreezePeriods} from "../model";
+import {dateKey, getEventDateKey, getEventsInDateRange, getEventsForDate, getItemDirectionForDate, getItemRevisionForDate, getStoreIndex, isSkipEvent, getItemById, isComplete, isItemAvailableOnDate, isScheduledToday, isDateInFreezePeriods} from "../model";
 import {calendarDateFromKey, currentCalendarDate, escapeHtml, formatHistoryDate, formatNumber, renderRecordNote, renderIconMarkup, safeAttachmentUrl} from "../shared";
 import {filterHistoryRecords, type HistorySortOrder, type HistoryChannelFilter, type HistoryMeteringFilter} from "../features/history-filter";
 import {buildCustomSummaryContext, buildMultiYearCalendarAggregate, buildSummaryContext, diagnoseWeakestDayOfWeek, summarizeEnergyFlow, summarizeSkipFriction, type SummaryRange, type ItemSummary, type SummaryContext} from "../analytics";
@@ -236,6 +236,9 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             const skipOnly = skipCount > 0 && completed === 0 && eventCount === 0;
             const rate = scheduled.length ? completed / scheduled.length : 0;
             const level = rate >= 1 ? 4 : rate >= .66 ? 3 : rate > 0 ? 2 : eventCount ? 1 : 0;
+            /* T-1774 ③：仅「今天」的 at-most 项目未破戒属于 holding（暂时守住），历史日一律是 settled。
+               这里只加展示标记，不改 completed/isComplete，也不改连胜计算。 */
+            const holding = key === today && scheduled.some((item) => getItemDirectionForDate(item, date) === "atMost" && isComplete(ctx.store, item, date));
             const scopedRecordFreezes = ctx.historyItemId
                 ? ctx.streakFreezePeriods
                 : (ctx.streakFreezePeriods || []).filter((p) => !p.itemIds || !p.itemIds.length);
@@ -245,11 +248,12 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 "lc-checkin__calendar-day",
                 skipOnly ? "is-skip" : `is-level-${level}`,
                 inFreeze ? "is-freeze" : "",
+                holding ? "is-holding" : "",
                 ctx.selectedHistoryDate === key ? "is-selected" : "",
                 key === today ? "is-today" : "",
             ].filter(Boolean).join(" ");
-            const label = t("review.calendarDayAria", {date: formatHistoryDate(key), done: completed, total: scheduled.length, events: eventCount}) + (skipCount ? ` · ${t("review.calendarSkipAria", {n: skipCount})}` : "") + (inFreeze ? ` · 🧊 ${t("set.streakFreezeTitle")}` : "") + (future ? ` · ${t("review.futureDayUnavailable")}` : "");
-            return `<button class="${classes}" type="button" data-history-date="${key}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" ${future ? "disabled" : ""}><span>${index + 1}</span>${inFreeze && !eventCount ? `<b class="is-freeze-mark" style="font-size:9px;">🧊</b>` : skipCount && !eventCount ? `<b class="is-skip-mark">✕</b>` : eventCount ? `<b>${eventCount > 999 ? "999+" : eventCount}</b>` : ""}</button>`;
+            const label = t("review.calendarDayAria", {date: formatHistoryDate(key), done: completed, total: scheduled.length, events: eventCount}) + (holding ? ` · ${t("insights.atMostHolding")}` : "") + (skipCount ? ` · ${t("review.calendarSkipAria", {n: skipCount})}` : "") + (inFreeze ? ` · 🧊 ${t("set.streakFreezeTitle")}` : "") + (future ? ` · ${t("review.futureDayUnavailable")}` : "");
+            return `<button class="${classes}" type="button" data-history-date="${key}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" ${future ? "disabled" : ""}><span>${index + 1}</span>${holding ? `<span class="is-holding-mark" aria-hidden="true"></span>` : ""}${inFreeze && !eventCount ? `<b class="is-freeze-mark" style="font-size:9px;">🧊</b>` : skipCount && !eventCount ? `<b class="is-skip-mark">✕</b>` : eventCount ? `<b>${eventCount > 999 ? "999+" : eventCount}</b>` : ""}</button>`;
         }),
     ].join("") : "";
     const rangeEnd = calendarDateFromKey(summary.endDate);
@@ -318,6 +322,25 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         });
     });
     const aggregateDetails = totals.size ? `<div class="lc-checkin__history-aggregate" aria-label="${t("review.historyAggregate")}">${[...totals.values()].map((entry) => `<div class="lc-checkin__history-row"><strong>${escapeHtml(entry.name)}</strong><span>${escapeHtml(formatNumber(entry.value))}${escapeHtml(entry.unit)}</span></div>`).join("")}</div>` : "";
+    /* T-1774 ③ / 6807 P2-4：复盘「当日统计」显式区分 holding（今日暂时守住）与 settled（已闭合完成）。
+       记录列表是事件投影，holding 项目没有事件也必须被解释；否则「今天范围」显示 0 条记录时
+       会把 5 项守住中的项目误读成空数据。按日期模式看选中日，按周期模式看范围末日（即今天）。
+       只读取既有 isComplete 结果做展示，不重算完成率、不改连胜。 */
+    const holdingDateKey = ctx.historyScope === "day" ? ctx.selectedHistoryDate : summary.endDate;
+    const holdingDate = calendarDateFromKey(holdingDateKey);
+    const holdingItems = holdingDateKey === today
+        ? activeItems.filter((item) => !item.archived
+            && (!ctx.historyItemId || item.id === ctx.historyItemId)
+            && isItemAvailableOnDate(item, holdingDate)
+            && isScheduledToday(item, holdingDate)
+            && getItemDirectionForDate(item, holdingDate) === "atMost"
+            && isComplete(ctx.store, item, holdingDate))
+        : [];
+    const dayHoldingMarkup = holdingItems.length
+        ? `<div class="lc-checkin__history-holding" data-day-holding="${holdingItems.length}" role="status"><strong>${t("today.atMostHoldingTitle")}</strong><span>${t("today.holdingCount", {n: holdingItems.length})}</span><ul>${holdingItems.map((item) => `<li>${escapeHtml(item.name)}</li>`).join("")}</ul></div>`
+        : "";
+    /* 0 条记录 + 5 项守住中：在同一个状态行里同时说明，避免只看计数误判为空。 */
+    const historyCountLabel = `${t("review.recordsCount", {n: filteredEvents.length})}${holdingItems.length ? ` · ${t("today.holdingCount", {n: holdingItems.length})}` : ""}`;
     const hasHistoryFilter = Boolean(ctx.historyQuery.trim()) || ctx.historySource !== "all" || (ctx.historyMetering && ctx.historyMetering !== "all") || Boolean(ctx.historyItemId) || ctx.historyOrder !== "newest";
     const renderEvent = ({event, itemName}: {event: CheckinEvent; itemName: string}) => {
         const clock = new Date(event.occurredAt).toLocaleTimeString(getPluginLocale(), {hour: "2-digit", minute: "2-digit"});
@@ -440,7 +463,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         <div class="lc-checkin__review-detail">
             ${historyTools}${hasHistoryFilter ? `<div class="lc-checkin__history-result" role="status" aria-live="polite" aria-atomic="true"><span>${resultLabel}</span><button class="lc-checkin__text-button" type="button" data-action="clear-history-filters">${t("review.clearFilters")}</button></div>` : ""}
             ${ctx.historyScope === "day" && aggregateDetails ? `<details class="review-day-totals"><summary>${t("review.historyAggregate")}</summary>${aggregateDetails}</details>` : ""}
-            <section class="lc-checkin__history-selected"><div class="lc-checkin__history-date"><strong>${ctx.historyScope === "day" ? escapeHtml(formatHistoryDate(ctx.selectedHistoryDate)) : t("review.scopePeriod")}</strong><span>${t("review.recordsCount", {n: filteredEvents.length})}</span></div>${batchTools}${eventDetails}</section>
+            <section class="lc-checkin__history-selected"><div class="lc-checkin__history-date"><strong>${ctx.historyScope === "day" ? escapeHtml(formatHistoryDate(ctx.selectedHistoryDate)) : t("review.scopePeriod")}</strong><span>${escapeHtml(historyCountLabel)}</span></div>${dayHoldingMarkup}${batchTools}${eventDetails}</section>
         </div></div>`;
 
     };

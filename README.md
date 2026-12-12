@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.13** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.14** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,18 +26,17 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.13 · 统一版本号与生态同步）
+## 🚀 本次更新要点（v2026.12.14 · 连胜 holding/settled、撤销桥与加密本准入）
 
-> 本版为统一版本号与生态同步，本仓无功能改动；功能承接 2026.12.12。
+> 本版完成 Wave 1 收口：上限类习惯区分「暂时守住 / 已结算」，补齐 v5 撤销桥，并把 3.9 加密本准入覆盖到全部写入入口。
 
-### 2026.12.12 功能承接
+### 2026.12.14 本版要点
 
-- **事项页「工具」面板（T-2040）**：事项页页头新增「工具」入口——桌面为锚定浮层，≤640 宽自动变为底部抽屉（焦点陷阱 + 遮罩 + 滚动锁），关闭按钮与 Esc 都能逐层退出；零散按钮说明收纳为列表底部的可折叠小节，页头不再拥挤。
-- **Esc 只关一层**：全插件统一为单一 Esc 通道并按层级关闭，浮层打开时 Esc 只关浮层，弹窗里的 Esc 不再连同整个弹窗一起关掉。
-- **「保存并继续」后方向复位（T-1488）**：续建下一条时方向恢复默认，不再继承上一条的方向限制。
-- **AI 去向如实、离线草稿不冒充 AI**：AI 结果按真实首个通道标注「本机 / 局域网 / 第三方 + 是否离开本机」；没有可用 AI 时给本地规则草稿并标注「离线草稿·非 AI 生成」，草稿只留在界面，不写入笔记与打卡记录。
-- **AI 配置即时生效**：修改 AI 通道或密钥后无需重启思源，下一次调用即使用新配置。
-- **生态底座（lv-kit）**：AI 路由升级为协议 v2，同页多个插件复用同一路由实例；等待总时长改为真正的硬中断，不再出现远超预期的空白等待；新增只读去向预检，各插件统一显示真实首个通道与是否离开本机；第 5 级固定为「离线规则草稿」并如实标注；五级通道文案去掉过度承诺（T4 标注约 45 秒/次与每日 100 次上限）。
+- **上限类习惯区分「暂时守住 / 已结算」（T-1774 ②/③）**：atMost 习惯今天未破戒时，连胜照常按当天计入；`isComplete` 与连胜计算语义不变，只在 API 与复盘展示中区分 `holding`（暂时守住）与 `settled`（已结算）。`getStreaks` 新增 `holding`，每日投影新增 `direction` / `state`（holding / settled / breached / open）；复盘日历给今日 atMost 未破戒加「暂时守住」角标与当日清单，历史日仍按已结算展示。
+- **v5 撤销桥**：新增 `deleteEventsByExternalRef` API 与 `events.delete.externalRef` 能力，按 `externalRef`（可附 `itemId`）撤销本插件写入的事件，复用既有墓碑防复活和同一 mutation 队列；未就绪、非法引用或宿主未实现时返回稳定结果，不抛错。
+- **3.9 加密本 fail-closed 准入**：日记、事项镜像、锚点属性、块预设与 LifeLog 回流等写入入口在加密（未解锁）笔记本上给出可读中文原因并停止写入；同一原因每会话只提示一次；加密本判定委托共享 `lv-encrypted-notebook` 实现。
+- **AI 共享路由复用**：AI 助手优先复用页面上的生态共享路由实例（`window.getSharedAiRouter`），同页多个插件不再各自缓存路由器；未挂载时回退本地实例。
+- **契约与文档同步**：`docs/api-v5.md` 与 `docs/contracts/checkin-api-v5.json` 补充撤销桥能力与返回结构，架构边界测试同步放行加密本适配层。
 
 ![实机演示](assets/demo-siyuan-checkin.webp)
 

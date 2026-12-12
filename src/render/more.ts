@@ -7,6 +7,8 @@ export interface MoreNavigationHost {
     showArchived(root?: HTMLElement): void;
     showSettings(root?: HTMLElement): void;
     showEditor(item?: CheckinItem, returnTo?: "today" | "review" | "insights" | "more", root?: HTMLElement): void;
+    /** 手机端今日页头会隐藏页头动作，更多页保留一个明确可点的今日日记入口。 */
+    openDailyNote?(root?: HTMLElement): Promise<void> | void;
     pageForRoot?(root: HTMLElement): string;
 }
 
@@ -14,6 +16,12 @@ export interface MoreNavigationHost {
    动作、管理、设置、帮助混在一起，用户无法预期「点这个会去哪」。现按心智模型
    分三组：快捷操作（动作）、项目与数据（管理）、偏好与帮助（配置与支持）。 */
 const MORE_GROUPS: Array<{heading: string; tone?: "accent"; destinations: ReadonlyArray<readonly [string, string, string]>}> = [
+    {
+        heading: "more.groupActions",
+        destinations: [
+            ["daily-note", "today.openDailyNote", "more.dailyNoteHint"],
+        ],
+    },
     {
         heading: "more.groupItemsData",
         destinations: [
@@ -43,6 +51,10 @@ export function renderMoreView(): string {
 export function bindMoreNavigationFor(host: MoreNavigationHost, root: HTMLElement): void {
     root.querySelectorAll<HTMLButtonElement>("[data-more-action]").forEach((button) => button.addEventListener("click", () => {
         const action = button.dataset.moreAction;
+        if (action === "daily-note") {
+            void Promise.resolve(host.openDailyNote?.(root)).catch(() => undefined);
+            return;
+        }
         if (action === "archived") {
             host.showArchived(root);
             return;

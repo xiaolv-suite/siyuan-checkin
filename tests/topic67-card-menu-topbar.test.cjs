@@ -83,8 +83,8 @@ for (const action of ["archived", "data", "appearance", "external", "about"]) {
 }
 const moreView = loadTs(path.join(root, "src", "render", "more.ts")).renderMoreView();
 const moreActions = [...moreView.matchAll(/data-more-action="([^"]+)"/g)].map((match) => match[1]);
-assert.deepEqual(moreActions, ["archived", "data", "appearance", "external", "about"],
-    "the rendered more page exposes exactly the five low-frequency destinations");
+assert.deepEqual(moreActions, ["daily-note", "archived", "data", "appearance", "external", "about"],
+    "the rendered more page exposes the daily-note quick action plus the five low-frequency destinations");
 
 /* 5. 搜索与手机顶部更多有真实行为绑定。 */
 assert.match(ops, /data-topnav-search[\s\S]{0,500}\[data-today-search\][\s\S]{0,120}\.focus\(\)/,

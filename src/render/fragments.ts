@@ -30,6 +30,7 @@ import type {FederatedOccasionEntry} from "../features/occasion-federation";
 import {evaluateTieredMilestone} from "../analytics";
 import {lvActivity, type LvActivityRecord} from "./lv-notice-kit";
 import {DOCK_TOMATO_ADAPTER_ID} from "../integrations";
+import {renderDailyNoteEntry} from "./daily-note-entry";
 
 export interface TodayItemContext {
     store: CheckinStore;
@@ -874,6 +875,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
                     <span class="lc-checkin__header-date">${escapeHtml(date)}</span>
                 </div>
                 <div class="lc-checkin__header-actions">
+                    ${renderDailyNoteEntry({text: t("today.openDailyNoteShort"), ariaLabel: t("today.openDailyNote")})}
                     ${ctx.supportsCustomTab ? `<button class="lc-checkin__small-button" type="button" data-action="open-tab" aria-label="${t("today.openTab")}" title="${t("today.openTab")}">${uiIcon("external")}</button>` : ""}
                     <button class="lc-checkin__icon-button" type="button" data-action="add" aria-label="${t("editor.create")}" title="${t("editor.create")}">${uiIcon("add")}<span>${t("editor.create")}</span></button>
                 </div>

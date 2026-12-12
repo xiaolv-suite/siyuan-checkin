@@ -22,6 +22,7 @@ import {sanitizeDiagnosticDetail} from "../features/diagnostics";
 import { fetchSyncPost } from "siyuan";
 import { showMessage, openConfirmDialog } from "./notice";
 import {cleanAnchorBlockId, validateAnchorBlockId} from "../features/note-anchor";
+import {checkinEncryptedNotebookGuard} from "../features/encrypted-notebook";
 import {buildAnchorDocumentPath, filterAnchorChoices} from "../features/note-anchor-picker";
 import {describeEditorPreviewActions, describeEditorPreviewMeta} from "./editor";
 import {resetDirectionAfterContinue} from "./editor-continue";
@@ -408,6 +409,14 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
             };
             let blockId = "";
             let createMsg = "";
+            const encryptedGuard = checkinEncryptedNotebookGuard();
+            if (encryptedGuard) {
+                const admission = await encryptedGuard.guardNotebook(notebook);
+                if (!admission.ok) {
+                    showMessage(admission.reason || t("editor.anchorCreateInvalid"));
+                    return;
+                }
+            }
             try {
                 const response = await fetchSyncPost("/api/filetree/createDocWithMd", {notebook, path, markdown: ""}) as unknown as {code?: number; msg?: string; data?: unknown};
                 createMsg = response?.msg || "";

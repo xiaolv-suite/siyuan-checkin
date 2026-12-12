@@ -26,6 +26,7 @@ const RENDER_UI_IMPORTERS_ALLOWED = new Set([
     "src/index.ts", // 组合根
     "src/plugin-ops.ts", // 宿主 UI 编排层
     "src/shared.ts", // 声明依赖 ui/labels 的跨页文案表（既有事实）
+    "src/features/encrypted-notebook.ts", // doc#139 v2 契约 A：唯一事实源按 WO-01 落在 src/render/lv-encrypted-notebook.ts
 ]);
 
 function listTsFiles(dir) {
