@@ -30,7 +30,11 @@ assert.match(components, /\.lc-checkin:not\(\.lc-checkin--editor\)\s*\{[^}]*padd
     "mobile pages must reserve space for bottom navigation and safe area");
 assert.match(components, /\.lc-checkin__editor-actions\s*\{[^}]*position:\s*sticky|Editor foundations[\s\S]*\.lc-checkin__editor-actions\s*\{[^}]*flex:\s*0\s+0\s+auto/,
     "editor actions must remain visible while the form scrolls");
-assert.match(components, /\.lc-checkin--editor \.lc-checkin__form-scroll\s*\{[\s\S]*overscroll-behavior-y:\s*auto;[\s\S]*touch-action:\s*pan-y;/,
+/* 移动端编辑器滚动链（S7 样式拆分后：宿主层给 pan-y，表单滚动区内只做纵向滚动链，
+   规则位于 _base 的移动宿区块，不再挂在编辑器选择器上）。 */
+assert.match(components, /\.lc-checkin-dialog-host--mobile\s*\{[\s\S]*?touch-action:\s*pan-y;/,
+    "mobile editor host must allow vertical touch scrolling");
+assert.match(components, /\.lc-checkin-dialog-host--mobile\s*\{[\s\S]*?\.lc-checkin__form-scroll\s*\{[^}]*overscroll-behavior-y:\s*auto;/,
     "mobile editor form must allow vertical scroll chaining");
 assert.match(components, /\.lc-checkin--editor \.lc-checkin__template-section\s*\{[\s\S]*max-height:\s*none;[\s\S]*overflow:\s*visible;/,
     "template section must not capture the whole mobile page scroll");

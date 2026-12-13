@@ -6,6 +6,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const {installMemoryKernelFs} = require("./helpers/qa-kernel-fs.cjs");
 
 function loadPlaywright() {
     /* 只用本机依赖与环境变量，不写死任何个人机器的绝对路径。 */
@@ -49,6 +50,9 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
         ? "--b3-theme-on-background:#dcdcdc;--b3-theme-on-surface-light:#9aa0a6;--b3-theme-background:#1e1e1e;--b3-theme-surface:#262626;--b3-theme-surface-lighter:#303030;--b3-border-color:#3a3a3a;--b3-theme-primary:#3575f0"
         : "--b3-theme-on-background:#202124;--b3-theme-on-surface-light:#6f7378;--b3-theme-background:#fff;--b3-theme-surface:#f7f7f6;--b3-theme-surface-lighter:#eeeeec;--b3-border-color:#dededb;--b3-theme-primary:#3575f0"};--b3-font-family:Arial,sans-serif}body{margin:${width === 1280 ? 8 : 0}px;background:${dark ? "#1e1e1e" : "#fff"}}</style><main id="frame" style="width:${frameWidth}px;height:${height - 80}px;border:1px solid ${dark ? "#3a3a3a" : "#ddd"}"><div id="dock" style="width:100%;height:100%"></div></main>`);
     await page.addStyleTag({path: path.join(projectRoot, "dist", "index.css")});
+    /* about:blank 没有 HTTP origin：先装内核文件 API，否则事件分片迁移在
+       相对 fetch 上失败，插件停在加载失败页，导航里找不到 today。 */
+    await page.evaluate(installMemoryKernelFs);
     await page.evaluate(({mode, frontend, store}) => {
         const storageMap = new Map();
         try {
@@ -66,6 +70,7 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
             });
         }
         window.__store = structuredClone(store);
+        window.__storage = new Map([["checkin-store", window.__store]]);
         window.module = {exports: {}};
             window.siyuan = {config: {appearance: {mode}, system: {appDir: "", os: "windows"}}};
             window.require = (name) => {
@@ -77,8 +82,8 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
                         addTab(options) { window.__tabOptions = options; }
                         addTopBar(options) { window.__topBarOptions = options; }
                         addCommand() {}
-                        loadData() { return Promise.resolve(structuredClone(window.__store)); }
-                        saveData(_name, value) { return new Promise((resolve) => setTimeout(() => { window.__store = structuredClone(value); resolve(); }, 10)); }
+                        loadData(name) { return Promise.resolve(structuredClone(window.__storage.get(name))); }
+                        saveData(name, value) { return new Promise((resolve) => setTimeout(() => { window.__storage.set(name, structuredClone(value)); resolve(); }, 10)); }
                     },
                     getFrontend() { return frontend; },
                     openTab(options) { return Promise.resolve({close() {}}); },
@@ -97,6 +102,9 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
             await readyPromise;
         });
         await page.waitForTimeout(200);
+        /* 启动提醒卡是独立浮层，且占据 surface stack 的 Esc 优先级；先关掉，
+           免得“关闭页内提醒”冒充“关闭卡片菜单”等交互断言的结果。 */
+        await page.evaluate(() => document.querySelectorAll("#lv-notice-host .lv-notice-close-btn").forEach((button) => button.click()));
     return page;
 }
 
@@ -253,14 +261,6 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
                 await appearance.evaluate((button) => button.click());
                 return;
             }
-            if (target === "occasions") {
-                await clickNav("more");
-                await page.waitForTimeout(120);
-                const occDest = page.locator('[data-more-action="occasions"]').first();
-                if (!await occDest.count()) throw new Error("More occasions destination missing");
-                await occDest.evaluate((button) => button.click());
-                return;
-            }
             if (target === "archived") {
                 await clickNav("more");
                 await page.waitForTimeout(120);
@@ -343,14 +343,6 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
                 const appearance = page.locator('[data-more-action="appearance"]').first();
                 if (!await appearance.count()) throw new Error("mobile More appearance destination missing");
                 await appearance.evaluate((button) => button.click());
-                return;
-            }
-            if (target === "occasions") {
-                await clickNavMobile("more");
-                await page.waitForTimeout(120);
-                const occDest = page.locator('[data-more-action="occasions"]').first();
-                if (!await occDest.count()) throw new Error("mobile More occasions destination missing");
-                await occDest.evaluate((button) => button.click());
                 return;
             }
             if (target === "archived") {

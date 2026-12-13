@@ -1073,10 +1073,12 @@ const qaFrontend = process.env.CHECKIN_QA_FRONTEND || "desktop";
         assert.equal(results.moreChrome.inPageTitleVisible, true);
         assert.equal(results.moreChrome.mobileTopbarVisible, false);
     }
-    /* v2026.12.8 (6ec43fb0) intentionally removed the Quick-actions group:
-       More now has 5 destinations (archived/data/appearance/external/about).
-       Keep the count anchored so a silent IA change still fails. */
-    if (results.moreChrome) assert.equal(results.moreChrome.destinationCount, 5);
+    /* v2026.12.8 (6ec43fb0) intentionally removed the Quick-actions group;
+       v2026.12.14 (2d8aaa62) added the daily-note shortcut as its own
+       "quick action" group, so More now has 6 destinations
+       (daily-note/archived/data/appearance/external/about).  Keep the count
+       anchored so a silent IA change still fails. */
+    if (results.moreChrome) assert.equal(results.moreChrome.destinationCount, 6);
     assert.equal(results.narrowEditorChrome.templateSummaryVisible, true);
     assert.match(
         results.narrowEditorChrome.templateSummary,

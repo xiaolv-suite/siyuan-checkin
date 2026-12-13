@@ -21,7 +21,7 @@ const {assertEffectiveStyle} = require("./helpers/css-cascade.cjs");
 // Mobile widths must give the controls room to be tapped without relying on hover.
 assert.match(liveStyles, /@container lc5 \(max-width:\s*380px\)[\s\S]*\.lc-checkin__templates\s*\{[\s\S]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/,
     "320/360px template grid must use two stable columns");
-assertEffectiveStyle(".lc-checkin--editor .lc-checkin__form-scroll", {"padding-bottom": "max(108px, calc(96px + env(safe-area-inset-bottom)))"},
+assertEffectiveStyle(".lc-checkin--editor .lc-checkin__form-scroll", {"padding-bottom": "max(108px, 96px + env(safe-area-inset-bottom))"},
     "mobile editor scroll must leave room for the fixed action area");
 assert.match(liveStyles, /@media \(hover:\s*none\), \(pointer:\s*coarse\)[\s\S]*\.lc-checkin--editor \.lc-checkin__template\s*\{[^}]*min-height:\s*64px;[^}]*padding:\s*9px/,
     "apply template buttons must remain touch friendly");

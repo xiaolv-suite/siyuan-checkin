@@ -195,9 +195,30 @@ console.log("=== 2. withStorageLock 与降级队列串行排它测试 ===");
         }
     }
 
-    // 2.4 acquireStorageLockIfAvailable 行为
-    const ifAvailResult = await locksModule.acquireStorageLockIfAvailable(async () => "flushed");
-    assert.equal(ifAvailResult, "flushed");
+    // 2.4 acquireStorageLockIfAvailable 行为：拿到锁回传结果，未拿到锁/无 API 一律 undefined 且不执行回调
+    const ifAvailNavDesc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    const stubLocks = (lock) => Object.defineProperty(globalThis, "navigator", {
+        value: {locks: {request: (_name, _opts, callback) => Promise.resolve(callback(lock))}},
+        configurable: true,
+    });
+    try {
+        stubLocks({name: "granted"});
+        assert.equal(await locksModule.acquireStorageLockIfAvailable(async () => "flushed"), "flushed");
+        stubLocks(null);
+        let ifAvailBusyCalls = 0;
+        const ifAvailBusyResult = await locksModule.acquireStorageLockIfAvailable(async () => {
+            ifAvailBusyCalls++;
+            return "unsafe";
+        });
+        assert.equal(ifAvailBusyResult, undefined, "ifAvailable 未拿到锁时必须回 undefined");
+        assert.equal(ifAvailBusyCalls, 0, "ifAvailable 未拿到锁时禁止执行回调");
+        Object.defineProperty(globalThis, "navigator", {value: {}, configurable: true});
+        assert.equal(await locksModule.acquireStorageLockIfAvailable(async () => "no-locks-api"), undefined, "无 navigator.locks 时回 undefined");
+    } finally {
+        if (ifAvailNavDesc) {
+            Object.defineProperty(globalThis, "navigator", ifAvailNavDesc);
+        }
+    }
 
     // 2.5 withDocLockAdapter 安全外部调用
     const docLockResult = await locksModule.withDocLockAdapter("fake-doc-id", async () => "doc-locked");
