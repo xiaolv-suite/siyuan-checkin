@@ -10,6 +10,7 @@ import type {CheckinItem, CheckinItemSortMode, CheckinStore, TodayRootContext} f
 import {getActiveItemById, getItemById} from "../model";
 import {runExclusiveAction} from "./action-busy";
 import { showMessage, openPromptDialog } from "./notice";
+import { lvSurfaceStack } from "./lv-notice-kit";
 
 /* Alt+数字仍然可在筛选后触发隐藏项目；没有 DOM 卡片可借用时，按项目 ID
    做跨表面单飞，避免连续快捷键把同一写入排队多次。 */
@@ -260,7 +261,12 @@ export function bindItemContextMenuFor(host: TodayBindingsHost, root: HTMLElemen
     const today = todayBulkStateFor(host, root);
     let menuTrigger: HTMLElement | undefined;
     let docOutsideCleanup: (() => void) | undefined;
+    let menuSurfaceCleanup: (() => void) | undefined;
     const closeMenus = (restoreFocus = false) => {
+        if (menuSurfaceCleanup) {
+            menuSurfaceCleanup();
+            menuSurfaceCleanup = undefined;
+        }
         if (docOutsideCleanup) {
             docOutsideCleanup();
             docOutsideCleanup = undefined;
@@ -389,6 +395,15 @@ export function bindItemContextMenuFor(host: TodayBindingsHost, root: HTMLElemen
                 window.removeEventListener("keydown", onWindowEscape, true);
                 window.removeEventListener("keyup", onWindowEscape, true);
             };
+            /* 上下文菜单是宿主自有浮层：登记到 lvSurfaceStack（popover 层）后，
+               Esc 仲裁会先跳过背景通知卡，再交给菜单自己的 capture 处理器关闭，
+               避免错误提示胶囊把 Esc 吃掉、菜单关不掉。 */
+            menuSurfaceCleanup = lvSurfaceStack.push({
+                id: "lc-checkin-item-context-menu",
+                type: "menu",
+                layer: "popover",
+                dismiss: () => { closeMenus(true); return true; },
+            });
         }
         menu.addEventListener("click", async (ev) => {
             const actionButton = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-menu-action]");
