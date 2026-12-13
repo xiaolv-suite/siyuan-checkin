@@ -28,7 +28,7 @@ const srcSettings = fs.readFileSync(path.join(root, "src", "render", "settings.t
 const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
 
 // 1. undo 联动 deleteBlock
-assert.ok(srcIndex.includes('channel: "lifelog-journal-undo"'), "index.ts must record lifelog-journal-undo audit entry");
+assert.ok(srcIndex.includes('channel: "lifelog-journal-reconcile"'), "index.ts must record the shared LifeLog reconcile audit entry");
 assert.ok(srcIndex.includes('"/api/block/deleteBlock"'), "index.ts must call deleteBlock on undo when lifelog block exists");
 assert.ok(srcIndex.includes("this.recentLifelogBlocks.delete(event.id)"), "index.ts must release lifelog block mapping on undo");
 

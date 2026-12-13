@@ -65,5 +65,51 @@ assert.equal(tie.topItem.itemId, tie.focusItem.itemId);
 
 const rendered = localSummary.buildLocalSummaryText(summary({items: [{itemId: "x", name: "<script>", eventCount: 1, totalsByUnit: [], scheduledDays: 1, completedDays: 0, completionRate: 0}]}));
 assert.match(rendered, /<script>/);
-console.log("Local summary model checks passed: empty/high/steady/starting, ranking, tie-break and deterministic copy.");
+
+/* OPT-02：atMost 今日守住不计入「主动完成」，也不允许再出现「完成率 100% · 0 条记录」。 */
+const holdingOnly = localSummary.buildLocalSummaryModel(summary({
+    range: "day", totalEvents: 0, completedItems: 0, scheduledItems: 5,
+    items: [{itemId: "quit", name: "戒烟", eventCount: 0, totalsByUnit: [], scheduledDays: 1, completedDays: 1, completionRate: 100, holdingDays: 1, activeCompletedDays: 0, activeCompletionRate: 0}],
+}));
+assert.equal(holdingOnly.holdingItems, 1, "holding-only items are counted separately");
+assert.equal(holdingOnly.topItem, undefined, "a holding-only item is not the 'most stable' record holder");
+assert.equal(holdingOnly.holdingItem.name, "戒烟");
+const holdingText = localSummary.buildLocalSummaryText(summary({
+    range: "day", totalEvents: 0, completedItems: 0, scheduledItems: 5,
+    items: [{itemId: "quit", name: "戒烟", eventCount: 0, totalsByUnit: [], scheduledDays: 1, completedDays: 1, completionRate: 100, holdingDays: 1, activeCompletedDays: 0, activeCompletionRate: 0}],
+}));
+assert.match(holdingText, /守住/, "holding-only copy names the holding state");
+assert.ok(!/完成率 100% · 0 条记录/.test(holdingText), "holding must not be reported as 100% with zero records");
+
+for (const filename of ["date-keys.ts", "record-step.ts", "quota.ts", "rules.ts", "model.ts", "analytics.ts"]) {
+    const source = fs.readFileSync(path.join(sourceRoot, filename), "utf8");
+    const output = ts.transpileModule(source, {compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS}}).outputText;
+    const destination = path.join(outputRoot, filename.replace(/\.ts$/, ".js"));
+    fs.mkdirSync(path.dirname(destination), {recursive: true});
+    fs.writeFileSync(destination, output, "utf8");
+}
+const model = require(path.join(outputRoot, "model.js"));
+const analytics = require(path.join(outputRoot, "analytics.js"));
+const quitItem = {
+    id: "quit-opt02", name: "戒烟", icon: "", kind: "binary", target: 1, unit: "次", direction: "atMost",
+    schedule: {type: "daily"}, createdAt: new Date(2026, 0, 1).toISOString(), updatedAt: new Date(2026, 0, 1).toISOString(),
+    createdDate: "2026-01-01", revisions: [], archivePeriods: [],
+};
+const store = {version: 3, profile: {name: "T", avatar: "", bio: ""}, items: [quitItem], events: [], eventTombstones: []};
+const todaySummary = analytics.buildSummaryContext(store, "day", new Date());
+assert.equal(todaySummary.items[0].holdingDays, 1, "today's atMost non-lapse day is a holding day");
+assert.equal(todaySummary.items[0].activeCompletedDays, 0, "holding days are not active completions");
+assert.equal(todaySummary.completedItems, 0, "a holding-only day has zero achieved items");
+assert.equal(todaySummary.holdingItems, 1, "the summary exposes the holding count");
+const todayModel = localSummary.buildLocalSummaryModel(todaySummary);
+assert.equal(todayModel.rate, 0, "the active completion rate of a holding-only day is 0%, not 100%");
+assert.equal(todayModel.topItem, undefined);
+assert.ok(!/100%/.test(localSummary.buildLocalSummaryText(todaySummary)), "today's local summary never claims 100% without records");
+
+const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+const historical = analytics.buildSummaryContext(store, "day", yesterday);
+assert.equal(historical.items[0].holdingDays, 0, "a closed atMost day is settled, not holding");
+assert.equal(historical.items[0].activeCompletedDays, 1, "a settled atMost day remains a completed day");
+
+console.log("Local summary model checks passed: empty/high/steady/starting, ranking, tie-break, deterministic copy and OPT-02 holding split.");
 fs.rmSync(outputRoot, {recursive: true, force: true});

@@ -2,7 +2,7 @@
    CheckinApiHost 以结构化接口声明插件宿主成员；index.ts 通过
    `createCheckinApi(this as unknown as CheckinApiHost)` 接线，绕开 private 可见性（仅编译期）。 */
 import {getEventsInCustomRange, getEventRangeSummary, buildCustomSummaryContext, buildSummaryContext, diagnoseWeakestDayOfWeek, type CustomSummaryRange, type SummaryRange, type EventRangeSummary, type EventRangeSummaryOptions} from "./analytics";
-import {computeEventStreaks, computeLongestStreaks, getEventsInDateRange, getItemDirectionForDate, getItemRevisionForDate, dateKey, queryTodayItems, isComplete, getProgress, type StreakFreezePeriod} from "./model";
+import {computeEventStreaks, computeLongestStreaks, getEventsInDateRange, getItemDirectionForDate, getItemRevisionForDate, dateKey, queryTodayItems, isComplete, isHoldingToday, getProgress, type StreakFreezePeriod} from "./model";
 import {buildHabitScoreSeries, collectHabitScoreDays, scheduleFrequency} from "./features/habit-score";
 import {filterEventsInRange, isValidEventSource, planBatchRecord, projectItems, type BatchEntryResult} from "./features/api-v5";
 import {abstinenceMilestones} from "./features/pace-projection";
@@ -203,7 +203,7 @@ const cloneOccasionForApi = <T extends Occasion>(occasion: T): T => ({
 
 export interface CheckinDailyProjection {
     date: string;
-    items: Array<{itemId: string; name: string; group: string; value: number; target: number; unit: string; completed: boolean; direction: "atLeast" | "atMost"; state: CheckinDailyState}>;
+    items: Array<{itemId: string; name: string; group: string; value: number; target: number; unit: string; completed: boolean; activeCompleted: boolean; direction: "atLeast" | "atMost"; state: CheckinDailyState}>;
     totalItems: number;
     truncated: boolean;
 }
@@ -283,13 +283,15 @@ export function createCheckinApi(host: CheckinApiHost): CheckinApi {
                 const revision = getItemRevisionForDate(item, at);
                 const direction = getItemDirectionForDate(item, at);
                 const completed = isComplete(host.store, item, at);
-                /* T-1774 ②/③：不改变 completed/isComplete 语义，只补 holding/settled 展示状态。 */
+                const holding = isHoldingToday(host.store, item, at);
+                /* T-1774 ②/③ + OPT-02：不改变 completed/isComplete 语义；
+                   另给展示层 activeCompleted，避免把「守住」算成主动完成。 */
                 const state: CheckinDailyState = key > todayKey
                     ? "open"
                     : direction === "atMost"
                         ? (completed ? (key === todayKey ? "holding" : "settled") : "breached")
                         : (completed ? "settled" : "open");
-                return {itemId: item.id, name: item.name, group: item.group || "", value: getProgress(host.store, item, at), target: revision.schedule.type === "quota" ? revision.schedule.quota?.amount || 0 : revision.target, unit: revision.unit, completed, direction, state};
+                return {itemId: item.id, name: item.name, group: item.group || "", value: getProgress(host.store, item, at), target: revision.schedule.type === "quota" ? revision.schedule.quota?.amount || 0 : revision.target, unit: revision.unit, completed, activeCompleted: completed && !holding, direction, state};
             })};
         },
         getEvents: () => host.store.events.map((event) => ({...event})),

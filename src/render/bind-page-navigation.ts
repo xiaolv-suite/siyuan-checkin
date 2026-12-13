@@ -128,6 +128,8 @@ export interface BindPageNavigationHost {
     invalidateSummary(): void;
     broadcast(event: unknown): void;
     renderBackgroundUpdate(): void;
+    /** OPT-02：删除事件后清理/重算已写入的 LifeLog 块（旧桩可缺省）。 */
+    reconcileLifelogOnEventsRemoved?(events: import("../types").CheckinEvent[]): Promise<void>;
     restoreItem(itemId: string): Promise<void>;
     restoreArchivedItems(itemIds: string[]): Promise<boolean> | void;
     deleteArchivedItem(itemId: string): Promise<boolean> | void;
@@ -1450,6 +1452,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                 return;
             }
             if (reviewValue("editingHistoryNoteId", host.editingHistoryNoteId) === event.id) writeReviewValue("editingHistoryNoteId", undefined);
+            void host.reconcileLifelogOnEventsRemoved?.([event]);
             host.invalidateSummary();
             host.broadcast({type: "event-deleted", item: getItemById(host.store, event.itemId), deletedEvents: [event]});
             const restoreFocus = isCurrentSurface() && recordActionStillFocused(surface, button);

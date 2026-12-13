@@ -105,7 +105,7 @@ import {
     type TaskHorizonCompletedEventDetail,
     type TaskHorizonItem,
 } from "./ecosystem-bridge-kit";
-import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, appendStoreSnapshotHistory, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, findActiveGlobalFreezePeriod, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, invalidateStoreIndex, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, removeEvents, updateEventDetails, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
+import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, appendStoreSnapshotHistory, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, findActiveGlobalFreezePeriod, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, invalidateStoreIndex, isComplete, isHoldingToday, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, removeEvents, updateEventDetails, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
 import {computeHabitResilience, applyStreakFreezePeriod, canApplyStreakFreeze, getMonthlyStreakFreezeCount, MONTHLY_STREAK_FREEZE_LIMIT} from "./features/habit-resilience";
 import {openMicroReflectionDialog} from "./render/micro-reflection-dialog";
 import {openConfirmDialog} from "./render/notice";
@@ -146,6 +146,8 @@ import {planSourceDisconnect} from "./features/privacy-scope";
 import {buildSettingsOverview, OVERVIEW_CHANNEL_FEATURE} from "./features/settings-overview";
 import {evaluateModalKeydown} from "./features/a11y-focus-announcer";
 import {scanStreakRepairOpportunities, getMonthlyStreakRepairCount, MONTHLY_STREAK_REPAIR_LIMIT} from "./features/streak-repair";
+import {RECENT_RECORD_UNDO_MS} from "./features/undo-window";
+import {reconcileLifelogOnEventsRemoved as reconcileLifelogBlocks, type LifelogReconcileAdapter} from "./features/lifelog-reconcile";
 
 const OVERVIEW_CHANNELS = new Set(Object.keys(OVERVIEW_CHANNEL_FEATURE));
 import {renderCheckinLogView, renderItemView, renderOccasionBannerView, renderRecentRecordView, renderSaveStatusView, renderSyncNoticeView, renderTodayView, renderUpcomingOccasionsView} from "./render/fragments";
@@ -6581,6 +6583,7 @@ private reviewCompatibilitySnapshot?: {
                 return refuse("persist-failed");
             }
             const eventIds = removals.map((event) => event.id);
+            void this.reconcileLifelogOnEventsRemoved(removals);
             this.invalidateSummary();
             const byItem = new Map<string, CheckinEvent[]>();
             for (const event of removals) {
@@ -6660,6 +6663,7 @@ private reviewCompatibilitySnapshot?: {
                     this.invalidateSummary();
                     this.renderBackgroundUpdate();
                 }
+                if (skipEvents.length) void this.reconcileLifelogOnEventsRemoved(skipEvents);
                 const inboxBeforeCleanup = this.dockTomatoInbox;
                 this.dockTomatoInbox = removeInboxEntry(this.dockTomatoInbox, identity);
                 const cleanupPersisted = await this.persistDockTomatoInbox();
@@ -6992,6 +6996,7 @@ private reviewCompatibilitySnapshot?: {
                 console.warn("[siyuan-checkin] Open tab failed to load Tier 2:", err);
             });
         }
+        this.maybeShowLifelogDefaultNotice();
         openTabPageFor(this as unknown as NavigationHost);
     }
 
@@ -7013,8 +7018,22 @@ private reviewCompatibilitySnapshot?: {
                 console.warn("[siyuan-checkin] Open default entry failed to load Tier 2:", err);
             });
         }
+        this.maybeShowLifelogDefaultNotice();
         if (resolveQuickEntryTarget(this.defaultOpenMode, this.supportsCustomTab) === "tab") this.openTabPage();
         else this.toggleQuickDialog();
+    }
+
+    /** OPT-02：新装日记写入默认关；第一次打开打卡时给一次明确提示（本机一次）。 */
+    private maybeShowLifelogDefaultNotice(): void {
+        if (!this.storageReady || this.lifelogJournal.enabled || this.lifelogJournal.choice) return;
+        const key = "siyuan-checkin:lifelog-default-off-notice-v1";
+        try {
+            if (typeof window === "undefined" || !window.localStorage || window.localStorage.getItem(key)) return;
+            window.localStorage.setItem(key, "1");
+        } catch {
+            return;
+        }
+        showMessage(t("set.lifelogDefaultOffNotice"), 8000);
     }
 
     /** 覆盖 Plugin 基类 openSetting：让思源官方设置面板齿轮按钮直接定位打卡设置视图 */
@@ -7058,6 +7077,7 @@ private reviewCompatibilitySnapshot?: {
                 console.warn("[siyuan-checkin] Open quick dialog failed to load Tier 2:", err);
             });
         }
+        this.maybeShowLifelogDefaultNotice();
         openQuickDialogFor(this as unknown as QuickDialogHost);
     }
 
@@ -7348,7 +7368,8 @@ private reviewCompatibilitySnapshot?: {
         }
         for (const surface of new Set(cards.map(({surface}) => surface))) {
             const scheduledItems = this.store.items.filter((candidate) => !candidate.archived && isItemAvailableOnDate(candidate, date) && isScheduledToday(candidate, date));
-            const completedCount = scheduledItems.filter((candidate) => isComplete(this.store, candidate, date)).length;
+            const holdingCount = scheduledItems.filter((candidate) => isHoldingToday(this.store, candidate, date)).length;
+            const completedCount = scheduledItems.filter((candidate) => isComplete(this.store, candidate, date) && !isHoldingToday(this.store, candidate, date)).length;
             const count = surface.querySelector<HTMLElement>(".lc-checkin__count");
             if (count) count.innerHTML = `${completedCount}<span>/</span>${scheduledItems.length}`;
             const progress = surface.querySelector<HTMLElement>(".lc-checkin__progress > span");
@@ -7359,6 +7380,15 @@ private reviewCompatibilitySnapshot?: {
                 ring.style.setProperty("--overview-progress", `${percent}%`);
                 ring.textContent = `${percent}%`;
             }
+            let holdingLabel = surface.querySelector<HTMLElement>(".lc-checkin__overview-holding");
+            if (holdingCount) {
+                if (!holdingLabel) {
+                    holdingLabel = document.createElement("span");
+                    holdingLabel.className = "lc-checkin__overview-caption lc-checkin__overview-holding";
+                    count?.parentElement?.appendChild(holdingLabel);
+                }
+                holdingLabel.textContent = t("today.progressHolding", {n: holdingCount});
+            } else holdingLabel?.remove();
             this.updateTodayWeekStrip(surface, date);
         }
         this.syncRecentRecordToast();
@@ -12414,6 +12444,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.renderBackgroundUpdate();
                 return false;
             }
+            void this.reconcileLifelogOnEventsRemoved(skipEvents);
             this.invalidateSummary();
             this.broadcast({type: "event-deleted", item: current, deletedEvents: skipEvents});
             void this.writebackNoteAnchor(current, {state: "unskip"});
@@ -12646,6 +12677,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.store = next;
             try { await this.persist(); }
             catch { this.store = previous; showMessage(t("msg.saveFail")); throw new Error("matrix-persist-failed"); }
+            if (removalEvents.length) void this.reconcileLifelogOnEventsRemoved(removalEvents);
             this.invalidateSummary();
             if (removalEvents.length) this.broadcast({type: "event-deleted", item: currentItem, deletedEvents: removalEvents});
             for (const event of additions) this.broadcast({type: "event-recorded", item: currentItem, event});
@@ -13578,6 +13610,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             }
             const previous = this.store;
             const moment = captureActionMoment();
+            const cascadedEvents = this.store.events.filter((event) => ids.has(event.itemId));
             this.store = deleteItemsCascade(this.store, [...ids], moment.occurredAt);
             try {
                 await this.persist();
@@ -13587,6 +13620,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.renderBackgroundUpdate();
                 return false;
             }
+            void this.reconcileLifelogOnEventsRemoved(cascadedEvents);
             this.invalidateSummary();
             clearAnchorResolveCache();
             for (const item of currentItems) this.broadcast({type: "item-deleted", item});
@@ -13635,6 +13669,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.renderBackgroundUpdate();
                 return false;
             }
+            void this.reconcileLifelogOnEventsRemoved(deletedEvents);
             this.invalidateSummary();
             this.broadcast({type: "event-deleted", item, deletedEvents});
             this.broadcast({type: "analytics-updated", analyticsAsOf: moment.localDate});
@@ -13846,7 +13881,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 title: record.message,
                 message: t("today.checkinProgress", {progress: formatNumber(record.progress), target: formatNumber(record.target), unit: record.unit}),
                 level: "success",
-                duration: 6000,
+                duration: RECENT_RECORD_UNDO_MS,
                 actions: [
                     {
                         label: t("today.undoCheckin"),
@@ -13864,7 +13899,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.recentRecord = undefined;
             this.recentRecordTimer = undefined;
             this.syncRecentRecordToast();
-        }, 2600);
+        }, RECENT_RECORD_UNDO_MS);
     }
 
     private async undoRecentRecord(): Promise<boolean> {
@@ -13881,31 +13916,14 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.renderBackgroundUpdate();
         return false;
     }
-    /* T-1886 / T-2003：撤销打卡时联动清理当日日记中刚刚追加的 LifeLog 块，若块失效则软关联安全兜底 */
+    /* OPT-02（doc#161 v3）：取消待写，事件删除成功后交给统一 LifeLog 对账；
+       折叠块只重算剩余行，归零才删块，避免撤销一条却清掉同日其他记录。 */
     const pendingLifelog = this.pendingLifelogEvents.get(event.id);
     if (pendingLifelog) {
         pendingLifelog.cancelled = true;
         this.pendingLifelogEvents.delete(event.id);
     }
     this.undoneLifelogEventIds.add(event.id);
-    const lifelogBlockId = this.recentLifelogBlocks.get(event.id);
-    if (lifelogBlockId) {
-        this.recentLifelogBlocks.delete(event.id);
-        void this.kernelPost("/api/block/deleteBlock", {id: lifelogBlockId}).then((res: {code?: number; msg?: string}) => {
-            const success = res && res.code === 0;
-            this.auditEntries = appendStoreAudit(this.auditEntries, {
-                type: "anchor",
-                at: new Date().toISOString(),
-                details: {
-                    channel: "lifelog-journal-undo",
-                    blockId: lifelogBlockId,
-                    eventId: event.id,
-                    status: success ? "deleted" : "soft-reconciled",
-                },
-            });
-            this.scheduleAuditPersist();
-        }).catch(() => undefined);
-    }
     const moment = captureActionMoment();
         let undone = false;
         await this.enqueueMutation(async () => {
@@ -13929,6 +13947,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.broadcast({type: "event-deleted", item: getItemById(this.store, event.itemId), deletedEvents: [event]});
             this.pendingLocalItemId = event.itemId;
             this.pendingLocalItemDate = event.localDate;
+            void this.reconcileLifelogOnEventsRemoved([event]);
             lvNotify.capsule({
                 source: t("dock.title"),
                 message: t("today.undoneCheckin"),
@@ -13937,6 +13956,89 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.renderBackgroundUpdate();
         });
         return undone;
+    }
+
+    /** OPT-02：删除事件后统一对账 LifeLog。串行在 LifeLog 写队列之后，
+        折叠块按剩余事件重算，只有归零才删块；重启后无需内存映射。 */
+    async reconcileLifelogOnEventsRemoved(events: readonly CheckinEvent[]): Promise<void> {
+        const unique = (Array.isArray(events) ? events : []).filter((event): event is CheckinEvent => Boolean(event && typeof event.id === "string"));
+        if (!unique.length || this.disposed || this.disposing) return;
+        const run = this.lifelogQueue.then(async () => {
+            const result = await reconcileLifelogBlocks(unique, {
+                store: this.store,
+                resolveDocId: async (localDate) => {
+                    const target = await this.resolveJournalTarget(this.journalIntegrationPref, false, localDate);
+                    return target.docId || undefined;
+                },
+                adapter: this.createLifelogReconcileAdapter(),
+            });
+            for (const event of unique) this.recentLifelogBlocks.delete(event.id);
+            const removedBlocks = new Set(result.deletedBlockIds);
+            if (removedBlocks.size) {
+                for (const [eventId, blockId] of [...this.recentLifelogBlocks]) {
+                    if (removedBlocks.has(blockId)) this.recentLifelogBlocks.delete(eventId);
+                }
+                for (const [key, blockId] of [...this.recentItemLifelogBlocks]) {
+                    if (removedBlocks.has(blockId)) this.recentItemLifelogBlocks.delete(key);
+                }
+            }
+            if (result.deletedBlockIds.length || result.updatedBlockIds.length) {
+                this.auditEntries = appendStoreAudit(this.auditEntries, {
+                    type: "anchor",
+                    at: new Date().toISOString(),
+                    details: {
+                        channel: "lifelog-journal-reconcile",
+                        eventIds: unique.map((event) => event.id),
+                        deletedBlockIds: [...result.deletedBlockIds],
+                        updatedBlockIds: [...result.updatedBlockIds],
+                        failed: result.failed,
+                    },
+                });
+                this.scheduleAuditPersist();
+            }
+        }).catch(() => undefined);
+        this.lifelogQueue = run.then(() => undefined, () => undefined);
+        await run;
+    }
+
+    private createLifelogReconcileAdapter(): LifelogReconcileAdapter {
+        const escapeSql = (value: string) => value.replace(/'/g, "''");
+        const query = async (stmt: string): Promise<Array<Record<string, unknown>>> => {
+            const res = await this.kernelPost("/api/query/sql", {stmt}).catch(() => undefined) as {code?: number; data?: unknown} | undefined;
+            return res && res.code === 0 && Array.isArray(res.data) ? res.data as Array<Record<string, unknown>> : [];
+        };
+        return {
+            listBlocksByEventId: async (docId, eventId) => {
+                const rows = await query(`SELECT b.id FROM attributes a JOIN blocks b ON a.block_id = b.id WHERE b.root_id = '${escapeSql(docId)}' AND a.name = 'custom-lv-event-id' AND a.value = '${escapeSql(eventId)}' LIMIT 5`);
+                return rows.map((row) => String(row.id || "")).filter(Boolean);
+            },
+            listBlocksByItemDate: async (docId, itemId, date) => {
+                const rows = await query(`SELECT b.id FROM blocks b JOIN attributes a1 ON a1.block_id = b.id AND a1.name = 'custom-lv-checkin-item-id' AND a1.value = '${escapeSql(itemId)}' JOIN attributes a2 ON a2.block_id = b.id AND a2.name = 'custom-lv-checkin-date' AND a2.value = '${escapeSql(date)}' WHERE b.root_id = '${escapeSql(docId)}' ORDER BY b.updated DESC LIMIT 10`);
+                return rows.map((row) => String(row.id || "")).filter(Boolean);
+            },
+            readBlock: async (blockId) => {
+                const attrs = await query(`SELECT name, value FROM attributes WHERE block_id = '${escapeSql(blockId)}'`);
+                const contentRows = await query(`SELECT content FROM blocks WHERE id = '${escapeSql(blockId)}' LIMIT 1`);
+                if (!contentRows.length) return undefined;
+                const record: Record<string, string> = {};
+                for (const row of attrs) {
+                    if (typeof row.name === "string" && typeof row.value === "string") record[row.name] = row.value;
+                }
+                return {attrs: record, content: String(contentRows[0].content || "")};
+            },
+            deleteBlock: async (blockId) => {
+                const res = await this.kernelPost("/api/block/deleteBlock", {id: blockId}).catch(() => undefined) as {code?: number} | undefined;
+                return res?.code === 0;
+            },
+            updateBlock: async (blockId, markdown) => {
+                const res = await this.kernelPost("/api/block/updateBlock", {id: blockId, data: markdown, dataType: "markdown"}).catch(() => undefined) as {code?: number} | undefined;
+                return res?.code === 0;
+            },
+            setBlockAttrs: async (blockId, attrs) => {
+                const res = await this.kernelPost("/api/attr/setBlockAttrs", {id: blockId, attrs}).catch(() => undefined) as {code?: number} | undefined;
+                return res?.code === 0;
+            },
+        };
     }
 
     /* 方法体外置于 render/focus-adapter.ts（T-022）。 */
@@ -15338,6 +15440,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                                 attrs: {
                                     "custom-lv-event-id": event.id,
                                     "custom-lv-checkin-val": String(totalVal),
+                                    "custom-lv-checkin-folded": "true",
                                     "custom-lv-time": timeStr,
                                     "custom-lv-body": foldedLine,
                                 },

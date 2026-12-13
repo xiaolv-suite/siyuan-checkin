@@ -1,7 +1,7 @@
 import type {CheckinEvent, CheckinItem, CheckinQuota, CheckinSchedule, CheckinStore} from "./types";
 import {evaluateQuotaSchedule, getQuotaPeriodBounds, MONTHLY_STREAK_FREEZE_LIMIT} from "./rules";
 import {addDays as addDaysKey, daysBetweenHalfOpen} from "./date-keys";
-import {dateKey, getEventDateKey, getEventsInDateRange, getSkipDatesForItem, getItemRevisionForDate, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent} from "./model";
+import {dateKey, getEventDateKey, getEventsInDateRange, getSkipDatesForItem, getItemRevisionForDate, isComplete, isHoldingToday, isItemAvailableOnDate, isScheduledToday, isSkipEvent} from "./model";
 const EVENT_RANGE_LIMITS = {maxDays: 366, maxPoints: 366, maxEvents: 5000} as const;
 
 export type SummaryRange = "day" | "week" | "month";
@@ -24,6 +24,11 @@ export interface ItemSummary {
     scheduledDays: number;
     completedDays: number;
     completionRate: number;
+    /** OPT-02：今天 atMost 未破戒但没有主动记录的天数（仅展示层拆分，不改变 isComplete）。 */
+    holdingDays?: number;
+    /** 排除 holdingDays 后的完成天数与完成率；旧数据未提供时退回 completedDays。 */
+    activeCompletedDays?: number;
+    activeCompletionRate?: number;
     quota?: QuotaSummary;
 }
 
@@ -133,6 +138,8 @@ export interface SummaryContext {
     totalEvents: number;
     completedItems: number;
     scheduledItems: number;
+    /** OPT-02：仅「今日守住/历史 settled」且没有主动完成的项目数，供总结分开展示。 */
+    holdingItems?: number;
     energyFlow?: EnergyFlowSummary;
     skipFriction?: SkipFrictionSummary;
 }
@@ -302,8 +309,9 @@ function buildSummaryForBounds(store: CheckinStore, range: SummaryRange, bounds:
         endDate: dateKey(addDays(elapsedBounds.end, -1)),
         items,
         totalEvents: events.length,
-        completedItems: items.filter((item) => item.completedDays > 0 || Boolean(item.quota?.completedPeriods)).length,
+        completedItems: items.filter((item) => (item.activeCompletedDays ?? item.completedDays) > 0 || Boolean(item.quota?.completedPeriods)).length,
         scheduledItems: items.filter((item) => item.scheduledDays > 0 || Boolean(item.quota?.elapsedPeriods)).length,
+        holdingItems: items.filter((item) => (item.holdingDays ?? 0) > 0 && (item.activeCompletedDays ?? item.completedDays) === 0).length,
         energyFlow: summarizeEnergyFlow(events),
         skipFriction: summarizeSkipFriction(events),
     };
@@ -321,6 +329,7 @@ function summarizeItem(store: CheckinStore, item: CheckinItem, bounds: DateRange
     const skipDates = getSkipDatesForItem(store, item.id);
     let scheduledDays = 0;
     let completedDays = 0;
+    let holdingDays = 0;
     for (let day = new Date(bounds.start); day < bounds.end && !quota; day.setDate(day.getDate() + 1)) {
         if (!isItemAvailableOnDate(item, day) || !isScheduledToday(item, day)) {
             continue;
@@ -334,7 +343,12 @@ function summarizeItem(store: CheckinStore, item: CheckinItem, bounds: DateRange
         if (completedToday) {
             completedDays += 1;
         }
+        /* OPT-02：今天 atMost 未破戒但 0 条主动记录 = 守住，不计入主动完成率。 */
+        if (isHoldingToday(store, item, day)) {
+            holdingDays += 1;
+        }
     }
+    const activeCompletedDays = Math.max(0, completedDays - holdingDays);
     const totals = new Map<string, {unit: string; totalValue: number; eventCount: number}>();
     events.forEach((event) => {
         const current = totals.get(event.unit);
@@ -352,6 +366,9 @@ function summarizeItem(store: CheckinStore, item: CheckinItem, bounds: DateRange
         scheduledDays,
         completedDays,
         completionRate: scheduledDays ? Math.round((completedDays / scheduledDays) * 100) : 0,
+        holdingDays,
+        activeCompletedDays,
+        activeCompletionRate: scheduledDays ? Math.round((activeCompletedDays / scheduledDays) * 100) : 0,
         ...(quota ? {quota} : {}),
     };
 }

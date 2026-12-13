@@ -97,6 +97,16 @@ export const getEventDatesForItem = DomainStoreIndex.getEventDatesForItem;
 export const getSkipDatesForItem = DomainStoreIndex.getSkipDatesForItem;
 export const getItemById = DomainStoreIndex.getItemById;
 
+/** OPT-02：atMost 项目今天尚未破戒、且没有主动打卡事件时属于「守住」。
+    数据层 `isComplete` 仍为 true（连击/历史语义不变），今日进度与总结用它剔除，
+    避免把「0 条记录」显示成 100% 完成。 */
+export function isHoldingToday(store: CheckinStore, item: CheckinItem, date = new Date()): boolean {
+    if (dateKey(date) !== dateKey(new Date())) return false;
+    if (getItemDirectionForDate(item, date) !== "atMost") return false;
+    if (!isComplete(store, item, date)) return false;
+    return !getEventsForDay(store, item.id, date).some((event) => !isSkipEvent(event));
+}
+
 /* D-216：v3 引入跳过事件（CheckinEvent.kind）。normalizeStore 读入时重打当前
    版本号，v2 数据在「加载→归一→下次持久化」中自动升级，无需独立迁移器。 */
 export const STORE_VERSION = 3 as const;

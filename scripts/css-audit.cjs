@@ -33,9 +33,13 @@ function cssAudit(cssPath) {
        SCSS 里出现只说明「有样式定义」，不说明「有元素挂这个类」。 */
     const tsBlob = readSources(path.join(__dirname, "..", "src"), /\.ts$/);
 
+    /* 宿主/运行时注入类：插件只做覆盖样式，不会在自身 TS 里拼出类名。
+       protyle-content 由思源编辑器生成；lv-ai-thinking__cancel 由 lv-kit 思考卡运行时创建。 */
+    const externalRuntimeClasses = new Set(["protyle-content", "lv-ai-thinking__cancel"]);
     const dead = [];
     const dynamicSuspect = [];
     for (const cls of [...classes].sort()) {
+        if (externalRuntimeClasses.has(cls)) continue;
         if (tsBlob.includes(cls)) continue;
         if (/^(is|has|b3)-/.test(cls) || /\d$/.test(cls)) dynamicSuspect.push(cls);
         else dead.push(cls);

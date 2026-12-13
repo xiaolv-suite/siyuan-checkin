@@ -185,7 +185,7 @@ export const DEFAULT_VIEW_PREFERENCES: CheckinViewPreferences = {
     pluginLanguage: "zh-CN",
     reportSource: "",
     diaryReport: {enabled: false, docId: ""},
-    lifelogJournal: {enabled: true, includeSkip: true, sectionHeader: ""},
+    lifelogJournal: {enabled: false, includeSkip: true, sectionHeader: ""},
     lifelogPolicy: {...DEFAULT_LIFELOG_POLICY},
     summaryResident: {enabled: false, docId: ""},
     sireaderIntegration: {enabled: false, itemId: "", thresholdMinutes: 30},
@@ -346,14 +346,13 @@ export function normalizeViewPreferences(value: unknown): CheckinViewPreferences
     const diarySource = (source.diaryReport && typeof source.diaryReport === "object" ? source.diaryReport : {}) as Record<string, unknown>;
     const diaryDocId = validateAnchorBlockId(diarySource.docId) || "";
     const diaryReport = {enabled: diarySource.enabled === true && Boolean(diaryDocId), docId: diaryDocId};
-    /* T-1884：打卡追加至日记 LifeLog。T-1991 起默认开启：choice === "off" 显式关闭永久受尊重；
-       未做过选择的旧档（enabled:false 只是旧默认被合并保存的产物）一次性迁移为开启。 */
+    /* T-1884：打卡追加至日记 LifeLog。OPT-02（doc#161 v3）：新装默认关；
+       老用户已有 enabled:true 保持开启，已有 enabled:false 绝不被新默认覆盖；
+       显式 choice 永远优先。 */
     const lifelogSource = (source.lifelogJournal && typeof source.lifelogJournal === "object" ? source.lifelogJournal : {}) as Record<string, unknown>;
     const lifelogChoice = lifelogSource.choice === "on" || lifelogSource.choice === "off" ? lifelogSource.choice as "on" | "off" : "";
     const lifelogJournal = {
-        /* 无 choice（从未显式选择）一律视为跟随新默认开 —— 旧档里的 enabled:false
-           是旧默认被整体保存的产物，不是用户决定（T-1991 迁移口径）。 */
-        enabled: lifelogChoice ? lifelogChoice === "on" : true,
+        enabled: lifelogChoice ? lifelogChoice === "on" : typeof lifelogSource.enabled === "boolean" ? lifelogSource.enabled : false,
         includeSkip: lifelogSource.includeSkip !== false,
         sectionHeader: typeof lifelogSource.sectionHeader === "string" ? lifelogSource.sectionHeader.trim().slice(0, 40) : "",
         ...(lifelogChoice ? {choice: lifelogChoice} : {}),

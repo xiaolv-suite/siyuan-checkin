@@ -5,7 +5,7 @@ import {daysBetweenHalfOpen} from "../date-keys";
 import {buildTodayDashboard, type TodayDashboard} from "../features/today-dashboard";
 import {buildTodayItemFact} from "../features/today-fact";
 import {abstinenceMilestones} from "../features/pace-projection";
-import {dateKey, evaluateItemRule, findActiveGlobalFreezePeriod, getEventById, getEventDateKey, getEventsForDay, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, isComplete, isDateInFreezePeriods, isItemAvailableOnDate, isScheduledToday, isSkipEvent, sortCheckinItems} from "../model";
+import {dateKey, evaluateItemRule, findActiveGlobalFreezePeriod, getEventById, getEventDateKey, getEventsForDay, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, isComplete, isDateInFreezePeriods, isHoldingToday, isItemAvailableOnDate, isScheduledToday, isSkipEvent, sortCheckinItems} from "../model";
 import {currentCalendarDate, escapeHtml, formatHistoryDate, formatNumber, formatSkipNoteDisplay, parseLocalDateKey, renderIconMarkup, getRecordStep, formatScheduleLabel, safeAttachmentUrl} from "../shared";
 import {describeOccasionMilestone, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, nextOccasionMilestones} from "../occasions";
 import {buildThisDayHistory} from "../features/this-day-history";
@@ -602,6 +602,7 @@ function renderTodayDashboardStrip(
     nextItemOrName: CheckinItem | string | undefined,
     focusCandidate?: CheckinItem,
     foldedPriorityEntries?: ReturnType<typeof selectTodayPriorityEntries>,
+    holdingOnly = false,
 ): string {
     if (!dashboard.totals.scheduled) return "";
     /* T-1577：行动台收束为「下一步」行动条——进度展示唯一归 overview 大环
@@ -612,7 +613,7 @@ function renderTodayDashboardStrip(
     const nextLine = dashboard.nextAction?.type === "record" && nextItemName
         ? `<span class="lc-checkin__console-next">${t("today.consoleNext", {name: escapeHtml(nextItemName)})}</span>`
         : dashboard.nextAction?.type === "review"
-            ? `<span class="lc-checkin__console-next">${t("today.consoleAllDone")}</span>`
+            ? `<span class="lc-checkin__console-next">${t(holdingOnly ? "today.consoleHoldingOnly" : "today.consoleAllDone")}</span>`
             : "";
     if (!nextLine && !dashboard.totals.skipped && dashboard.focus.available) return "";
 
@@ -659,10 +660,10 @@ function renderTodayDashboardStrip(
     if (dashboard.nextAction?.type === "review") {
         return `<section class="lc-checkin__console lc-checkin__next-hero is-all-done" data-today-dashboard aria-label="${t("today.consoleNextAria")}">
             <div class="lc-checkin__next-hero-main">
-                <span class="lc-checkin__next-hero-icon" aria-hidden="true">🎉</span>
+                <span class="lc-checkin__next-hero-icon" aria-hidden="true">${holdingOnly ? "🛡️" : "🎉"}</span>
                 <div class="lc-checkin__next-hero-info">
-                    <strong class="lc-checkin__next-hero-title">${t("today.allDone")}</strong>
-                    <span class="lc-checkin__console-next">${t("today.consoleAllDone")}</span>
+                    <strong class="lc-checkin__next-hero-title">${t(holdingOnly ? "today.atMostHoldingTitle" : "today.allDone")}</strong>
+                    <span class="lc-checkin__console-next">${t(holdingOnly ? "today.consoleHoldingOnly" : "today.consoleAllDone")}</span>
                 </div>
             </div>
             ${auxiliary}
@@ -699,7 +700,10 @@ export function renderTodayView(ctx: TodayViewContext): string {
         return {id: item.id, name: item.name, kind: revision.kind, unit: revision.unit, direction: item.direction};
     }));
     const quickEntryTarget = pendingItems.find((item) => item.id === quickEntryTargetId);
-    const completed = scheduledItems.filter((item) => isComplete(ctx.store, item, now)).length;
+    /* OPT-02：今日进度只计主动完成；atMost「守住」单独显示，不再把 0 条记录算成完成。 */
+    const holdingProgressCount = scheduledItems.filter((item) => isHoldingToday(ctx.store, item, now)).length;
+    const holdingOnlyAllDone = scheduledItems.length > 0 && holdingProgressCount === scheduledItems.length;
+    const completed = scheduledItems.filter((item) => isComplete(ctx.store, item, now) && !isHoldingToday(ctx.store, item, now)).length;
     const completionRate = scheduledItems.length ? Math.round((completed / scheduledItems.length) * 100) : 0;
     /* T-1420 今日行动台投影：事实经 model 单一实现计算，编排排序委托投影层。
        T-1610：单项目切片经 today-fact 取当日生效修订的目标/单位/类型，不再混用 item 级现值。 */
@@ -733,6 +737,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
         nextActionItem || (dashboard.nextAction?.itemId ? scheduledItems.find((item) => item.id === dashboard.nextAction?.itemId)?.name : undefined),
         focusCandidate,
         foldPriorityIntoHero ? priorityEntries : undefined,
+        holdingOnlyAllDone,
     );
     const weekStrip = Array.from({length: 7}, (_, index) => {
         const day = new Date(now);
@@ -757,7 +762,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
     }).join("");
     const emptyProgressTitle = ctx.pendingOnly
         ? t("today.pendingEmpty")
-        : query ? t("today.queryCompleted") : t("today.allDone");
+        : query ? t("today.queryCompleted") : holdingOnlyAllDone ? t("today.atMostHoldingTitle") : t("today.allDone");
     const date = now.toLocaleDateString(getPluginLocale(), {month: "long", day: "numeric", weekday: "long"});
     const onboardingSkipped = ctx.firstSuccessSkipped === true;
     const list = !activeItems.length && ctx.store.items.length ? `
@@ -881,7 +886,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
                 </div>
             </header>
             <section class="${overviewClasses}" aria-label="${t("today.progressAria")}">
-                <div class="lc-checkin__overview-progress"><div><span class="lc-checkin__overview-label">${t("today.progressAria")}</span><span class="lc-checkin__count" role="status" aria-label="${t("today.progressAria")}">${completed}<span>/</span>${scheduledItems.length}</span><span class="lc-checkin__overview-caption">${t("today.atYourPace")}</span></div><span class="lc-checkin__overview-ring" aria-hidden="true" style="--overview-progress: ${completionRate}%">${completionRate}%</span><div class="lc-checkin__progress" aria-hidden="true"><span style="width: ${completionRate}%"></span></div></div>
+                <div class="lc-checkin__overview-progress"><div><span class="lc-checkin__overview-label">${t("today.progressAria")}</span><span class="lc-checkin__count" role="status" aria-label="${t("today.progressAria")}">${completed}<span>/</span>${scheduledItems.length}</span><span class="lc-checkin__overview-caption">${t("today.atYourPace")}</span>${holdingProgressCount ? `<span class="lc-checkin__overview-caption lc-checkin__overview-holding">${t("today.progressHolding", {n: holdingProgressCount})}</span>` : ""}</div><span class="lc-checkin__overview-ring" aria-hidden="true" style="--overview-progress: ${completionRate}%">${completionRate}%</span><div class="lc-checkin__progress" aria-hidden="true"><span style="width: ${completionRate}%"></span></div></div>
                 ${ctx.bestStreakValue > 1 && ctx.bestStreakItem ? `<div class="lc-checkin__overview-streak"><span class="lc-checkin__overview-label">${t("today.bestStreakTitle")}</span><strong>${ctx.bestStreakValue} <small>${t("common.days")}</small></strong> <span class="lc-checkin__overview-streak-name" title="${escapeHtml(ctx.bestStreakItem.name)}">${escapeHtml(ctx.bestStreakItem.name)}</span></div>` : ""}
                 ${focusCandidate ? `<div class="lc-checkin__overview-focus"><span class="lc-checkin__overview-label">${t("today.focusMoment")}</span><strong>${escapeHtml(focusCandidate.name)}</strong><button type="button" class="lc-checkin__text-button" data-overview-focus="${escapeHtml(focusCandidate.id)}">${uiIcon("timer")}${t("item.focus")}</button></div>` : ""}
             </section>

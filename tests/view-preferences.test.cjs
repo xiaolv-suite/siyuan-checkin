@@ -195,6 +195,18 @@ assert.deepEqual(Array.from(lifelogPreference.mappings, (entry) => ({...entry}))
 assert.equal(preferences.normalizeViewPreferences({yeguifIntegration: {enabled: true, itemId: "", notebookId: "notebook-12345"}}).yeguifIntegration.enabled, true, "LifeLog can resolve unique same-name targets at ingestion");
 assert.equal(preferences.normalizeViewPreferences({yeguifIntegration: {enabled: true, itemId: "", notebookId: ""}}).yeguifIntegration.enabled, false, "LifeLog requires a notebook");
 
+/* OPT-02（topic#111 / doc#161 v3）：日记写入默认关；老用户 enabled 状态原样保留，不用新旧默认覆盖历史关闭。 */
+assert.equal(preferences.DEFAULT_VIEW_PREFERENCES.lifelogJournal.enabled, false, "new installs do not write the user's diary by default");
+assert.equal(preferences.normalizeViewPreferences({}).lifelogJournal.enabled, false, "preferences without a lifelog choice stay off");
+assert.equal(preferences.normalizeViewPreferences({lifelogJournal: {enabled: true}}).lifelogJournal.enabled, true,
+    "an old user who already enabled journal writing keeps it enabled");
+assert.equal(preferences.normalizeViewPreferences({lifelogJournal: {enabled: false}}).lifelogJournal.enabled, false,
+    "an old user who disabled journal writing is never silently re-enabled");
+assert.equal(preferences.normalizeViewPreferences({lifelogJournal: {enabled: true, choice: "off"}}).lifelogJournal.enabled, false,
+    "an explicit off choice always wins");
+assert.equal(preferences.normalizeViewPreferences({lifelogJournal: {enabled: false, choice: "on"}}).lifelogJournal.enabled, true,
+    "an explicit on choice always wins");
+
 const timers = new Map();
 const animationFrames = [];
 let nextTimer = 1;

@@ -103,11 +103,12 @@ const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const srcSettings = fs.readFileSync(path.join(root, "src", "render", "settings.ts"), "utf8");
 const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
 
-// 1. view-preferences 字段与归一化（T-1991：默认开 + choice 显式选择标记）
+// 1. view-preferences 字段与归一化（OPT-02：新装默认关 + 老档 enabled 原样保留）
 assert.ok(srcViewPref.includes("lifelogJournal: {enabled: boolean; includeSkip: boolean; sectionHeader: string; choice?: \"on\" | \"off\"};"), "CheckinViewPreferences must include lifelogJournal");
-assert.ok(srcViewPref.includes("lifelogJournal: {enabled: true, includeSkip: true, sectionHeader: \"\"}"), "DEFAULT_VIEW_PREFERENCES must default lifelogJournal on");
+assert.ok(srcViewPref.includes("lifelogJournal: {enabled: false, includeSkip: true, sectionHeader: \"\"}"), "DEFAULT_VIEW_PREFERENCES must default lifelogJournal off for new installs");
 assert.ok(srcViewPref.includes("const lifelogJournal = {"), "normalizeViewPreferences must normalize lifelogJournal");
-assert.ok(srcViewPref.includes("enabled: lifelogChoice ? lifelogChoice === \"on\" : true"), "normalization must treat un-chosen legacy prefs as default-on");
+assert.ok(srcViewPref.includes("enabled: lifelogChoice ? lifelogChoice === \"on\" : typeof lifelogSource.enabled === \"boolean\" ? lifelogSource.enabled : false"),
+    "normalization preserves legacy enabled true/false and defaults new installs off");
 
 // 2. index.ts 属性与调用
 assert.ok(srcIndex.includes("lifelogJournal = {...DEFAULT_VIEW_PREFERENCES.lifelogJournal};"), "CheckinPlugin must declare lifelogJournal property");
