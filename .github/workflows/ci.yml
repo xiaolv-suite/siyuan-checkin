@@ -38,6 +38,9 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      - name: Bundle size gate (index.js gzip budget + 2% ratchet)
+        run: pnpm run check:bundle
+
       - name: Unit and structure tests
         run: pnpm test
 

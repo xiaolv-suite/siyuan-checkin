@@ -29,6 +29,12 @@ jobs:
       - name: Build plugin package
         run: pnpm run build
 
+      - name: Bundle size gate (index.js gzip budget + 2% ratchet)
+        run: pnpm run check:bundle
+
+      - name: Package SHA-256 sidecar
+        run: sha256sum package.zip > package.zip.sha256
+
       - name: Run verification
         run: |
           pnpm run check
@@ -42,6 +48,7 @@ jobs:
         with:
           files: |
             package.zip
+            package.zip.sha256
             dist/index.js
             dist/index.css
             plugin.json

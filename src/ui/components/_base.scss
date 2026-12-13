@@ -6121,12 +6121,6 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     overflow-y: auto !important; box-sizing: border-box; padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
     color: var(--lc-checkin-text, #2A2B35); background: var(--lc-checkin-bg, #EEF0FB);
 
-    input[type="date"], input[type="text"] {
-        min-height: 44px !important;
-        font-size: 16px !important;
-        box-sizing: border-box;
-    }
-
     [data-freeze-preset] {
         min-height: 38px !important;
         padding: 6px 12px !important;
@@ -6157,6 +6151,14 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     }
 }
 
+/* 移动端弹窗内表单输入防 iOS 聚焦自动缩放 (font-size >= 16px)，显式带仓作用域 */
+.lc-checkin-modal-host--mobile input[type="date"],
+.lc-checkin-modal-host--mobile input[type="text"] {
+    min-height: 44px !important;
+    font-size: 16px !important;
+    box-sizing: border-box;
+}
+
 .lc-checkin__mobile-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px solid var(--lc-checkin-border); }
 
 .lc-checkin__mobile-modal-title { font-size: 15px; font-weight: 700; color: var(--lc-checkin-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -6184,10 +6186,6 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     .lc-checkin__item-value strong,
     .lc-checkin__summary-stats strong {
         font-size: 18px !important;
-    }
-    /* 移动端表单输入防 iOS 聚焦自动缩放 (font-size >= 16px) */
-    :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-        font-size: 16px !important;
     }
     /* 事项卡片移动端紧凑化与易触达大热区 */
     .lc-checkin__occasion-manager-row {
@@ -6221,6 +6219,11 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
         -webkit-tap-highlight-color: transparent !important;
         min-height: 38px !important;
     }
+}
+
+/* 移动端表单输入防 iOS 聚焦自动缩放 (font-size >= 16px)，显式带仓作用域 */
+:is(.lc-checkin-dialog-host--mobile, .lc-checkin-tab-host.lc-checkin-has-mobile-topbar) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    font-size: 16px !important;
 }
 
 @keyframes lc-tile-pulse { 50% { transform: scale(1.02); } }
