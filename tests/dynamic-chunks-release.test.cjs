@@ -38,7 +38,24 @@ console.log(`主包 dist/index.js 当前体积: ${(indexJsStat.size / (1024 * 10
 assert.ok(indexJsStat.size < 3.85 * 1024 * 1024, `主包体积必须成功压降至 3.85 MiB 以下，当前: ${indexJsStat.size} 字节`);
 
 // 1.3 package.zip 根相对路径与全量 chunk 收拢断言
-const zipListing = cp.execSync("tar -tf package.zip", {cwd: root, encoding: "utf8"});
+/* 不用外部 tar：GNU tar 读不了 ZIP（Windows bsdtar 会“顺手”读成功，CI Linux 必红）。
+   这里直接读 ZIP 中央目录，跨平台、无额外依赖。 */
+function listZipEntries(file) {
+    const buf = fs.readFileSync(file);
+    const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    assert.ok(eocd >= 0, "package.zip 必须是 ZIP 归档（缺少 EOCD 签名）");
+    const total = buf.readUInt16LE(eocd + 10);
+    let offset = buf.readUInt32LE(eocd + 16);
+    const names = [];
+    for (let i = 0; i < total; i++) {
+        assert.equal(buf.readUInt32LE(offset), 0x02014b50, "package.zip 中央目录损坏");
+        const nameLength = buf.readUInt16LE(offset + 28);
+        names.push(buf.toString("utf8", offset + 46, offset + 46 + nameLength));
+        offset += 46 + nameLength + buf.readUInt16LE(offset + 30) + buf.readUInt16LE(offset + 32);
+    }
+    return names;
+}
+const zipListing = listZipEntries(zipPath).join("\n");
 for (const chunk of expectedChunks) {
     assert.ok(zipListing.includes(chunk), `package.zip 必须根相对包含分包: ${chunk}`);
 }
