@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.14** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.17** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,17 +22,17 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.14 (Holding/Settled Streaks, Undo Bridge & Encrypted-Notebook Admission)
+## 🚀 What's New in v2026.12.17 (Stability & Compatibility)
 
-> This release closes out Wave 1: at-most habits now distinguish "holding" from "settled", the v5 undo bridge is in place, and 3.9 encrypted-notebook admission covers every write entry.
+> Follows v2026.12.14. No new features: this release adds EN-wire hooks, mobile/i18n compatibility and OPT-02 data consistency, plus the context-menu Esc fix and aligned CI checks.
 
-### Highlights in v2026.12.14
+### Highlights in v2026.12.17
 
-- **At-most habits distinguish "holding" from "settled" (T-1774 ②/③)**: an at-most habit that has not been breached today still counts toward today's streak; `isComplete` and streak math keep their existing semantics, and only the API and review surfaces distinguish `holding` from `settled`. `getStreaks` gains `holding`; the daily projection gains `direction` / `state` (holding / settled / breached / open); the review calendar marks today's unbreached at-most days as holding and lists them in the day summary, while closed days stay settled.
-- **v5 undo bridge**: a new `deleteEventsByExternalRef` API and `events.delete.externalRef` capability revoke events written by this plugin by `externalRef` (optionally scoped by `itemId`), reusing the existing tombstones against resurrection and the same mutation queue; not-ready, invalid refs or an unimplemented host return a stable result instead of throwing.
-- **3.9 encrypted-notebook fail-closed admission**: diary writes, occasion mirrors, anchor attributes, block presets and LifeLog write-backs now stop with a readable Chinese reason on a locked notebook; the same reason is shown once per session; the check delegates to the shared `lv-encrypted-notebook` implementation.
-- **Shared AI router reuse**: the AI assistant reuses the page's shared ecosystem router (`window.getSharedAiRouter`) instead of caching a router per plugin, and falls back to a local instance when none is mounted.
-- **Contract and docs**: `docs/api-v5.md` and `docs/contracts/checkin-api-v5.json` document the undo-bridge capability and result shape; the architecture-boundary test allows the encrypted-notebook adapter.
+- **EN-wire**: a Doctor probe on the diary write target, a pre-import snapshot, an encrypted-notebook library banner, and a `getMockScores` read-only allowlist entry; no new write paths.
+- **Mobile (OPT-11a)**: popovers and drawers gain `dvh` fallbacks and ≥44px primary touch targets; form controls use an explicit 16px scope so mobile focus does not zoom.
+- **i18n (OPT-11b)**: build aliases plus `plugin.json` language keys let SiYuan locales resolve directly, with Chinese/English keys aligned.
+- **Data consistency (OPT-02)**: L0 residue closed out (local deviceId, shard month, guarded JSON, occasion unload cleanup); LifeLog reconcile, holding split, diary default-off and the undo window share one stance, with the CSS baseline at 3,250.
+- **Fixes & gates**: the context menu registers `lvSurfaceStack` so the error capsule no longer swallows Esc (a11y T-1606); CI reads `package.zip` entries in-process and aligns test isolation with stale gates.
 
 ![Live Demo](assets/demo-siyuan-checkin.webp)
 

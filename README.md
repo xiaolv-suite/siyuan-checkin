@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.14** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.17** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,17 +26,17 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.14 · 连胜 holding/settled、撤销桥与加密本准入）
+## 🚀 本次更新要点（v2026.12.17 · 稳定性与兼容收口）
 
-> 本版完成 Wave 1 收口：上限类习惯区分「暂时守住 / 已结算」，补齐 v5 撤销桥，并把 3.9 加密本准入覆盖到全部写入入口。
+> 承接 v2026.12.14。本版不新增功能：补 EN-wire 接入、移动端/i18n 兼容与 OPT-02 数据一致性收口，另修上下文菜单 Esc 与 CI 校验口径。
 
-### 2026.12.14 本版要点
+### 2026.12.17 本版要点
 
-- **上限类习惯区分「暂时守住 / 已结算」（T-1774 ②/③）**：atMost 习惯今天未破戒时，连胜照常按当天计入；`isComplete` 与连胜计算语义不变，只在 API 与复盘展示中区分 `holding`（暂时守住）与 `settled`（已结算）。`getStreaks` 新增 `holding`，每日投影新增 `direction` / `state`（holding / settled / breached / open）；复盘日历给今日 atMost 未破戒加「暂时守住」角标与当日清单，历史日仍按已结算展示。
-- **v5 撤销桥**：新增 `deleteEventsByExternalRef` API 与 `events.delete.externalRef` 能力，按 `externalRef`（可附 `itemId`）撤销本插件写入的事件，复用既有墓碑防复活和同一 mutation 队列；未就绪、非法引用或宿主未实现时返回稳定结果，不抛错。
-- **3.9 加密本 fail-closed 准入**：日记、事项镜像、锚点属性、块预设与 LifeLog 回流等写入入口在加密（未解锁）笔记本上给出可读中文原因并停止写入；同一原因每会话只提示一次；加密本判定委托共享 `lv-encrypted-notebook` 实现。
-- **AI 共享路由复用**：AI 助手优先复用页面上的生态共享路由实例（`window.getSharedAiRouter`），同页多个插件不再各自缓存路由器；未挂载时回退本地实例。
-- **契约与文档同步**：`docs/api-v5.md` 与 `docs/contracts/checkin-api-v5.json` 补充撤销桥能力与返回结构，架构边界测试同步放行加密本适配层。
+- **EN-wire 接入**：日记写入目标加 Doctor 探针，导入前生成快照，加密本选库显示横幅；只读桥补 `getMockScores` 白名单，不新增写路径。
+- **移动端（OPT-11a）**：弹层/抽屉补 `dvh` 回退，触屏主触控目标 ≥44px；表单 16px 字号显式作用域，避免移动端聚焦缩放。
+- **i18n（OPT-11b）**：构建别名 + `plugin.json` 语言键，SiYuan locale 直接命中；中英文键位对齐。
+- **数据一致性（OPT-02）**：L0 残留收口（本地 deviceId、分片月份、JSON 守卫、事项卸载清理）；LifeLog 对账、holding 拆分、日记默认关闭与撤销窗口统一口径，CSS 预算基线 3,250。
+- **修复与门禁**：上下文菜单登记 `lvSurfaceStack`，错误胶囊不再吞 Esc（a11y T-1606）；CI 改为进程内读取 `package.zip` 条目，测试隔离与陈旧门禁对齐。
 
 ![实机演示](assets/demo-siyuan-checkin.webp)
 
