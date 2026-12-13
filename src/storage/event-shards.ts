@@ -234,25 +234,62 @@ export function decodeShardDeviceId(encoded: string): string | null {
     return out;
 }
 
+/**
+ * OPT-02：本机 deviceId 只存浏览器本地存储，不再写入会随思源同步的插件 data。
+ * 旧版同步文件只做一次性迁移：读到后复制到本地并删除，防止新设备继承同一身份继续撞分片。
+ * 没有本地存储能力的宿主（旧测试桩/受限 WebView）保留原有同步文件兜底，避免每次启动换 ID。
+ */
 export async function resolvePersistentShardDeviceId(adapters: {
     loadJson: (key: string) => Promise<unknown>;
     saveJson: (key: string, value: unknown) => Promise<unknown>;
+    removeJson?: (key: string) => Promise<unknown>;
     getClientStorageItem?: (key: string) => string | null;
     setClientStorageItem?: (key: string, value: string) => void;
 }): Promise<string> {
     const lsKey = "siyuan-checkin-device-id-v1";
     const isValidRaw = (v: unknown): v is string =>
         typeof v === "string" && v.trim().length >= 4 && v.trim().length <= 64 && v.trim() !== "dev-default";
+    const hasClientStorage = typeof adapters.getClientStorageItem === "function"
+        && typeof adapters.setClientStorageItem === "function";
 
-    try {
-        const fromClient = adapters.getClientStorageItem?.(lsKey);
-        if (isValidRaw(fromClient)) {
-            const clean = fromClient.trim();
-            await adapters.saveJson(SHARD_DEVICE_ID_STORAGE_NAME, {deviceId: clean}).catch(() => undefined);
-            return clean;
+    if (hasClientStorage) {
+        let fromClient: string | null = null;
+        try {
+            fromClient = adapters.getClientStorageItem!(lsKey);
+        } catch {
+            fromClient = null;
         }
-    } catch {
-        // 浏览器存储不可用/抛错时降级读取插件持久化存储
+        if (isValidRaw(fromClient)) return fromClient.trim();
+
+        /* 旧版把 deviceId 写在同步 data 里：只迁移一次，成功后删掉同步文件。 */
+        try {
+            const stored = await adapters.loadJson(SHARD_DEVICE_ID_STORAGE_NAME);
+            const candidate = typeof stored === "string"
+                ? stored
+                : (stored && typeof stored === "object" ? (stored as {deviceId?: unknown}).deviceId : undefined);
+            if (isValidRaw(candidate)) {
+                const clean = candidate.trim();
+                try {
+                    adapters.setClientStorageItem!(lsKey, clean);
+                    await adapters.removeJson?.(SHARD_DEVICE_ID_STORAGE_NAME).catch(() => undefined);
+                } catch {
+                    /* 本地写失败时保留旧文件与旧身份，不能生成新 ID 造成漂移。 */
+                }
+                return clean;
+            }
+        } catch {
+            // 旧同步文件读失败不阻塞新身份生成
+        }
+
+        const generated = generateUniqueShardDeviceId();
+        try {
+            adapters.setClientStorageItem!(lsKey, generated);
+            return generated;
+        } catch {
+            /* 本地存储写失败：退回同步文件兜底，宁可旧行为也不能每次启动换 ID。 */
+            await adapters.saveJson(SHARD_DEVICE_ID_STORAGE_NAME, {deviceId: generated}).catch(() => undefined);
+            return generated;
+        }
     }
 
     try {
@@ -260,19 +297,29 @@ export async function resolvePersistentShardDeviceId(adapters: {
         const candidate = typeof stored === "string"
             ? stored
             : (stored && typeof stored === "object" ? (stored as {deviceId?: unknown}).deviceId : undefined);
-        if (isValidRaw(candidate)) {
-            const clean = candidate.trim();
-            try { adapters.setClientStorageItem?.(lsKey, clean); } catch { /* ignore */ }
-            return clean;
-        }
+        if (isValidRaw(candidate)) return candidate.trim();
     } catch {
         // fallback to fresh generation
     }
 
     const generated = generateUniqueShardDeviceId();
-    try { adapters.setClientStorageItem?.(lsKey, generated); } catch { /* ignore */ }
     await adapters.saveJson(SHARD_DEVICE_ID_STORAGE_NAME, {deviceId: generated}).catch(() => undefined);
     return generated;
+}
+
+/** OPT-02：分片写月按本机日历取年月，不能用 UTC ISO 月份。 */
+export function localShardMonth(date = new Date()): string {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** OPT-02：无 FormData 宿主的写盘兜底。坏 JSON 必须抛受控错误并保留 pending，
+    不能把整页打断，也不能静默吞掉同批其它分片。 */
+export function parseShardWritePayload(content: string): unknown {
+    try {
+        return JSON.parse(content);
+    } catch {
+        throw new Error("[SHARD-WRITE-JSON-INVALID] refusing to persist malformed shard payload");
+    }
 }
 
 export function sanitizeDeviceId(raw: string): string {
@@ -612,7 +659,7 @@ export class CheckinEventShardManager {
                 byMonth.set(month, bucket);
             }
             if (byMonth.size === 0 && healedTombstones.length > 0) {
-                const fallbackMonth = new Date(this.now()).toISOString().slice(0, 7);
+                const fallbackMonth = localShardMonth(new Date(this.now()));
                 byMonth.set(fallbackMonth, {events: [], tombstones: healedTombstones});
             }
             const addedKeys: string[] = [];
@@ -906,7 +953,7 @@ export class CheckinEventShardManager {
                 if (prevMonth) touchedMonths.add(prevMonth);
             }
             if (touchedMonths.size === 0 && pendingTs.length > 0) {
-                touchedMonths.add(new Date(this.now()).toISOString().slice(0, 7));
+                touchedMonths.add(localShardMonth(new Date(this.now())));
             }
 
             const manifest = await this.readManifest();

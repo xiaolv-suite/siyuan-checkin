@@ -1,2 +1,2 @@
 export {renderOccasionsView} from "./occasions";
-export {bindOccasionsHandlers, type BindOccasionsHost} from "./bind-occasions";
+export {bindOccasionsHandlers, disposeOccasionToolsBindings, type BindOccasionsHost} from "./bind-occasions";

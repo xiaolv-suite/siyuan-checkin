@@ -21,7 +21,7 @@ interface OccasionToolsLayer {
     isOpen(): boolean;
     close(returnFocus: boolean): void;
 }
-const occToolsCleanups = new WeakMap<HTMLElement, () => void>();
+const occToolsCleanups = new Map<HTMLElement, () => void>();
 const occToolsLayers = new Map<HTMLElement, OccasionToolsLayer>();
 /* 打开顺序栈：Esc 只关最后打开的面板（侧栏 / 页签可能各有一个）。 */
 const occToolsOrder: HTMLElement[] = [];
@@ -58,11 +58,12 @@ function hasModalLayerAbove(panel: HTMLElement): boolean {
 /* 单一 Esc 通道，模块加载即注册：面板打开时它先于弹窗 / 表面栈的 Esc 监听执行，
    因此「Esc 只关面板、弹窗保留」不依赖谁先绑定监听（快速弹窗可能在面板绑定之前就注册了）。 */
 let occToolsEscapeBound = false;
+let occToolsEscapeHandler: ((event: KeyboardEvent) => void) | null = null;
 
 function ensureOccasionToolsEscapeChannel(): void {
     if (occToolsEscapeBound || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
     occToolsEscapeBound = true;
-    window.addEventListener("keydown", (event: KeyboardEvent) => {
+    occToolsEscapeHandler = (event: KeyboardEvent) => {
         if (event.isComposing || event.keyCode === 229) return;
         if (event.key !== "Escape" || event.defaultPrevented) return;
         const layer = topOpenOccasionToolsLayer();
@@ -71,10 +72,29 @@ function ensureOccasionToolsEscapeChannel(): void {
         event.stopPropagation();
         (event as KeyboardEvent & {stopImmediatePropagation?(): void}).stopImmediatePropagation?.();
         layer.close(true);
-    }, true);
+    };
+    window.addEventListener("keydown", occToolsEscapeHandler, true);
 }
 
 ensureOccasionToolsEscapeChannel();
+
+/** OPT-02：插件卸载时撤掉模块级 Esc 通道与所有面板的 document/window 监听，
+    避免打卡插件卸载后继续劫持其它仓的 Esc。可重复调用。 */
+export function disposeOccasionToolsBindings(): void {
+    if (occToolsEscapeHandler && typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        window.removeEventListener("keydown", occToolsEscapeHandler, true);
+    }
+    occToolsEscapeHandler = null;
+    occToolsEscapeBound = false;
+    for (const root of [...occToolsCleanups.keys()]) {
+        try {
+            occToolsCleanups.get(root)?.();
+        } catch { /* 单个面板清理失败不能阻塞卸载 */ }
+    }
+    occToolsCleanups.clear();
+    occToolsLayers.clear();
+    occToolsOrder.length = 0;
+}
 
 export interface BindOccasionsHost {
     disposed?: boolean;
@@ -155,6 +175,8 @@ export interface BindOccasionsHost {
 }
 
 export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost): void {
+    /* 插件重载后模块缓存可能复用：绑定入口再确保一次 Esc 通道，dispose 后可重新挂上。 */
+    ensureOccasionToolsEscapeChannel();
     const state = readOccasionsRootContext(host, root);
     const boundPage = host.pageForRoot ? host.pageForRoot(root) : "occasions";
     const isCurrentSurface = () => !host.disposed && !host.disposing && root.isConnected !== false

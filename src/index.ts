@@ -472,6 +472,7 @@ import {
     createShardMigrationBackup,
     generateUniqueShardDeviceId,
     isShardMigrationBackupExpired,
+    parseShardWritePayload,
     resolvePersistentShardDeviceId,
     verifyShardMigrationBackup,
     type ShardFlushReason,
@@ -5299,6 +5300,7 @@ private reviewCompatibilitySnapshot?: {
         bindCheckinEncryptedNotebookGuard(null);
         bindAnchorWriteGuard(null);
         bindOccasionWriteGuard(null);
+        _occasionsModule?.disposeOccasionToolsBindings();
         this.encryptedNotebookGuardCache = undefined;
         this.encryptedNotebookNotices.clear();
         this.bridgeCallerProof = undefined;
@@ -14470,6 +14472,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         return resolvePersistentShardDeviceId({
             loadJson: (key) => safeWithSyncRetry(() => this.loadData(key)),
             saveJson: (key, value) => safeWithSyncRetry(() => this.saveData(key, value)),
+            removeJson: async (key) => {
+                if (typeof this.removeData === "function") return this.removeData(key);
+            },
             getClientStorageItem: (key) => (typeof window !== "undefined" && window.localStorage ? window.localStorage.getItem(key) : null),
             setClientStorageItem: (key, value) => {
                 if (typeof window !== "undefined" && window.localStorage) {
@@ -14526,7 +14531,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             },
             writeRawFile: async (relPath, content) => {
                 if (typeof fetch !== "function" || typeof FormData === "undefined") {
-                    await this.saveData(relPath, JSON.parse(content));
+                    /* OPT-02：坏分片只拒绝本次落盘，pending 由 flush 保留重试；
+                       不把 SyntaxError 抛成整页异常，也不影响同批其它分片。 */
+                    await this.saveData(relPath, parseShardWritePayload(content));
                     return;
                 }
                 const fullPath = `${baseDir}/${relPath}`;
