@@ -137,7 +137,7 @@
 
 @container lc5 (min-width: 960px) {
     .lc-checkin.lc-checkin--settings {
-        .lc-checkin__settings-nav { flex-flow: column nowrap; align-items: stretch; margin: 0; overflow-x: hidden; overflow-y: auto; max-height: calc(100vh - 160px); }
+        .lc-checkin__settings-nav { flex-flow: column nowrap; align-items: stretch; margin: 0; overflow-x: hidden; overflow-y: auto; max-height: calc(100vh - 160px); max-height: calc(100dvh - 160px); }
         .lc-checkin__settings-nav button { width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
         .lc-checkin__settings-row--inline-multi { grid-template-columns: minmax(0, 1fr) minmax(240px, 420px); }
     }
@@ -166,7 +166,7 @@
         .lc-checkin__occasion-help { grid-column: 1; grid-row: 3; order: 3; }
         .lc-checkin__occasion-form-drawer:not([open]) > :not(summary) { display: none !important; }
         /* Native list scrolling keeps the form reachable. */
-        .lc-checkin__occasion-manager-list { max-height: 52vh; overflow-y: auto; overscroll-behavior-y: auto; scrollbar-gutter: stable; }
+        .lc-checkin__occasion-manager-list { max-height: 52vh; max-height: 52dvh; overflow-y: auto; overscroll-behavior-y: auto; scrollbar-gutter: stable; }
     }
 }
 

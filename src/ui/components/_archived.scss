@@ -44,6 +44,7 @@
         position: sticky;
         top: 76px;
         max-height: calc(100vh - 110px);
+        max-height: calc(100dvh - 110px);
         overflow: auto;
         scrollbar-width: thin;
     }
@@ -119,7 +120,7 @@
 }
 
 @container lc5 (max-width: 600px) {
-  .lc-checkin--history .lc-checkin__history-selected { max-height: 52vh; overflow: auto; overscroll-behavior: contain; scroll-margin-top: 72px; }
+  .lc-checkin--history .lc-checkin__history-selected { max-height: 52vh; max-height: 52dvh; overflow: auto; overscroll-behavior: contain; scroll-margin-top: 72px; }
   .lc-checkin--history .lc-checkin__history-event { padding: 7px; }
   .lc-checkin__history-filter-row { position: sticky; z-index: 2; top: 0; }
   .lc-checkin__primary-button,
@@ -404,7 +405,7 @@
 }
 
 @container lc-dock (min-width: 720px) and (max-width: 900px) {
-  .lc-checkin-dock-host .lc-checkin__history-events { max-height: 48vh; overflow: auto; overscroll-behavior: contain; }
+  .lc-checkin-dock-host .lc-checkin__history-events { max-height: 48vh; max-height: 48dvh; overflow: auto; overscroll-behavior: contain; }
 }
 
 @container lc-dock (min-width: 901px) {
@@ -412,7 +413,7 @@
   .lc-checkin-dock-host :is(.lc-checkin__history-list, .lc-checkin__reminder-list) { gap: 10px; }
   .lc-checkin-dock-host :is(.lc-checkin__history-row, .lc-checkin__reminder-row) { min-width: 0; }
   .lc-checkin-dock-host :is(.lc-checkin__history-row strong, .lc-checkin__reminder-row strong) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lc-checkin-dock-host :is(.lc-checkin__history-events, .lc-checkin__reminder-list) { max-height: 58vh; overflow: auto; overscroll-behavior: contain; }
+  .lc-checkin-dock-host :is(.lc-checkin__history-events, .lc-checkin__reminder-list) { max-height: 58vh; max-height: 58dvh; overflow: auto; overscroll-behavior: contain; }
   .lc-checkin-dock-host :is(.lc-checkin__history-events, .lc-checkin__reminder-list)::-webkit-scrollbar { width: 4px; }
 }
 

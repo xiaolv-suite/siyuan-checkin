@@ -733,6 +733,7 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
 
 .lc-checkin__icon-popup[open] .lc-checkin__popup-body {
     max-height: min(58vh, 560px);
+    max-height: min(58dvh, 560px);
     padding: 14px;
 }
 

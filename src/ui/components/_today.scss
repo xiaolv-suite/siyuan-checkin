@@ -1447,7 +1447,7 @@
 
 @container lc-dock (min-width: 720px) and (max-width: 900px) {
   .lc-checkin-dock-host .lc-checkin__item-action { display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 6px; min-width: 150px; }
-  .lc-checkin-dock-host .lc-checkin--today .lc-checkin__completed-section { max-height: 34vh; overflow: auto; overscroll-behavior: contain; }
+  .lc-checkin-dock-host .lc-checkin--today .lc-checkin__completed-section { max-height: 34vh; max-height: 34dvh; overflow: auto; overscroll-behavior: contain; }
   .lc-checkin-dock-host .lc-checkin--today .lc-checkin__completed-section .lc-checkin__group-items { gap: 6px; }
 }
 

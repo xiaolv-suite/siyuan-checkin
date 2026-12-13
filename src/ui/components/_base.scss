@@ -192,6 +192,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 .lc-checkin-dialog {
     max-width: calc(100vw - 24px);
     max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
     overflow: hidden;
     box-shadow: var(--lc-checkin-shadow-md);
 }
@@ -1341,10 +1342,11 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 }
 
 @media (pointer: coarse) {
-  .lc-checkin :where(button, input, select, textarea) { min-height: 42px; }
-  .lc-checkin__small-button { min-width: 38px; }
-  .lc-checkin__icon-grid button { min-width: 40px; min-height: 40px; }
-  .lc-checkin__header-actions button { min-width: 40px; }
+  .lc-checkin :where(button, input, select, textarea) { min-height: 44px; }
+  .lc-checkin__item { min-height: 44px; }
+  .lc-checkin__small-button { min-width: 44px; }
+  .lc-checkin__icon-grid button { min-width: 44px; min-height: 44px; }
+  .lc-checkin__header-actions button { min-width: 44px; }
   .lc-checkin__small-button svg { width: 18px; height: 18px; }
 }
 

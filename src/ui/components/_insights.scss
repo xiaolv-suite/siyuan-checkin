@@ -269,7 +269,7 @@
 .lc-checkin__yearheatmap-legend .is-level-4 { background: var(--lc-checkin-heat-step-4); border-color: transparent; }
 
 @container lc-dock (min-width: 720px) and (max-width: 900px) {
-  .lc-checkin-dock-host :is(.lc-checkin__reminder-list, .lc-checkin__occasion-manager-list, .lc-checkin__agent-preview, .lc-checkin__insight-section) { max-height: 52vh; overflow: auto; overscroll-behavior: contain; }
+  .lc-checkin-dock-host :is(.lc-checkin__reminder-list, .lc-checkin__occasion-manager-list, .lc-checkin__agent-preview, .lc-checkin__insight-section) { max-height: 52vh; max-height: 52dvh; overflow: auto; overscroll-behavior: contain; }
 }
 
 @container lc-dock (min-width: 901px) {

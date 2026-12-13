@@ -142,6 +142,7 @@
     top: 8px;
     align-self: start;
     max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
     overflow-y: auto;
 }
 
@@ -453,6 +454,7 @@
     }
   .lc-checkin-dock-host .lc-checkin--settings .lc-checkin__audit-list {
         max-height: 40vh;
+        max-height: 40dvh;
         overflow: auto;
     }
 }
