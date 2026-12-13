@@ -13,17 +13,24 @@
  */
 
 import {
+    annotateNotebookOptions,
     createBlockNotebookLookup,
     createEncryptedNotebookGate,
     EncryptedNotebookError,
     formatEncryptedNotebookBlocked,
+    getWorkspaceWriteBanner,
+    isEncryptedNotebookBlocked,
     isEncryptedNotebookError,
+    type AnnotatedNotebookOption,
     type EncryptedCheckResult,
     type EncryptedNotebookGate,
     type NotebookAccessLike,
+    type WorkspaceWriteBanner,
 } from "../render/lv-encrypted-notebook";
+import {registerDoctorChecks, type LvDoctorCheckResult, type LvDoctorSnapshot} from "../render/lv-en-wire";
 
-export {EncryptedNotebookError, isEncryptedNotebookError};
+export {EncryptedNotebookError, isEncryptedNotebookError, annotateNotebookOptions, getWorkspaceWriteBanner};
+export type {AnnotatedNotebookOption, WorkspaceWriteBanner};
 export type {EncryptedCheckResult};
 
 /** 打卡写入口的统一动作描述（用于可读中文提示）。 */
@@ -152,4 +159,37 @@ export async function encryptedNotebookTargetFailureReason(
 /** 统一中文提示文案识别：只对「加密笔记本」可读提示弹 toast，避免把英文内核原因直接抛给用户。 */
 export function isEncryptedNotebookBlockedText(text: unknown): boolean {
     return String(text ?? "").includes("加密笔记本");
+}
+
+/* ---------- Wave 1b · EN-wire 仓级只读 Doctor 探针 ---------- */
+
+const ENWIRE_CHECK_ID = "checkin.journal-notebook";
+const ENWIRE_CHECK_TITLE = "打卡 · 日记写入目标";
+
+/** 注册日记写入目标的只读探针；只读设置台采集的 `snapshot.notebooks`，零写入。 */
+export function registerCheckinEnwire(getJournalNotebookId: () => string): void {
+    registerDoctorChecks([
+        {
+            id: ENWIRE_CHECK_ID,
+            title: ENWIRE_CHECK_TITLE,
+            run(snapshot: LvDoctorSnapshot): LvDoctorCheckResult {
+                const targetId = String(getJournalNotebookId() || "").trim();
+                if (!snapshot?.notebooks) {
+                    return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "skipped", summary: "未采集笔记本清单", safeForExport: true };
+                }
+                if (!targetId) {
+                    return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "ok", summary: "日记目标为自动选择（未固定笔记本）", safeForExport: true };
+                }
+                const target = (snapshot.notebooks.list || []).find((nb) => String(nb?.id || "") === targetId);
+                if (!target) {
+                    return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "warn", summary: `日记目标笔记本 ${targetId} 不在当前工作区`, safeForExport: true };
+                }
+                const name = String(target.name || targetId);
+                if (isEncryptedNotebookBlocked({ ...target, id: targetId })) {
+                    return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "warn", summary: `日记目标「${name}」是加密本，写入会被拒`, safeForExport: true };
+                }
+                return { id: ENWIRE_CHECK_ID, title: ENWIRE_CHECK_TITLE, status: "ok", summary: `日记目标「${name}」为普通本`, safeForExport: true };
+            },
+        },
+    ]);
 }

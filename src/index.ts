@@ -163,7 +163,8 @@ import {createTeardownDeadline, createTeardownWriteGate, TEARDOWN_DRAIN_BUDGET_M
 import {bindDialogCloseFor, bindMobileNavFor, changeHistoryMonthFor, downloadBackupEnvelopeFor, downloadDiagnosticsFor, downloadDockTomatoDiagnosticsFor, downloadExportFor, downloadLoopExportFor, downloadReportMarkdownFor, downloadSnapshotHistoryFor, downloadStoreAuditFor, downloadSuggestionAuditFor, focusTodaySearchFor, getQuickTodayItems, importCsvRowsInto, downloadObsidianExportFor, importLoopPlanInto, importObsidianHabitsInto, invalidateSummaryFor, renderBackgroundUpdateFor, restoreItemFor, settleReadyFor, showSyncNoticeFor, type ImportConflictDisposition, type PluginOpsHost} from "./plugin-ops";
 import type {LoopImportPlan} from "./features/loop-csv";
 import {ANCHOR_ATTR_KEY, appendAnchorNote, bindAnchorWriteGuard, buildAnchorAttrValue, buildAnchorNoteMarkdown, clearAnchorAttr, resolveAnchorBlock, validateAnchorBlockId, withBoundedRetry, writeAnchorAttr} from "./features/note-anchor";
-import {CHECKIN_ENCRYPTED_ACTION, bindCheckinEncryptedNotebookGuard, checkinEncryptedNotebookGuard, createCheckinEncryptedNotebookGuard, encryptedNotebookTargetFailureReason, isEncryptedNotebookBlockedText, type CheckinEncryptedNotebookGuard} from "./features/encrypted-notebook";
+import {CHECKIN_ENCRYPTED_ACTION, annotateNotebookOptions, bindCheckinEncryptedNotebookGuard, checkinEncryptedNotebookGuard, createCheckinEncryptedNotebookGuard, encryptedNotebookTargetFailureReason, getWorkspaceWriteBanner, isEncryptedNotebookBlockedText, registerCheckinEnwire, type AnnotatedNotebookOption, type CheckinEncryptedNotebookGuard} from "./features/encrypted-notebook";
+import {withPreMigrationSnapshot} from "./render/lv-en-wire";
 import { normalizeAnchorDocumentTitle } from "./features/note-anchor-picker";
 import {buildDailySummaryLine, buildSummaryDuplicateQuery, extractSummaryRows} from "./features/summary-resident";
 import {buildCorrelationInsights as computeCorrelationInsights, type CorrelationInsight, type CorrelationItemSeries} from "./features/correlation-insights";
@@ -4287,6 +4288,7 @@ private reviewCompatibilitySnapshot?: {
         if (!checkinEncryptedNotebookGuard()) {
             this.encryptedNotebookGuard.invalidate();
         }
+        registerCheckinEnwire(() => String(this.journalIntegrationPref?.notebookId || ""));
         if (typeof performance !== "undefined" && typeof performance.mark === "function") {
             try { performance.mark("siyuan-checkin-onload-start"); } catch { /* ignore */ }
         }
@@ -10347,6 +10349,26 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             });
         }
         let diaryNotebookRequest = 0;
+        let diaryNotebookOptions: AnnotatedNotebookOption[] = [];
+        const syncDiaryNotebookBanner = (select: HTMLSelectElement) => {
+            const label = select.closest("label");
+            if (!label) return;
+            const selected = diaryNotebookOptions.find((book) => book.value === select.value);
+            const banner = getWorkspaceWriteBanner({notebookName: selected?.encrypted ? selected.label : "", action: "日记写入"});
+            let hint = label.parentElement?.querySelector<HTMLElement>("[data-diary-encrypted-banner]") ?? null;
+            if (!banner.show) {
+                hint?.remove();
+                return;
+            }
+            if (!hint) {
+                hint = document.createElement("p");
+                hint.dataset.diaryEncryptedBanner = "true";
+                hint.setAttribute("role", "status");
+                hint.style.cssText = "margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--b3-theme-warning,#b45309);";
+                label.insertAdjacentElement("afterend", hint);
+            }
+            hint.textContent = banner.text;
+        };
         const loadDiaryNotebooks = async () => {
             const select = root.querySelector<HTMLSelectElement>("[data-diary-notebook]");
             if (!select || select.dataset.loading === "true") return;
@@ -10360,13 +10382,26 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 const notebooks = response.code === 0
                     ? (response.data?.notebooks || []).filter((entry) => entry.id && !entry.closed)
                     : [];
-                select.replaceChildren(...(notebooks.length
-                    ? [new Option(t("set.diaryNotebookChoose"), ""), ...notebooks.map((notebook) => new Option(notebook.name || notebook.id || "", notebook.id || ""))]
+                diaryNotebookOptions = annotateNotebookOptions(notebooks, {action: "日记写入"});
+                select.replaceChildren(...(diaryNotebookOptions.length
+                    ? [new Option(t("set.diaryNotebookChoose"), ""), ...diaryNotebookOptions.map((notebook) => {
+                        const option = new Option(notebook.label, notebook.value);
+                        option.disabled = notebook.disabled;
+                        option.title = notebook.disabledReason;
+                        return option;
+                    })]
                     : [new Option(t("set.diaryNotebookFailed"), "")]));
-                select.disabled = !notebooks.length;
-                select.dataset.loaded = notebooks.length ? "true" : "error";
+                if (select.dataset.encryptedBannerBound !== "true") {
+                    select.dataset.encryptedBannerBound = "true";
+                    select.addEventListener("change", () => syncDiaryNotebookBanner(select));
+                }
+                syncDiaryNotebookBanner(select);
+                select.disabled = !diaryNotebookOptions.length;
+                select.dataset.loaded = diaryNotebookOptions.length ? "true" : "error";
             } catch {
                 if (!select.isConnected || request !== diaryNotebookRequest) return;
+                diaryNotebookOptions = [];
+                syncDiaryNotebookBanner(select);
                 select.replaceChildren(new Option(t("set.diaryNotebookFailed"), ""));
                 select.disabled = true;
                 select.dataset.loaded = "error";
@@ -10861,7 +10896,10 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     const previousAnalysisHistory = [...this.analysisHistory];
                     const previousDeliveryRaw = await this.loadData(REMINDER_DELIVERY_STORAGE_NAME).catch(() => undefined);
                     const previousFocusDiagRaw = await this.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME).catch(() => undefined);
-                    await this.withStorageLock(async () => {
+                    await withPreMigrationSnapshot(
+                        {host: lvSnapshotVault, pluginId: "siyuan-checkin", reason: "备份导入"},
+                        async () => {
+                            await this.withStorageLock(async () => {
                         const previousStore = this.store;
                         const previousTemplates = this.userTemplates;
                         const previousIcons = this.customIconLibrary;
@@ -11030,7 +11068,9 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                             }
                             throw error;
                         }
-                    });
+                            });
+                        },
+                    );
                 } catch {
                     this.auditEntries = appendStoreAudit(this.auditEntries, {
                         type: "migration",
