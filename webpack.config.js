@@ -67,6 +67,10 @@ module.exports = (env, argv) => {
                 {from: "README_en.md", to: "./README_en.md"},
                 {from: "LICENSE", to: "./LICENSE.txt"},
                 {from: "i18n", to: "./i18n"},
+                /* 兼容别名：源目录只保留 SiYuan 原生 locale 文件（zh_CN/en_US），
+                   构建时生成 zh-CN/en 副本，避免手工维护四份源。 */
+                {from: "i18n/zh_CN.json", to: "./i18n/zh-CN.json"},
+                {from: "i18n/en_US.json", to: "./i18n/en.json"},
                 {from: "public/lv-kit-*.js", to: "./[name][ext]", info: {minimized: true}},
                 {from: "public/lv-sponsor-card.png", to: "./[name][ext]"},
                 {from: pluginManifest.icon, to: `./${pluginManifest.icon}`},
