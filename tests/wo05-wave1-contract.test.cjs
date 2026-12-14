@@ -28,6 +28,9 @@ function transpile(relative) {
 
 /* ===== 1. 薄适配：正/负向 + fail-open + 不缓存坏结果 ===== */
 transpile("render/lv-encrypted-notebook.ts");
+transpile("render/lv-en-wire.ts");
+transpile("render/core/lv-doctor.ts");
+transpile("render/core/lv-migration-dr.ts");
 transpile("features/encrypted-notebook.ts");
 const adapter = require(path.join(outputRoot, "features", "encrypted-notebook.js"));
 

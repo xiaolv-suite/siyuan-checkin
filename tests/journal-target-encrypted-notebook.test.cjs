@@ -26,6 +26,9 @@ function transpileTo(relative, destinationRelative) {
 
 /* 适配器复用 WO-05 的共享 gate；这里只验证失败原因回填函数。 */
 transpileTo("render/lv-encrypted-notebook.ts", "render/lv-encrypted-notebook.js");
+transpileTo("render/lv-en-wire.ts", "render/lv-en-wire.js");
+transpileTo("render/core/lv-doctor.ts", "render/core/lv-doctor.js");
+transpileTo("render/core/lv-migration-dr.ts", "render/core/lv-migration-dr.js");
 transpileTo("features/encrypted-notebook.ts", "features/encrypted-notebook.js");
 const adapter = require(path.join(outputRoot, "features", "encrypted-notebook.js"));
 const BLOCKED = "「加密日记」是加密笔记本，暂不支持日记、事项与锚点写入。请改用普通笔记本。";
