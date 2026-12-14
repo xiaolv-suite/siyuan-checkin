@@ -1626,17 +1626,7 @@ export default class CheckinPlugin extends Plugin {
                 this.pendingLifelogEvents.delete(entry.event.id);
                 continue;
             }
-            this.lifelogQueue = this.lifelogQueue.then(async () => {
-                if (entry.cancelled || this.undoneLifelogEventIds.has(liveEvent.id) || this.disposed || this.disposing) {
-                    this.pendingLifelogEvents.delete(liveEvent.id);
-                    return;
-                }
-                try {
-                    await this.executeLifelogAppend(liveItem, liveEvent);
-                } finally {
-                    this.pendingLifelogEvents.delete(liveEvent.id);
-                }
-            }).catch(() => undefined);
+            this.queuePendingLifelogWrite(liveItem, liveEvent, entry);
         }
         await this.lifelogQueue.catch(() => undefined);
         await this.persistBypassPendingState();
@@ -13980,6 +13970,18 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.store = previous;
                 /* T-1795：撤销失败恢复撤销 token（同事件仍可再次撤销，回执原样重新呈现；
                    store 已回滚，回执内的进度/目标值仍然准确）。 */
+                /* DK1：撤销失败时事件仍在，先取消的待写 LifeLog 必须重新入队，否则界面有
+                   打卡、日记缺行；同时持久化 pending，重启 replay 也能补写。 */
+                this.undoneLifelogEventIds.delete(event.id);
+                if (pendingLifelog) {
+                    const liveItem = getItemById(this.store, event.itemId);
+                    if (liveItem) {
+                        pendingLifelog.cancelled = false;
+                        this.pendingLifelogEvents.set(event.id, pendingLifelog);
+                        this.queuePendingLifelogWrite(liveItem, event, pendingLifelog);
+                        void this.persistBypassPendingState();
+                    }
+                }
                 this.setRecentRecord(recent);
                 showMessage(t("msg.undoFail"));
                 return;
@@ -15316,6 +15318,19 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         return {ok: true, blockId: String(targetBlockId), zoneWritten: true, attrsWritten: true};
     }
 
+    /** DK1：待写 LifeLog 统一入队；撤销失败回滚时复用同一入口，避免日志队列与打卡记录脱节。 */
+    private queuePendingLifelogWrite(item: CheckinItem, event: CheckinEvent, entry: {item: CheckinItem; event: CheckinEvent; cancelled: boolean}): void {
+        this.lifelogQueue = this.lifelogQueue.then(async () => {
+            if (entry.cancelled || this.undoneLifelogEventIds.has(event.id) || this.disposed || this.disposing) {
+                this.pendingLifelogEvents.delete(event.id);
+                this.undoneLifelogEventIds.delete(event.id);
+                return;
+            }
+            await this.executeLifelogAppend(item, event).catch(() => undefined);
+            this.pendingLifelogEvents.delete(event.id);
+        }).catch(() => undefined);
+    }
+
     /* T-1884：打卡/跳过事件实时以 LifeLog 格式追加至日记文档（Wave 1B 接入折叠/汇总边界与防刷屏幂等）。 */
     private async appendLifelogToJournal(item: CheckinItem, event: CheckinEvent): Promise<void> {
         if (!this.lifelogJournal.enabled || this.disposed || this.disposing || !this.acceptingOperations) return;
@@ -15326,22 +15341,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const entry = {item, event, cancelled: false};
         this.pendingLifelogEvents.set(event.id, entry);
 
-        const enqueueWrite = () => {
-            this.lifelogQueue = this.lifelogQueue.then(async () => {
-                if (entry.cancelled || this.undoneLifelogEventIds.has(event.id) || this.disposed || this.disposing) {
-                    this.pendingLifelogEvents.delete(event.id);
-                    this.undoneLifelogEventIds.delete(event.id);
-                    return;
-                }
-                try {
-                    await this.executeLifelogAppend(item, event);
-                } catch {
-                    // 旁路操作安全降级，不阻断主打卡流程
-                } finally {
-                    this.pendingLifelogEvents.delete(event.id);
-                }
-            }).catch(() => undefined);
-        };
+        const enqueueWrite = () => this.queuePendingLifelogWrite(item, event, entry);
 
         if (policy.mode === "digest" && policy.coalesceMs > 0) {
             const digestKey = `${item.id}:${event.localDate}`;
