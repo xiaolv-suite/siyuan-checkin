@@ -173,6 +173,7 @@ import {collectNoteBindings, groupBindingTargets, mergeBindingHealth, resolveBin
 import type {DocumentTargetChoice} from "./render/journal-dialog";
 import {SireaderFocusTracker, buildSireaderExternalRef, type SireaderLifecycleType, type SireaderSegment} from "./features/sireader-adapter";
 import {LIFELOG_DAILY_QUOTA_STORAGE_NAME, formatDailyAchievementCardMarkdown, formatFoldedDailyLifelogBlock, formatFoldedDailyLifelogEntry, formatLifelogEntry, formatLifelogMarkdownBlock, formatTimeOnly, normalizeLifelogDailyQuotaState, parseProtyleCheckboxMutation, previewTodayLifelogMarkdown, type DailyAchievementItem} from "./features/lifelog-append";
+import {enqueuePendingLifelogWrite} from "./features/lifelog-queue";
 import {CHECKIN_TEMPLATES, TEMPLATE_PACKS, templateName, templateNameAliases} from "./catalog";
 import {buildTemplatePackApplicationPlan} from "./features/template-packs";
 import {SiplayerPlaybackTracker, buildSiplayerExternalRef, detectSiplayerController, extractSiplayerMediaTitle, type SiplayerSegment} from "./features/siplayer-adapter";
@@ -15323,15 +15324,14 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     /** DK1：待写 LifeLog 统一入队；撤销失败回滚时复用同一入口，避免日志队列与打卡记录脱节。 */
     private queuePendingLifelogWrite(item: CheckinItem, event: CheckinEvent, entry: {item: CheckinItem; event: CheckinEvent; cancelled: boolean}): void {
-        this.lifelogQueue = this.lifelogQueue.then(async () => {
-            if (entry.cancelled || this.undoneLifelogEventIds.has(event.id) || this.disposed || this.disposing) {
-                this.pendingLifelogEvents.delete(event.id);
-                this.undoneLifelogEventIds.delete(event.id);
-                return;
-            }
-            await this.executeLifelogAppend(item, event).catch(() => undefined);
-            this.pendingLifelogEvents.delete(event.id);
-        }).catch(() => undefined);
+        this.lifelogQueue = enqueuePendingLifelogWrite(
+            this.lifelogQueue,
+            {pending: this.pendingLifelogEvents, undone: this.undoneLifelogEventIds},
+            event.id,
+            entry,
+            () => this.disposed || this.disposing,
+            () => this.executeLifelogAppend(item, event),
+        );
     }
 
     /* T-1884：打卡/跳过事件实时以 LifeLog 格式追加至日记文档（Wave 1B 接入折叠/汇总边界与防刷屏幂等）。 */
