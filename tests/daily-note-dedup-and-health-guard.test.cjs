@@ -20,6 +20,8 @@ fs.writeFileSync(
         compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText,
 );
+// LP4：lv-notice-kit 起 import "./lv-safe-mode"；临时转译目录只服务本用例，按测试约定 stub 为空模块。
+fs.writeFileSync(path.join(tmpDir, "lv-safe-mode.js"), "module.exports = {};\n");
 const { findTodayDailyNoteProbe, findOrCreateTodayDailyNoteDocId } = require(kitJsPath);
 
 const indexPath = path.join(root, "src/index.ts");
