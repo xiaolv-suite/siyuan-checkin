@@ -480,6 +480,30 @@ function freezePeriodKey(p: StreakFreezePeriod): string {
     return `${p.startDate}~${p.endDate}~${ids}`;
 }
 
+/** GH7：设备专属字段不参与跨端合并——弹窗几何跟随本窗口/本机屏幕，云端覆盖会让另一端尺寸跳变。 */
+const DEVICE_LOCAL_PREFERENCE_KEYS = new Set<keyof CheckinViewPreferences>([
+    "dialogSizeMode", "dialogScale", "dialogFixedSize", "dialogRect", "dialogOffset",
+]);
+
+/** GH7：集合字段按基线识别两端删除；逐项让「本端未改」跟随远端、「本端改过」保持本端，避免离线删除复活。 */
+function mergePreferenceList<T>(base: readonly T[] | undefined, local: readonly T[] | undefined, remote: readonly T[] | undefined, keyOf: (entry: T) => string, limit: number): T[] {
+    const baseMap = new Map((base || []).map((entry) => [keyOf(entry), entry]));
+    const localMap = new Map((local || []).map((entry) => [keyOf(entry), entry]));
+    const remoteMap = new Map((remote || []).map((entry) => [keyOf(entry), entry]));
+    const changed = (entry: T | undefined, fromBase: T | undefined) => Boolean(entry) && JSON.stringify(entry) !== JSON.stringify(fromBase);
+    const merged = new Map<string, T>();
+    for (const [key, entry] of remoteMap) {
+        if (!localMap.has(key) || !changed(localMap.get(key), baseMap.get(key))) merged.set(key, entry);
+    }
+    for (const [key, entry] of localMap) {
+        if (!merged.has(key) || changed(entry, baseMap.get(key))) merged.set(key, entry);
+    }
+    for (const key of baseMap.keys()) {
+        if (!localMap.has(key) || !remoteMap.has(key)) merged.delete(key);
+    }
+    return Array.from(merged.values()).slice(0, limit);
+}
+
 export function mergeStreakFreezePeriods(
     local: readonly StreakFreezePeriod[] | undefined,
     remote: readonly StreakFreezePeriod[] | undefined,
@@ -501,6 +525,17 @@ export function mergeViewPreferencesThreeWay(
 ): CheckinViewPreferences {
     if (!remote) return local;
     if (!base) return local;
+    /* GH7：敏感配置不参与合并——远端快照里的凭据（微信读书 Key/标记）永不进入本机或再次落盘。 */
+    if (local.wereadIntegration && remote.wereadIntegration) {
+        remote = {
+            ...remote,
+            wereadIntegration: {
+                ...remote.wereadIntegration,
+                apiKey: local.wereadIntegration.apiKey,
+                hasApiKey: local.wereadIntegration.hasApiKey,
+            },
+        };
+    }
     const out = {...local} as Record<string, unknown>;
     const baseRec = base as unknown as Record<string, unknown>;
     const localRec = local as unknown as Record<string, unknown>;
@@ -508,6 +543,7 @@ export function mergeViewPreferencesThreeWay(
     const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
     for (const key of Object.keys(DEFAULT_VIEW_PREFERENCES) as Array<keyof CheckinViewPreferences>) {
+        if (DEVICE_LOCAL_PREFERENCE_KEYS.has(key)) continue;
         const bVal = baseRec[key];
         const lVal = localRec[key];
         const rVal = remoteRec[key];
@@ -517,17 +553,15 @@ export function mergeViewPreferencesThreeWay(
             out[key] = rVal;
         } else if (localChanged && remoteChanged) {
             if (key === "streakFreezePeriods") {
-                out[key] = mergeStreakFreezePeriods(local.streakFreezePeriods, remote.streakFreezePeriods);
+                out[key] = mergePreferenceList(base.streakFreezePeriods, local.streakFreezePeriods, remote.streakFreezePeriods, freezePeriodKey, 50);
             } else if (key === "collapsedGroups") {
-                out[key] = Array.from(new Set([...(remote.collapsedGroups || []), ...(local.collapsedGroups || [])])).slice(0, 200);
+                out[key] = mergePreferenceList(base.collapsedGroups, local.collapsedGroups, remote.collapsedGroups, (entry) => entry, 200);
             } else if (key === "recentTemplates") {
-                out[key] = Array.from(new Set([...(local.recentTemplates || []), ...(remote.recentTemplates || [])])).slice(0, RECENT_TEMPLATES_LIMIT);
+                out[key] = mergePreferenceList(base.recentTemplates, local.recentTemplates, remote.recentTemplates, (entry) => entry, RECENT_TEMPLATES_LIMIT);
             } else if (key === "yeguifPendingBlockIds") {
-                out[key] = Array.from(new Set([...(remote.yeguifPendingBlockIds || []), ...(local.yeguifPendingBlockIds || [])])).slice(0, 100);
+                out[key] = mergePreferenceList(base.yeguifPendingBlockIds, local.yeguifPendingBlockIds, remote.yeguifPendingBlockIds, (entry) => entry, 100);
             } else if (key === "savedViews") {
-                const map = new Map((remote.savedViews || []).map((v) => [v.id, v]));
-                for (const v of local.savedViews || []) map.set(v.id, v);
-                out[key] = Array.from(map.values()).slice(0, 10);
+                out[key] = mergePreferenceList(base.savedViews, local.savedViews, remote.savedViews, (entry) => entry.id, 10);
             } else if (key === "weeklyReviewDrafts") {
                 const map = new Map((remote.weeklyReviewDrafts || []).map((d) => [d.weekKey, d]));
                 for (const d of local.weeklyReviewDrafts || []) {

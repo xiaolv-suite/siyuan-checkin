@@ -198,6 +198,7 @@ import {
     mergeCustomIconsForVault,
     mergeOccasionStoresForVault,
     mergeUserTemplatesForVault,
+    preserveUnknownPreferenceFields,
     type ExtractedCheckinVaultData,
 } from "./features/snapshot-vault";
 // bindYeguifMappings loaded dynamically via settings-view chunk
@@ -17961,6 +17962,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 }
                 Object.assign(sanitizedPreferences, mergedSanitized);
             }
+            /* GH7：另一版本写入的未知偏好字段随桶保留，本版读写不得删除。 */
+            preserveUnknownPreferenceFields(sanitizedPreferences, rawRemote);
             await this.saveData(VIEW_PREFERENCES_NAME, sanitizedPreferences);
             this.lastPersistedPreferences = typeof normalizeViewPreferences === "function"
                 ? normalizeViewPreferences(mergedPreferences)

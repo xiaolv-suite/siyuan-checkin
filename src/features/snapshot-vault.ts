@@ -3,7 +3,7 @@ import {normalizeStore, type StreakFreezePeriod} from "../model";
 import {mergeOccasionCompletions, normalizeOccasionStore, type OccasionStore} from "../occasions";
 import type {CheckinStore, UserTemplate} from "../types";
 import {normalizeUserTemplate} from "./templates";
-import {normalizeViewPreferences, type CheckinViewPreferences} from "../view-preferences";
+import {normalizeViewPreferences, DEFAULT_VIEW_PREFERENCES, type CheckinViewPreferences} from "../view-preferences";
 import {stripWereadSecretFromPreferences} from "./weread-secret";
 
 export const CHECKIN_VAULT_PLUGIN_ID = "siyuan-checkin";
@@ -273,6 +273,15 @@ export function previewCheckinVaultDiff(
         incomingCount: inc.total,
         summary: `习惯 ${curItems}→${inc.items} · 打卡记录 ${curEvents}→${inc.events} · 重要日子 ${curOccasions}→${inc.occasions}`,
     };
+}
+
+/** GH7：另一版本（旧版/新版）写入、本版不认识的偏好字段不参与合并，但落盘时要原样带回，避免升级/回退互删字段；敏感键先剥离。 */
+export function preserveUnknownPreferenceFields(target: object, raw: unknown): void {
+    if (!raw || typeof raw !== "object") return;
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+        if (key in DEFAULT_VIEW_PREFERENCES || isSensitiveVaultKey(key, value)) continue;
+        (target as Record<string, unknown>)[key] = stripSensitiveFieldsForVault(value);
+    }
 }
 
 export function mergeCheckinVaultPreferences(
