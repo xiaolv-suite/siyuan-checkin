@@ -163,7 +163,7 @@ import {createTeardownDeadline, createTeardownWriteGate, TEARDOWN_DRAIN_BUDGET_M
 import {bindDialogCloseFor, bindMobileNavFor, changeHistoryMonthFor, downloadBackupEnvelopeFor, downloadDiagnosticsFor, downloadDockTomatoDiagnosticsFor, downloadExportFor, downloadLoopExportFor, downloadReportMarkdownFor, downloadSnapshotHistoryFor, downloadStoreAuditFor, downloadSuggestionAuditFor, focusTodaySearchFor, getQuickTodayItems, importCsvRowsInto, downloadObsidianExportFor, importLoopPlanInto, importObsidianHabitsInto, invalidateSummaryFor, renderBackgroundUpdateFor, restoreItemFor, settleReadyFor, showSyncNoticeFor, type ImportConflictDisposition, type PluginOpsHost} from "./plugin-ops";
 import type {LoopImportPlan} from "./features/loop-csv";
 import {ANCHOR_ATTR_KEY, appendAnchorNote, bindAnchorWriteGuard, buildAnchorAttrValue, buildAnchorNoteMarkdown, clearAnchorAttr, resolveAnchorBlock, validateAnchorBlockId, withBoundedRetry, writeAnchorAttr} from "./features/note-anchor";
-import {CHECKIN_ENCRYPTED_ACTION, annotateNotebookOptions, bindCheckinEncryptedNotebookGuard, checkinEncryptedNotebookGuard, createCheckinEncryptedNotebookGuard, encryptedNotebookTargetFailureReason, getWorkspaceWriteBanner, isEncryptedNotebookBlockedText, registerCheckinEnwire, type AnnotatedNotebookOption, type CheckinEncryptedNotebookGuard} from "./features/encrypted-notebook";
+import {CHECKIN_ENCRYPTED_ACTION, annotateNotebookOptions, bindCheckinEncryptedNotebookGuard, checkinEncryptedNotebookGuard, createCheckinEncryptedNotebookGuard, encryptedNotebookTargetFailureReason, isEncryptedNotebookBlockedText, kernel38WriteBanner, registerCheckinEnwire, type AnnotatedNotebookOption, type CheckinEncryptedNotebookGuard} from "./features/encrypted-notebook";
 import {withPreMigrationSnapshot} from "./render/lv-en-wire";
 import { normalizeAnchorDocumentTitle } from "./features/note-anchor-picker";
 import {buildDailySummaryLine, buildSummaryDuplicateQuery, extractSummaryRows} from "./features/summary-resident";
@@ -10351,7 +10351,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             const label = select.closest("label");
             if (!label) return;
             const selected = diaryNotebookOptions.find((book) => book.value === select.value);
-            const banner = getWorkspaceWriteBanner({notebookName: selected?.encrypted ? selected.label : "", action: "日记写入"});
+            const banner = kernel38WriteBanner({notebookName: selected?.encrypted ? selected.label : "", action: "日记写入"}, t("set.degraded38Notice"));
             let hint = label.parentElement?.querySelector<HTMLElement>("[data-diary-encrypted-banner]") ?? null;
             if (!banner.show) {
                 hint?.remove();
