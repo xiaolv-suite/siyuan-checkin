@@ -14023,7 +14023,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 },
                 adapter: this.createLifelogReconcileAdapter(),
             });
-            for (const event of unique) this.recentLifelogBlocks.delete(event.id);
+            const reconciledBlocks = new Set([...result.deletedBlockIds, ...result.updatedBlockIds]);
+            for (const event of unique) {
+                const knownBlockId = this.recentLifelogBlocks.get(event.id);
+                if (!knownBlockId || reconciledBlocks.has(knownBlockId)) this.recentLifelogBlocks.delete(event.id);
+            }
             const removedBlocks = new Set(result.deletedBlockIds);
             if (removedBlocks.size) {
                 for (const [eventId, blockId] of [...this.recentLifelogBlocks]) {
@@ -14061,7 +14065,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         return {
             listBlocksByEventId: async (docId, eventId) => {
                 const rows = await query(`SELECT b.id FROM attributes a JOIN blocks b ON a.block_id = b.id WHERE b.root_id = '${escapeSql(docId)}' AND a.name = 'custom-lv-event-id' AND a.value = '${escapeSql(eventId)}' LIMIT 5`);
-                return rows.map((row) => String(row.id || "")).filter(Boolean);
+                const blockIds = rows.map((row) => String(row.id || "")).filter(Boolean);
+                /* 快速撤销时属性写入可能尚未被 SQL 索引看到：内存映射里的刚建块也必须进入对账。 */
+                const recentBlockId = this.recentLifelogBlocks.get(eventId);
+                if (recentBlockId && !blockIds.includes(recentBlockId)) blockIds.push(recentBlockId);
+                return blockIds;
             },
             listBlocksByItemDate: async (docId, itemId, date) => {
                 const rows = await query(`SELECT b.id FROM blocks b JOIN attributes a1 ON a1.block_id = b.id AND a1.name = 'custom-lv-checkin-item-id' AND a1.value = '${escapeSql(itemId)}' JOIN attributes a2 ON a2.block_id = b.id AND a2.name = 'custom-lv-checkin-date' AND a2.value = '${escapeSql(date)}' WHERE b.root_id = '${escapeSql(docId)}' ORDER BY b.updated DESC LIMIT 10`);
@@ -15325,7 +15333,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         return {ok: true, blockId: String(targetBlockId), zoneWritten: true, attrsWritten: true};
     }
 
-    /** DK1：待写 LifeLog 统一入队；撤销失败回滚时复用同一入口，避免日志队列与打卡记录脱节。 */
+    /** DK1：待写 LifeLog 统一入队；撤销失败回滚时复用同一入口，避免日志队列与打卡记录脱节。
+        每个队列轮次结束后同步清理旁路 pending 落盘（成功写入 / 已撤销跳过都要清掉磁盘残留）。 */
     private queuePendingLifelogWrite(item: CheckinItem, event: CheckinEvent, entry: {item: CheckinItem; event: CheckinEvent; cancelled: boolean}): void {
         this.lifelogQueue = enqueuePendingLifelogWrite(
             this.lifelogQueue,
@@ -15334,7 +15343,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             entry,
             () => this.disposed || this.disposing,
             () => this.executeLifelogAppend(item, event),
-        );
+        ).then(() => this.persistBypassPendingState());
     }
 
     /* T-1884：打卡/跳过事件实时以 LifeLog 格式追加至日记文档（Wave 1B 接入折叠/汇总边界与防刷屏幂等）。 */
@@ -15365,10 +15374,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     private async executeLifelogAppend(item: CheckinItem, event: CheckinEvent): Promise<void> {
         if (!this.lifelogJournal.enabled || this.disposed || this.disposing || !this.acceptingOperations) return;
-        if (this.undoneLifelogEventIds.has(event.id)) {
-            this.undoneLifelogEventIds.delete(event.id);
-            return;
-        }
+        /* 撤销标记与 store 墓碑任一命中即视为已撤销：不能把标记“消费”掉，否则同事件
+           的另一个在途写入仍可能补建孤儿行。 */
+        const isEventTombstoned = (): boolean => this.undoneLifelogEventIds.has(event.id)
+            || (this.store?.eventTombstones || []).some((tombstone) => tombstone.eventId === event.id);
+        if (isEventTombstoned()) return;
         const policy = this.lifelogPolicy || DEFAULT_LIFELOG_POLICY;
         if (policy.mode === "manual") return;
         const writeDay = event.localDate || dateKey(currentCalendarDate());
@@ -15410,10 +15420,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 return;
             }
             await withDocLockAdapter(target.docId, async () => {
-                if (this.undoneLifelogEventIds.has(event.id)) {
-                    this.undoneLifelogEventIds.delete(event.id);
-                    return;
-                }
+                if (isEventTombstoned()) return;
                 await syncQuotaForDay();
                 if (this.lifelogDailyWriteCount.count >= policy.maxDailyEntries) {
                     return;
@@ -15488,7 +15495,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                                 note: event.note,
                                 energy: event.energy,
                             });
-                            void this.kernelPost("/api/attr/setBlockAttrs", {
+                            /* 属性写入必须串行完成：撤销对账紧随队列之后按属性找块，
+                               fire-and-forget 会让刚更新的折叠块在查询里“消失”。 */
+                            await this.kernelPost("/api/attr/setBlockAttrs", {
                                 id: existingItemBlockId,
                                 attrs: {
                                     "custom-lv-event-id": event.id,
@@ -15524,40 +15533,54 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 });
                 const {createdBlockId} = await this.appendUnderMarkdownSection(target.docId, header, blockMarkdown);
                 if (createdBlockId) {
-                    if (this.undoneLifelogEventIds.has(event.id)) {
-                        this.undoneLifelogEventIds.delete(event.id);
-                        void this.kernelPost("/api/block/deleteBlock", {id: String(createdBlockId)}).catch(() => undefined);
-                    } else {
-                        await recordPersistedQuotaWrite();
-                        this.recentLifelogBlocks.set(event.id, String(createdBlockId));
-                        if (canFoldSameItem) {
-                            this.recentItemLifelogBlocks.set(foldKey, String(createdBlockId));
+                    const blockId = String(createdBlockId);
+                    /* 先登记再判撤销：即使属性写入未落库，撤销对账也能凭内存映射找到并删块。 */
+                    this.recentLifelogBlocks.set(event.id, blockId);
+                    if (isEventTombstoned()) {
+                        const delRes = await this.kernelPost("/api/block/deleteBlock", {id: blockId}).catch(() => undefined) as {code?: number} | undefined;
+                        if (delRes?.code === 0) {
+                            this.recentLifelogBlocks.delete(event.id);
+                            this.recentItemLifelogBlocks.delete(foldKey);
                         }
-                        const unifiedAttrs = buildXiaolvLifeLogAttrs({
-                            time: timeStr,
-                            date: writeDay,
-                            type: item.name,
-                            body: line,
-                            source: "siyuan-checkin",
-                            module: event.kind === "skip" ? "checkin-skip" : "checkin",
-                            eventId: event.id,
-                            target: item.id,
-                            quantity: event.value,
-                        });
-                        /* 配合思源 3.8.8+ 多维数据库自动化收集 (Issue #39) 与全生态统一 LifeLog 协议注入标准块属性 */
-                        void this.kernelPost("/api/attr/setBlockAttrs", {
-                            id: String(createdBlockId),
-                            attrs: {
-                                ...unifiedAttrs,
-                                "custom-lv-checkin-item": item.name,
-                                "custom-lv-checkin-item-id": item.id,
-                                "custom-lv-checkin-val": String(event.value ?? 1),
-                                "custom-lv-checkin-date": writeDay,
-                                ...(event.kind === "skip" ? {"custom-lv-checkin-kind": "skip"} : {}),
-                                ...(event.unit ? {"custom-lv-checkin-unit": event.unit} : {}),
-                            },
-                        }).catch(() => undefined);
+                        return;
                     }
+                    if (canFoldSameItem) {
+                        this.recentItemLifelogBlocks.set(foldKey, blockId);
+                    }
+                    const unifiedAttrs = buildXiaolvLifeLogAttrs({
+                        time: timeStr,
+                        date: writeDay,
+                        type: item.name,
+                        body: line,
+                        source: "siyuan-checkin",
+                        module: event.kind === "skip" ? "checkin-skip" : "checkin",
+                        eventId: event.id,
+                        target: item.id,
+                        quantity: event.value,
+                    });
+                    /* 配合思源 3.8.8+ 多维数据库自动化收集 (Issue #39) 与全生态统一 LifeLog 协议注入标准块属性。
+                       必须等待落库：撤销对账按属性查块，属性未提交时块会变成孤儿。 */
+                    await this.kernelPost("/api/attr/setBlockAttrs", {
+                        id: blockId,
+                        attrs: {
+                            ...unifiedAttrs,
+                            "custom-lv-checkin-item": item.name,
+                            "custom-lv-checkin-item-id": item.id,
+                            "custom-lv-checkin-val": String(event.value ?? 1),
+                            "custom-lv-checkin-date": writeDay,
+                            ...(event.kind === "skip" ? {"custom-lv-checkin-kind": "skip"} : {}),
+                            ...(event.unit ? {"custom-lv-checkin-unit": event.unit} : {}),
+                        },
+                    }).catch(() => undefined);
+                    if (isEventTombstoned()) {
+                        const delRes = await this.kernelPost("/api/block/deleteBlock", {id: blockId}).catch(() => undefined) as {code?: number} | undefined;
+                        if (delRes?.code === 0) {
+                            this.recentLifelogBlocks.delete(event.id);
+                            this.recentItemLifelogBlocks.delete(foldKey);
+                        }
+                        return;
+                    }
+                    await recordPersistedQuotaWrite();
                 }
             });
         } catch {
