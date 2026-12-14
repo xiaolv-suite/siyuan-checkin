@@ -4844,7 +4844,9 @@ private reviewCompatibilitySnapshot?: {
             if (!this.disposed && !this.disposing) this.refreshAllRenderBlocks();
         }, delay));
         this.renderBlocksUnsubscribers.push(() => deferredSweeps.forEach((timer) => window.clearTimeout(timer)));
-        /* Epoch 6：向小驴雷切安全注册工作台小组件 */
+        /* Epoch 6：向小驴雷切安全注册工作台小组件。
+           GH3：registerRaikiriModuleSafely 先协商 capabilities（homeModule.retired 不注册、
+           同一 moduleId 只注册一次），新雷切退役后不再靠 catch 吞 HOME_SURFACE_RETIRED。 */
         this.unregisterRaikiriModule = registerRaikiriModuleSafely({
             moduleId: "checkin-daily-streaks",
             title: "小驴打卡 · 连续坚持",
