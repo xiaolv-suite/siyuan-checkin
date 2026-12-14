@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.17** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.18** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,11 +26,23 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.17 · 稳定性与兼容收口）
+## 🚀 本次更新要点（v2026.12.18 · 稳定性修复：撤销/LifeLog 一致性、对账补记与 3.8 提示）
 
-> 承接 v2026.12.14。本版不新增功能：补 EN-wire 接入、移动端/i18n 兼容与 OPT-02 数据一致性收口，另修上下文菜单 Esc 与 CI 校验口径。
+> 承接 v2026.12.17。本版不新增功能：修复撤销与 LifeLog 写入一致性（DK1）、对账补记跨午夜与人脉联动幂等（DK2）、LifeLog 队列拆分（DK3）、偏好合并试点（GH7）、3.8 `degraded38` 提示（GH6）并同步共享 lv-kit；LP5（罗盘）按 ruling 记为 blocked，不在本版。
 
-### 2026.12.17 本版要点
+### 2026.12.18 本版要点
+
+- **撤销与 LifeLog 一致性（DK1）**：撤销保存失败时恢复待写 LifeLog 并持久化 pending 供重启补写；快速二次撤销按内存块映射兜底，写入与属性/删除串行，不再留下孤儿 LifeLog 行；队列写完清理 `checkin-bypass-pending` 残留。
+- **对账补记（DK2）**：`onDataChanged` 合并本地完成/问候 skip，不再被远端旧快照覆盖；跨午夜补记维持正午锚点与拒绝未来日期；人脉联动写入显式 `ref`，同联系人同日多纪念日与重复触发/撤销/重启保持幂等。
+- **LifeLog 队列拆分（DK3）**：写入队列串行闸门原样提取到 `features/lifelog-queue.ts`，行为不变（取消/撤销/卸载在执行时判定、失败隔离、FIFO）；新增单元与回放测试覆盖重载只补写一次。
+- **偏好合并试点（GH7）**：集合字段三路合并改为删除感知，设备布局字段不参与跨端合并，远端 `wereadIntegration` 凭据不参与合并，未知非敏感偏好键透传保留。
+- **3.8 兼容提示（GH6）**：3.8 宿主显示「加密本写入拦截/只读判断不可用」，3.9 不显示、行为不变；文案走 i18n；两条加密本回归接入默认 test 链。
+- **共享底座与门禁**：同步 lv-kit 2026-12-14（含 `./lv-safe-mode` 测试 stub 与 LP3 修复）；GH2 发布产物溯源校验、GH4 T-1650 基准夹具修复与 GH3 雷切退役表面能力协商。
+- **验证**：`check` / `test` / `build` / `check:bundle` / `check:release` 全绿（实测数字见发版 PR）。
+
+### 2026.12.17 稳定性与兼容收口
+
+> 承接 v2026.12.14。补 EN-wire 接入、移动端/i18n 兼容与 OPT-02 数据一致性收口，另修上下文菜单 Esc 与 CI 校验口径。
 
 - **EN-wire 接入**：日记写入目标加 Doctor 探针，导入前生成快照，加密本选库显示横幅；只读桥补 `getMockScores` 白名单，不新增写路径。
 - **移动端（OPT-11a）**：弹层/抽屉补 `dvh` 回退，触屏主触控目标 ≥44px；表单 16px 字号显式作用域，避免移动端聚焦缩放。

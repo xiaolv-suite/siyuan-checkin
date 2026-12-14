@@ -8,6 +8,19 @@
 
 ---
 
+## [v2026.12.18] - 2026-12-15
+
+### 2026.12.18 · 稳定性修复：撤销与 LifeLog 一致性、对账补记、偏好合并与 3.8 提示
+> 承接 `v2026.12.17`。本版不新增功能：修复撤销保存失败与快速二次撤销的 LifeLog 一致性（DK1）、对账补记跨午夜与人脉联动幂等（DK2）、LifeLog 写入队列拆分（DK3）、偏好合并试点（GH7）、3.8 `degraded38` 提示（GH6）并同步共享 lv-kit；不改思源原文 Markdown 与本地存储格式。LP5（罗盘）按 ruling 记为 blocked，不在本版。
+
+- **DK1 撤销与 LifeLog 一致性**：撤销保存失败时回滚记录与撤销 token，清除 undone 标记、把待写日志重新挂回 pending 并持久化，供重启 replay 补写一次；正向撤销成功保持取消语义。快速二次撤销时撤销按内存块映射兜底、写入与属性/删除串行，不再留下孤儿 LifeLog 行；队列成功写完同步清理 `checkin-bypass-pending` 磁盘残留。
+- **DK2 对账补记**：`onDataChanged` 改为合并 `mergeOccasionCompletions` 与 `mergeReminderUserActions`，不再用远端旧快照覆盖本地完成/问候 skip；跨午夜补记维持正午锚点与拒绝未来日期；人脉联动写入显式 `ref: checkin-occasion:<id>:<date>`，同联系人同日多纪念日、重复触发/撤销/重启保持幂等；两端离线并集合并、重复同步幂等。
+- **DK3 LifeLog 队列拆分**：将 `queuePendingLifelogWrite` 串行闸门原样提取到 `src/features/lifelog-queue.ts`，行为不变（轮到执行时判定取消/撤销/卸载，失败隔离，FIFO）；DK1 恢复与 replay 复用同一入口；新增单元与真实插件回放测试覆盖记录/统计/日记快照确定性与重载只补写一次。
+- **GH7 偏好合并试点**：三路合并集合字段改为删除感知（离线删除不被另一端旧值复活，本端未改跟远端、本端改过保本端）；设备布局字段不参与跨端合并；远端 `wereadIntegration.apiKey/hasApiKey` 凭据不进入合并结果；另一版本写入的未知非敏感偏好键透传保留。
+- **GH6 测试与 3.8 提示**：两条加密本回归接入默认 test 链并修复 EN-wire 依赖转译；3.8 宿主复用 `getWorkspaceWriteBanner` 的 `degraded38` 分支显示「加密本写入拦截/只读判断不可用」（3.9 不显示、行为不变），文案走 i18n（`set.degraded38Notice`）。
+- **发布与门禁**：GH2 发布产物溯源校验（标签/版本/提交/构建记录/包 SHA-256）；GH4 修复 T-1650 浏览器基准夹具（分片迁移 fetch 桩/主存储键，10000 事件基准通过，不改产品代码）；GH3 雷切退役表面先协商能力避免重复注册；共享 lv-kit 同步（含 `./lv-safe-mode` 测试 stub 与 LP3 修复）。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm run check:bundle`、`check:release` 全过（实测数字见发版 PR）。
+
 ## [v2026.12.17] - 2026-12-14
 
 ### 生态 2026.12.17 · 稳定性与兼容收口

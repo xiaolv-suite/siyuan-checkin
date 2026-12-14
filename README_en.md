@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.17** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.18** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,11 +22,23 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.17 (Stability & Compatibility)
+## 🚀 What's New in v2026.12.18 (Undo/LifeLog Consistency, Reconcile Backfill & 3.8 Notice)
 
-> Follows v2026.12.14. No new features: this release adds EN-wire hooks, mobile/i18n compatibility and OPT-02 data consistency, plus the context-menu Esc fix and aligned CI checks.
+> Follows v2026.12.17. No new features: this release fixes undo and LifeLog consistency (DK1), reconcile backfill across midnight and contacts-linkage idempotency (DK2), splits the LifeLog write queue (DK3), adds the preference-merge pilot (GH7), the 3.8 `degraded38` notice (GH6) and syncs the shared lv-kit. LP5 (Compass) is recorded as blocked by ruling and is not part of this release.
 
-### Highlights in v2026.12.17
+### Highlights in v2026.12.18
+
+- **Undo & LifeLog consistency (DK1)**: when undo save fails, the pending LifeLog write is restored and its pending state persisted for restart replay; a fast second undo falls back to the in-memory block map and serializes write with attrs/delete so no orphan LifeLog row is left; a successful queue write cleans leftover `checkin-bypass-pending` data.
+- **Reconcile backfill (DK2)**: `onDataChanged` merges local completion/greeting skips instead of letting a stale remote snapshot overwrite them; across-midnight backfill keeps the noon anchor and rejects future dates; contacts linkage writes an explicit `ref` and stays idempotent across multiple occasions on the same day, repeated triggers/undo and restarts.
+- **LifeLog queue split (DK3)**: the serial write-queue gate is extracted unchanged to `features/lifelog-queue.ts` (cancel/undo/unload decided when a turn runs, failure isolation, FIFO); new unit and replay tests cover replay-once after reload.
+- **Preference merge pilot (GH7)**: three-way set merges become deletion-aware; device-layout fields do not participate in cross-device merge; remote `wereadIntegration` credentials are excluded; unknown non-sensitive preference keys pass through.
+- **3.8 compatibility notice (GH6)**: 3.8 shows "encrypted-notebook write blocked / read-only check unavailable", 3.9 stays unchanged, copy goes through i18n; two encrypted-notebook regressions join the default test chain.
+- **Shared base & gates**: syncs lv-kit 2026-12-14 (with the `./lv-safe-mode` test stub and LP3 fixes); GH2 release provenance, the GH4 T-1650 benchmark fixture fix and the GH3 retired-surface capability negotiation.
+- **Checks**: `check` / `test` / `build` / `check:bundle` / `check:release` are green.
+
+### Highlights in v2026.12.17 (Stability & Compatibility)
+
+> Follows v2026.12.14. Adds EN-wire hooks, mobile/i18n compatibility and OPT-02 data consistency, plus the context-menu Esc fix and aligned CI checks.
 
 - **EN-wire**: a Doctor probe on the diary write target, a pre-import snapshot, an encrypted-notebook library banner, and a `getMockScores` read-only allowlist entry; no new write paths.
 - **Mobile (OPT-11a)**: popovers and drawers gain `dvh` fallbacks and ≥44px primary touch targets; form controls use an explicit 16px scope so mobile focus does not zoom.
