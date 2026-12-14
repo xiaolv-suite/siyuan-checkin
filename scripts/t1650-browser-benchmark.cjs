@@ -83,6 +83,10 @@ function median(values) {
     await page.addStyleTag({path: distCss});
     await page.evaluate((initialStore) => {
         window.__t1650Store = initialStore;
+        /* Current plugin persists event shards through /api/file/putFile. The
+           benchmark page has no HTTP origin, so stub fetch for those API calls;
+           otherwise shard migration fails with "Failed to parse URL". */
+        window.fetch = async () => ({ok: true, status: 200, json: async () => ({code: 0, data: null}), text: async () => ""});
         window.module = {exports: {}};
         window.siyuan = {config: {appearance: {mode: 0}, system: {appDir: "", os: "windows"}}};
         window.require = (name) => {
@@ -94,7 +98,7 @@ function median(values) {
                     addTab(options) { window.__tabOptions = options; }
                     addTopBar() {}
                     addCommand() {}
-                    loadData() { return Promise.resolve(JSON.parse(JSON.stringify(window.__t1650Store))); }
+                    loadData(name) { return Promise.resolve(name === "checkin-store" ? JSON.parse(JSON.stringify(window.__t1650Store)) : null); }
                     saveData() { return Promise.resolve(); }
                 },
                 getFrontend: () => "desktop",
@@ -112,10 +116,10 @@ function median(values) {
     const boot = await page.evaluate(async () => {
         const PluginClass = window.module.exports.default || window.module.exports;
         const plugin = new PluginClass();
-        plugin.onload();
+        await plugin.onload();
         const dock = document.querySelector("#dock");
-        window.__dockOptions.init.call({element: dock});
         await plugin.onLayoutReady();
+        window.__dockOptions.init.call({element: dock});
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         window.__t1650Plugin = plugin;
         window.__t1650Dock = dock;
