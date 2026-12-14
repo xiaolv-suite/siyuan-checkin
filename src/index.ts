@@ -5208,11 +5208,14 @@ private reviewCompatibilitySnapshot?: {
                     remotePreferences,
                 );
                 this.lastPersistedPreferences = remotePreferences;
-                this.occasionStore = normalizeOccasionStore(await safeWithSyncRetry(() => this.loadData(OCCASIONS_STORAGE_NAME)));
+                /* DK2：外部变更以远端快照为准，但完成日期/本地独有事项必须并回，
+                   直接覆盖会丢掉本窗口刚完成的事项（重启后人脉联动会再次触发）。 */
+                const remoteOccasions = normalizeOccasionStore(await safeWithSyncRetry(() => this.loadData(OCCASIONS_STORAGE_NAME)));
+                this.occasionStore = mergeOccasionCompletions(remoteOccasions, this.occasionStore);
                 const storedTemplates = await this.loadData(USER_TEMPLATES_NAME);
                 const storedIconLibrary = await this.loadData(CUSTOM_ICON_LIBRARY_NAME);
                 const storedReminderActions = await this.loadData(REMINDER_ACTIONS_NAME);
-                this.reminderUserActions = deserializeReminderUserActions(typeof storedReminderActions === "string" ? storedReminderActions : "");
+                this.reminderUserActions = mergeReminderUserActions(this.reminderUserActions, deserializeReminderUserActions(typeof storedReminderActions === "string" ? storedReminderActions : ""));
                 const storedSuggestionWorkflow = await this.loadData(SUGGESTION_WORKFLOW_STORAGE_NAME);
                 this.rememberSuggestionWorkflowBaseline(storedSuggestionWorkflow);
                 const storedFocusDiagnostics = await this.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME);
@@ -16838,6 +16841,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     const contacts = getBridgeSafely<ContactsBridgeApi>("contacts");
                     if (contacts && typeof contacts.recordInteraction === "function") {
                         void contacts.recordInteraction([item.contextBlockId], {
+                            /* DK2：显式事项身份；默认 bridge:<date>:<person> 会让同日
+                               不同纪念日（或改名重试）撞成同一笔而丢第二条。 */
+                            ref: `checkin-occasion:${item.id}:${occurrenceDate}`,
                             note: `[小驴打卡] 完成纪念日提醒：${item.name}`,
                             date: occurrenceDate,
                         }).catch(() => undefined);
