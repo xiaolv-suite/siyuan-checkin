@@ -2698,3 +2698,139 @@
         border-radius: 10px;
     }
 }
+
+/* ══════════ Mobile-A 走查修复（topic#116 CK-1..CK-5）：仅移动壳生效 ══════════ */
+$lc-mobile-a: ":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host.lc-checkin-has-mobile-topbar)";
+
+#{$lc-mobile-a} {
+    .lc-checkin__mobile-topbar .lc-checkin__topbar-meta,
+    .lc-checkin__mobile-nav .lc-checkin__mobile-nav-badge { font-size: 12px !important; }
+    .lc-checkin__mobile-nav .lc-checkin__mobile-nav-badge { min-width: 18px; height: 18px; line-height: 18px; padding: 0 4px; }
+    /* 回执挂在宿主上（与 .lc-checkin 同级）：撤销/详情/微反思按钮 ≥44px */
+    .lc-checkin__recent-record {
+        span, i { font-size: 12px; }
+        button { min-height: 44px !important; min-width: 44px; padding: 4px 12px; font-size: 12px; }
+    }
+
+    .lc-checkin.lc-checkin.lc-checkin.lc-checkin {
+        /* CK-4：字号下限 12px */
+        :is(
+            .lc-checkin__resilience-badge, .lc-checkin__streak-badge, .lc-checkin__streak-repair-text span,
+            .lc-checkin__priority-reminder-row-mark, .lc-checkin__priority-reminder-more summary,
+            .lc-checkin__priority-reminder .lc-checkin__text-button, .lc-checkin__overview-label,
+            .lc-checkin__overview-ring, .lc-checkin__today-filters > summary, .lc-checkin__filter-toggle,
+            .lc-checkin__item-tag, .lc-checkin__item-meta, .lc-checkin__quick-note-chip,
+            .lc-checkin__energy-title, .lc-checkin__energy-option span, .lc-checkin__reflection-action,
+            .lc-checkin__skip-action, .lc-checkin__exact-entry label, .lc-checkin__more-destination small,
+            .lc-checkin__recent-record small, .lc-checkin__coaching-item p, .lc-checkin__coaching-item span,
+            .lc-checkin__coaching-item small, .lc-checkin__upcoming-row em, .lc-checkin__source-category
+        ) { font-size: 12px !important; }
+        .lc-checkin__priority-reminder-row-text small, .lc-checkin__priority-reminder small,
+        .lc-checkin__quick-note-chip span, .lc-checkin__quick-note-chip small,
+        .lc-checkin__energy-option small, .lc-checkin__exact-entry .lc-checkin__record-button,
+        .lc-checkin__source-category span { font-size: 12px !important; }
+
+        /* CK-5：关键操作触控 ≥44px */
+        :is(
+            .lc-checkin__text-button, .lc-checkin__primary-button, .lc-checkin__secondary-button,
+            .lc-checkin__save-button, .lc-checkin__small-button, .lc-checkin__streak-freeze-btn,
+            .lc-checkin__streak-repair-btn, .lc-checkin__occasion-chip, .lc-checkin__quick-note-chip,
+            .lc-checkin__today-filters > summary, .lc-checkin__filter-toggle
+        ) { min-height: 44px !important; }
+        .lc-checkin__item-action :is(.lc-checkin__record-button, .lc-checkin__quick-button, .lc-checkin__more-button, .lc-checkin__menu-btn, .lc-checkin__focus-button, .lc-checkin__reflection-action, .lc-checkin__skip-action) { min-height: 44px !important; }
+        .lc-checkin__item-action :is(.lc-checkin__menu-btn, .lc-checkin__more-button, .lc-checkin__focus-button, .lc-checkin__reflection-action) { min-width: 44px !important; }
+        select, textarea, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]) { min-height: 44px !important; }
+        .lc-checkin__today-search { height: auto !important; min-height: 44px !important; }
+        .lc-checkin__file-button { position: relative; input[type="file"] { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; min-height: 44px !important; opacity: 0 !important; clip-path: none !important; cursor: pointer; } }
+        .lc-checkin__attach-button { position: relative; width: 44px; min-width: 44px; height: 44px; min-height: 44px; input[type="file"] { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; opacity: 0 !important; pointer-events: auto !important; cursor: pointer; } }
+        .lc-checkin__energy-option {
+            position: relative; min-width: 44px; min-height: 44px;
+            > span { min-width: 44px; min-height: 44px; justify-content: center; padding: 0 8px; box-sizing: border-box; }
+            > input { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; opacity: 0 !important; }
+        }
+        .lc-checkin__weekdays span { min-height: 44px; }
+        .lc-checkin__item-compare-option { min-height: 44px; }
+        &.lc-checkin--editor .lc-checkin__editor-actions button { min-height: 44px !important; }
+
+        /* 回顾 */
+        &.lc-checkin--review {
+            :is(.lc-checkin__summary-stats span, .lc-checkin__summary-stats small, .lc-checkin__summary-stats em, .lc-checkin__summary-stats li,
+                .lc-checkin__weekly-review small, .lc-checkin__weekly-review li, .lc-checkin__weekly-review span, .lc-checkin__weekly-review strong, .lc-checkin__weekly-review p, .lc-checkin__weekly-review label,
+                .lc-checkin__history-holding span, .lc-checkin__history-holding li, .lc-checkin__history-holding small, .lc-checkin__history-holding p, .lc-checkin__history-holding time,
+                .lc-checkin__history-selected small, .lc-checkin__history-selected time, .lc-checkin__history-selected span,
+                .lc-checkin__review-fold-body small, .lc-checkin__review-fold-body p, .lc-checkin__review-fold-body li, .lc-checkin__review-fold-body span,
+                .lc-checkin__review-hero p, .lc-checkin__review-detail small, .lc-checkin__review-detail time) { font-size: 12px !important; }
+            :is(.lc-checkin__range-tabs button, .lc-checkin__review-subnav button, .lc-checkin__header-actions > .lc-checkin__text-button, .lc-checkin__history-result .lc-checkin__text-button, .lc-checkin__history-event .lc-checkin__text-button, .lc-checkin__history-event-actions button) { min-height: 44px !important; height: auto !important; }
+            .lc-checkin__range-tabs button { min-width: 44px; }
+            .lc-checkin__review-subnav button { padding-inline: 12px; }
+        }
+
+        /* 重要日子（覆盖 760px 下紧凑层） */
+        &.lc-checkin--occasions {
+            :is(.lc-checkin__occasion-detail-fold > summary, .lc-checkin__occasion-cat-chip, .lc-checkin__occasion-cat-chip em, .lc-checkin__occasion-countdown,
+                .lc-checkin__occasion-row-meta, .lc-checkin__occasion-row-meta time, .lc-checkin__occasion-row-meta span, .lc-checkin__occasion-row-meta small,
+                .lc-checkin__occasion-row-note, .lc-checkin__occasion-status, .lc-checkin__occasion-milestone, .lc-checkin__occasion-federated-info small,
+                .lc-checkin__occasion-done .lc-checkin__text-button, .lc-checkin__occasion-filter-fold > summary em,
+                .lc-checkin__occasion-templates-fold > summary em, .lc-checkin__occasion-quickbar-row input, .lc-checkin__occasion-quickbar-row > button,
+                .lc-checkin__occasion-row-actions .lc-checkin__small-button) { font-size: 12px !important; }
+            :is(.lc-checkin__occasion-quickbar-row input, .lc-checkin__occasion-quickbar-row > button, .lc-checkin__occasion-cat-chip,
+                .lc-checkin__occasion-toolbar .lc-checkin__occasion-search input, .lc-checkin__occasion-toolbar .lc-checkin__occasion-filter select,
+                .lc-checkin__occasion-toolbar .lc-checkin__occasion-filter-fold > summary, .lc-checkin__occasion-detail-fold > summary,
+                .lc-checkin__occasion-row-actions .lc-checkin__small-button, .lc-checkin__occasion-row-actions button,
+                .lc-checkin__occasion-title-btn, .lc-checkin__occasion-done .lc-checkin__text-button) { min-height: 44px !important; height: auto !important; }
+            .lc-checkin__occasion-cat-chip { padding-block: 6px; }
+            .lc-checkin__occasion-manager .lc-checkin__occasion-row-actions { grid-template-columns: repeat(3, 44px) !important; width: auto !important; min-width: 0 !important; gap: 4px !important; }
+            .lc-checkin__occasion-manager .lc-checkin__occasion-row-actions :is(.lc-checkin__small-button, button) { width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; }
+            .lc-checkin__occasion-done .lc-checkin__text-button { white-space: nowrap; }
+        }
+
+        /* 设置/更多 */
+        &.lc-checkin--settings, &.lc-checkin--more {
+            :is(.lc-checkin__source-badge, .lc-checkin__settings-label small, .lc-checkin__settings-card small, .lc-checkin__settings-card p, .lc-checkin__settings-value,
+                .lc-checkin__ecosystem-hub small, .lc-checkin__ecosystem-hub strong, .lc-checkin__ecosystem-chip strong, .lc-checkin__ecosystem-chip small,
+                .lc-checkin__settings-ecosystem-footer small, .lc-checkin__source-boundary, .lc-checkin__source-status, .lc-checkin__source-report,
+                .lc-checkin__source-report strong, .lc-checkin__source-today, .lc-checkin__kbd, .lc-checkin__kbd-plus, .lc-checkin__audit-list,
+                .lc-checkin__audit-list small, .lc-checkin__snapshot-list li, .lc-checkin__external-overview span, .lc-checkin__external-overview small,
+                .lc-checkin__settings-health-pill, .lc-checkin__settings-group-badge, .lc-checkin__change-empty, .lc-checkin__field > span,
+                .lc-checkin__field-heading, .lc-checkin__field-heading span, .lv-dialog-version-badge) { font-size: 12px !important; }
+            .lc-checkin__source-panel small, .lc-checkin__source-panel-head small, .lc-checkin__source-steps li,
+            .lc-checkin__binding-row :is(span, small, em), .lc-checkin__document-target-field > span,
+            .lc-checkin__reminder-simulation code { font-size: 12px !important; }
+            :is(.lc-checkin__settings-nav button, .lc-checkin__source-panel-head, .lc-checkin__settings-group > summary, .lc-checkin__sandbox > summary) { min-height: 44px !important; }
+            .lc-checkin__settings-inline > :is(input[type="text"], input[type="file"], button) { min-height: 44px !important; }
+            /* 设置行内普通复选（LifeLog 子选项）统一为 44×44 开关热区 */
+            .lc-checkin__settings-row > input[type="checkbox"]:not(.lc-checkin__switch) {
+                flex: none; width: 44px; min-width: 44px; max-width: 44px; height: 44px; min-height: 44px; max-height: 44px;
+                margin: 0; padding: 0; border: solid transparent; border-width: 11px 3px; box-sizing: border-box;
+                appearance: none; -webkit-appearance: none; border-radius: 9999px;
+                background-color: var(--lc-checkin-border-strong); background-image: radial-gradient(circle 8px at 11px 11px, #fff 0 99%, transparent 100%);
+                background-size: 38px 22px; background-position: center; background-repeat: no-repeat; background-clip: padding-box; cursor: pointer;
+                &:checked { background-color: var(--lc-checkin-accent); background-image: radial-gradient(circle 8px at 27px 11px, #fff 0 99%, transparent 100%); }
+            }
+        }
+
+        /* CK-3：长标题与「💭/跳过」不重叠；主操作留在标题行，辅助动作换行右对齐 */
+        &.lc-checkin--today {
+            .lc-checkin__item-action {
+                flex-wrap: wrap !important; align-content: center !important; align-items: center !important; justify-content: flex-end !important;
+                row-gap: 2px !important; column-gap: 4px !important; max-width: 172px !important; overflow: visible !important;
+            }
+            .lc-checkin__item-action > :is(.lc-checkin__reflection-action, .lc-checkin__skip-action) {
+                order: 4 !important; display: none !important; height: 44px !important; min-height: 44px !important; align-items: center; justify-content: center;
+            }
+            .lc-checkin__item-action > .lc-checkin__reflection-action { width: 44px; min-width: 44px; padding: 0; }
+            .lc-checkin__item-action > .lc-checkin__skip-action { width: auto; min-width: 44px; padding: 0 10px; }
+            .lc-checkin__item:hover .lc-checkin__item-action > :is(.lc-checkin__reflection-action, .lc-checkin__skip-action),
+            .lc-checkin__item:focus-within .lc-checkin__item-action > :is(.lc-checkin__reflection-action, .lc-checkin__skip-action) { display: inline-flex !important; }
+            .lc-checkin__item-action > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .lc-checkin__item-name { min-width: 0; min-height: 44px !important; }
+        }
+    }
+}
+
+/* 移动端二级子弹窗（救赎补卡/微反思等）：宿主不在主移动壳内，单独补齐 44px 触控 */
+body.lc-checkin-has-mobile-dialog .b3-dialog__container.lc-checkin-dialog .lc-checkin.lc-checkin-dialog-host {
+    :is(.lc-checkin__text-button, .lc-checkin__primary-button, .lc-checkin__secondary-button, .lc-checkin__small-button, .lc-checkin__streak-freeze-btn, .lc-checkin__streak-repair-btn) { min-height: 44px !important; }
+    select, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]) { min-height: 44px !important; }
+    small { font-size: 12px; }
+}

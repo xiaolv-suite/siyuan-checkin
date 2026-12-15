@@ -4560,11 +4560,16 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         box-shadow: 0 -4px 14px color-mix(in srgb, var(--lc-checkin-text) 8%, transparent);
         pointer-events: auto;
     }
+    /* 软键盘弹起时宿主容器已收缩到 --lc-vv-h（460px 等），保存/取消栏继续绝对定位在
+       宿主底边，即键盘上沿之上；input/textarea 的聚焦滚入由 revealFocusedControl 负责。 */
     &[data-keyboard-open="true"] .lc-checkin--editor .lc-checkin__editor-actions {
-        position: static;
-        box-shadow: none;
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        box-shadow: 0 -4px 14px color-mix(in srgb, var(--lc-checkin-text) 8%, transparent);
     }
-    @media (max-height: 500px) {
+    @media (max-height: 500px) and (orientation: landscape) {
         .lc-checkin--editor .lc-checkin__editor-actions {
             position: static;
             box-shadow: none;

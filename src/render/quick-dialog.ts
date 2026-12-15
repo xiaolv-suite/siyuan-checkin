@@ -592,6 +592,67 @@ export function ensureSpeedSwitchQuickActionsFor(host: QuickDialogHost): void {
     host.speedSwitchQuickActionsRegistered = true;
 }
 
+/**
+ * 软键盘弹起（或键盘已开时切换输入框）后，把聚焦控件所在的表单块滚入可见滚动区。
+ * 底部操作栏（绝对/粘性定位）会覆盖滚动区下缘，因此把它的上沿作为可视下界，
+ * 避免聚焦输入被操作栏再次遮挡；滚动区、输入框均按实际几何测量，不依赖固定像素。
+ */
+export function revealFocusedControl(container: HTMLElement | null | undefined): void {
+    if (!container || typeof document === "undefined") return;
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || !container.contains(active)) return;
+    const tag = active.tagName?.toUpperCase();
+    const editable = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active.getAttribute("contenteditable") === "true";
+    if (!editable) return;
+    if (tag === "INPUT" && (active as HTMLInputElement).type === "hidden") return;
+    const cRect = container.getBoundingClientRect();
+    if (cRect.height <= 0 || cRect.width <= 0) return;
+    const viewTop = Math.max(cRect.top, 0);
+    const viewBottom = Math.min(cRect.bottom, window.innerHeight || cRect.bottom);
+    if (viewBottom - viewTop < 80) return;
+    let scroller: HTMLElement | null = active.parentElement;
+    while (scroller && scroller !== container) {
+        const cs = getComputedStyle(scroller);
+        if (/(auto|scroll)/.test(cs.overflowY) && scroller.scrollHeight > scroller.clientHeight + 4) break;
+        scroller = scroller.parentElement;
+    }
+    if (!scroller || scroller === container) {
+        try { active.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch { /* ignore */ }
+        return;
+    }
+    const sRect = scroller.getBoundingClientRect();
+    const topLimit = Math.max(sRect.top, viewTop);
+    let bottomLimit = Math.min(sRect.bottom, viewBottom);
+    const actions = container.querySelector<HTMLElement>(".lc-checkin--editor .lc-checkin__editor-actions");
+    if (actions) {
+        const csA = getComputedStyle(actions);
+        const aRect = actions.getBoundingClientRect();
+        if (csA.display !== "none" && aRect.height > 0 && aRect.width > 0 && /(absolute|fixed|sticky)/.test(csA.position)) {
+            if (aRect.top > topLimit + 40 && aRect.top < bottomLimit + 1) bottomLimit = Math.min(bottomLimit, aRect.top);
+        }
+    }
+    const margin = 12;
+    const availTop = topLimit + margin;
+    const availBottom = bottomLimit - margin;
+    if (availBottom - availTop < 48) return;
+    const block = active.closest<HTMLElement>(".lc-checkin__exact-entry, .lc-checkin__field, .lc-checkin__form-row, .lc-checkin__editor-side") || active;
+    const bRect = block.getBoundingClientRect();
+    const aRect = active.getBoundingClientRect();
+    let delta = 0;
+    if (bRect.height > 0 && bRect.height <= availBottom - availTop) {
+        if (bRect.top < availTop || bRect.bottom > availBottom) {
+            const desiredTop = availTop + (availBottom - availTop - bRect.height) / 2;
+            delta = bRect.top - desiredTop;
+        }
+    } else if (aRect.height > 0) {
+        if (aRect.top < availTop) delta = aRect.top - availTop;
+        else if (aRect.bottom > availBottom) delta = aRect.bottom - availBottom;
+    }
+    if (Math.abs(delta) >= 1) {
+        try { scroller.scrollTop += delta; } catch { /* ignore */ }
+    }
+}
+
 export function bindQuickDialogViewportFor(host: QuickDialogHost, dialog: Dialog): void {
     if (!host.isMobileFrontend) return;
     const viewport = window.visualViewport;
@@ -599,6 +660,20 @@ export function bindQuickDialogViewportFor(host: QuickDialogHost, dialog: Dialog
     if (!viewport || !container) return;
     let frame = 0;
     let baseHeight = Math.max(window.innerHeight || 0, viewport.height || 0);
+    let keyboardWasOpen = false;
+    let revealTimer = 0;
+    const queueReveal = (delays: number[]) => {
+        for (const delay of delays) {
+            if (delay <= 0) {
+                revealFocusedControl(container);
+            } else {
+                revealTimer = window.setTimeout(() => {
+                    if (host.quickDialog !== dialog) return;
+                    revealFocusedControl(container);
+                }, delay);
+            }
+        }
+    };
     const sync = () => {
         if (frame) return;
         frame = window.requestAnimationFrame(() => {
@@ -624,11 +699,17 @@ export function bindQuickDialogViewportFor(host: QuickDialogHost, dialog: Dialog
                 container.removeAttribute("data-keyboard-open");
                 hostEl?.removeAttribute("data-keyboard-open");
             }
+            if (keyboardOpen && !keyboardWasOpen) queueReveal([0, 90, 260]);
+            keyboardWasOpen = keyboardOpen;
         });
+    };
+    const onFocusIn = () => {
+        if (keyboardWasOpen || container.getAttribute("data-keyboard-open") === "true") queueReveal([0, 90]);
     };
     viewport.addEventListener("resize", sync);
     viewport.addEventListener("scroll", sync, { passive: true });
     window.addEventListener("resize", sync);
+    container.addEventListener("focusin", onFocusIn, true);
     sync();
 
     /* 移动端统一交互规范：仅限顶栏把手下拉 80px 关闭，表单输入态绝对豁免（Protocol v1.6.0 Mobile Spec v1） */
@@ -696,7 +777,10 @@ export function bindQuickDialogViewportFor(host: QuickDialogHost, dialog: Dialog
         window.removeEventListener("resize", sync);
         container.removeEventListener("touchstart", onTouchStart);
         container.removeEventListener("touchend", onTouchEnd);
+        container.removeEventListener("focusin", onFocusIn, true);
         if (frame) window.cancelAnimationFrame(frame);
+        if (revealTimer) window.clearTimeout(revealTimer);
+        revealTimer = 0;
         frame = 0;
     };
 }
