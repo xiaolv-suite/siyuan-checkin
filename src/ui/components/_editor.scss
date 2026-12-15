@@ -335,6 +335,11 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
 
 .lc-checkin-dialog-host, .lc-checkin-tab-host, .lc-checkin-dock-host, .lc-checkin__field--icons, .lc-checkin--editor .lc-checkin__kind-option { position: relative; }
 
+/* topic 116: desktop tab host above notice host z=10; mobile <=640 unchanged. */
+@media (min-width: 641px) {
+  .lc-checkin-tab-host { z-index: 11; }
+}
+
 .lc-checkin--review .lc-checkin__editor-header { min-height: 0; margin-bottom: 10px; }
 
 .lc-checkin__history-event-main > span, .lc-checkin__schedule-preview summary small, .lc-checkin__week-load summary small, .lc-checkin__template-share summary small, .lc-checkin__change-list summary small, .lc-checkin__conflict-panel summary small, .lc-checkin__sandbox summary small { color: var(--lc-checkin-muted); font-size: 10.5px; }
