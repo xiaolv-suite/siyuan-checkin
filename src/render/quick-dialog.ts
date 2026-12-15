@@ -521,7 +521,13 @@ export function handleQuickDialogDestroyedFor(host: QuickDialogHost, dialog: Dia
     if (root) host.forgetSurfaceRoot?.(root);
     if (root) host.releaseRootContext(root);
     if (typeof document !== "undefined") {
-        if (typeof document.querySelector !== "function" || !document.querySelector(".lc-checkin-dialog-host--mobile")) {
+        /* closeQuickDialogFor 会先同步调用本函数，而宿主 Dialog 在 190ms 后才把节点移出 DOM；
+           判重时必须排除正在销毁的 dialog 自身，否则全局类会永久残留（导致下次打开/关闭态错乱）。 */
+        const currentHost = dialog?.element || null;
+        const hasOtherMobileHost = typeof document.querySelectorAll === "function"
+            ? Array.from(document.querySelectorAll(".lc-checkin-dialog-host--mobile")).some((host) => !currentHost || !currentHost.contains(host))
+            : (typeof document.querySelector === "function" && Boolean(document.querySelector(".lc-checkin-dialog-host--mobile")));
+        if (!hasOtherMobileHost) {
             document.documentElement?.classList?.remove?.("lc-checkin-has-mobile-dialog");
             document.body?.classList?.remove?.("lc-checkin-has-mobile-dialog");
         }
