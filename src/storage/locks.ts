@@ -40,16 +40,26 @@ export function withStorageLock<T>(operation: () => Promise<T>, timeoutMs = 4000
     const locks = getNavigatorLocks();
     if (locks && typeof locks.request === "function") {
         const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = ctrl
-            ? (globalThis as unknown as {setTimeout: (cb: () => void, ms: number) => unknown})["setTimeout"](() => ctrl.abort(), timeoutMs)
-            : null;
+        let timer: unknown = null;
+        const clearTimer = () => {
+            if (timer) {
+                (globalThis as unknown as {clearTimeout: (id: unknown) => void})["clearTimeout"](timer);
+                timer = null;
+            }
+        };
+        if (ctrl) {
+            timer = (globalThis as unknown as {setTimeout: (cb: () => void, ms: number) => unknown})["setTimeout"](() => ctrl.abort(), timeoutMs);
+        }
         let operationInvoked = false;
         try {
             return locks.request<T>(
                 STORAGE_LOCK_NAME,
                 {mode: "exclusive", ...(ctrl ? {signal: ctrl.signal} : {})},
                 () => {
+                    /* CK-03：超时只约束等锁阶段；回调拿到锁后立即清定时器，避免 abort
+                       在操作执行中释放已持有的锁或使 Promise 以 AbortError 拒绝而脱锁并发写。 */
                     operationInvoked = true;
+                    clearTimer();
                     return operation();
                 }
             )
@@ -62,15 +72,9 @@ export function withStorageLock<T>(operation: () => Promise<T>, timeoutMs = 4000
                     fallbackStorageQueue = run.then(() => undefined, () => undefined);
                     return run;
                 })
-                .finally(() => {
-                    if (timer) {
-                        (globalThis as unknown as {clearTimeout: (id: unknown) => void})["clearTimeout"](timer);
-                    }
-                });
+                .finally(clearTimer);
         } catch (err: unknown) {
-            if (timer) {
-                (globalThis as unknown as {clearTimeout: (id: unknown) => void})["clearTimeout"](timer);
-            }
+            clearTimer();
             const isAbort = (err as {name?: string})?.name === "AbortError" || Boolean(ctrl?.signal?.aborted);
             if (operationInvoked || isAbort) {
                 return Promise.reject(err);

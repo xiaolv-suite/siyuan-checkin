@@ -10,22 +10,73 @@ export function recordRecentTemplate(recents: readonly string[], name: string): 
     return [trimmed, ...recents.map((entry) => entry.trim()).filter((entry) => entry && entry !== trimmed)].slice(0, RECENT_TEMPLATES_LIMIT);
 }
 
+const TEMPLATE_SCHEDULE_TYPES = new Set(["daily", "weekly", "workdays", "custom", "interval", "quota"]);
+const TEMPLATE_TIME_SLOTS: ReadonlySet<string> = new Set(["any", "morning", "afternoon", "evening"]);
+const TEMPLATE_LIMITS = {id: 128, name: 64, icon: 16, unit: 16, group: 32, note: 2000} as const;
+
+function boundedTemplateText(value: unknown, max: number): string {
+    return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+function normalizeTemplateSchedule(rawSchedule: unknown): CheckinSchedule {
+    const source = rawSchedule && typeof rawSchedule === "object" ? rawSchedule as Record<string, unknown> : undefined;
+    if (!source) return {type: "daily"};
+    const type = typeof source.type === "string" && TEMPLATE_SCHEDULE_TYPES.has(source.type) ? source.type as CheckinSchedule["type"] : "daily";
+    const schedule: CheckinSchedule = {type};
+    if (Array.isArray(source.weekdays)) {
+        const weekdays = [...new Set(source.weekdays.map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6))].sort((left, right) => left - right);
+        if (weekdays.length) schedule.weekdays = weekdays;
+    }
+    if (Number.isFinite(Number(source.intervalDays))) {
+        const intervalDays = Math.round(Number(source.intervalDays));
+        if (intervalDays >= 1) schedule.intervalDays = Math.min(3650, intervalDays);
+    }
+    if (typeof source.anchorDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(source.anchorDate)) schedule.anchorDate = source.anchorDate;
+    const rawQuota = source.quota;
+    if (rawQuota && typeof rawQuota === "object") {
+        const quota = rawQuota as Record<string, unknown>;
+        if ((quota.period === "week" || quota.period === "month") && (quota.countMode === "dates" || quota.countMode === "value") && Number.isFinite(Number(quota.amount)) && Number(quota.amount) > 0) {
+            schedule.quota = {period: quota.period, amount: Number(quota.amount), countMode: quota.countMode, ...(quota.weekStartsOn === 1 ? {weekStartsOn: 1 as const} : {})};
+        }
+    }
+    return schedule;
+}
+
 export function normalizeUserTemplate(value: unknown, now = new Date().toISOString()): UserTemplate | undefined {
     if (!value || typeof value !== "object") return undefined;
     const raw = value as Partial<UserTemplate>;
     const kind: CheckinKind = ["binary", "count", "duration", "quantity", "custom"].includes(raw.kind as string) ? raw.kind as CheckinKind : "binary";
     const priority: CheckinPriority = ["low", "medium", "high"].includes(raw.priority as string) ? raw.priority as CheckinPriority : "medium";
-    const rawSchedule = raw.schedule && typeof raw.schedule === "object" ? raw.schedule : undefined;
-    const rawQuota = rawSchedule?.quota;
-    const quota = rawQuota && typeof rawQuota === "object" && (rawQuota.period === "week" || rawQuota.period === "month") && (rawQuota.countMode === "dates" || rawQuota.countMode === "value") && Number.isFinite(rawQuota.amount) && Number(rawQuota.amount) > 0 ? {...rawQuota, amount: Number(rawQuota.amount)} : undefined;
-    const schedule: CheckinSchedule = rawSchedule ? (({quota: _ignoredQuota, ...scheduleWithoutQuota}) => ({...scheduleWithoutQuota, weekdays: rawSchedule.weekdays ? [...rawSchedule.weekdays] : undefined, ...(quota ? {quota} : {})}))(rawSchedule) : {type: "daily"};
-    const id = String(raw.id || "").trim();
-    const name = String(raw.name || "").trim();
+    const schedule = normalizeTemplateSchedule(raw.schedule);
+    const id = boundedTemplateText(raw.id, TEMPLATE_LIMITS.id);
+    const name = boundedTemplateText(raw.name, TEMPLATE_LIMITS.name);
     if (!id || !name) return undefined;
     const completionSource = raw.completionSource === "tomato" ? "tomato" as const : "manual" as const;
     const tomatoMode = raw.tomatoMode === "sessions" ? "sessions" as const : "minutes" as const;
     const recordStep = normalizeRecordStep(kind, raw.recordStep);
-    return {id, name, icon: String(raw.icon || "✓"), kind, target: Number.isFinite(raw.target) ? Math.max(0, Number(raw.target)) : 1, unit: String(raw.unit || "次"), ...(recordStep ? {recordStep} : {}), schedule, group: String(raw.group || ""), priority, ...(raw.timeSlot ? {timeSlot: raw.timeSlot as CheckinTimeSlot} : {}), completionSource, tomatoMode, note: String(raw.note || ""), createdAt: String(raw.createdAt || now), updatedAt: String(raw.updatedAt || now)};
+    const timeSlot = typeof raw.timeSlot === "string" && TEMPLATE_TIME_SLOTS.has(raw.timeSlot) ? raw.timeSlot as CheckinTimeSlot : undefined;
+    return {id, name, icon: boundedTemplateText(raw.icon, TEMPLATE_LIMITS.icon) || "✓", kind, target: Number.isFinite(raw.target) ? Math.max(0, Number(raw.target)) : 1, unit: boundedTemplateText(raw.unit, TEMPLATE_LIMITS.unit) || "次", ...(recordStep ? {recordStep} : {}), schedule, group: boundedTemplateText(raw.group, TEMPLATE_LIMITS.group), priority, ...(timeSlot ? {timeSlot} : {}), completionSource, tomatoMode, note: boundedTemplateText(raw.note, TEMPLATE_LIMITS.note), createdAt: String(raw.createdAt || now), updatedAt: String(raw.updatedAt || now)};
+}
+
+/** CK-08：模板分享导入单条应用——replace 保留既有备注与创建时间，新条目时间戳用当前时间，
+    分享包声明的字段经 normalizeUserTemplate 统一校验/限长。 */
+export function applyImportedUserTemplate(
+    previous: readonly UserTemplate[],
+    input: {entry: unknown; disposition: "import" | "skip" | "replace" | "saveAs"; id: string; matchedId?: string; name?: string; now?: string},
+): UserTemplate[] {
+    if (input.disposition === "skip") return previous.map((entry) => ({...entry}));
+    const now = input.now || new Date().toISOString();
+    const source = input.entry && typeof input.entry === "object" ? input.entry as Record<string, unknown> : {};
+    const existing = input.disposition === "replace" && input.matchedId ? previous.find((entry) => entry.id === input.matchedId) : undefined;
+    const raw = {
+        ...source,
+        id: existing ? input.matchedId : input.id,
+        ...(input.name ? {name: input.name} : {}),
+        note: existing ? existing.note : "",
+        createdAt: existing ? existing.createdAt : now,
+        updatedAt: now,
+    };
+    return upsertUserTemplate(previous, raw);
 }
 
 export function mergeTemplates(builtins: readonly CheckinTemplate[], users: readonly unknown[] = []): Array<CheckinTemplate | UserTemplate> {

@@ -18,11 +18,46 @@ export function escapeIcsText(text: string): string {
 
 export function unescapeIcsText(text: string): string {
     if (!text || typeof text !== "string") return "";
-    return text
-        .replace(/\\n/gi, "\n")
-        .replace(/\\,/g, ",")
-        .replace(/\\;/g, ";")
-        .replace(/\\\\/g, "\\");
+    /* RFC 5545 §3.3.11 单趟反转义：避免先替换 \n 损坏已转义的路径（如 C:\\new）。 */
+    let result = "";
+    for (let index = 0; index < text.length; index += 1) {
+        const ch = text[index];
+        if (ch !== "\\" || index === text.length - 1) {
+            result += ch;
+            continue;
+        }
+        const next = text[index + 1];
+        if (next === "n") { result += "\n"; index += 1; }
+        else if (next === "," || next === ";") { result += next; index += 1; }
+        else if (next === "\\") { result += "\\"; index += 1; }
+        else { result += ch; }
+    }
+    return result;
+}
+
+/** CK-06：ICS 导入去重键——覆盖时间/月规则/备注/历法，避免同日起点不同提醒被静默丢弃。 */
+export function occasionIcsDedupeKey(entry: {
+    name?: string;
+    date?: string;
+    recurrence?: string;
+    time?: string;
+    monthlySubtype?: string;
+    nthWeek?: number;
+    weekday?: number;
+    note?: string;
+    calendar?: string;
+}): string {
+    return [
+        entry.name ?? "",
+        entry.date ?? "",
+        entry.recurrence ?? "",
+        entry.time ?? "",
+        entry.monthlySubtype ?? "",
+        entry.nthWeek === undefined ? "" : String(entry.nthWeek),
+        entry.weekday === undefined ? "" : String(entry.weekday),
+        entry.calendar ?? "",
+        entry.note ?? "",
+    ].join("::");
 }
 
 /** RFC 5545 §3.1 75 字节（UTF-8 octet）折行：超长行按字符边界折叠并以 CRLF + 空格续行。 */

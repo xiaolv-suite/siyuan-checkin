@@ -2932,3 +2932,49 @@ body.lc-checkin-has-mobile-dialog .b3-dialog__container.lc-checkin-dialog .lc-ch
         grid-column: 2 !important; grid-row: 4 !important; align-self: center !important; justify-self: end !important; justify-content: end !important;
     }
 }
+
+/* CK-O1 首屏压缩：今日页统计卡/下一步/补卡与提醒区收紧，不改 DOM 结构与可访问性；
+   桌面 1440×900 首屏多露出约 1–1.5 张任务卡，移动端保持 ≥12px 与 44px 触控。 */
+.lc-checkin.lc-checkin--today {
+    .lc-checkin__overview { gap: 8px; margin-bottom: 8px; }
+    .lc-checkin__overview > div { min-height: 64px; padding: 9px 12px; border-radius: 14px; }
+    .lc-checkin__overview-label { font-size: 12px; }
+    .lc-checkin__overview-caption { margin-top: 2px; font-size: 12px; }
+    .lc-checkin__overview-progress .lc-checkin__count { margin-top: 3px; gap: 4px; font-size: 26px; }
+    .lc-checkin__overview-progress .lc-checkin__count .lc-checkin__count-label { font-size: 12px; font-weight: 600; color: var(--lc-checkin-muted); }
+    .lc-checkin__overview-progress .lc-checkin__count .lc-checkin__count-sep { font-size: 14px; color: var(--lc-checkin-muted); }
+    .lc-checkin__overview-ring { flex-basis: 52px; width: 52px; height: 52px; font-size: 13px; }
+    .lc-checkin__overview-streak > strong { margin-top: 3px; font-size: 26px; }
+    .lc-checkin__console { margin-bottom: 8px; }
+    .lc-checkin__console.lc-checkin__next-hero { padding: 10px 14px; margin-bottom: 8px; gap: 10px; border-radius: 14px; }
+    .lc-checkin__console.lc-checkin__next-hero .lc-checkin__next-hero-icon { flex: 0 0 36px; width: 36px; height: 36px; font-size: 18px; }
+    .lc-checkin__console.lc-checkin__next-hero .lc-checkin__next-hero-title { font-size: 15px; }
+    .lc-checkin__console.lc-checkin__next-hero .lc-checkin__hero-btn-primary,
+    .lc-checkin__console.lc-checkin__next-hero .lc-checkin__hero-btn-secondary { height: 34px; padding: 0 12px; font-size: 12px; }
+    .lc-checkin__streak-repair-card { padding: 6px 10px; gap: 8px; }
+    .lc-checkin__streak-repair-text span { display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.4; }
+    .lc-checkin__streak-repair-actions { flex-wrap: nowrap; gap: 6px; }
+    .lc-checkin__priority-reminder { padding: 6px 10px; margin-bottom: 6px; gap: 4px 10px; }
+    .lc-checkin__priority-reminder-row-text { gap: 2px 8px; }
+    .lc-checkin__priority-reminder-row-text small { display: none; }
+    .lc-checkin__occasion-banner:not(.is-empty) { padding: 8px 10px; margin-bottom: 6px; }
+    .lc-checkin__organize { margin-bottom: 8px; gap: 6px; }
+    .lc-checkin__group-header { margin-bottom: 2px; }
+}
+.lc-mobile .lc-checkin.lc-checkin--today {
+    .lc-checkin__overview { gap: 6px; margin-bottom: 6px; }
+    .lc-checkin__overview > div { padding: 7px 9px; border-radius: 12px; }
+    .lc-checkin__overview-progress .lc-checkin__count { font-size: 18px; }
+    .lc-checkin__overview-progress .lc-checkin__count .lc-checkin__count-label { font-size: 11px; }
+    .lc-checkin__overview-ring { flex-basis: 34px; width: 34px; height: 34px; font-size: 11px; }
+    .lc-checkin__overview-streak > strong { margin-top: 2px; font-size: 18px; }
+    .lc-checkin__streak-repair-card { flex-direction: row !important; align-items: center !important; padding: 6px 10px !important; gap: 6px !important; }
+    .lc-checkin__streak-repair-text span { display: none; }
+    .lc-checkin__streak-repair-actions { width: auto !important; flex-wrap: nowrap !important; justify-content: flex-end !important; }
+    .lc-checkin__console.lc-checkin__next-hero { padding: 8px 10px; margin-bottom: 6px; }
+    .lc-checkin__console.lc-checkin__next-hero .lc-checkin__next-hero-icon { flex: 0 0 32px; width: 32px; height: 32px; font-size: 16px; }
+    .lc-checkin__console.lc-checkin__next-hero .lc-checkin__hero-btn-primary,
+    .lc-checkin__console.lc-checkin__next-hero .lc-checkin__hero-btn-secondary { min-height: 44px; height: 44px; }
+    .lc-checkin__streak-repair-btn,
+    .lc-checkin__streak-freeze-btn { min-height: 44px !important; }
+}

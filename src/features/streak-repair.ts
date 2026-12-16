@@ -1,7 +1,7 @@
 /* 连击救赎断点消除战役 (Streak Repair Flow)
    实现次日补卡救赎：识别昨日漏打卡习惯，EMA 折算 80% 增益，连击无缝接续，每月上限 2 次。 */
 
-import {dateKey, getItemDirectionForDate, getEventsForDay, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent} from "../model";
+import {dateKey, getItemDirectionForDate, getEventsForDay, getEventsForItem, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent} from "../model";
 import type {CheckinItem, CheckinStore} from "../types";
 
 export interface StreakRepairOpportunity {
@@ -58,7 +58,8 @@ export function getMonthlyStreakRepairCount(
     monthPrefix: string,
 ): number {
     if (!store || !Array.isArray(store.events)) return 0;
-    return store.events.filter(
-        (e) => e.itemId === itemId && e.repair === true && e.localDate.startsWith(monthPrefix),
+    /* CK-09：走共享按项目事件索引，避免每次调用对全量事件做 filter 扫描。 */
+    return getEventsForItem(store, itemId).filter(
+        (e) => e.repair === true && e.localDate.startsWith(monthPrefix),
     ).length;
 }

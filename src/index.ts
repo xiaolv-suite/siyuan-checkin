@@ -70,7 +70,7 @@ import {summarizeProjectDraft, type ProjectDraft} from "./features/project-draft
 import {buildAnalyticsSnapshot, buildYearHeatmap, renderHabitStrengthBar, type AnalyticsSnapshot} from "./charts";
 import {buildHabitScoreSeries, collectHabitScoreDays, scheduleFrequency, summarizeHabitScoreSeries} from "./features/habit-score";
 import {selectInsightRecords, serializeInsightRecordsCsv} from "./features/insight-records";
-import {buildOccasionsIcsCalendar, parseOccasionsFromIcs} from "./features/occasion-ics";
+import {buildOccasionsIcsCalendar, occasionIcsDedupeKey, parseOccasionsFromIcs} from "./features/occasion-ics";
 import {AI_DRAFT_HISTORY_STORAGE_NAME, clearAllAiDraftHistory, createEmptyAiDraftHistoryBucket, deleteAiDraftHistoryEntry, normalizeAiDraftHistoryBucket, reconcileCrossWindowAiDraftBuckets, recordAiDraftHistoryEntry, updateAiDraftHistoryStatus, type AiDraftHistoryBucket, type AiDraftHistoryEntry} from "./features/ai-draft-governance";
 import type {OccasionDraft} from "./features/natural-language-draft";
 import type {ShareCardCanvas} from "./features/share-card";
@@ -402,7 +402,7 @@ import {registerAgentCapabilities} from "./agent-capabilities";
 import {AGENT_ANALYSIS_CACHE_KEY, loadAnalysisSnapshots, mergeAnalysisSnapshots, appendAnalysisSnapshot, createAnalysisMeta, createSuggestionEnvelope, normalizeSummaryProviderResult, type AgentAnalysisSnapshot} from "./agent-suggestions";
 import {applySuggestion, createSuggestionWorkflow, decideSuggestion, deserializeSuggestionWorkflow, isWorkflowNewer, mergeSuggestionWorkflows, normalizeSuggestionWorkflow, serializeSuggestionWorkflow, shouldRestoreSuggestionWorkflow, undoSuggestion, workflowActions, type SuggestionWorkflowState} from "./features/suggestion-workflow";
 import {createSuggestionDecisionToken} from "./agent-suggestions";
-import {mergeUserTemplates, normalizeUserTemplate, upsertUserTemplate, deleteUserTemplate, recordRecentTemplate} from "./features/templates";
+import {applyImportedUserTemplate, mergeUserTemplates, normalizeUserTemplate, upsertUserTemplate, deleteUserTemplate, recordRecentTemplate} from "./features/templates";
 import type {CheckinAppearance, FocusTimerProvider, PluginLanguageSetting, TodayGroupMode} from "./view-preferences";
 import {applyOccasionTemplate, cleanOccasionBlockRef, createDefaultOccasionStore, deleteOccasion, describeOccasionMilestone, describeRecurrence, findMatchingQuickOccasion, findSimilarOccasions, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, markOccasionCompleted, mergeOccasionCompletions, nextOccasionMilestones, normalizeOccasion, normalizeOccasionStore, OCCASION_TEMPLATES, occasionTemplateName, parseQuickOccasionInput, resolveOccasionCategory, setOccasionOverride, upsertOccasion, weekdayName, type MonthlySubtype} from "./occasions";
 import type {Occasion, OccasionCategory, OccasionKind, OccasionRecurrence, OccasionStore, VisibleOccasion} from "./occasions";
@@ -4068,11 +4068,11 @@ private reviewCompatibilitySnapshot?: {
         let imported = 0;
         for (const decision of applicable) {
             if (decision.disposition === "replace" && decision.matchedId) {
-                next = upsertUserTemplate(next, {...decision.entry, id: decision.matchedId});
+                next = applyImportedUserTemplate(next, {entry: decision.entry, disposition: "replace", matchedId: decision.matchedId, id: decision.matchedId});
             } else if (decision.disposition === "saveAs") {
-                next = upsertUserTemplate(next, {...decision.entry, id: makeId("tpl"), name: decision.saveAsName || `${decision.entry.name} · 导入`});
+                next = applyImportedUserTemplate(next, {entry: decision.entry, disposition: "saveAs", id: makeId("tpl"), name: decision.saveAsName || `${decision.entry.name} · 导入`});
             } else {
-                next = upsertUserTemplate(next, {...decision.entry, id: makeId("tpl")});
+                next = applyImportedUserTemplate(next, {entry: decision.entry, disposition: "import", id: makeId("tpl")});
             }
             imported += 1;
         }
@@ -5717,8 +5717,17 @@ private reviewCompatibilitySnapshot?: {
         });
         setNextQuickDialogPage("occasions");
         this.openDefaultEntry();
+        const applyTarget = (root: HTMLElement) => {
+            showOccasionsFor(this as unknown as NavigationHost, root);
+        };
         for (const root of this.roots()) {
-            this.setPageForRoot("occasions", root);
+            applyTarget(root);
+        }
+        if (this.tabElement) applyTarget(this.tabElement);
+        if (this.tabOpenPromise) {
+            void this.tabOpenPromise.then(() => {
+                if (!this.disposed && !this.disposing && this.tabElement) applyTarget(this.tabElement);
+            });
         }
         this.render();
     }
@@ -5755,8 +5764,17 @@ private reviewCompatibilitySnapshot?: {
     openQuickRecordEntry(): void {
         setNextQuickDialogPage("editor");
         this.openDefaultEntry();
+        const applyTarget = (root: HTMLElement) => {
+            showEditorFor(this as unknown as NavigationHost, undefined, undefined, root);
+        };
         for (const root of this.roots()) {
-            this.setPageForRoot("editor", root);
+            applyTarget(root);
+        }
+        if (this.tabElement) applyTarget(this.tabElement);
+        if (this.tabOpenPromise) {
+            void this.tabOpenPromise.then(() => {
+                if (!this.disposed && !this.disposing && this.tabElement) applyTarget(this.tabElement);
+            });
         }
         this.render();
     }
@@ -7043,26 +7061,21 @@ private reviewCompatibilitySnapshot?: {
             console.warn("[siyuan-checkin] Open setting failed to load Tier 2:", err);
         });
         this.currentPage = "settings";
+        setNextQuickDialogPage("settings");
+        const applyTarget = (root: HTMLElement) => {
+            showSettingsFor(this as unknown as NavigationHost, root);
+        };
         if (this.supportsCustomTab) {
             this.openTabPage();
-            const tryShow = (attempts: number) => {
-                if (this.tabElement) {
-                    showSettingsFor(this as unknown as NavigationHost, this.tabElement);
-                } else if (attempts > 0) {
-                    window.setTimeout(() => tryShow(attempts - 1), 60);
-                }
-            };
-            tryShow(5);
+            if (this.tabElement) applyTarget(this.tabElement);
+            if (this.tabOpenPromise) {
+                void this.tabOpenPromise.then(() => {
+                    if (!this.disposed && !this.disposing && this.tabElement) applyTarget(this.tabElement);
+                });
+            }
         } else {
             this.openQuickDialog();
-            const tryShow = (attempts: number) => {
-                if (this.quickDialogElement) {
-                    showSettingsFor(this as unknown as NavigationHost, this.quickDialogElement);
-                } else if (attempts > 0) {
-                    window.setTimeout(() => tryShow(attempts - 1), 60);
-                }
-            };
-            tryShow(5);
+            if (this.quickDialogElement) applyTarget(this.quickDialogElement);
         }
     }
 
@@ -7372,7 +7385,7 @@ private reviewCompatibilitySnapshot?: {
             const holdingCount = scheduledItems.filter((candidate) => isHoldingToday(this.store, candidate, date)).length;
             const completedCount = scheduledItems.filter((candidate) => isComplete(this.store, candidate, date) && !isHoldingToday(this.store, candidate, date)).length;
             const count = surface.querySelector<HTMLElement>(".lc-checkin__count");
-            if (count) count.innerHTML = `${completedCount}<span>/</span>${scheduledItems.length}`;
+            if (count) count.innerHTML = `<small class="lc-checkin__count-label">${t("today.doneLabel")}</small>${completedCount}<span class="lc-checkin__count-sep">/</span><small class="lc-checkin__count-label">${t("today.dueLabel")}</small>${scheduledItems.length}`;
             const progress = surface.querySelector<HTMLElement>(".lc-checkin__progress > span");
             if (progress) progress.style.width = `${scheduledItems.length ? Math.round((completedCount / scheduledItems.length) * 100) : 0}%`;
             const percent = scheduledItems.length ? Math.round((completedCount / scheduledItems.length) * 100) : 0;
@@ -7388,7 +7401,7 @@ private reviewCompatibilitySnapshot?: {
                     holdingLabel.className = "lc-checkin__overview-caption lc-checkin__overview-holding";
                     count?.parentElement?.appendChild(holdingLabel);
                 }
-                holdingLabel.textContent = t("today.progressHolding", {n: holdingCount});
+                holdingLabel.textContent = t("today.progressNotCounted", {n: holdingCount});
             } else holdingLabel?.remove();
             this.updateTodayWeekStrip(surface, date);
         }
@@ -11547,7 +11560,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         const items = this.store.items.filter((item) => !item.archived && isItemAvailableOnDate(item, date) && isScheduledToday(item, date));
         if (!items.length) return "";
         const done = items.filter((item) => isComplete(this.store, item, date)).length;
-        return `${done}/${items.length}`;
+        return t("today.progressShort", {done, total: items.length});
     }
 
     /* 桌面顶栏「重要日子」角标：只统计已启用且 7 天内到期的条目，避免长期数字噪音。 */
@@ -16642,11 +16655,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             return 0;
         }
         const nowIso = new Date().toISOString();
-        const existingKeys = new Set(this.occasionStore.occasions.map((o) => `${o.name}::${o.date}::${o.recurrence}`));
+        const existingKeys = new Set(this.occasionStore.occasions.map((o) => occasionIcsDedupeKey(o)));
         let nextStore = this.occasionStore;
         let added = 0;
         for (const entry of parsed) {
-            const dedupeKey = `${entry.name}::${entry.date}::${entry.recurrence}`;
+            const dedupeKey = occasionIcsDedupeKey(entry);
             if (existingKeys.has(dedupeKey)) continue;
             const normalized = normalizeOccasion({
                 ...entry,

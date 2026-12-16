@@ -18,6 +18,8 @@ export interface StoreEventIndex {
     tombstones: TombstoneLookup;
     byDateOrdered?: Array<{date: string; event: CheckinEvent; ordinal: number}>;
     itemById: Map<string, CheckinItem>;
+    /** CK-09：记录建索引时的事件数量，原地 push 后自动重建，避免读到过期索引。 */
+    sourceEventCount: number;
 }
 
 /**
@@ -64,6 +66,10 @@ function buildTombstoneLookup(tombstones: readonly CheckinEventTombstone[]): Tom
 
 export function getStoreIndex(store: CheckinStore): StoreEventIndex {
     let index = storeIndexes.get(store);
+    if (index && index.sourceEventCount !== store.events.length) {
+        storeIndexes.delete(store);
+        index = undefined;
+    }
     if (!index) {
         index = {
             byItem: new Map(),
@@ -76,6 +82,7 @@ export function getStoreIndex(store: CheckinStore): StoreEventIndex {
             byExternalIdentity: new Set(),
             tombstones: buildTombstoneLookup(store.eventTombstones || []),
             itemById: new Map(),
+            sourceEventCount: store.events.length,
         };
         for (const item of store.items) {
             if (!index.itemById.has(item.id)) index.itemById.set(item.id, item);
