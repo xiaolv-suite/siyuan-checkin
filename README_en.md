@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.18** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.19** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,11 +22,20 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.18 (Undo/LifeLog Consistency, Reconcile Backfill & 3.8 Notice)
+## 🚀 What's New in v2026.12.19 (Occasions Compact 2.0, Lock/Tab Races & Today First Screen)
 
-> Follows v2026.12.17. No new features: this release fixes undo and LifeLog consistency (DK1), reconcile backfill across midnight and contacts-linkage idempotency (DK2), splits the LifeLog write queue (DK3), adds the preference-merge pilot (GH7), the 3.8 `degraded38` notice (GH6) and syncs the shared lv-kit. LP5 (Compass) is recorded as blocked by ruling and is not part of this release.
+> Follows v2026.12.18. This release focuses on high-frequency experience and stability: mobile Occasions Compact 2.0, the storage-lock timeout race after grant, async entry tabs, ICS/template/streak fixes, a tighter Today first screen with consistent "done / due" wording, and the shared lv-kit Compass D4 sync. User Markdown and local storage formats are unchanged. LP5 (Compass) is recorded as blocked by ruling and is not part of this release.
 
-### Highlights in v2026.12.18
+### Highlights in v2026.12.19
+
+- **Occasions mobile Compact 2.0**: card height drops from 266px to 164px and the floating action button no longer covers forms; closing Occasions clears leftover global classes.
+- **Storage lock race (M-10/CK-03)**: the lock timeout now only bounds waiting for the lock; once granted, long operations are no longer aborted and unlocked early; wait-timeout and no-lock fallback behavior are unchanged.
+- **Async entry tabs (M-19/CK-01/02)**: Occasions, quick record and settings entries wait for the tab to open before switching pages or showing settings across all roots, so slow tabs no longer land on the wrong page.
+- **ICS / templates / streak**: single-pass ICS unescaping and a fuller dedupe key; template schedule whitelist and length bounds, with replace-import keeping note/createdAt; monthly streak repair counts use the event index.
+- **Today first screen & wording**: tighter stats card, backfill bar and reminder spacing, a single-line mobile backfill bar with 44px buttons; consistent "done X / due Y" wording where held/skipped items are not due; mobile labels and ring progress are at least 12px.
+- **Shared base (Compass D4)**: syncs lv-kit Compass quick-bar rename/confirm, notification count and clear-all confirmation, and search-scope/truncation notes.
+
+### Highlights in v2026.12.18 (Undo/LifeLog Consistency, Reconcile Backfill & 3.8 Notice)
 
 - **Undo & LifeLog consistency (DK1)**: when undo save fails, the pending LifeLog write is restored and its pending state persisted for restart replay; a fast second undo falls back to the in-memory block map and serializes write with attrs/delete so no orphan LifeLog row is left; a successful queue write cleans leftover `checkin-bypass-pending` data.
 - **Reconcile backfill (DK2)**: `onDataChanged` merges local completion/greeting skips instead of letting a stale remote snapshot overwrite them; across-midnight backfill keeps the noon anchor and rejects future dates; contacts linkage writes an explicit `ref` and stays idempotent across multiple occasions on the same day, repeated triggers/undo and restarts.

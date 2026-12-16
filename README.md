@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.18** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.19** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,11 +26,20 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.18 · 稳定性修复：撤销/LifeLog 一致性、对账补记与 3.8 提示）
+## 🚀 本次更新要点（v2026.12.19 · 体验与稳定性：重要日子紧凑化、锁/页签竞态与今日首屏）
 
-> 承接 v2026.12.17。本版不新增功能：修复撤销与 LifeLog 写入一致性（DK1）、对账补记跨午夜与人脉联动幂等（DK2）、LifeLog 队列拆分（DK3）、偏好合并试点（GH7）、3.8 `degraded38` 提示（GH6）并同步共享 lv-kit；LP5（罗盘）按 ruling 记为 blocked，不在本版。
+> 承接 v2026.12.18。本版聚焦高频体验与稳定性：重要日子移动端紧凑化 2.0、存储锁授予后超时竞态、异步入口页签落页、ICS/模板/连续天数修复、今日首屏压缩与「已完成 / 应做」口径文案，并同步共享 lv-kit 罗盘 D4；不改思源原文 Markdown 与本地存储格式。LP5（罗盘）按 ruling 记为 blocked，不在本版。
 
-### 2026.12.18 本版要点
+### 2026.12.19 本版要点
+
+- **重要日子移动端紧凑化 2.0**：卡片高度 266px → 164px，悬浮操作按钮不遮表单；关闭重要日子后清理残留全局类。
+- **存储锁竞态（M-10/CK-03）**：存储锁超时只约束等锁阶段，拿到锁后长操作不再被 abort 释放已持有锁；等锁超时与不支持锁环境行为不变。
+- **异步入口页签（M-19/CK-01/02）**：重要日子、快速记录与设置入口等待页签打开后再切页/显示设置并覆盖全部 root，慢开页签不再落错页。
+- **ICS / 模板 / 连续天数**：ICS 单趟反转义与更完整去重键；模板 schedule 白名单与长度校验，替换导入保留 note/createdAt；连续天数修复计数改用事件索引。
+- **今日首屏与统计口径**：压缩统计卡/补卡条/提醒区间，移动端补卡条单行且按钮 44px；统一「已完成 X / 应做 Y」文案，守住/跳过不计入应做；移动端标签与环进度字号 ≥12px。
+- **共享底座（罗盘 D4）**：同步 lv-kit 罗盘快捷栏确认与更名、通知条数/清空确认、搜索范围与截断说明。
+
+### 2026.12.18 稳定性修复：撤销/LifeLog 一致性、对账补记与 3.8 提示
 
 - **撤销与 LifeLog 一致性（DK1）**：撤销保存失败时恢复待写 LifeLog 并持久化 pending 供重启补写；快速二次撤销按内存块映射兜底，写入与属性/删除串行，不再留下孤儿 LifeLog 行；队列写完清理 `checkin-bypass-pending` 残留。
 - **对账补记（DK2）**：`onDataChanged` 合并本地完成/问候 skip，不再被远端旧快照覆盖；跨午夜补记维持正午锚点与拒绝未来日期；人脉联动写入显式 `ref`，同联系人同日多纪念日与重复触发/撤销/重启保持幂等。
