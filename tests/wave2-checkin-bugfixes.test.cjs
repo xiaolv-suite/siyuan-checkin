@@ -271,6 +271,8 @@ function check(name, run) {
         assert.match(fragmentsSource, /today\.progressNotCounted/, "overview explains excluded holding/skip items");
         assert.match(i18nSource, /"today\.pendingItems": "待完成（应做中）"/, "list header clarifies it is within 应做");
         assert.match(polishSource, /CK-O1 首屏压缩/, "compact first-screen CSS rule block present");
+        const compactBlock = polishSource.slice(polishSource.indexOf("/* CK-O1 首屏压缩"));
+        assert.doesNotMatch(compactBlock, /font-size:\s*(?:[0-9]|1[01])px/, "new/changed labels in compact CSS must stay >=12px");
     });
 
     console.log("wave2 checkin bugfix tests passed");
