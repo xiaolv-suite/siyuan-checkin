@@ -19,7 +19,7 @@
 - **ICS 与模板（CK-06/CK-08）**：ICS 文本按 RFC 5545 单趟反转义，修复 `\\n` 与 Windows 路径被破坏；导入去重键纳入时间/月度子类型/第几周/星期/日历/备注，不再静默丢弃同日起点不同提醒；用户模板校验补齐 schedule 白名单与长度上限，替换导入保留原 note/createdAt。
 - **连续天数与统计口径（CK-09/CK-O1/CK-O2）**：`getMonthlyStreakRepairCount` 改用项目事件索引；今日首屏统计卡/补卡条/提醒区间压缩，移动端补卡条单行且按钮保持 44px 触控；统计口径统一为「已完成 X / 应做 Y」，列表头「待完成（应做中）」、守住/跳过不计入应做；移动端「应做」标签与环进度字号提升到 12px。
 - **共享底座（罗盘 D4）**：同步 lv-kit 罗盘快捷栏：「快速打卡」更名「完成全部今日待办」并加二次确认（写明不提供批量撤销），「记人脉互动」走稳定 action `openQuickRecordDialog`，通知中心显示「最近 40 条 / 共 N 条」与清空确认，搜索范围/截断如实说明（思源文档与命令请用雷切）。
-- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release` 全过；主包 gzip 661,836 B（CI 实测；本地生产构建 662,752 B）/ 棘轮 669,061 B（余 7,225 B，超过 warn 660,000 B 按既有裁决接受）。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release` 全过；主包 gzip 662,739 B（CI 实测；本地生产构建 662,752 B）/ 棘轮 669,061 B（余 6,322 B，超过 warn 660,000 B 按既有裁决接受）。
 
 ## [v2026.12.18] - 2026-12-15
 
