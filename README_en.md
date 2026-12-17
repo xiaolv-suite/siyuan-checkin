@@ -24,7 +24,7 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ## 🚀 What's New in v2026.12.21 (Shared Base Sync: Safe Confirm Keyboard, Honest Complete-All-Tasks Copy & Governance Gates)
 
-> Follows v2026.12.19. Mainly a shared lv-kit base sync; no new check-in business features, and user Markdown and local storage formats are unchanged. Per-repo business UX fixes are deferred to the next release.
+> Follows v2026.12.19. This release includes the shared lv-kit base sync; it also includes check-in sync churn fixes (skip identical restore-point history, 10-minute throttle with a single latest restore point, destructive ops still force a rollback point; empty bypass-pending is not written) and mobile home UI fixes (progress capsule layout, redemption backfill card, 16px mobile bottom safe area and raised FAB); user Markdown and local storage formats are unchanged. Other per-repo business UX refinements are deferred to the next release.
 
 ### Highlights in v2026.12.21
 
@@ -34,6 +34,9 @@ Record your actions once, then track, review, and correlate them with your notes
 - **Search/quick actions/settings/recovery**: clickable search relay with query restore; renamed and routed quick actions keeping legacy aliases; 9 settings sections with deduped mobile entry; M-23 restore checksum fail-open fix, export failure list entry and restore result panel.
 - **AI honest copy & block assistant**: honest copy for key storage/clear-key, public-pool four-PII masking scope and custom-channel masking limits; contacts multi-candidate/conflict status dispatch, de-gleaned read-only AI companion and Alt+B rebind yielding to native backlinks.
 - **Governance gates**: release-gate kit drift and recursive `:has(` scanning truth fixes; real dist-chunk smoke in check-kit; down-only artifact baselines and artifact-meta version checks.
+
+- **Check-in sync churn fixes**: `checkin-store-backup` skips identical history, throttles routine changes to 10 minutes while destructive delete/import/restore operations still force a rollback point, and keeps only the latest restore point (old 3 snapshots converge to ~66 KB on the next real change); `checkin-bypass-pending` skips `saveData` for empty/duplicate payloads and only writes when pending data exists.
+- **Check-in mobile home UI fixes**: the mobile top-bar progress capsule uses a non-overflowing 3-column grid; the redemption backfill card keeps its vertical mobile layout with visible hints; the bottom bar enforces a 16px safe-area floor with 44px buttons and the FAB is raised to 70px.
 
 ### Highlights in v2026.12.19
 
