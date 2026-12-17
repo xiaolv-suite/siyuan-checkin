@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.21** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.22** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,9 +26,16 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.21 · 共享底座同步：确认框键盘安全、完成全部今日待办诚实口径与治理门禁）
+## 🚀 本次更新要点（v2026.12.22 · 今日页体验收口：hero/首卡 CTA 去重、次级说明 12px 与空摘要提醒槽位）
 
-> 承接 v2026.12.19。本版含共享 lv-kit 底座同步（P0 确认框键盘安全与「完成全部今日待办」诚实口径/回执；通知/搜索/速记/设置 9 分区/恢复校验与结果面板/AI 诚实文案与清除 Key；块助手多候选与冲突处理/Alt+B 改绑；治理门禁与全产物基线），同时包含打卡同步 churn 修复（checkin-store-backup 同内容跳过、10 分钟节流并只保留最近 1 份 restore point，破坏性操作强制保留；checkin-bypass-pending 空载荷不写盘）与手机首页 UI 修复（顶栏进度胶囊布局、救赎补卡卡、移动底栏 16px 安全区与 FAB 垫高）；不改思源原文 Markdown 与本地存储格式。
+> 承接 v2026.12.21。本版聚焦今日页体验收口与稳定性：hero 指向首屏首卡时去掉重复主「打卡」CTA 改为定位锚点、今日页次级说明字号统一 ≥12px、空摘要提醒槽位不再每分钟读盘/抢锁；不改思源原文 Markdown 与本地存储格式。
+
+### 2026.12.22 本版要点
+
+- **A-CK-01 hero/首卡去重**：hero「下一步」指向首屏可见首卡时保留卡片自身「打卡」，hero 主按钮改为「定位到任务」滚动锚点；指向不同任务、首卡折叠或移动端仍保留可操作路径，新增双语 `today.heroLocate`。
+- **A-CK-02 可读性 ≥12px**：今日页 eyebrow、总览/提醒/周负荷/日格/分组/最近记录/空态/移动筛选与 LifeLog 行次级说明统一抬到 12px。
+- **A-CK-05 空摘要提醒槽位**：空摘要也记录当日该槽位投递标记并落盘一次，内存态已投递后每分钟轮询不进存储锁/读盘；后续槽位与跨日重置语义不变。
+- **预算净减**：清理 3 条历史零引用 i18n 键抵消 JS 增量，未改预算基线；gzip 663,308 B（净减 113 B）仍在棘轮 669,061 B 内（超 warn 660,000 B 口径不变）。
 
 ### 2026.12.21 本版要点
 

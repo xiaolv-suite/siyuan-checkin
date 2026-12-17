@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.21** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.22** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,9 +22,16 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.21 (Shared Base Sync: Safe Confirm Keyboard, Honest Complete-All-Tasks Copy & Governance Gates)
+## 🚀 What's New in v2026.12.22 (Today Page Close-out: Hero/First-Card CTA Dedupe, 12px Secondary Copy & Empty-Digest Reminder Slot)
 
-> Follows v2026.12.19. This release includes the shared lv-kit base sync; it also includes check-in sync churn fixes (skip identical restore-point history, 10-minute throttle with a single latest restore point, destructive ops still force a rollback point; empty bypass-pending is not written) and mobile home UI fixes (progress capsule layout, redemption backfill card, 16px mobile bottom safe area and raised FAB); user Markdown and local storage formats are unchanged. Other per-repo business UX refinements are deferred to the next release.
+> Follows v2026.12.21. This release focuses on the Today page experience and stability: when the hero points to the first visible card on the first screen the duplicate primary check-in CTA becomes a locate-to-task scroll anchor, secondary copy on the Today page is raised to at least 12px, and empty-digest reminder slots stop reading storage/locking every minute; user Markdown and local storage formats are unchanged.
+
+### Highlights in v2026.12.22
+
+- **A-CK-01 hero/first-card dedupe**: when the hero next step points to the first visible card, the card keeps its own check-in action and the hero primary button becomes a locate-to-task scroll anchor; different-task, collapsed-first-card and mobile paths stay operable; adds bilingual `today.heroLocate`.
+- **A-CK-02 legibility ≥12px**: secondary copy across the Today page (eyebrow, overview, reminders, weekly load, day cells, groups, recent records, empty states, mobile filters and LifeLog rows) is raised to 12px.
+- **A-CK-05 empty-digest reminder slot**: empty digests also record the day's slot delivery marker once; once in-memory state shows the slot delivered, the per-minute poll skips storage locks and disk reads; later slots and cross-day reset semantics are unchanged.
+- **Budget net decrease**: three unused historical i18n keys were removed to offset JS growth without touching budget baselines; gzip 663,308 B (net -113 B) stays within the 669,061 B ratchet (above-warn 660,000 B policy unchanged).
 
 ### Highlights in v2026.12.21
 
