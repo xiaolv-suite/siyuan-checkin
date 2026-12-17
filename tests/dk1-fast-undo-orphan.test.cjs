@@ -267,9 +267,10 @@ const tokenFor = (event) => ({eventId: event.id, itemId: item.id, message: "已�
         await drainQueue(plugin);
         assert.equal(journal.blocks.size, 0, "fast undo must not leave an orphan LifeLog row");
         assert.ok(!plugin.pendingLifelogEvents.has(event.id), "fast undo clears the pending LifeLog entry");
+        // WO-8 同步 churn 修复：空 pending 不再写盘（此前从未持久化非空 pending 时磁盘可保持无该文件）。
         const saved = persisted["checkin-bypass-pending"];
-        assert.ok(saved, "bypass pending state is persisted after the queue drains");
-        assert.deepEqual(saved.pendingLifelogEvents || [], [], "successful undo clears the on-disk pending LifeLog entry");
+        assert.ok(!saved || (saved.pendingLifelogEvents || []).length === 0, "empty bypass pending must not persist stale pending Lifelog entries");
+        assert.deepEqual(saved?.pendingLifelogEvents || [], [], "successful undo clears the on-disk pending LifeLog entry");
     }
 
     /* —— 2. 撤销失败恢复 pending 后立刻第二次撤销：写入不得复活，磁盘 pending 必须清干净。 —— */
