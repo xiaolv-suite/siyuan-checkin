@@ -13,12 +13,12 @@
 
 - `package.zip`（dist 打包）
 - 大小：1726582 bytes
-- SHA-256: `b819b397be5eb30c3dc739178744d284fd474f1b1d57b4cc37d25ef9af4ef8b5`
+- SHA-256: `ee79ebde2d6c4606d550e62d89c2c3f2a53741a44aa73a4e8ac31c2a8919a48a`
 
-> 口径说明：以上摘要来自本次本地生产构建产物；本地 zip 因文件 mtime/工具链差异哈希与 Linux CI 重建产物可能不同，按仓内既有口径 CI 上只校验 dist 版本并跳过摘要比对（见 `tests/release-assets.test.cjs`）。
+> 口径说明：以上摘要来自 `v2026.12.21` tag CI（Linux）实际 Release 产物；本地生产构建 zip 因文件 mtime/工具链差异哈希不同，按仓内既有口径 CI 上只校验 dist 版本并跳过摘要比对（见 `tests/release-assets.test.cjs`）。
 
 ## 验证
 
 - 版本文字门禁：`package.json`、`plugin.json`、`src/version.ts`、中英文 README、CHANGELOG 顶部条目与变更说明统一 `2026.12.21`。
-- 构建与检查：`pnpm check`、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release` 与测试结果见发版记录（本地非 CI 口径已回填 package.zip SHA-256）。
-- 发布资产：正式 tag CI Release 的 `package.zip` 实测字节数与 SHA-256 以 Release 资产为准并回写 `package.zip.sha256`；本地生产构建 zip 与 Linux Release 产物字节可能不同，按既有口径 CI 上跳过摘要比对。
+- 构建与检查：`pnpm check`、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release` 与测试结果见发版记录（已按 `v2026.12.21` Release 实际资产回填 package.zip SHA-256）。
+- 发布资产：`v2026.12.21` tag CI Release 的 `package.zip` 实测字节数与 SHA-256 与本文件一致，并已回写 `package.zip.sha256`；本地生产构建 zip 与 Release 产物字节不同，按既有口径 CI 上跳过摘要比对。
