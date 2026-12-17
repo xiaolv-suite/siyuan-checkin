@@ -221,7 +221,8 @@ export function getDailyReminderPlanPreviewFor(host: ReminderDeliveryHost, now =
 
 export async function maybeSendDailyReminderFor(host: ReminderDeliveryHost, trigger: "launch" | "slot" = "launch", now = new Date()): Promise<void> {
     if (host.disposed || host.disposing || !host.storageReady) return;
-    if (!host.dailyReminder.enabled || isWithinQuietHours(now.getHours() * 60 + now.getMinutes(), host.reminderQuietHours)) {
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    if (!host.dailyReminder.enabled || isWithinQuietHours(nowMinutes, host.reminderQuietHours)) {
         closeReminderNotice(host);
         return;
     }
@@ -230,24 +231,31 @@ export async function maybeSendDailyReminderFor(host: ReminderDeliveryHost, trig
         return;
     }
     const runtime = runtimeFor(host);
-    if (runtime.failureDate !== dateKey(now)) runtime.retryAt = 0;
-    if (runtime.noticeCardId && runtime.noticeCardDate && runtime.noticeCardDate !== dateKey(now)) closeReminderNotice(host);
+    const today = dateKey(now);
+    if (runtime.failureDate !== today) runtime.retryAt = 0;
+    if (runtime.noticeCardId && runtime.noticeCardDate && runtime.noticeCardDate !== today) closeReminderNotice(host);
     if (now.getTime() < runtime.retryAt) return;
+    /* A-CK-05：已知今日所有到期槽位均已投递（含空摘要）时不再每分钟进锁读盘。 */
+    if (runtime.state && !dueReminderDeliverySlots(runtime.state, today, nowMinutes, host.dailyReminder).length) return;
     try {
         await host.withStorageLock(async () => {
             if (host.disposed || host.disposing || !host.dailyReminder.enabled) return;
             const state = await readReminderDeliveryState(host, now);
             if (host.disposed || host.disposing || !host.storageReady) return;
-            if (state.mutedDates.includes(dateKey(now)) || lvNotify.isMutedToday("daily-reminder") || lvNotify.isCategoryMuted?.("daily-reminder") || lvNotify.isCategorySnoozed?.("daily-reminder")) {
+            if (state.mutedDates.includes(today) || lvNotify.isMutedToday("daily-reminder") || lvNotify.isCategoryMuted?.("daily-reminder") || lvNotify.isCategorySnoozed?.("daily-reminder")) {
                 closeReminderNotice(host);
                 return;
             }
-            const today = dateKey(now);
-            const slots = dueReminderDeliverySlots(state, today, now.getHours() * 60 + now.getMinutes(), host.dailyReminder);
+            const slots = dueReminderDeliverySlots(state, today, nowMinutes, host.dailyReminder);
             if (!slots.length) return;
             const entries = projectReminderCenter(host.store, host.occasionStore, now, host.reminderUserActions, {advanceOnce: host.occasionRemindOnce});
             const actionable = entries.filter((entry) => entry.status === "overdue" || (entry.status === "today" && !isBannerCoveredReminder(entry, today)));
             const digest = buildReminderDigest(actionable, {today});
+            const next = markReminderDelivered(state, today, slots);
+            await host.saveData(REMINDER_DELIVERY_STORAGE_NAME, JSON.stringify(next));
+            runtime.state = next;
+            runtime.failures = 0;
+            runtime.retryAt = 0;
             if (!digest.total) return;
             const formatNames = (segment: {names: string[]; overflow: number}) => {
                 const names = segment.names.join(t("msg.reminderDigestNameJoin"));
@@ -260,14 +268,9 @@ export async function maybeSendDailyReminderFor(host: ReminderDeliveryHost, trig
                 digest.today ? t("msg.reminderDigestToday", {count: digest.today.count, names: formatNames(digest.today)}) : "",
                 digest.overdue ? t("msg.reminderDigestOverdue", {count: digest.overdue.count, names: formatNames(digest.overdue)}) : "",
             ].filter(Boolean).join(t("msg.reminderDigestJoin"));
-            const next = markReminderDelivered(state, today, slots);
-            await host.saveData(REMINDER_DELIVERY_STORAGE_NAME, JSON.stringify(next));
             try {
                 if (host.disposed || host.disposing) throw new Error("Reminder host closed");
                 closeReminderNotice(host);
-                runtime.state = next;
-                runtime.failures = 0;
-                runtime.retryAt = 0;
                 const isOverdue = Boolean(digest.overdue && digest.overdue.count > 0);
                 const cardOptions: CardNoticeOptions & {allowMute?: boolean; startupDigest?: boolean} = {
                     source: "小驴打卡",

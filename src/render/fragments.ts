@@ -566,7 +566,7 @@ function todayGroupLabelOf(groupMode: TodayGroupMode, key: string): string {
     return key;
 }
 
-export function renderTodayGroupsView(items: CheckinItem[], date: Date, ctx: TodayViewContext): string {
+function todayGroupEntries(items: CheckinItem[], ctx: TodayViewContext): [string, CheckinItem[]][] {
     const groups = new Map<string, CheckinItem[]>();
     items.forEach((item) => {
         const key = todayGroupKeyOf(ctx.todayGroupMode, item);
@@ -577,13 +577,24 @@ export function renderTodayGroupsView(items: CheckinItem[], date: Date, ctx: Tod
     const order = ctx.todayGroupMode === "priority"
         ? ["high", "medium", "low"]
         : ctx.todayGroupMode === "time" ? ["morning", "afternoon", "evening", "any"] : [];
-    const entries = [...groups.entries()].sort(([left], [right]) => {
+    return [...groups.entries()].sort(([left], [right]) => {
         if (order.length) return order.indexOf(left) - order.indexOf(right);
         if (left === t("review.ungrouped")) return 1;
         if (right === t("review.ungrouped")) return -1;
         return left.localeCompare(right, "zh-CN");
     });
-    return entries.map(([key, groupItems]) => {
+}
+
+/** A-CK-01：首屏列表中第一张实际可见的待完成卡片（尊重分组排序与折叠状态）。 */
+function firstVisiblePendingCardId(items: CheckinItem[], ctx: TodayViewContext): string | undefined {
+    for (const [key, groupItems] of todayGroupEntries(items, ctx)) {
+        if (!ctx.collapsedTodayGroups.has(`${ctx.todayGroupMode}:${key}`)) return groupItems[0]?.id;
+    }
+    return undefined;
+}
+
+export function renderTodayGroupsView(items: CheckinItem[], date: Date, ctx: TodayViewContext): string {
+    return todayGroupEntries(items, ctx).map(([key, groupItems]) => {
         const stateKey = `${ctx.todayGroupMode}:${key}`;
         const collapsed = ctx.collapsedTodayGroups.has(stateKey);
         return `<section class="lc-checkin__group">
@@ -603,6 +614,7 @@ function renderTodayDashboardStrip(
     focusCandidate?: CheckinItem,
     foldedPriorityEntries?: ReturnType<typeof selectTodayPriorityEntries>,
     holdingOnly = false,
+    nextItemOnFirstCard = false,
 ): string {
     if (!dashboard.totals.scheduled) return "";
     /* T-1577：行动台收束为「下一步」行动条——进度展示唯一归 overview 大环
@@ -632,6 +644,7 @@ function renderTodayDashboardStrip(
         const reminderLink = firstPriority && foldedPriorityEntries
             ? `<button class="lc-checkin__text-button lc-checkin__reminder-view-all" type="button" data-action="summary" data-reminder-center-link aria-label="${escapeHtml(t("today.priorityViewAll"))}" title="${escapeHtml(t("today.priorityViewAll"))}">${uiIcon("forward")}<span class="lc-checkin__reminder-view-all-label">${t("today.priorityViewAll")}</span></button>`
             : "";
+        const scrollLabel = t(nextItemOnFirstCard ? "today.heroLocate" : "today.atMostHeroView");
         return `<section class="lc-checkin__console lc-checkin__next-hero" data-today-dashboard${priorityAttrs} aria-label="${t("today.consoleNextAria")}">
             <div class="lc-checkin__next-hero-main">
                 <span class="lc-checkin__next-hero-icon" aria-hidden="true">${escapeHtml(nextItem.icon || "🎯")}</span>
@@ -641,9 +654,9 @@ function renderTodayDashboardStrip(
                 </div>
             </div>
             <div class="lc-checkin__next-hero-actions">
-                ${nextItem.direction === "atMost"
-                    ? `<button type="button" class="lc-checkin__hero-btn-secondary" data-hero-scroll="${escapeHtml(nextItem.id)}" aria-label="${escapeHtml(t("today.atMostHeroView") + " · " + nextItem.name)}">
-                        <span>⚠️ ${escapeHtml(t("today.atMostHeroView"))}</span>
+                ${nextItem.direction === "atMost" || nextItemOnFirstCard
+                    ? `<button type="button" class="lc-checkin__hero-btn-secondary" data-hero-scroll="${escapeHtml(nextItem.id)}" aria-label="${escapeHtml(scrollLabel + " · " + nextItem.name)}">
+                        <span>${nextItemOnFirstCard ? uiIcon("forward") : "⚠️"} ${escapeHtml(scrollLabel)}</span>
                     </button>`
                     : `<button type="button" class="lc-checkin__hero-btn-primary" data-hero-record="${escapeHtml(nextItem.id)}" aria-label="${escapeHtml(t("item.checkin") + " · " + nextItem.name)}">
                         ${uiIcon("check")}<span>${t("item.checkin")}</span>
@@ -732,12 +745,14 @@ export function renderTodayView(ctx: TodayViewContext): string {
         && dashboard.nextAction?.type === "record"
         && !priorityEntries.some((entry) => entry.source === "occasion"),
     );
+    const nextItemOnFirstCard = Boolean(nextActionItem && nextActionItem.id === firstVisiblePendingCardId(pendingItems, ctx));
     const dashboardStrip = renderTodayDashboardStrip(
         dashboard,
         nextActionItem || (dashboard.nextAction?.itemId ? scheduledItems.find((item) => item.id === dashboard.nextAction?.itemId)?.name : undefined),
         focusCandidate,
         foldPriorityIntoHero ? priorityEntries : undefined,
         holdingOnlyAllDone,
+        nextItemOnFirstCard,
     );
     const weekStrip = Array.from({length: 7}, (_, index) => {
         const day = new Date(now);

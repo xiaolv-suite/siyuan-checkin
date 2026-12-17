@@ -679,12 +679,12 @@
 
 .lc-checkin--today .lc-checkin__occasion-banner.is-empty .lc-checkin__occasion-banner-body { gap: 2px 7px; }
 
-.lc-checkin--today .lc-checkin__occasion-banner.is-empty .lc-checkin__occasion-banner-body > strong { font-size: 11px; }
+.lc-checkin--today .lc-checkin__occasion-banner.is-empty .lc-checkin__occasion-banner-body > strong { font-size: 12px; }
 
 .lc-checkin--today .lc-checkin__occasion-banner.is-empty > .lc-checkin__text-button {
     min-height: 26px;
     padding-inline: 6px;
-    font-size: 10px;
+    font-size: 12px;
 }
 
 @container lc5 (max-width: 430px) {

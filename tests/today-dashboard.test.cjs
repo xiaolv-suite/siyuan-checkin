@@ -185,4 +185,101 @@ assert.doesNotMatch(
     "polish.scss 不得无条件覆盖 .lc-checkin__overview 网格列数（否则无连击卡时单卡无法满宽）",
 );
 
-console.log("today-dashboard tests passed: 空态/待处理/完成/SKIP/quota/at-most/提醒/专注降级/确定性/截断/接线守门 全部通过");
+/* —— 14. A-CK-01：hero「下一步」指向首屏列表首张可见卡片时去掉重复主「打卡」CTA，保留滚动锚点；
+   指向不同任务或首卡被折叠时保留 hero CTA。渲染走真实生产 fragments/model/i18n。 —— */
+const productionModules = new Map();
+function loadProduction(relative) {
+    const filename = path.resolve(root, "src", relative);
+    if (productionModules.has(filename)) return productionModules.get(filename).exports;
+    const module = {exports: {}};
+    productionModules.set(filename, module);
+    const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {compilerOptions}).outputText;
+    const localRequire = name => {
+        assert.ok(name.startsWith("."), `render fixture only loads local production dependencies: ${name}`);
+        const next = path.resolve(path.dirname(filename), `${name}.ts`);
+        return loadProduction(path.relative(path.join(root, "src"), next));
+    };
+    new Function("require", "exports", "module", code)(localRequire, module.exports, module);
+    return module.exports;
+}
+const productionModel = loadProduction("model.ts");
+const productionShared = loadProduction("shared.ts");
+productionShared.currentCalendarDate = () => new Date(2026, 9, 6, 12);
+const {renderTodayView} = loadProduction("render/fragments.ts");
+const makeTodayItem = (id, sortOrder, extra = {}) => ({
+    id, name: extra.name || id, icon: "✓", kind: "binary", target: 1, unit: "次", schedule: {type: "daily"},
+    createdAt: "2026-10-01T00:00:00.000Z", createdDate: "2026-10-01", sortOrder, ...extra,
+});
+function renderTodayFixture(items, options = {}) {
+    const store = productionModel.normalizeStore({version: 3, items, events: options.events || []});
+    const html = renderTodayView({
+        store, occasionStore: {version: 1, occasions: []}, currentStreaks: new Map(),
+        bulkMode: false, bulkSelected: new Set(), todaySortMode: "manual", todayGroupMode: "none",
+        collapsedTodayGroups: new Set(), completedCollapsed: false, pendingOnly: false, todayQuery: "",
+        weekStripVisible: false, saveState: "idle", supportsCustomTab: false, appearance: "light",
+        reducedMotion: true, bestStreakValue: 0, quickEntryNlp: false, ...options,
+    });
+    const match = html.match(/<section[^>]*data-today-dashboard[\s\S]*?<\/section>/);
+    assert.ok(match, "today view renders the hero strip");
+    return {html, hero: match[0]};
+}
+{
+    const {html, hero} = renderTodayFixture([makeTodayItem("first", 1), makeTodayItem("second", 2)]);
+    assert.match(hero, /data-hero-scroll="first"/, "duplicate hero keeps a scroll anchor to the card");
+    assert.doesNotMatch(hero, /data-hero-record/, "duplicate hero drops the primary record CTA");
+    assert.match(html, /data-item-id="first"[\s\S]*?data-action="record"/, "the first card keeps its own record CTA");
+    assert.match(hero, /lc-checkin__hero-btn-secondary/, "scroll anchor stays a secondary action");
+    const mobile = renderTodayFixture([makeTodayItem("first", 1), makeTodayItem("second", 2)], {isMobile: true});
+    assert.match(mobile.hero, /data-hero-scroll="first"/);
+    assert.doesNotMatch(mobile.hero, /data-hero-record/, "mobile also dedupes the same-task CTA");
+}
+{
+    const priorityFirst = renderTodayFixture([
+        makeTodayItem("b-high", 1, {name: "B", priority: "high"}),
+        makeTodayItem("a-low", 2, {name: "A", priority: "low"}),
+    ], {todaySortMode: "priority"});
+    assert.match(priorityFirst.hero, /data-hero-record="a-low"/, "hero keeps its CTA when it points to a different task than the first card");
+    assert.doesNotMatch(priorityFirst.hero, /data-hero-scroll="a-low"/);
+}
+{
+    const collapsed = renderTodayFixture([makeTodayItem("first", 1)], {collapsedTodayGroups: new Set(["none:__all__"])});
+    assert.match(collapsed.hero, /data-hero-record="first"/, "collapsed list leaves the hero CTA available");
+}
+{
+    const groupedAhead = renderTodayFixture([
+        makeTodayItem("manual-first", 1, {group: "Zeta"}),
+        makeTodayItem("group-first", 2, {group: "Alpha"}),
+    ], {todayGroupMode: "group"});
+    assert.match(groupedAhead.hero, /data-hero-record="manual-first"/, "group ordering keeps the hero CTA when another card is rendered first");
+    const sameGroup = renderTodayFixture([
+        makeTodayItem("manual-first", 1, {group: "Alpha"}),
+        makeTodayItem("second", 2, {group: "Alpha"}),
+    ], {todayGroupMode: "group"});
+    assert.match(sameGroup.hero, /data-hero-scroll="manual-first"/);
+    assert.doesNotMatch(sameGroup.hero, /data-hero-record/);
+}
+assert.match(fragmentsSource, /today\.heroLocate/, "hero scroll anchor uses a localized label");
+assert.ok((i18nSource.split('"today.heroLocate"').length - 1) >= 2, "today.heroLocate must exist in zh-CN and en-US");
+
+/* —— 15. A-CK-02：今日页次级说明字号统一 >=12px（桌面与移动同一来源） —— */
+const UI = path.join(root, "src", "ui");
+const readUi = (relative) => fs.readFileSync(path.join(UI, relative), "utf8");
+const workbenchScss = readUi("workbench.scss");
+for (const selector of ["lc-checkin__overview-label", "lc-checkin__overview-caption", "lc-checkin__overview-streak-name", "lc-checkin__next-hero-eyebrow"]) {
+    const rule = new RegExp(`\\.${selector}\\s*\\{[^}]*font-size:\\s*([0-9.]+)px;`).exec(workbenchScss);
+    assert.ok(rule, `${selector} rule present`);
+    assert.ok(Number(rule[1]) >= 12, `${selector} must be >=12px, got ${rule[1]}px`);
+}
+assert.match(readUi("components/_editor.scss"), /\.lc-checkin__week-load summary small[^{]*\{[^}]*font-size:\s*12px;/, "today.weekLoadHint must be >=12px");
+const baseScss = fs.readFileSync(path.join(UI, "components/_base.scss"), "utf8");
+assert.match(baseScss, /\.lc-checkin__week-load-head span\s*\{[^}]*font-size:\s*12px;/, "week-load weekday labels must be >=12px");
+assert.match(baseScss, /\.lc-checkin__week-load-row \.lc-checkin__text-button\s*\{[^}]*font-size:\s*12px;/, "week-load row names must be >=12px");
+assert.match(baseScss, /\.lc-checkin__week-load-quota-title\s*\{[^}]*font-size:\s*12px;/, "week-load quota title must be >=12px");
+const todayScssAll = readUi("components/_today.scss");
+assert.match(todayScssAll, /\.lc-checkin--today \.lc-checkin__section-toggle \.lc-checkin__chevron\s*\{[^}]*font-size:\s*12px;/, "section chevron must be >=12px");
+assert.match(todayScssAll, /\.lc-checkin--today \.lc-checkin__day-chip small\s*\{[^}]*font-size:\s*12px;/, "day-chip caption must be >=12px");
+assert.match(todayScssAll, /\.lc-checkin--today \.lc-checkin__group-header em\s*\{[^}]*font-size:\s*12px;/, "group count must be >=12px");
+assert.match(todayScssAll, /\.lc-checkin--today \.lc-checkin__section-count\s*\{[^}]*font-size:\s*12px;/, "section count must be >=12px");
+assert.match(todayScssAll, /\.lc-checkin--today \.lc-checkin__all-done\s*\{[^}]*font-size:\s*12px;/, "all-done caption must be >=12px");
+
+console.log("today-dashboard tests passed: 空态/待处理/完成/SKIP/quota/at-most/提醒/专注降级/确定性/截断/接线守门/hero去重/12px基线 全部通过");

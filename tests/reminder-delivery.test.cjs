@@ -224,36 +224,82 @@ async function check(name, run) {
         assert.equal(fixture.notices().length, 1);
         assert.equal(fixture.persisted().delivered.length, 3);
     });
-    await check("empty facts, quiet hours and disabled preferences never consume an identity", async () => {
-        for (const mode of ["empty", "quiet", "disabled", "not-ready"]) {
+    await check("quiet hours and disabled or unready hosts never consume an identity", async () => {
+        for (const mode of ["quiet", "disabled", "not-ready"]) {
             const fixture = harness();
             const host = fixture.makeHost();
-            if (mode === "empty") host.store.items = [];
             if (mode === "quiet") host.reminderQuietHours = {enabled: true, start: "11:00", end: "13:00"};
             if (mode === "disabled") host.dailyReminder.enabled = false;
             if (mode === "not-ready") host.storageReady = false;
             await fixture.delivery.maybeSendDailyReminderFor(host, "launch", fixture.now());
             assert.equal(fixture.shared.writes.length, 0, mode);
             assert.equal(fixture.notices().length, 0, mode);
-            host.store.items = fixture.makeHost().store.items;
             host.reminderQuietHours.enabled = false;
             host.dailyReminder.enabled = true;
             host.storageReady = true;
             await fixture.delivery.maybeSendDailyReminderFor(host, "slot", fixture.now());
             assert.equal(fixture.shared.writes.length, 1, "an unused default identity can deliver when actionable facts appear");
+            assert.equal(fixture.notices().length, 1, mode);
         }
+    });
+    await check("empty digest records one empty delivery per day and never re-reads under lock on idle minutes", async () => {
+        const fixture = harness();
+        const host = fixture.makeHost();
+        host.store.items = [];
+        let locks = 0;
+        let reads = 0;
+        const withLock = host.withStorageLock.bind(host);
+        host.withStorageLock = (operation) => { locks += 1; return withLock(operation); };
+        const load = host.loadData.bind(host);
+        host.loadData = async (name) => { reads += 1; return load(name); };
+        await fixture.delivery.maybeSendDailyReminderFor(host, "launch", fixture.now());
+        assert.equal(fixture.notices().length, 0);
+        assert.equal(fixture.shared.writes.length, 1, "an empty digest writes the daily empty delivery marker once");
+        assert.deepEqual(fixture.persisted().delivered.map((entry) => entry.slot), ["launch"]);
+        for (let minute = 0; minute < 5; minute += 1) {
+            fixture.advance(60000);
+            await fixture.delivery.maybeSendDailyReminderFor(host, "slot", fixture.now());
+        }
+        assert.equal(locks, 1, "idle minutes on an empty-summary day do not re-enter the storage lock");
+        assert.equal(reads, 1, "idle minutes on an empty-summary day do not re-read the delivery state");
+        assert.equal(fixture.shared.writes.length, 1, "idle minutes do not rewrite the marker");
+        host.store.items = fixture.makeHost().store.items;
+        await fixture.delivery.maybeSendDailyReminderFor(host, "slot", fixture.now());
+        assert.equal(fixture.notices().length, 0, "the consumed slot stays consumed for the same day");
+        assert.equal(locks, 1);
+        fixture.advance(86400000);
+        await fixture.delivery.maybeSendDailyReminderFor(host, "slot", fixture.now());
+        assert.equal(fixture.notices().length, 1, "a new day resets the empty marker and delivers normally");
+        assert.equal(locks, 2);
+        assert.equal(fixture.shared.writes.length, 2);
+    });
+    await check("empty morning slot still lets a later slot deliver when facts arrive", async () => {
+        const fixture = harness();
+        const host = fixture.makeHost();
+        host.dailyReminder.slots = ["09:00", "18:00"];
+        host.store.items = [];
+        await fixture.delivery.maybeSendDailyReminderFor(host, "launch", fixture.now());
+        assert.deepEqual(fixture.persisted().delivered.map((entry) => entry.slot), ["09:00"]);
+        host.store.items = fixture.makeHost().store.items;
+        fixture.setNow(new Date(2026, 9, 4, 18));
+        await fixture.delivery.maybeSendDailyReminderFor(host, "slot", fixture.now());
+        assert.equal(fixture.notices().length, 1, "the later slot is independent of the empty morning marker");
+        assert.deepEqual(fixture.persisted().delivered.map((entry) => entry.slot), ["09:00", "18:00"]);
     });
     await check("banner-covered occasions do not deliver twice, while overdue occasions remain actionable", async () => {
         const fixture = harness();
         const host = fixture.makeHost();
         host.store.items = [];
+        host.dailyReminder.slots = ["09:00", "18:00"];
         const createdAt = new Date(2026, 9, 1).toISOString();
         host.occasionStore.occasions = [{id: "bill", name: "Bill", kind: "scheduled", date: "2026-10-04", recurrence: "once", enabled: true, remindBeforeDays: 0, completedDates: [], createdAt, updatedAt: createdAt}];
         await fixture.delivery.maybeSendDailyReminderFor(host, "launch", fixture.now());
-        assert.equal(fixture.shared.writes.length, 0);
+        assert.equal(fixture.notices().length, 0);
+        assert.equal(fixture.shared.writes.length, 1, "banner-covered-only digest records the empty slot instead of delivering");
         host.occasionStore.occasions[0].date = "2026-10-03";
+        fixture.setNow(new Date(2026, 9, 4, 18));
         await fixture.delivery.maybeSendDailyReminderFor(host, "slot", fixture.now());
-        assert.equal(fixture.notices().length, 1);
+        assert.equal(fixture.notices().length, 1, "a later slot still surfaces the overdue occasion");
         assert.match(fixture.notices()[0].message, /Bill/);
     });
     await check("dismissing the lvNotify card never mutes the day and next day delivers normally", async () => {
