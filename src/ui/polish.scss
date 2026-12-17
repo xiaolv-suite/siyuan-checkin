@@ -2705,6 +2705,10 @@ $lc-mobile-a: ":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .l
 #{$lc-mobile-a} {
     .lc-checkin__mobile-topbar .lc-checkin__topbar-meta,
     .lc-checkin__mobile-nav .lc-checkin__mobile-nav-badge { font-size: 12px !important; }
+    /* topic#132 手机首页：顶栏三列自适应，进度胶囊单行不挤压标题/搜索/更多 */
+    .lc-checkin__mobile-topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+    .lc-checkin__mobile-topbar .lc-checkin__topbar-title { justify-self: start; text-align: left; }
+    .lc-checkin__mobile-topbar .lc-checkin__topbar-meta { white-space: nowrap; flex-shrink: 0; }
     .lc-checkin__mobile-nav .lc-checkin__mobile-nav-badge { min-width: 18px; height: 18px; line-height: 18px; padding: 0 4px; }
     /* 回执挂在宿主上（与 .lc-checkin 同级）：撤销/详情/微反思按钮 ≥44px */
     .lc-checkin__recent-record {
@@ -2882,7 +2886,7 @@ body.lc-checkin-has-mobile-dialog .b3-dialog__container.lc-checkin-dialog .lc-ch
     .lc-checkin__occasion-quickbar-row > button { padding: 0 10px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
     .lc-checkin__occasion-quick-preview { display: none; }
     .lc-checkin__occasion-manager { grid-column: 1 / -1; grid-row: 2; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-    .lc-checkin__occasion-fab { right: 12px; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); width: 44px; height: 44px; }
+    .lc-checkin__occasion-fab { right: 12px; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); width: 44px; height: 44px; }
     .lc-checkin__occasion-manager[data-form-open="true"] .lc-checkin__occasion-fab { display: none; }
 }
 #{$lc-mobile-a}[data-keyboard-open="true"] .lc-checkin.lc-checkin--occasions .lc-checkin__occasion-fab { display: none !important; }
@@ -2968,9 +2972,6 @@ body.lc-checkin-has-mobile-dialog .b3-dialog__container.lc-checkin-dialog .lc-ch
     .lc-checkin__overview-progress .lc-checkin__count .lc-checkin__count-label { font-size: 12px; }
     .lc-checkin__overview-ring { flex-basis: 34px; width: 34px; height: 34px; font-size: 12px; }
     .lc-checkin__overview-streak > strong { margin-top: 2px; font-size: 18px; }
-    .lc-checkin__streak-repair-card { flex-direction: row !important; align-items: center !important; padding: 6px 10px !important; gap: 6px !important; }
-    .lc-checkin__streak-repair-text span { display: none; }
-    .lc-checkin__streak-repair-actions { width: auto !important; flex-wrap: nowrap !important; justify-content: flex-end !important; }
     .lc-checkin__console.lc-checkin__next-hero { padding: 8px 10px; margin-bottom: 6px; }
     .lc-checkin__console.lc-checkin__next-hero .lc-checkin__next-hero-icon { flex: 0 0 32px; width: 32px; height: 32px; font-size: 16px; }
     .lc-checkin__console.lc-checkin__next-hero .lc-checkin__hero-btn-primary,

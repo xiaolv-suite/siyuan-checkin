@@ -6749,3 +6749,13 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     top: -4px;
     bottom: -4px;
 }
+
+/* topic#132 手机首页：底栏安全区统一下限 16px（Android WebView env 偏小会压住手势条），
+   选择器与 4011/3334/6729 同源且置于文件末尾以压过旧 !important 与 56px 封顶；按钮 44px 触控不变。 */
+:is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host.lc-checkin-has-mobile-topbar) .lc-checkin__mobile-nav,
+.lc-mobile .lc-checkin__mobile-nav {
+    min-height: calc(44px + max(16px, env(safe-area-inset-bottom, 0px)));
+    height: auto;
+    max-height: none;
+    padding: 4px 5px max(16px, env(safe-area-inset-bottom, 0px)) !important;
+}

@@ -36,8 +36,8 @@ assert.match(layer, /\.lc-checkin__occasion-manager \.lc-checkin__occasion-manag
     "mobile occasion rows must give the body full width (30px icon + 1fr body)");
 assert.match(layer, /\.lc-checkin__occasion-manager \.lc-checkin__occasion-manager-list \.lc-checkin__occasion-row-actions\s*\{[^}]*grid-column:\s*2 !important;\s*grid-row:\s*4 !important;[^}]*justify-self:\s*end !important;/s,
     "mobile occasion actions must move to the bottom row aligned right, not squeeze the body column");
-assert.match(layer, /\.lc-checkin__occasion-fab\s*\{[^}]*right:\s*12px;[^}]*bottom:\s*calc\(58px \+ env\(safe-area-inset-bottom,\s*0px\)\);[^}]*width:\s*44px;[^}]*height:\s*44px;/s,
-    "FAB must sit above the 52px bottom nav with a 44px hit target");
+assert.match(layer, /\.lc-checkin__occasion-fab\s*\{[^}]*right:\s*12px;[^}]*bottom:\s*calc\(70px \+ env\(safe-area-inset-bottom,\s*0px\)\);[^}]*width:\s*44px;[^}]*height:\s*44px;/s,
+    "FAB must sit above the 64px bottom nav with a 44px hit target");
 assert.match(layer, /\.lc-checkin__occasion-manager\[data-form-open="true"\] \.lc-checkin__occasion-fab\s*\{\s*display:\s*none;\s*\}/,
     "FAB must hide while the new/edit occasion form is open so it cannot cover cancel/save");
 assert.match(layer, /#\{\$lc-mobile-a\}\[data-keyboard-open="true"\] \.lc-checkin\.lc-checkin--occasions \.lc-checkin__occasion-fab\s*\{\s*display:\s*none !important;\s*\}/,
@@ -219,7 +219,7 @@ function fixture(css, { formOpen = false, keyboardOpen = false } = {}) {
         assert.equal(metrics.list.overflowY, "visible", "mobile occasions list must not create a nested scroll container");
         assert.ok(parseFloat(metrics.layoutPaddingBottom) >= 60, "layout bottom padding clears the FAB");
         assert.equal(metrics.fab.display, "flex");
-        assert.equal(metrics.fab.bottom, "58px", "FAB sits 6px above the 52px bottom nav");
+        assert.equal(metrics.fab.bottom, "70px", "FAB sits 6px above the 64px bottom nav");
         assert.ok(metrics.fab.r.bottom <= metrics.nav.y, `FAB (${metrics.fab.r.bottom}) must not overlap the bottom nav (${metrics.nav.y})`);
         assert.equal(metrics.docOverflowX, false, "390 mobile must not overflow horizontally");
         for (const [index, row] of metrics.rows.entries()) {

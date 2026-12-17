@@ -157,6 +157,7 @@ function createDrillHarness(sharedStorage = new Map(), sharedLock = new SharedLo
         lvWithSyncRetry: (operation) => operation(),
         safeWithSyncRetry: (operation) => operation(),
         stripWereadSecretFromPreferences: (p) => p,
+        preserveUnknownPreferenceFields: () => {},
     };
 
     const DrillHostClass = new Function(

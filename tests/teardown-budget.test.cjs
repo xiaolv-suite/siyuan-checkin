@@ -73,7 +73,7 @@ assert.equal(cleanGate.resume(), false, "a teardown with no queued write owes no
     assert.match(unloadSlice, /if \(this\.focusTimerState\) void finishFocusTimerFor[\s\S]{0,160}?this\.acceptingOperations = false/, "focus accounting must be enqueued before operations are refused");
 
     /* 拆除期写拦截与补写：主存储一次写入，不得再读/写备份快照。 */
-    assert.match(indexSource, /private persist\(store: CheckinStore = this\.store\): Promise<void> \{\s*if \(this\.teardownWrites\.shouldIntercept\(\)\)/, "queued teardown writes must be intercepted at the top of persist");
+    assert.match(indexSource, /private persist\(store: CheckinStore = this\.store[^)]*\): Promise<void> \{\s*if \(this\.teardownWrites\.shouldIntercept\(\)\)/, "queued teardown writes must be intercepted at the top of persist");
     const flushBody = indexSource.slice(indexSource.indexOf("private async teardownFinalFlush()"));
     const flushSlice = flushBody.slice(0, flushBody.indexOf("\n    }"));
     assert.match(flushSlice, /persistStoreWithReconciliation\(/, "the final flush must use the reconciled main-store transaction");

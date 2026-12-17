@@ -105,7 +105,7 @@ import {
     type TaskHorizonCompletedEventDetail,
     type TaskHorizonItem,
 } from "./ecosystem-bridge-kit";
-import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, appendStoreSnapshotHistory, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, findActiveGlobalFreezePeriod, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, invalidateStoreIndex, isComplete, isHoldingToday, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, removeEvents, updateEventDetails, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
+import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, findActiveGlobalFreezePeriod, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, invalidateStoreIndex, isComplete, isHoldingToday, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, planStoreSnapshotHistoryAppend, STORE_SNAPSHOT_HISTORY_MIN_INTERVAL_MS, STORE_SNAPSHOT_HISTORY_WRITE_LIMIT, removeEvents, updateEventDetails, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
 import {computeHabitResilience, applyStreakFreezePeriod, canApplyStreakFreeze, getMonthlyStreakFreezeCount, MONTHLY_STREAK_FREEZE_LIMIT} from "./features/habit-resilience";
 import {openMicroReflectionDialog} from "./render/micro-reflection-dialog";
 import {openConfirmDialog} from "./render/notice";
@@ -598,6 +598,8 @@ interface LockManagerLike {
 
 let options: {internalTier2?: boolean} | undefined;
 
+const EMPTY_BYPASS_PENDING_SERIALIZED = JSON.stringify({version: 1, diaryZonePending: [], pendingLifelogEvents: []});
+
 export default class CheckinPlugin extends Plugin {
     private store: CheckinStore = createDefaultStore();
     private lastPersistedStore: CheckinStore = createDefaultStore();
@@ -897,6 +899,7 @@ export default class CheckinPlugin extends Plugin {
     private lastPersistedPreferences?: CheckinViewPreferences;
     private pendingPreferenceMergeBase?: CheckinViewPreferences;
     private bypassPendingLoaded = false;
+    private lastPersistedBypassPendingPayload: string | undefined;
     /* T-1384 思阅联动（opt-in 默认关）。 */
     sireaderIntegration = {...DEFAULT_VIEW_PREFERENCES.sireaderIntegration};
     /* T-1403 健康收件箱（opt-in 默认关）。 */
@@ -1539,8 +1542,20 @@ export default class CheckinPlugin extends Plugin {
 
     private restoreBypassPendingState(raw: unknown): void {
         this.bypassPendingLoaded = true;
-        if (!raw || typeof raw !== "object") return;
-        const payload = raw as {
+        const rawPayload = raw && typeof raw === "object" ? raw as {
+            diaryZonePending?: unknown;
+            summaryResidentPendingDate?: unknown;
+            pendingLifelogEvents?: unknown;
+        } : undefined;
+        const rawHasPending = Boolean(rawPayload && (
+            (Array.isArray(rawPayload.diaryZonePending) && rawPayload.diaryZonePending.length > 0)
+            || (typeof rawPayload.summaryResidentPendingDate === "string" && rawPayload.summaryResidentPendingDate.length > 0)
+            || (Array.isArray(rawPayload.pendingLifelogEvents) && rawPayload.pendingLifelogEvents.length > 0)
+        ));
+        this.lastPersistedBypassPendingPayload = EMPTY_BYPASS_PENDING_SERIALIZED;
+        if (rawHasPending) this.lastPersistedBypassPendingPayload = "__bypass_pending_nonempty__";
+        if (!rawPayload) return;
+        const payload = rawPayload as {
             diaryZonePending?: Array<[string, {blockId?: string; beforeIds?: string[]; ambiguousCommit?: boolean; targetNorm?: string}]>;
             summaryResidentPendingDate?: unknown;
             pendingLifelogEvents?: Array<{item?: CheckinItem; event?: CheckinEvent}>;
@@ -1601,8 +1616,16 @@ export default class CheckinPlugin extends Plugin {
             ...(pendingSummaryDate ? {summaryResidentPendingDate: pendingSummaryDate} : {}),
             pendingLifelogEvents,
         };
+        const serialized = JSON.stringify(payload);
+        if (serialized === this.lastPersistedBypassPendingPayload) return;
+        const isEmpty = diaryZonePending.length === 0 && !pendingSummaryDate && pendingLifelogEvents.length === 0;
+        if (isEmpty && (this.lastPersistedBypassPendingPayload === undefined || this.lastPersistedBypassPendingPayload === EMPTY_BYPASS_PENDING_SERIALIZED)) {
+            this.lastPersistedBypassPendingPayload = EMPTY_BYPASS_PENDING_SERIALIZED;
+            return;
+        }
         try {
             await this.saveData(BYPASS_PENDING_STORAGE_NAME, payload);
+            this.lastPersistedBypassPendingPayload = serialized;
         } catch {
             // 旁路 pending 落盘尽力而为，不打断主流程
         }
@@ -5522,7 +5545,7 @@ private reviewCompatibilitySnapshot?: {
         this.store = normalizedCandidate;
         invalidateStoreIndex(this.store);
         try {
-            await this.persist();
+            await this.persist(this.store, {forceSnapshotHistory: true});
             if (nextOccasions !== undefined) {
                 await this.persistOccasions(nextOccasions);
                 this.occasionStore = nextOccasions;
@@ -5547,7 +5570,7 @@ private reviewCompatibilitySnapshot?: {
             this.occasionStore = previousOccasions;
             this.userTemplates = previousTemplates;
             this.customIconLibrary = previousIcons;
-            try { await this.persist(); } catch { /* rollback best effort */ }
+            try { await this.persist(this.store, {forceSnapshotHistory: true}); } catch { /* rollback best effort */ }
             if (nextOccasions !== undefined) {
                 try { await this.persistOccasions(previousOccasions); } catch { /* rollback best effort */ }
             }
@@ -5585,7 +5608,7 @@ private reviewCompatibilitySnapshot?: {
                     if (incoming.store) {
                         this.store = mergeNormalizedStores(this.store, incoming.store);
                         invalidateStoreIndex(this.store);
-                        await this.persist();
+                        await this.persist(this.store, {forceSnapshotHistory: true});
                     }
                     if (incoming.occasionStore) {
                         const mergedOccasions = mergeOccasionStoresForVault(this.occasionStore, incoming.occasionStore);
@@ -5632,7 +5655,7 @@ private reviewCompatibilitySnapshot?: {
                     this.journalCustomTemplates = previousJournalTemplates;
                     this.journalIntegrationPref = previousJournalIntegration;
                     this.applyViewPreferences(previousPreferences);
-                    try { await this.persist(); } catch { /* rollback best effort */ }
+                    try { await this.persist(this.store, {forceSnapshotHistory: true}); } catch { /* rollback best effort */ }
                     return false;
                 }
             } finally {
@@ -9090,7 +9113,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                                     : null;
                             if (!report) return null;
                             /* 确认前已重查；保存失败整批回滚到导入前状态。 */
-                            await this.persist();
+                            await this.persist(this.store, {forceSnapshotHistory: true});
                             await this.eventShardManager?.flushPendingShards(this.store, "import");
                             return report;
                         } catch (error) {
@@ -10925,7 +10948,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                                     const previous = this.store;
                                     this.store = backup.store;
                                     try {
-                                        await this.persist();
+                                        await this.persist(this.store, {forceSnapshotHistory: true});
                                     } catch (error) {
                                         this.store = previous;
                                         throw error;
@@ -11181,7 +11204,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     const previousStore = this.store;
                     try {
                         const report = this.importCsvRows(parsed.rows);
-                        await this.persist();
+                        await this.persist(this.store, {forceSnapshotHistory: true});
                         return report;
                     } catch (error) {
                         /* T-1798：持久化失败统一回滚导入内存。 */
@@ -11244,7 +11267,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     const previousStore = this.store;
                     try {
                         const report = this.importLoopPlan(plan);
-                        await this.persist();
+                        await this.persist(this.store, {forceSnapshotHistory: true});
                         return report;
                     } catch (error) {
                         /* T-1798：持久化失败统一回滚导入内存。 */
@@ -11314,7 +11337,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     try {
                         const report = importObsidianHabitsInto(this.store, plan);
                         this.store = report.store;
-                        await this.persist();
+                        await this.persist(this.store, {forceSnapshotHistory: true});
                         return {itemsCreated: report.itemsCreated, eventsCreated: report.eventsCreated, duplicates: report.duplicates};
                     } catch (error) {
                         /* T-1798：持久化失败统一回滚导入内存。 */
@@ -12204,7 +12227,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 const current = this.cloneStore(this.store);
                 this.store = backup;
                 try {
-                    await this.persist(this.store, {immediateShardFlush: true, shardReason: "restore"});
+                    await this.persist(this.store, {immediateShardFlush: true, shardReason: "restore", forceSnapshotHistory: true});
                 } catch (error) {
                     this.store = current;
                     throw error;
@@ -14633,7 +14656,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         return manager;
     }
 
-    private persist(store: CheckinStore = this.store, options?: {immediateShardFlush?: boolean; shardReason?: ShardFlushReason}): Promise<void> {
+    private persist(store: CheckinStore = this.store, options?: {immediateShardFlush?: boolean; shardReason?: ShardFlushReason; forceSnapshotHistory?: boolean}): Promise<void> {
         if (this.teardownWrites.shouldIntercept()) {
             /* 拆除期排队的写合并为收尾一次补写：每个整文件写入是「读备份-写备份-写主档-回读校验」四次 IO，
                逐个落盘会在宿主拆除预算内排不完，导致末次打卡被截断。 */
@@ -14659,6 +14682,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             || (fullSnapshot.events.length < this.lastPersistedStore.events.length || fullSnapshot.eventTombstones.length > this.lastPersistedStore.eventTombstones.length
                 ? "delete"
                 : "normal");
+        const forceSnapshotHistory = Boolean(options?.forceSnapshotHistory || isHighRiskMutation);
         this.saveState = "saving";
         this.renderBackgroundUpdate();
         let persistedSnapshot = fullSnapshot;
@@ -14672,9 +14696,21 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             // 备份 snapshot 历史与主存储落盘并行化，消除串行 IO 阻塞
             const backupPromise = (async () => {
                 try {
-                    const history = appendStoreSnapshotHistory(await safeWithSyncRetry(() => this.loadData(BACKUP_STORAGE_NAME)), createStoreSnapshotEnvelope(previous));
-                    await safeWithSyncRetry(() => this.saveData(BACKUP_STORAGE_NAME, history));
-                    this.snapshotHistory = readStoreSnapshotHistory(history);
+                    const plan = planStoreSnapshotHistoryAppend(
+                        await safeWithSyncRetry(() => this.loadData(BACKUP_STORAGE_NAME)),
+                        createStoreSnapshotEnvelope(previous),
+                        {
+                            limit: STORE_SNAPSHOT_HISTORY_WRITE_LIMIT,
+                            minIntervalMs: STORE_SNAPSHOT_HISTORY_MIN_INTERVAL_MS,
+                            force: forceSnapshotHistory,
+                        },
+                    );
+                    if (!plan.changed) {
+                        this.snapshotHistory = readStoreSnapshotHistory(plan.history);
+                        return;
+                    }
+                    await safeWithSyncRetry(() => this.saveData(BACKUP_STORAGE_NAME, plan.history));
+                    this.snapshotHistory = readStoreSnapshotHistory(plan.history);
                 } catch (e) {
                     this.recordDiagnostic("save-failed", safeUserErrorDetail(e));
                 }

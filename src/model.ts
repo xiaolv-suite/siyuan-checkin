@@ -199,6 +199,51 @@ export function appendStoreSnapshotHistory(value: unknown, snapshot: StoreSnapsh
     };
 }
 
+/* topic#132 sync churn：生产快照历史瘦身到 1 份（保留“上一份”回退，checkin-store-backup 202KB→~66KB），
+   普通变更按 10 分钟节流；相同内容跳过写盘；删除/导入/回滚等破坏性操作由 persist() force 强制追加。 */
+export const STORE_SNAPSHOT_HISTORY_WRITE_LIMIT = 1;
+export const STORE_SNAPSHOT_HISTORY_MIN_INTERVAL_MS = 10 * 60 * 1000;
+
+export interface StoreSnapshotHistoryAppendPlan {
+    history: StoreSnapshotHistory;
+    changed: boolean;
+    reason: "appended" | "unchanged" | "throttled";
+}
+
+export interface StoreSnapshotHistoryAppendOptions {
+    limit?: number;
+    minIntervalMs?: number;
+    force?: boolean;
+}
+
+export function planStoreSnapshotHistoryAppend(
+    value: unknown,
+    snapshot: StoreSnapshotEnvelope,
+    options: StoreSnapshotHistoryAppendOptions = {},
+): StoreSnapshotHistoryAppendPlan {
+    const limit = Math.max(1, Math.floor(options.limit ?? STORE_SNAPSHOT_HISTORY_WRITE_LIMIT));
+    const minIntervalMs = Math.max(0, options.minIntervalMs ?? STORE_SNAPSHOT_HISTORY_MIN_INTERVAL_MS);
+    const existing = readStoreSnapshotHistory(value).flatMap((entry) => entry.capturedAt
+        ? [createStoreSnapshotEnvelope(normalizeStore(entry.store), entry.capturedAt)] : []);
+    const incoming = createStoreSnapshotEnvelope(snapshot.store, snapshot.capturedAt);
+    const last = existing[existing.length - 1];
+    if (last && JSON.stringify(last.store) === JSON.stringify(incoming.store)) {
+        return {history: {format: STORE_SNAPSHOT_HISTORY_FORMAT, version: 1, snapshots: existing}, changed: false, reason: "unchanged"};
+    }
+    if (!options.force && last) {
+        const lastMs = Date.parse(last.capturedAt);
+        const incomingMs = Date.parse(incoming.capturedAt);
+        if (Number.isFinite(lastMs) && Number.isFinite(incomingMs) && incomingMs - lastMs < minIntervalMs) {
+            return {history: {format: STORE_SNAPSHOT_HISTORY_FORMAT, version: 1, snapshots: existing}, changed: false, reason: "throttled"};
+        }
+    }
+    return {
+        history: {format: STORE_SNAPSHOT_HISTORY_FORMAT, version: 1, snapshots: [...existing, incoming].slice(-limit)},
+        changed: true,
+        reason: "appended",
+    };
+}
+
 export function createEmptyStoreSnapshotHistory(): StoreSnapshotHistory {
     return {format: STORE_SNAPSHOT_HISTORY_FORMAT, version: 1, snapshots: []};
 }

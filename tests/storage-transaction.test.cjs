@@ -85,6 +85,7 @@ const hostEnvironment = {
     _editorModule: { saveEditorForm: async host => { await host.persist(); return "item"; } },
     loadEditorModule: async () => ({ saveEditorForm: async host => { await host.persist(); return "item"; } }),
     isSyncLockError: () => false,
+    preserveUnknownPreferenceFields: () => {},
     buildJournalEventNote: () => "answers",
     buildJournalEntryMarkdown: () => "entry",
     saveEditorForm: async host => { await host.persist(); return "item"; },
@@ -195,19 +196,19 @@ async function verifyHostTransactions() {
     assert.deepEqual(failedRestoreStorage.get("checkin-store"), preRestore, "failed restore persistence must leave the primary stored store unchanged");
 
     /* Back-to-back main-store writes must capture restore baselines in queue
-       order. The second call is issued before the first promise settles; its
-       restore point should still contain the first committed store, rather
-       than repeating the initial empty baseline. */
+       order. The second call is issued before the first promise settles; a forced
+       restore point should contain the first committed store rather than the
+       initial empty baseline. History is slimmed to one snapshot and ordinary
+       writes are throttled, so force the second call to prove queue baseline order. */
     const {host: historyHost, storage: historyStorage} = makeHost();
     historyHost.store = productionModel.normalizeStore(makeStore([makeEvent(201)]));
     const firstPersist = historyHost.persist();
     historyHost.store = productionModel.normalizeStore(makeStore([makeEvent(201), makeEvent(202)]));
-    const secondPersist = historyHost.persist();
+    const secondPersist = historyHost.persist(historyHost.store, {forceSnapshotHistory: true});
     await Promise.all([firstPersist, secondPersist]);
     const historyEntries = productionModel.readStoreSnapshotHistory(historyStorage.get("checkin-store-backup"));
-    assert.equal(historyEntries.length, 2, "two serialized writes must create two bounded restore points");
-    assert.equal(productionModel.normalizeStore(historyEntries[0].store).events.length, 0, "the first restore point captures the pre-first-write baseline");
-    assert.equal(productionModel.normalizeStore(historyEntries[1].store).events.length, 1, "the second restore point captures the first committed store");
+    assert.equal(historyEntries.length, 1, "slimmed history keeps only the latest bounded restore point");
+    assert.equal(productionModel.normalizeStore(historyEntries[0].store).events.length, 1, "the forced second restore point captures the first committed store");
 
     const {host: blockHost, storage: blockStorage} = makeHost();
     blockStorage.set("checkin-store", productionModel.normalizeStore(makeStore([makeEvent(101)])));

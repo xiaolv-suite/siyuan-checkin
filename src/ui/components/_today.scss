@@ -388,7 +388,7 @@
 }
 
 @media (max-width: 600px) and (max-height: 620px) {
-  .lc-checkin--today [data-action="add"] { width: 44px; height: 44px; min-width: 44px; bottom: calc(58px + env(safe-area-inset-bottom)); }
+  .lc-checkin--today [data-action="add"] { width: 44px; height: 44px; min-width: 44px; bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 
 @container lc5 (max-width: 600px) {
@@ -422,7 +422,7 @@
 }
 
 @media (max-width: 600px) and (orientation: landscape) {
-  .lc-checkin--today [data-action="add"] { bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .lc-checkin--today [data-action="add"] { bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 
 @container lc5 (max-width: 360px) {
