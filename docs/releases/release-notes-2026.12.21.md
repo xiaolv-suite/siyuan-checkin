@@ -12,8 +12,8 @@
 ## 产物
 
 - `package.zip`（dist 打包）
-- 大小：1725041 bytes
-- SHA-256: `a041823445d595a04711f203a459ce36ec93754361d71ec3d47df7e491928e1a`
+- 大小：1725030 bytes
+- SHA-256: `707cfdd29aae6795fd559be24a78d6fe95ebd811a56bf00fd20584148d61194c`
 
 > 口径说明：以上摘要来自本次本地生产构建产物；本地 zip 因文件 mtime/工具链差异哈希与 Linux CI 重建产物可能不同，按仓内既有口径 CI 上只校验 dist 版本并跳过摘要比对（见 `tests/release-assets.test.cjs`）。
 
