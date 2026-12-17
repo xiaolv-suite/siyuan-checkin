@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.19** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.21** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,9 +26,18 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.19 · 体验与稳定性：重要日子紧凑化、锁/页签竞态与今日首屏）
+## 🚀 本次更新要点（v2026.12.21 · 共享底座同步：确认框键盘安全、完成全部今日待办诚实口径与治理门禁）
 
-> 承接 v2026.12.18。本版聚焦高频体验与稳定性：重要日子移动端紧凑化 2.0、存储锁授予后超时竞态、异步入口页签落页、ICS/模板/连续天数修复、今日首屏压缩与「已完成 / 应做」口径文案，并同步共享 lv-kit 罗盘 D4；不改思源原文 Markdown 与本地存储格式。LP5（罗盘）按 ruling 记为 blocked，不在本版。
+> 承接 v2026.12.19。本版以共享 lv-kit 底座同步为主，不新增打卡业务功能，不改思源原文 Markdown 与本地存储格式；8 仓业务 UX 留下一版。
+
+### 2026.12.21 本版要点
+
+- **确认框键盘安全（P0）**：危险确认初始焦点在取消，焦点在取消/关闭/弹窗外按 Enter 不确认，Esc 取消；保护「完成全部今日待办」「清空通知历史」「新建今日日记」等危险确认。
+- **「完成全部今日待办」诚实口径/回执**：不再拿含补卡机会的徽标数冒充将完成数，0 待办不提供继续执行；成功回执带真实「打开打卡」入口，失败给错误回执，不承诺批量撤销。
+- **通知中心**：动态来源筛选与「清空已读」（只移除已读、保留未读含免打扰分类）；来源名与报错过滤修正；动作按钮字号/触控面积达标。
+- **搜索/速记/设置/恢复**：搜索接力可点并恢复查询词；速记入口改名分流保留旧别名；设置 9 分区与移动端去重；恢复校验 M-23 fail-open 修复、导出失败清单入口与恢复结果面板。
+- **AI 诚实文案与块助手**：如实说明 Key 存储/清除 Key、公开池四类 PII 掩码与自配通道脱敏边界；块助手联系人多候选/冲突状态分派、AI 伴读去拾遗与 Alt+B 改绑让位原生反链。
+- **治理门禁**：release-gate kit 漂移与 `:has(` 递归扫描真话修复；check-kit 真实 dist-chunk 冒烟；全产物基线只降不升与 artifact-meta 版本校验。
 
 ### 2026.12.19 本版要点
 

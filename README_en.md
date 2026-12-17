@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.19** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.21** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,9 +22,18 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.19 (Occasions Compact 2.0, Lock/Tab Races & Today First Screen)
+## 🚀 What's New in v2026.12.21 (Shared Base Sync: Safe Confirm Keyboard, Honest Complete-All-Tasks Copy & Governance Gates)
 
-> Follows v2026.12.18. This release focuses on high-frequency experience and stability: mobile Occasions Compact 2.0, the storage-lock timeout race after grant, async entry tabs, ICS/template/streak fixes, a tighter Today first screen with consistent "done / due" wording, and the shared lv-kit Compass D4 sync. User Markdown and local storage formats are unchanged. LP5 (Compass) is recorded as blocked by ruling and is not part of this release.
+> Follows v2026.12.19. Mainly a shared lv-kit base sync; no new check-in business features, and user Markdown and local storage formats are unchanged. Per-repo business UX fixes are deferred to the next release.
+
+### Highlights in v2026.12.21
+
+- **Safe confirm keyboard (P0)**: danger confirmations focus Cancel first; Enter on Cancel/Close/outside the dialog does not confirm and Esc cancels; protects clearing notice history, completing all today's tasks and new daily note confirmations.
+- **Honest "complete all today's tasks" copy/receipt**: the badge count (which may include make-up chances) is no longer presented as the number to complete; zero pending skips the continue confirmation; success offers a real "open check-in" action, failures give an error receipt and no batch undo is promised.
+- **Notice center**: dynamic source filters and clear-read (keeping unread, including muted-category items), corrected source name and error filter, action buttons meeting font/touch-size requirements.
+- **Search/quick actions/settings/recovery**: clickable search relay with query restore; renamed and routed quick actions keeping legacy aliases; 9 settings sections with deduped mobile entry; M-23 restore checksum fail-open fix, export failure list entry and restore result panel.
+- **AI honest copy & block assistant**: honest copy for key storage/clear-key, public-pool four-PII masking scope and custom-channel masking limits; contacts multi-candidate/conflict status dispatch, de-gleaned read-only AI companion and Alt+B rebind yielding to native backlinks.
+- **Governance gates**: release-gate kit drift and recursive `:has(` scanning truth fixes; real dist-chunk smoke in check-kit; down-only artifact baselines and artifact-meta version checks.
 
 ### Highlights in v2026.12.19
 
