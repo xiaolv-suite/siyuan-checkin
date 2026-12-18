@@ -4,6 +4,15 @@
 
 ---
 
+## [v2026.12.28] - 2026-12-18
+
+### 2026.12.28 · 共享底座 K-01/K-02 分包同步（无行为变化）
+- **共享底座同步（K-01/K-02）**：同步 `packages/lv-kit` 投影——`lv-notice-kit` 零行为瘦身（minified 184,122→178,050 B）；罗盘拆出 `lv-kit-capture.js` 懒分包，备份/恢复族并入 `lv-kit-vault.js`；`plugin.json publish.resources` 已登记 `lv-kit-capture.js`，K-01 类型谓词同步。
+- **本版范围**：不新增功能，不改思源原文 Markdown、本地存储格式与预算基线；阶段 1 项按 cut line 顺延。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release` 结果见发版记录。
+
+---
+
 ## [v2026.12.22] - 2026-12-17
 
 ### 2026.12.22 · 今日页体验收口（A-CK-01/02/05）

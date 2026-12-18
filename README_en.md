@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.22** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.28** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
@@ -22,7 +22,16 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.22 (Today Page Close-out: Hero/First-Card CTA Dedupe, 12px Secondary Copy & Empty-Digest Reminder Slot)
+## 🚀 What's New in v2026.12.28 (Shared Base K-01/K-02 Chunk Sync)
+
+> Follows v2026.12.22. No new features: syncs the shared lv-kit K-01 notice-kit zero-behavior slimming and the K-02 Compass `lv-kit-capture.js` lazy chunk (backup/restore moved into `lv-kit-vault.js`); user Markdown, local storage formats and budget baselines are unchanged, and Stage 1 items are deferred by the cut line.
+
+### Highlights in v2026.12.28
+
+- **Shared base (K-01/K-02)**: zero-behavior slimming of `lv-notice-kit`; Compass splits out `lv-kit-capture.js` with backup/restore in `lv-kit-vault.js`; `publish.resources` updated and K-01 type predicates synced.
+- **Checks**: `pnpm check`, `pnpm test`, `pnpm build`, `pnpm run check:bundle`, `pnpm run check:release` results per release record.
+
+## 🚀 Previous Release (v2026.12.22 · Today Page Close-out: Hero/First-Card CTA Dedupe, 12px Secondary Copy & Empty-Digest Reminder Slot)
 
 > Follows v2026.12.21. This release focuses on the Today page experience and stability: when the hero points to the first visible card on the first screen the duplicate primary check-in CTA becomes a locate-to-task scroll anchor, secondary copy on the Today page is raised to at least 12px, and empty-digest reminder slots stop reading storage/locking every minute; user Markdown and local storage formats are unchanged.
 

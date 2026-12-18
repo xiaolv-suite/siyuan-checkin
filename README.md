@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.22** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.28** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,7 +26,16 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.22 · 今日页体验收口：hero/首卡 CTA 去重、次级说明 12px 与空摘要提醒槽位）
+## 🚀 本次更新要点（v2026.12.28 · 共享底座 K-01/K-02 分包同步）
+
+> 承接 v2026.12.22。本版不新增功能：同步共享 lv-kit 的 K-01 通知套件零行为瘦身与 K-02 罗盘 `lv-kit-capture.js` 懒分包（备份/恢复族并入 `lv-kit-vault.js`）；不改思源原文 Markdown、本地存储格式与预算基线，阶段 1 项按 cut line 顺延。
+
+### 2026.12.28 本版要点
+
+- **共享底座（K-01/K-02）**：`lv-notice-kit` 零行为瘦身；罗盘拆出 `lv-kit-capture.js` 懒分包、备份/恢复族并入 `lv-kit-vault.js`；`publish.resources` 同步登记，K-01 类型谓词同步。
+- **验证**：`pnpm check`、`pnpm test`、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release` 结果见发版记录。
+
+## 🚀 上一版要点（v2026.12.22 · 今日页体验收口：hero/首卡 CTA 去重、次级说明 12px 与空摘要提醒槽位）
 
 > 承接 v2026.12.21。本版聚焦今日页体验收口与稳定性：hero 指向首屏首卡时去掉重复主「打卡」CTA 改为定位锚点、今日页次级说明字号统一 ≥12px、空摘要提醒槽位不再每分钟读盘/抢锁；不改思源原文 Markdown 与本地存储格式。
 
