@@ -1535,10 +1535,10 @@
 /* 14. 触控指针间距与无障碍最小尺寸 (Touch Target Size & Spacing / UI-UX Pro Max #22 & #104) */
 @media (pointer: coarse), (max-width: 640px) {
     :is(.lc-checkin__header-actions, .lc-checkin__editor-actions, .lc-checkin__filter-row) { gap: 8px; }
-    :is(.lc-checkin__icon-button, .lc-checkin__small-button, .lc-checkin__text-button) { min-height: 40px; }
+    :is(.lc-checkin__icon-button, .lc-checkin__small-button, .lc-checkin__text-button) { min-height: 44px; }
 }
 .lc-checkin-dialog-host--mobile :is(.lc-checkin__icon-button, .lc-checkin__small-button, .lc-checkin__text-button) {
-    min-height: 40px;
+    min-height: 44px;
 }
 
 /* ============================================================

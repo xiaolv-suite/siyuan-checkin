@@ -49,6 +49,11 @@ assert.match(editorSource, /data-custom-icon-library/);
 assert.match(editorSource, /data-icon-group="all"[\s\S]*data-icon-group="mine"[\s\S]*ICON_GROUPS\.map/, "custom icon library stays visible before scrollable built-in categories");
 assert.match(editorSource, /data-action="open-iconfont"/);
 assert.match(bindEditorSource, /data-action='download-custom-icon'/);
+assert.match(bindEditorSource, /const CUSTOM_ICON_FETCH_TIMEOUT_MS = 15000;/, "C-03 custom icon fetch must declare a bounded timeout");
+assert.match(bindEditorSource, /new AbortController\(\)[\s\S]{0,300}?controller\.abort\(\)/, "C-03 custom icon fetch must abort via AbortController");
+assert.match(bindEditorSource, /fetch\(url, \{credentials: "omit", signal: controller\?\.signal\}\)/, "C-03 custom icon fetch must pass the abort signal");
+assert.match(bindEditorSource, /finally \{\s*if \(timer !== undefined\) clearTimeout\(timer\);/, "C-03 custom icon timeout timer must be cleared in finally");
+assert.match(bindEditorSource, /msg\.iconDownloadTimeout/, "C-03 timeout must show a readable dedicated message");
 assert.match(bindEditorSource, /normalizeCustomIconLibrary/);
 
 console.log("Interval editor structure checks passed.");

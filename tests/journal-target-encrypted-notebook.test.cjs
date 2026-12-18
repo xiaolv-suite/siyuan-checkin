@@ -82,6 +82,7 @@ const BLOCKED = "「加密日记」是加密笔记本，暂不支持日记、事
     );
     assert.match(methodSource, /resolved\?\.isSyncing/, "今日建档同步中失败必须回传 cross-day-sync-in-progress");
     assert.match(methodSource, /resolved\?\.isSyncStale/, "今日建档同步陈旧失败必须回传 real reason");
+    assert.match(methodSource, /resolved\?\.isAmbiguousAncestor/, "今日建档祖先目录歧义失败必须回传 real reason");
 
     const hostCode = ts.transpileModule(`class JournalTargetHost {
     journalTargetCache;
@@ -349,7 +350,42 @@ ${openSource}
         });
         const amb = await ambHost.resolveJournalTarget({mode: "daily", notebookId: "nb-plain", docId: ""}, true);
         assert.equal(amb.reason, "cross-day-ambiguous-same-day", "同日歧义必须回传原因");
+
+        const {host: ancHost} = createHost({
+            notebooks: [{id: "nb-plain", name: "普通日记"}],
+            guard: {guardNotebook: async () => ({ok: true})},
+            resolveImpl: async () => ({docId: null, errorCode: -1, errorMsg: "日记目录存在同名冲突", isAmbiguousAncestor: true}),
+        });
+        const anc = await ancHost.resolveJournalTarget({mode: "daily", notebookId: "nb-plain", docId: ""}, true);
+        assert.equal(anc.reason, "cross-day-ancestor-ambiguous", "祖先目录歧义必须回传原因");
+
+        const {host: genericHost} = createHost({
+            notebooks: [{id: "nb-plain", name: "普通日记"}],
+            guard: {guardNotebook: async () => ({ok: true})},
+            resolveImpl: async () => ({docId: null, errorCode: -1, errorMsg: "未知失败"}),
+        });
+        const generic = await genericHost.resolveJournalTarget({mode: "daily", notebookId: "nb-plain", docId: ""}, true);
+        assert.equal(generic.reason, "daily-resolve-failed", "无具体标记的失败仍回退 daily-resolve-failed");
+
+        const {host: midnightHost} = createHost({
+            notebooks: [{id: "nb-plain", name: "普通日记"}],
+            guard: {guardNotebook: async () => ({ok: true})},
+            resolveImpl: async () => {
+                currentDate.setDate(13);
+                return {docId: "doc-today"};
+            },
+        });
+        try {
+            const crossed = await midnightHost.resolveJournalTarget({mode: "daily", notebookId: "nb-plain", docId: ""}, true);
+            assert.equal(crossed.docId, "");
+            assert.equal(crossed.reason, "midnight-crossed", "创建期间跨过午夜必须回传 midnight-crossed");
+        } finally {
+            currentDate.setDate(12);
+        }
     }
+
+    /* 8. 同步加载 K-03 reason→i18n 映射测试（同一文件在 pnpm test 链中执行，避免脱离脚本） */
+    require("./journal-failure-reason-i18n.test.cjs");
 
     console.log("journal-target-encrypted-notebook: locked/unlocked notebook blocks today creation with 0 writes; plain/3.8 fail-open unchanged; openDailyNote preserves encrypted reason; rich result failure reasons propagated");
 })().catch((error) => {

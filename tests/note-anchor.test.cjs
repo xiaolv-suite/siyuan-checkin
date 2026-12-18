@@ -17,7 +17,7 @@ assert.match(indexSource, /void this\.writebackNoteAnchor\(current, \{state: "do
 assert.match(indexSource, /void this\.writebackNoteAnchor\(current, \{state: "skip"\}\)/, "skip fires anchor writeback");
 assert.match(indexSource, /void this\.writebackNoteAnchor\(entry\.item, \{state: "done", value: entry\.value, unit: entry\.revision\.unit\}\)/, "batch completion fires per-item writeback");
 assert.match(indexSource, /async uninstall\(\)/, "uninstall clears anchor attributes");
-assert.match(indexSource, /\[ANCHOR_ATTR_KEY\]: ""/, "cleanup clears only the plugin attr key");
+assert.match(indexSource, /\[ANCHOR_ATTR_KEY\]: null/, "cleanup clears only the plugin attr key with null");
 assert.match(indexSource, /clearAnchorAttrBestEffort\(previousAnchor\.blockId\)/, "unbind clears the previous anchor");
 assert.match(saveFormSource, /validateAnchorBlockId\(requestedAnchorBlock\)/, "save form validates the anchor id");
 assert.match(saveFormSource, /editor\.anchorInvalid/, "invalid anchor ids are rejected with a message");
@@ -82,7 +82,8 @@ assert.equal(
     assert.deepEqual(calls[0].payload.attrs, {"custom-lv-checkin": "2026-09-19 · 已完成"}, "writes exactly the plugin attr key");
     const clearResult = await anchor.clearAnchorAttr(fakePost, "ABCdef123-_456789012345");
     assert.equal(clearResult.ok, true);
-    assert.equal(calls[1].payload.attrs["custom-lv-checkin"], "", "clear uses the empty-string removal semantics");
+    assert.equal(calls[1].url, "/api/attr/setBlockAttrs");
+    assert.deepEqual(calls[1].payload, {id: "ABCdef123-_456789012345", attrs: {"custom-lv-checkin": null}}, "C-03 clear uses null removal semantics and only the plugin attr key");
     const failing = async () => ({code: -1, msg: "block-not-found"});
     assert.equal((await anchor.resolveAnchorBlock(failing, "ABCdef123-_456789012345")).reason, "block-not-found", "resolution failures surface the kernel reason");
 

@@ -2,7 +2,7 @@
    设计边界（D-218）：
    - 回写是尽力而为的旁路：绝不阻断/回滚打卡主路径；失败有界重试一次后写入审计并挂起；
    - 只写用户明确绑定的块；属性键固定 `custom-lv-checkin`（小写连字符，custom- 前缀）；
-   - setBlockAttrs 是合并语义：解绑/卸载清理用空串清除本插件键，不触碰其他属性；
+   - setBlockAttrs 是合并语义：解绑/卸载清理传 null 移除本插件键，不触碰其他属性；
    - 内核调用经 deps.post 注入（fetchSyncPost 的结构化签名），纯逻辑可脱离宿主测试。 */
 
 export const ANCHOR_ATTR_KEY = "custom-lv-checkin";
@@ -97,11 +97,11 @@ export async function writeAnchorAttr(post: KernelPost, blockId: string, value: 
     return ok(response) ? {ok: true} : {ok: false, reason: response?.msg || "set-attrs-failed"};
 }
 
-/** 解绑/卸载清理：空串即移除本插件键，不触碰块内其他属性。 */
+/** 解绑/卸载清理：传 null 移除本插件键（与空串等价的删除语义），不触碰块内其他属性。 */
 export async function clearAnchorAttr(post: KernelPost, blockId: string): Promise<{ok: boolean; reason?: string}> {
     const blocked = await guardAnchorWrite(blockId);
     if (!blocked.ok) return blocked;
-    const response = await postKernel(post, "/api/attr/setBlockAttrs", {id: blockId, attrs: {[ANCHOR_ATTR_KEY]: ""}});
+    const response = await postKernel(post, "/api/attr/setBlockAttrs", {id: blockId, attrs: {[ANCHOR_ATTR_KEY]: null}});
     return ok(response) ? {ok: true} : {ok: false, reason: response?.msg || "clear-attrs-failed"};
 }
 

@@ -68,8 +68,21 @@ const Host = new Function("t", "showMessage", "isEncryptedNotebookBlockedText", 
 const host = new Host();
 const call = (reason) => { messages.length = 0; host.showJournalTargetFailure(reason); return messages[0]; };
 assert.equal(call("cross-day-sync-in-progress"), "T:journal.reason.cross-day-sync-in-progress", "跨天同步中必须映射 i18n");
+assert.equal(call("cross-day-sync-stale"), "T:journal.reason.cross-day-sync-stale", "跨天同步陈旧必须映射 i18n");
 assert.equal(call("cross-day-ambiguous-same-day"), "T:journal.reason.cross-day-ambiguous-same-day", "同日歧义必须映射 i18n");
+assert.equal(call("cross-day-ancestor-ambiguous"), "T:journal.reason.cross-day-ancestor-ambiguous", "祖先目录歧义必须映射 i18n");
+assert.equal(call("cross-day-same-day-count-failed"), "T:journal.reason.cross-day-same-day-count-failed", "当日数量核对失败必须映射 i18n");
+assert.equal(call("cross-day-ancestor-verify-failed"), "T:journal.reason.cross-day-ancestor-verify-failed", "路径校验失败必须映射 i18n");
+assert.equal(call("cross-day-create-failed"), "T:journal.reason.cross-day-create-failed", "跨日建档失败必须映射 i18n");
+assert.equal(call("cross-day-target-conflict"), "T:journal.reason.cross-day-target-conflict", "目标冲突必须映射 i18n");
+assert.equal(call("midnight-crossed"), "T:journal.reason.midnight-crossed", "跨午夜必须映射 i18n");
+assert.equal(call("daily-resolve-failed"), "T:journal.reason.daily-resolve-failed", "今日日记定位失败必须映射 i18n");
+assert.equal(call("doc-not-found"), "T:journal.reason.doc-not-found", "目标文档不存在必须映射 i18n");
 assert.equal(call("notebook-not-found"), "T:journal.reason.notebook-not-found", "普通失败保留真实原因");
+assert.equal(call("notebook-query-failed"), "T:journal.reason.notebook-query-failed", "笔记本查询失败必须映射 i18n");
+assert.equal(call("cross-day-some-future-code"), "T:journal.reason.cross-day-generic", "未知 cross-day-* 代码兜底到通用可读文案");
+assert.equal(call("invalid-cross-day-target"), "T:journal.reason.cross-day-generic", "非法跨日目标兜底到通用可读文案");
+assert.equal(call("ambiguous-same-day-docs"), "T:journal.reason.cross-day-ambiguous-same-day", "同日多篇别名归并到同日歧义文案");
 assert.equal(call(""), "T:msg.diaryNotBound", "空原因仍回退未绑定文案");
 assert.equal(call("加密笔记本禁止写入"), "加密笔记本禁止写入", "加密本原因原样保留");
 assert.equal(call("some-raw-kernel-reason"), "some-raw-kernel-reason", "未知真实原因不得吞成未绑定");
@@ -79,5 +92,8 @@ assert.match(indexSource, /showMessage\(result\.ok \? t\("journal\.written"[^\n]
 assert.match(indexSource, /resolveOrCreateTodayDailyNoteResult/, "今日日记定位需读取 rich result");
 assert.match(indexSource, /resolved\?\.isSyncing[\s\S]{0,200}cross-day-sync-in-progress/, "同步中失败需回传稳定 reason");
 assert.match(indexSource, /resolved\?\.isSyncStale[\s\S]{0,200}cross-day-sync-stale/, "同步陈旧失败需回传稳定 reason");
+assert.match(indexSource, /resolved\?\.isAmbiguousSameDay[\s\S]{0,200}cross-day-ambiguous-same-day/, "同日歧义失败需回传稳定 reason");
+assert.match(indexSource, /resolved\?\.isAmbiguousAncestor[\s\S]{0,200}cross-day-ancestor-ambiguous/, "祖先目录歧义失败需回传稳定 reason");
+assert.match(indexSource, /reason = dateKey\(getNow\(\)\) !== todayKey \? "midnight-crossed" : ""/, "创建期间跨过午夜需回传 midnight-crossed");
 
 console.log("journal-failure-reason-i18n checks passed");

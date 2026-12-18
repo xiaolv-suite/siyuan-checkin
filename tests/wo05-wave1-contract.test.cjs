@@ -98,6 +98,10 @@ function makePost(overrides = {}) {
     assert.equal(calls.length, 1, "放行后才允许写属性");
     anchor.bindAnchorWriteGuard(null);
     assert.equal((await anchor.appendAnchorNote(anchorPost, "b-enc", "note")).ok, true, "未绑定卫兵时保持旧行为");
+    const clearCalls = [];
+    const cleared = await anchor.clearAnchorAttr(async (url, payload) => { clearCalls.push([url, payload]); return {code: 0}; }, "b-plain");
+    assert.equal(cleared.ok, true, "普通块清锚点成功");
+    assert.deepEqual(clearCalls[0], ["/api/attr/setBlockAttrs", {id: "b-plain", attrs: {"custom-lv-checkin": null}}], "C-03 清锚点必须传 null（等价删除）且只动插件键");
 
     /* ===== 3/4. API 契约（复用仓库既有 TS require 钩子） ===== */
     require.extensions[".ts"] = (mod, file) => mod._compile(
@@ -198,6 +202,8 @@ function makePost(overrides = {}) {
 
     /* ===== 5. 接线与结构守门（源码级，防回退） ===== */
     const indexSource = fs.readFileSync(path.join(sourceRoot, "index.ts"), "utf8");
+    assert.match(indexSource, /\[ANCHOR_ATTR_KEY\]: null/, "C-03 卸载清锚点必须传 null");
+    assert.equal(indexSource.split(`[ANCHOR_ATTR_KEY]: ""`).length - 1, 0, "卸载清锚点不得回退空串写法");
     assert.match(indexSource, /appendToDailyDiaryZone[\s\S]{0,4000}?encryptedNotebookGuard\?\.guardBlocks/, "日记折叠区写入必须过加密本卫兵");
     assert.match(indexSource, /private async writeJournalEntry[\s\S]{0,3000}?encryptedNotebookGuard\?\.guardBlocks/, "日记模板写入必须过加密本卫兵");
     assert.match(indexSource, /executeLifelogAppend[\s\S]{0,4000}?encryptedNotebookGuard\?\.guardBlocks/, "LifeLog 旁路写入必须过加密本卫兵");
@@ -214,6 +220,41 @@ function makePost(overrides = {}) {
 
     const editorSource = fs.readFileSync(path.join(sourceRoot, "render", "bind-editor.ts"), "utf8");
     assert.match(editorSource, /guardNotebook\(notebook\)/, "编辑器建锚点文档前必须校验加密本");
+
+    /* C-03 自定义图标 fetch 有界超时：AbortController 定时中止 + finally 清理计时器 + 超时可读提示（i18n 中英齐全） */
+    assert.match(editorSource, /const CUSTOM_ICON_FETCH_TIMEOUT_MS = \d+;/, "自定义图标下载必须声明有界超时常量");
+    assert.match(editorSource, /new AbortController\(\)[\s\S]{0,300}?setTimeout\(\(\) => controller\.abort\(\), CUSTOM_ICON_FETCH_TIMEOUT_MS\)/, "下载 fetch 必须由 AbortController 定时中止");
+    assert.match(editorSource, /fetch\(url, \{credentials: "omit", signal: controller\?\.signal\}\)/, "下载 fetch 必须传入 abort signal");
+    assert.match(editorSource, /\} finally \{\s*if \(timer !== undefined\) clearTimeout\(timer\);\s*\}/, "下载计时器必须在 finally 中清理");
+    assert.match(editorSource, /controller\?\.signal\.aborted \? t\("msg\.iconDownloadTimeout"\)/, "超时中止必须展示专属可读提示");
+    const i18nText = fs.readFileSync(path.join(sourceRoot, "i18n.ts"), "utf8");
+    assert.equal(i18nText.split(`"msg.iconDownloadTimeout"`).length - 1, 2, "msg.iconDownloadTimeout 必须在 zh/en 双字典存在");
+
+    /* C-04 polish.scss 粗指针/窄屏 40→44px 静态契约（浏览器仿真不触发 pointer:coarse，见 v1 §7.4-A4） */
+    const polishSource = fs.readFileSync(path.join(sourceRoot, "ui", "polish.scss"), "utf8");
+    assert.match(
+        polishSource,
+        /@media \(pointer: coarse\), \(max-width: 640px\) \{[\s\S]*?:is\(\.lc-checkin__icon-button, \.lc-checkin__small-button, \.lc-checkin__text-button\) \{ min-height: 44px; \}/,
+        "C-04 粗指针/窄屏按钮必须为 44px",
+    );
+    assert.match(
+        polishSource,
+        /\.lc-checkin-dialog-host--mobile :is\(\.lc-checkin__icon-button, \.lc-checkin__small-button, \.lc-checkin__text-button\) \{\s*min-height: 44px;\s*\}/,
+        "C-04 移动对话框宿主按钮必须为 44px",
+    );
+    assert.doesNotMatch(
+        polishSource,
+        /@media \(pointer: coarse\), \(max-width: 640px\) \{[\s\S]*?:is\(\.lc-checkin__icon-button, \.lc-checkin__small-button, \.lc-checkin__text-button\) \{ min-height: 40px; \}/,
+        "C-04 不得保留 40px 粗指针规则",
+    );
+    const sass = require("sass");
+    const polishCss = sass.compile(path.join(sourceRoot, "ui", "polish.scss")).css;
+    assert.match(
+        polishCss,
+        /@media \(pointer: coarse\), \(max-width: 640px\) \{[\s\S]*?\.lc-checkin__text-button\) \{\s*min-height: 44px;\s*\}[\s\S]*?\}\s*\.lc-checkin-dialog-host--mobile :is\(\.lc-checkin__icon-button, \.lc-checkin__small-button, \.lc-checkin__text-button\) \{\s*min-height: 44px;\s*\}/,
+        "C-04 编译产物必须输出 44px 规则",
+    );
+    assert.ok(!polishSource.includes(":has("), "C-04 不得引入 :has( 选择器");
     const aiSource = fs.readFileSync(path.join(sourceRoot, "render", "ai-assistant.ts"), "utf8");
     assert.match(aiSource, /getSharedAiRouter/, "AI 调用必须优先复用共享路由单例");
     assert.match(aiSource, /new LvAiRouter\(routerOptions\)/, "共享路由未挂载时必须保留本地回退");

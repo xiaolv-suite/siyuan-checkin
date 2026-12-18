@@ -2288,10 +2288,13 @@ export default class CheckinPlugin extends Plugin {
             }
             const existingBlockId = (rows.length && rows[0].id) ? rows[0].id : (cache.get(cacheKey) || "");
             if (existingBlockId) {
-                cache.set(cacheKey, existingBlockId);
                 const response = await this.kernelPost("/api/block/updateBlock", {id: existingBlockId, data: markdown, dataType: "markdown"});
-                if (response.code !== 0) throw new Error("update-failed");
-                return {ok: true, updated: true, docId: target.docId, docName: target.docName};
+                if (response && response.code === 0) {
+                    cache.set(cacheKey, existingBlockId);
+                    return {ok: true, updated: true, docId: target.docId, docName: target.docName};
+                }
+                /* C-02 缓存自愈：块被删/索引陈旧时 updateBlock 返回非 0，清掉坏缓存并回退 appendBlock 一次，避免坏 id 反复卡死。 */
+                cache.delete(cacheKey);
             }
             const customHeader = this.lifelogJournal?.sectionHeader?.trim();
             let appendedId = "";
@@ -5339,7 +5342,7 @@ private reviewCompatibilitySnapshot?: {
             const blockId = item.noteAnchor?.blockId;
             if (!blockId) continue;
             try {
-                await fetchSyncPost("/api/attr/setBlockAttrs", {id: blockId, attrs: {[ANCHOR_ATTR_KEY]: ""}});
+                await fetchSyncPost("/api/attr/setBlockAttrs", {id: blockId, attrs: {[ANCHOR_ATTR_KEY]: null}});
             } catch {
                 // 尽力而为；卸载流程不因单个失败中断。
             }

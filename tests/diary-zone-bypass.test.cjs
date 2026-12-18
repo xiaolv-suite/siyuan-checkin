@@ -592,6 +592,91 @@ module.exports = { DiaryBypassTestHost };
             assert.equal(attrs.get(summaries[0].id)?.["custom-lv-lifelog"], "1");
         }
 
+        // 10. C-02 日记块缓存自愈：SQL 未命中且缓存旧 id 的 updateBlock 非 0 → 清缓存并回退 appendBlock 一次；成功后换新 id，不重复写
+        {
+            const {host, calls} = createFakeHost();
+            host.resolveJournalTarget = async () => ({docId: "doc-c02", docName: "BoundDoc"});
+            const key = "doc-c02::tpl-c02::2026-11-26";
+            host._journalBlockCache = new Map([[key, "stale-block-id"]]);
+            const updates = [];
+            let appends = 0;
+            host.kernelPost = async (url, payload) => {
+                calls.push({url, payload});
+                if (url === "/api/query/sql") return {code: 0, data: []};
+                if (url === "/api/block/updateBlock") {
+                    updates.push(payload.id);
+                    return payload.id === "stale-block-id" ? {code: -1, msg: "block not found"} : {code: 0, data: null};
+                }
+                if (url === "/api/block/appendBlock") {
+                    appends += 1;
+                    return {code: 0, data: [{doOperations: [{id: "fresh-block-id"}]}]};
+                }
+                return {code: 0, data: null};
+            };
+            const first = await host.writeJournalEntry({id: "tpl-c02", name: "T"}, "2026-11-26", "- 第一次", {mode: "doc", docId: "doc-c02", notebookId: ""});
+            assert.equal(first.ok, true, "C-02 updateBlock 非 0 后必须回退 appendBlock 一次");
+            assert.equal(first.updated, false);
+            assert.deepEqual(updates, ["stale-block-id"], "先尝试旧缓存 id");
+            assert.equal(appends, 1, "只回退 appendBlock 一次");
+            assert.equal(host._journalBlockCache.get(key), "fresh-block-id", "坏缓存必须清掉并替换为 append 回执 id");
+
+            const second = await host.writeJournalEntry({id: "tpl-c02", name: "T"}, "2026-11-26", "- 第二次", {mode: "doc", docId: "doc-c02", notebookId: ""});
+            assert.equal(second.ok, true, "第二次写入命中新缓存并 updateBlock");
+            assert.equal(second.updated, true);
+            assert.deepEqual(updates, ["stale-block-id", "fresh-block-id"]);
+            assert.equal(appends, 1, "update 成功不得重复 append");
+        }
+
+        // 10b. C-02 边界：回退 appendBlock 也失败 → 透传 append-failed 且坏缓存已清除，下一次不会继续卡死在旧 id
+        {
+            const {host} = createFakeHost();
+            host.resolveJournalTarget = async () => ({docId: "doc-c02b", docName: "BoundDoc"});
+            const key = "doc-c02b::tpl-c02::2026-11-26";
+            host._journalBlockCache = new Map([[key, "stale-2"]]);
+            let appends = 0;
+            host.kernelPost = async (url) => {
+                if (url === "/api/query/sql") return {code: 0, data: []};
+                if (url === "/api/block/updateBlock") return {code: -1, msg: "gone"};
+                if (url === "/api/block/appendBlock") {
+                    appends += 1;
+                    return {code: -1, msg: "append rejected"};
+                }
+                return {code: 0, data: null};
+            };
+            const res = await host.writeJournalEntry({id: "tpl-c02", name: "T"}, "2026-11-26", "- x", {mode: "doc", docId: "doc-c02b", notebookId: ""});
+            assert.equal(res.ok, false);
+            assert.equal(res.reason, "append-failed", "回退 append 失败必须透传真实错误");
+            assert.equal(appends, 1, "只能回退 appendBlock 一次");
+            assert.equal(host._journalBlockCache.has(key), false, "失败后坏缓存也必须清除，避免下一次继续卡死");
+        }
+
+        // 10c. C-02 幂等：缓存命中且 updateBlock 成功 → 不触发任何 appendBlock，缓存保留当前块 id
+        {
+            const {host} = createFakeHost();
+            host.resolveJournalTarget = async () => ({docId: "doc-c02c", docName: "BoundDoc"});
+            const key = "doc-c02c::tpl-c02::2026-11-26";
+            host._journalBlockCache = new Map([[key, "cached-block-id"]]);
+            const updates = [];
+            let appends = 0;
+            host.kernelPost = async (url, payload) => {
+                if (url === "/api/block/updateBlock") {
+                    updates.push(payload.id);
+                    return {code: 0, data: null};
+                }
+                if (url === "/api/block/appendBlock") {
+                    appends += 1;
+                    return {code: 0, data: []};
+                }
+                return {code: 0, data: null};
+            };
+            const res = await host.writeJournalEntry({id: "tpl-c02", name: "T"}, "2026-11-26", "- ok", {mode: "doc", docId: "doc-c02c", notebookId: ""});
+            assert.equal(res.ok, true);
+            assert.equal(res.updated, true);
+            assert.deepEqual(updates, ["cached-block-id"]);
+            assert.equal(appends, 0, "update 成功不得 append");
+            assert.equal(host._journalBlockCache.get(key), "cached-block-id");
+        }
+
         console.log("✓ diary-zone-bypass.test.cjs: 正向3入口、3大故障注入与 Delta/Delta2 全边界回归全部通过！");
     })().catch((err) => {
         console.error(err);

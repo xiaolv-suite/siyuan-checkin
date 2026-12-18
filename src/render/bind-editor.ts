@@ -37,6 +37,7 @@ import type {CheckinItem, CheckinKind, CheckinSchedule, CheckinStore, ScheduleTy
 const CUSTOM_ICON_LIBRARY_NAME = "checkin-custom-icon-library";
 const USER_TEMPLATES_NAME = "checkin-user-templates";
 const MAX_CUSTOM_ICON_BYTES = 240_000;
+const CUSTOM_ICON_FETCH_TIMEOUT_MS = 15000;
 const editorRootBindingCleanups = new WeakMap<HTMLElement, () => void>();
 const editorRootIds = new WeakMap<HTMLElement, string>();
 let editorRootCounter = 0;
@@ -582,17 +583,22 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         const input = root.querySelector<HTMLInputElement>("[data-custom-icon-input]");
         const url = normalizeCustomIcon(input?.value || "");
         if (!url || !/^https:\/\//i.test(url)) { showMessage(t("msg.iconUrlNeeded")); input?.focus(); return; }
+        const controller = typeof AbortController === "function" ? new AbortController() : undefined;
+        const timer = controller ? setTimeout(() => controller.abort(), CUSTOM_ICON_FETCH_TIMEOUT_MS) : undefined;
         try {
-            const response = await fetch(url, {credentials: "omit"});
+            const response = await fetch(url, {credentials: "omit", signal: controller?.signal});
             if (!response.ok) throw new Error(t("editor.errDownloadFailed", {status: response.status}));
             const blob = await response.blob();
             if (!blob.type.startsWith("image/")) throw new Error(t("editor.errNotImage"));
             const icon = await readImageBlob(blob);
+            if (timer !== undefined) clearTimeout(timer);
             if (!isCurrentSession()) return;
             await applyLocalIcon(icon, t("msg.download"));
         } catch (error) {
             if (!isCurrentSession()) return;
-            showMessage(t("msg.iconDownloadFail", {error: safeEditorErrorDetail(error)}));
+            showMessage(controller?.signal.aborted ? t("msg.iconDownloadTimeout") : t("msg.iconDownloadFail", {error: safeEditorErrorDetail(error)}));
+        } finally {
+            if (timer !== undefined) clearTimeout(timer);
         }
     });
     root.querySelector<HTMLElement>("[data-action='open-iconfont']")?.addEventListener("click", () => {
