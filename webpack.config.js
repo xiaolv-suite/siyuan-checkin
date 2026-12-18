@@ -124,8 +124,10 @@ module.exports = (env, argv) => {
                selector/value whitespace and duplicate-safe formatting.  The
                existing esbuild minimizer can process CSS assets as well;
                enabling it here keeps the hard release budget meaningful
-               without changing source-level cascade or layout semantics. */
-            minimizer: [new EsbuildPlugin({css: production, exclude: /(?:^|\/)lv-kit-.*\.js$/})],
+               without changing source-level cascade or layout semantics.
+               charset: "utf8" keeps non-ASCII string literals as literal UTF-8
+               instead of \\uXXXX escapes (same runtime value, smaller output). */
+            minimizer: [new EsbuildPlugin({css: production, exclude: /(?:^|\/)lv-kit-.*\.js$/, charset: "utf8"})],
         },
         resolve: {
             extensions: [".ts", ".scss", ".js", ".json"],
