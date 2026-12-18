@@ -1550,7 +1550,7 @@
     position: absolute;
     top: -9999px;
     left: 16px;
-    z-index: 10000;
+    z-index: var(--lc-checkin-z-skip-link);
     padding: 8px 16px;
     border-radius: 8px;
     background: var(--lc-checkin-accent, #6366f1);

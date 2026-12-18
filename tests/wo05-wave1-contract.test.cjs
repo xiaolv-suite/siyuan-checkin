@@ -283,6 +283,17 @@ function makePost(overrides = {}) {
     const extremeZ = scssFiles.filter((file) => /z-index\s*:\s*99999\b/.test(fs.readFileSync(file, "utf8")));
     assert.deepEqual(extremeZ, [], `src 不得保留 z-index: 99999 硬编码: ${extremeZ.join(", ")}`);
 
+    /* Q-01 层级令牌统一：跳转链接收回本地层级梯子，不再有 10000 高值；主题 token 随宿主同步。 */
+    const polishQ01 = fs.readFileSync(path.join(sourceRoot, "ui", "polish.scss"), "utf8");
+    const tokensQ01 = fs.readFileSync(path.join(sourceRoot, "ui", "tokens.scss"), "utf8");
+    const indexQ01 = fs.readFileSync(path.join(sourceRoot, "index.ts"), "utf8");
+    const skipLinkBlock = polishQ01.slice(polishQ01.indexOf(".lc-checkin__skip-link"), polishQ01.indexOf(".lc-checkin__skip-link") + 600);
+    assert.match(skipLinkBlock, /z-index:\s*var\(--lc-checkin-z-skip-link\);/, "skip-link 必须使用本地层级令牌");
+    assert.doesNotMatch(polishQ01, /z-index:\s*10000\b/, "polish.scss 不得保留 z-index:10000");
+    assert.match(tokensQ01, /--lc-checkin-z-skip-link:\s*40;/, "本地梯子新增 skip-link=40（高于 popup 30、低于浮层令牌 960）");
+    assert.match(tokensQ01, /--lc-checkin-z-popup:\s*30;/, "既有 popup 层级保持 30 不抬升");
+    assert.match(indexQ01, /"--lc-checkin-z-skip-link"/, "窗口级宿主 token 复制清单须包含 skip-link 令牌");
+
     console.log("wo05-wave1: encrypted-notebook gate + note-anchor guard + T-1774 holding/settled + revoke bridge passed");
 })().catch((error) => {
     console.error(error);
