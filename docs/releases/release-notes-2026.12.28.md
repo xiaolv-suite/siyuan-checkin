@@ -13,9 +13,9 @@
 
 - `package.zip`（dist 根目录）
 - 大小：1732286 bytes
-- SHA-256: `fdd7825f52305c593f94fd44a5ad11c89fe3c8a291d07a13936555c7108a214c`
+- SHA-256: `5aac8fc0af403f902c1605c12f9b2a47483ab2f65b1f9806a2ea3277616b71de`
 
-> 口径说明：以上为本轮 `v2026.12.28` 本地 Windows 构建实测值，已回填 `package.zip.sha256` 与 `docs/v2026.12.28-change-log.md`；Linux CI/Release 构建 zip 字节因平台差异哈希可能不同，Release 后以 Release 实际资产为准，CI 上只校验 dist 版本并跳过摘要比对（见 `tests/release-assets.test.cjs`）。
+> 口径说明：以上为 `v2026.12.28` tag CI（Linux）Release 实际资产实测值，已回填 `package.zip.sha256` 与 `docs/v2026.12.28-change-log.md`；本地 Windows 构建 zip 字节因平台差异哈希不同，CI 上只校验 dist 版本并跳过摘要比对（见 `tests/release-assets.test.cjs`）。
 
 ## 验证
 
