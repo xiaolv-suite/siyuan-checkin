@@ -149,7 +149,7 @@ assert.match(indexSource, /loadData\(JOURNAL_DATA_NAME\)/, "journal data loads a
 assert.match(indexSource, /recordEvent\(item, 1, moment, fingerprint, buildJournalEventNote\(template, answers\)\)/, "fact layer first: check-in with truncated note");
 assert.match(indexSource, /\/api\/block\/updateBlock/, "refill updates the plugin-owned block");
 assert.match(indexSource, /\/api\/block\/appendBlock", \{data: markdown, dataType: "markdown", parentID: target\.docId\}/, "first write appends to the target doc");
-assert.match(indexSource, /\bfindOrCreateTodayDailyNoteDocId\b/, "daily-note target resolution delegates to lv-notice-kit");
+assert.match(indexSource, /\bresolveOrCreateTodayDailyNoteResult\b/, "daily-note target resolution delegates to lv-notice-kit rich result API");
 assert.match(lvNoticeKitSource, /\/api\/template\/renderSprig/, "daily-note path renders through sprig in lv-notice-kit");
 assert.match(indexSource, /createDocWithMd/, "missing daily doc is created idempotently");
 assert.match(indexSource, /channel: "journal"/, "write results land in the audit trail");

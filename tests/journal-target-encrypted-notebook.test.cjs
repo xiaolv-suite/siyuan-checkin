@@ -77,9 +77,11 @@ const BLOCKED = "「加密日记」是加密笔记本，暂不支持日记、事
     assert.match(methodSource, /targetFailureReason\("notebook-not-found"\)/, "notebook-not-found 必须经过加密本回填");
     assert.match(
         methodSource,
-        /if \(!create\)[\s\S]*?guardNotebook\(notebook, CHECKIN_ENCRYPTED_ACTION\)[\s\S]*?findOrCreateTodayDailyNoteDocId\(notebook, kitOpts\)/,
-        "今日新建路径必须在 findOrCreate（内部 createDocWithMd）之前过共享卫兵",
+        /if \(!create\)[\s\S]*?guardNotebook\(notebook, CHECKIN_ENCRYPTED_ACTION\)[\s\S]*?resolveOrCreateTodayDailyNoteResult\(notebook, kitOpts\)/,
+        "今日新建路径必须在 resolveOrCreate（内部 createDocWithMd）之前过共享卫兵，并读取 rich result 留真原因",
     );
+    assert.match(methodSource, /resolved\?\.isSyncing/, "今日建档同步中失败必须回传 cross-day-sync-in-progress");
+    assert.match(methodSource, /resolved\?\.isSyncStale/, "今日建档同步陈旧失败必须回传 real reason");
 
     const hostCode = ts.transpileModule(`class JournalTargetHost {
     journalTargetCache;
@@ -94,7 +96,7 @@ ${methodSource}
         "dateKey",
         "t",
         "findTodayDailyNoteProbe",
-        "findOrCreateTodayDailyNoteDocId",
+        "resolveOrCreateTodayDailyNoteResult",
         "encryptedNotebookTargetFailureReason",
         "CHECKIN_ENCRYPTED_ACTION",
         `${hostCode}\nreturn JournalTargetHost;`,
@@ -103,20 +105,20 @@ ${methodSource}
         dateKeyOf,
         (key) => key,
         async () => ({status: "found", docId: "doc-today"}),
-        (notebook, opts) => opts.cacheScope.findOrCreateTodayDailyNoteDocId(notebook, opts),
+        (notebook, opts) => opts.cacheScope.resolveOrCreateTodayDailyNoteResult(notebook, opts),
         adapter.encryptedNotebookTargetFailureReason,
         adapter.CHECKIN_ENCRYPTED_ACTION,
     );
 
-    function createHost({notebooks, guard, kernelCalls = [], createCalls = []}) {
+    function createHost({notebooks, guard, kernelCalls = [], createCalls = [], resolveImpl}) {
         const host = new HostCls();
         host.journalNotebooks = notebooks;
         host.encryptedNotebookGuard = guard;
         host.listNotebooksForJournal = async () => notebooks;
         host.resolveCrossDayDailyNote = async () => ({docId: "doc-cross", docName: "cross"});
-        host.findOrCreateTodayDailyNoteDocId = async () => {
+        host.resolveOrCreateTodayDailyNoteResult = async (...args) => {
             createCalls.push("create");
-            return "doc-today";
+            return typeof resolveImpl === "function" ? await resolveImpl(...args) : {docId: "doc-today"};
         };
         host.kernelPost = async (url, payload) => {
             kernelCalls.push({url, payload});
@@ -307,7 +309,13 @@ ${openSource}
 
         messages.length = 0;
         await open({docId: "", docName: "", reason: "notebook-not-found"});
-        assert.deepEqual(messages, ["msg.diaryNotBound"], "普通失败保持未绑定提示");
+        assert.deepEqual(messages, ["journal.reason.notebook-not-found"], "普通失败保留真实原因并走 i18n 映射");
+        messages.length = 0;
+        await open({docId: "", docName: "", reason: "cross-day-sync-in-progress"});
+        assert.deepEqual(messages, ["journal.reason.cross-day-sync-in-progress"], "跨天同步中必须可读");
+        messages.length = 0;
+        await open({docId: "", docName: "", reason: ""});
+        assert.deepEqual(messages, ["msg.diaryNotBound"], "空原因仍回退未绑定提示");
 
         messages.length = 0;
         await open({docId: "doc-open", docName: "2026-12-12"});
@@ -315,7 +323,35 @@ ${openSource}
         assert.deepEqual(messages, [], "正常目标不提示失败");
     }
 
-    console.log("journal-target-encrypted-notebook: locked/unlocked notebook blocks today creation with 0 writes; plain/3.8 fail-open unchanged; openDailyNote preserves encrypted reason");
+    /* 7. 今日建档 rich result 失败原因透传：同步中/同步陈旧/同日歧义都留真因 */
+    {
+        const {host} = createHost({
+            notebooks: [{id: "nb-plain", name: "普通日记"}],
+            guard: {guardNotebook: async () => ({ok: true})},
+            resolveImpl: async () => ({docId: null, errorCode: -1, errorMsg: "正在云同步数据", isSyncing: true}),
+        });
+        const syncing = await host.resolveJournalTarget({mode: "daily", notebookId: "nb-plain", docId: ""}, true);
+        assert.equal(syncing.docId, "");
+        assert.equal(syncing.reason, "cross-day-sync-in-progress", "同步中失败不得降级成 daily-resolve-failed");
+
+        const {host: staleHost} = createHost({
+            notebooks: [{id: "nb-plain", name: "普通日记"}],
+            guard: {guardNotebook: async () => ({ok: true})},
+            resolveImpl: async () => ({docId: null, errorCode: -1, errorMsg: "云同步尚未完成今日拉取", isSyncStale: true}),
+        });
+        const stale = await staleHost.resolveJournalTarget({mode: "daily", notebookId: "nb-plain", docId: ""}, true);
+        assert.equal(stale.reason, "cross-day-sync-stale", "同步陈旧必须回传可读原因");
+
+        const {host: ambHost} = createHost({
+            notebooks: [{id: "nb-plain", name: "普通日记"}],
+            guard: {guardNotebook: async () => ({ok: true})},
+            resolveImpl: async () => ({docId: null, errorCode: -1, errorMsg: "检测到同日多篇日记", isAmbiguousSameDay: true}),
+        });
+        const amb = await ambHost.resolveJournalTarget({mode: "daily", notebookId: "nb-plain", docId: ""}, true);
+        assert.equal(amb.reason, "cross-day-ambiguous-same-day", "同日歧义必须回传原因");
+    }
+
+    console.log("journal-target-encrypted-notebook: locked/unlocked notebook blocks today creation with 0 writes; plain/3.8 fail-open unchanged; openDailyNote preserves encrypted reason; rich result failure reasons propagated");
 })().catch((error) => {
     console.error(error);
     process.exitCode = 1;

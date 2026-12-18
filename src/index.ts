@@ -1,5 +1,5 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
-import {bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findOrCreateTodayDailyNoteDocId, findTodayDailyNoteProbe, isLvSyncLockError, isSiyuanSyncInProgress, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, XIAOLV_DIARY_ZONE_HEADING, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
+import {bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findTodayDailyNoteProbe, isLvSyncLockError, isSiyuanSyncInProgress, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, resolveOrCreateTodayDailyNoteResult, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, XIAOLV_DIARY_ZONE_HEADING, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
 import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
@@ -1037,10 +1037,34 @@ export default class CheckinPlugin extends Plugin {
         this.encryptedNotebookNotices.add(text);
         showMessage(text);
     }
-    /** 用户可见的日记目标失败：保留加密本中文原因，其余仍回退「未绑定目标文档」。 */
-    private showJournalTargetFailure(reason?: string): void {
+    /** 用户可见的日记目标失败：reason → i18n 映射，加密本中文原因与未知真实原因原样保留。 */
+    private journalFailureReasonText(reason?: string): string {
         const text = String(reason ?? "").trim();
-        showMessage(text && isEncryptedNotebookBlockedText(text) ? text : t("msg.diaryNotBound"));
+        if (!text) return t("msg.diaryNotBound");
+        if (isEncryptedNotebookBlockedText(text)) return text;
+        const reasonKeys: Record<string, string> = {
+            "cross-day-sync-in-progress": "journal.reason.cross-day-sync-in-progress",
+            "cross-day-sync-stale": "journal.reason.cross-day-sync-stale",
+            "cross-day-ambiguous-same-day": "journal.reason.cross-day-ambiguous-same-day",
+            "cross-day-ancestor-ambiguous": "journal.reason.cross-day-ancestor-ambiguous",
+            "cross-day-same-day-count-failed": "journal.reason.cross-day-same-day-count-failed",
+            "cross-day-ancestor-verify-failed": "journal.reason.cross-day-ancestor-verify-failed",
+            "cross-day-create-failed": "journal.reason.cross-day-create-failed",
+            "cross-day-target-conflict": "journal.reason.cross-day-target-conflict",
+            "midnight-crossed": "journal.reason.midnight-crossed",
+            "daily-resolve-failed": "journal.reason.daily-resolve-failed",
+            "doc-not-found": "journal.reason.doc-not-found",
+            "notebook-not-found": "journal.reason.notebook-not-found",
+            "notebook-query-failed": "journal.reason.notebook-query-failed",
+        };
+        if (reasonKeys[text]) return t(reasonKeys[text]);
+        if (text.startsWith("cross-day-") || text === "invalid-cross-day-target") return t("journal.reason.cross-day-generic");
+        if (text === "ambiguous-same-day-docs" || text === "same-day-count-failed") return t("journal.reason.cross-day-ambiguous-same-day");
+        if (text === "missing-doc-id" || text === "not-written" || text === "no-notebook") return t("msg.diaryNotBound");
+        return text;
+    }
+    private showJournalTargetFailure(reason?: string): void {
+        showMessage(this.journalFailureReasonText(reason));
     }
     /* T-1465（D-273）问卷日记：自建模板与写入目标存独立 journal.json（不进 view-preferences，避免加载器级联）。 */
     private journalCustomTemplates: JournalTemplateDef[] = [];
@@ -1422,7 +1446,7 @@ export default class CheckinPlugin extends Plugin {
             );
         this.auditEntries = appendStoreAudit(this.auditEntries, {type: "anchor", at: new Date().toISOString(), details: {channel: "diary-report", docId, ok: result.ok, reason: result.reason || ""}});
         this.scheduleAuditPersist();
-        showMessage(result.ok ? t("msg.diaryWritten") : t("msg.diaryWriteFailed", {reason: safeUserErrorDetail(result.reason) || t("common.unknownError")}));
+        showMessage(result.ok ? t("msg.diaryWritten") : t("msg.diaryWriteFailed", {reason: this.journalFailureReasonText(safeUserErrorDetail(result.reason))}));
     }
 
     /* T-1548：输出内容预览——写入前零写入地生成将追加的 Markdown（与写入同一构建路径）。 */
@@ -1938,13 +1962,18 @@ export default class CheckinPlugin extends Plugin {
             const admission = await this.encryptedNotebookGuard?.guardNotebook(notebook, CHECKIN_ENCRYPTED_ACTION);
             if (admission && !admission.ok) return {docId: "", docName: "", reason: admission.reason};
 
-            const docId = await findOrCreateTodayDailyNoteDocId(notebook, kitOpts);
+            const resolved = await resolveOrCreateTodayDailyNoteResult(notebook, kitOpts);
+            const docId = resolved?.docId || "";
             if (!docId || dateKey(getNow()) !== todayKey) {
-                return {
-                    docId: "",
-                    docName: "",
-                    reason: dateKey(getNow()) !== todayKey ? "midnight-crossed" : "daily-resolve-failed",
-                };
+                let reason = dateKey(getNow()) !== todayKey ? "midnight-crossed" : "";
+                if (!reason) {
+                    if (resolved?.isSyncing) reason = "cross-day-sync-in-progress";
+                    else if (resolved?.isSyncStale) reason = "cross-day-sync-stale";
+                    else if (resolved?.isAmbiguousSameDay) reason = "cross-day-ambiguous-same-day";
+                    else if (resolved?.isAmbiguousAncestor) reason = "cross-day-ancestor-ambiguous";
+                    else reason = "daily-resolve-failed";
+                }
+                return {docId: "", docName: "", reason};
             }
             return cacheAndReturn({docId, docName: todayKey});
         };
@@ -2369,7 +2398,7 @@ export default class CheckinPlugin extends Plugin {
                 const result = await this.writeJournalEntry(template, localDate, markdown, integration);
                 this.auditEntries = appendStoreAudit(this.auditEntries, {type: "anchor", at: new Date().toISOString(), details: {channel: "journal", template: template.id, docId: result.docId, updated: result.updated, ok: result.ok, reason: result.reason || ""}});
                 this.scheduleAuditPersist();
-                showMessage(result.ok ? t("journal.written", {name: result.docName || template.name}) : t("journal.writeFailed", {reason: safeUserErrorDetail(result.reason) || t("common.unknownError")}));
+                showMessage(result.ok ? t("journal.written", {name: result.docName || template.name}) : t("journal.writeFailed", {reason: this.journalFailureReasonText(safeUserErrorDetail(result.reason))}));
                 if (this.currentPage === "today") this.renderBackgroundUpdate();
                 return result.ok;
                 } finally { this.journalPending.delete(pendingKey); }
@@ -2483,7 +2512,7 @@ export default class CheckinPlugin extends Plugin {
         if (result.ok) {
             showMessage(t("msg.summaryWritten"));
         } else if (result.reason && result.reason !== "busy") {
-            showMessage(t("msg.summaryWriteFailed", {reason: safeUserErrorDetail(result.reason) || t("common.unknownError")}));
+            showMessage(t("msg.summaryWriteFailed", {reason: this.journalFailureReasonText(safeUserErrorDetail(result.reason))}));
         }
     }
 
