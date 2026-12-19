@@ -64,7 +64,7 @@
 :is(.lc-checkin-dock-host, .lc-checkin-tab-host, .lc-checkin-dialog-host) > .lc-checkin__mobile-nav {
     button { grid-template-rows: 28px 14px; gap: 2px; color: var(--lc-checkin-muted); background: transparent; }
     button:not(.is-selected) > small { color: var(--lc-checkin-muted); font-weight: 500; }
-    button small { font-size: 11px; line-height: 1.2; font-weight: 500; }
+    button small { font-size: 12px; line-height: 1.2; font-weight: 500; }
     button.is-selected:not(.lc-checkin__mobile-nav-add) > span { width: 40px; height: 28px; border-radius: 10px; color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); box-shadow: none; }
     button.is-selected > small { color: var(--lc-checkin-accent-text); font-weight: 650; }
     .lc-checkin__mobile-nav-add > span { width: 36px; height: 28px; border-radius: 10px; box-shadow: none; }

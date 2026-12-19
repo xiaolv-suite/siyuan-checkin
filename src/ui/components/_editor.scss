@@ -276,10 +276,10 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
 
 @media (hover: none), (pointer: coarse) {
   .lc-checkin:not(.lc-checkin--editor) { padding-bottom: calc(72px + env(safe-area-inset-bottom)); scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-  .lc-checkin--editor :is(.lc-checkin__filter-row, .lc-checkin__icon-tabs, .lc-checkin__unit-options, .lc-checkin__group-options) button { min-height: 40px; padding-block: 8px; }
+  .lc-checkin--editor :is(.lc-checkin__filter-row, .lc-checkin__icon-tabs, .lc-checkin__unit-options, .lc-checkin__group-options) button { min-height: 44px; padding-block: 8px; }
   .lc-checkin--editor .lc-checkin__template { min-height: 64px; padding: 9px; }
-  .lc-checkin--editor .lc-checkin__archive-button { min-height: 40px; padding: 8px 12px; }
-  .lc-checkin--editor .lc-checkin__icon-option { height: 42px; }
+  .lc-checkin--editor .lc-checkin__archive-button { min-height: 44px; padding: 8px 12px; }
+  .lc-checkin--editor .lc-checkin__icon-option { height: 44px; }
 }
 
 @media print {

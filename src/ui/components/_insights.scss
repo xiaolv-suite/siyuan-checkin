@@ -90,7 +90,7 @@
 
 @media (max-width: 600px) {
   .lc-checkin__yearheatmap-scroll { margin-inline: -4px; padding-inline: 4px; }
-  .lc-checkin__yearheatmap-meta { font-size: 10px; }
+  .lc-checkin__yearheatmap-meta { font-size: 12px; }
 }
 
 @container lc5 (max-width: 600px) {
@@ -147,13 +147,13 @@
   .lc-checkin__insight-section { margin-top: 12px; }
   .lc-checkin__insight-section h2 { font-size: 12px; }
   .lc-checkin__insight-grid, .lc-checkin__insight-picker, .lc-checkin__insight-legend span { gap: 3px; }
-  .lc-checkin__insight-row strong, .lc-checkin__history-event-value, .lc-checkin__empty-description { font-size: 11px; }
+  .lc-checkin__insight-row strong, .lc-checkin__history-event-value, .lc-checkin__empty-description { font-size: 12px; }
   .lc-checkin__insight-stats, .lc-checkin__header-actions { gap: 4px; }
   .lc-checkin__insight-stats div { min-height: 54px; padding: 7px 5px; }
   .lc-checkin__insight-stats strong { font-size: 15px; }
-  .lc-checkin__insight-stats span { font-size: 11px; }
-  .lc-checkin__insight-picker label { font-size: 11px; }
-  .lc-checkin__insight-picker select { min-height: 34px; }
+  .lc-checkin__insight-stats span { font-size: 12px; }
+  .lc-checkin__insight-picker label { font-size: 12px; }
+  .lc-checkin__insight-picker select { min-height: 44px; }
 }
 
 .lc-checkin__history-event:last-child, .lc-checkin__settings-row:last-child, .lc-checkin__insight-row:last-child, .lc-checkin__upcoming-row:last-child { border-bottom: 0; }

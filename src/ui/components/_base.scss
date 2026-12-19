@@ -409,7 +409,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   .lc-checkin-dock-host .lc-checkin { padding-inline: 10px; }
   .lc-checkin-dock-host .lc-checkin__title { font-size: 21px; }
   .lc-checkin-dock-host .lc-checkin__mobile-nav { min-height: 50px; }
-  .lc-checkin-dock-host .lc-checkin__mobile-nav button { min-height: 38px; }
+  .lc-checkin-dock-host .lc-checkin__mobile-nav button { min-height: 44px; }
   .lc-checkin-dock-host .lc-checkin__mobile-nav button span { font-size: 14px; }
   .lc-checkin-dock-host .lc-checkin__today-search { min-width: 0; }
   .lc-checkin-dock-host .lc-checkin__today-search input { width: 64px; }
@@ -422,7 +422,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   .lc-checkin-dialog-host--mobile .lc-checkin__header { min-height: 38px; padding-block: 2px; }
   .lc-checkin-dialog-host--mobile .lc-checkin__title { font-size: 18px; }
   .lc-checkin-dialog-host--mobile .lc-checkin__mobile-nav { min-height: 46px; padding-top: 2px; }
-  .lc-checkin-dialog-host--mobile .lc-checkin__mobile-nav button { min-height: 36px; }
+  .lc-checkin-dialog-host--mobile .lc-checkin__mobile-nav button { min-height: 44px; }
 }
 
 @media (max-width: 340px) {
@@ -704,7 +704,6 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 @container lc-dock (min-width: 560px) {
   .lc-checkin-dock-host .lc-checkin__group-items { gap: 8px; }
   .lc-checkin-dock-host .lc-checkin__mobile-nav { min-height: 52px; }
-  .lc-checkin-dock-host .lc-checkin__mobile-nav button { min-height: 40px; }
 }
 
 @media (max-width: 600px) {
@@ -1132,10 +1131,10 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 @container lc5 (max-width: 600px) {
   .lc-checkin__reminder-center { padding: 8px; }
   .lc-checkin__reminder-heading select { max-width: 130px; }
-  .lc-checkin__reminder-row .lc-checkin__reminder-timing { grid-column: 2; font-size: 10px; }
+  .lc-checkin__reminder-row .lc-checkin__reminder-timing { grid-column: 2; font-size: 12px; }
   .lc-checkin__reminder-row .lc-checkin__reminder-actions { grid-column: 3; grid-row: 1 / span 2; }
   .lc-checkin { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transparent; color: var(--lc-checkin-text); }
-  .lc-checkin__month-nav button { min-width: 36px; min-height: 36px; }
+  .lc-checkin__month-nav button { min-width: 44px; min-height: 44px; }
   .b3-dialog__container.lc-checkin-dialog--mobile { background: color-mix(in srgb, #000 32%, transparent); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
   .b3-dialog__container.lc-checkin-dialog--mobile .b3-dialog__content { overflow: hidden; border-radius: 18px 18px 0 0; }
   .lc-checkin-dialog-host--mobile { isolation: isolate; }
@@ -1163,11 +1162,11 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   .lc-checkin__save-status,
     .lc-checkin__sync-notice { min-height: 20px; max-width: 100%; box-sizing: border-box; }
   .lc-checkin__save-status { justify-content: flex-start; text-align: left; }
-  .lc-checkin__save-status button { min-height: 28px; }
+  .lc-checkin__save-status button { min-height: 44px; }
   /* Fifth narrow-surface pass: motion, focus, safe areas and readable content. */
   .lc-checkin > * { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
   .lc-checkin__header-actions .lc-checkin__count { flex: 0 0 auto; }
-  .lc-checkin__search-field > button { min-width: 32px; min-height: 32px; border-radius: 50%; }
+  .lc-checkin__search-field > button { min-width: 44px; min-height: 44px; border-radius: 50%; }
   /* Sixth narrow-surface pass: containment, themed surfaces and compact-height controls. */
   [data-appearance="dark"] .lc-checkin__mobile-nav { background: var(--lc-checkin-bg); }
   .lc-checkin__mobile-nav { padding-bottom: max(5px, calc(5px + env(safe-area-inset-bottom))); background: var(--lc-checkin-bg); }
@@ -1187,12 +1186,12 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 @container lc5 (max-width: 600px) {
   .lc-checkin__title { max-width: calc(100vw - 126px); }
   .lc-checkin__header-actions { max-width: 52%; align-items: center; }
-  .lc-checkin__header-actions .lc-checkin__count { font-size: 11px; white-space: nowrap; }
-  .lc-checkin__icon-button { min-width: 38px; min-height: 38px; }
+  .lc-checkin__header-actions .lc-checkin__count { font-size: 12px; white-space: nowrap; }
+  .lc-checkin__icon-button { min-width: 44px; min-height: 44px; }
   .lc-checkin__today-search { grid-column: 1 / -1; width: 100%; }
   .lc-checkin__coaching-item { border-left-width: 3px; background: color-mix(in srgb, var(--lc-checkin-surface) 92%, var(--lc-checkin-accent-soft)); }
   .lc-checkin__coaching-item strong, .lc-checkin__section-heading strong, .lc-checkin__group-header span:first-child { font-size: 14px; }
-  .lc-checkin__coaching-item p { margin-top: 5px; font-size: 11px; line-height: 1.5; max-height: 3.2em; overflow: hidden; }
+  .lc-checkin__coaching-item p { margin-top: 5px; font-size: 12px; line-height: 1.5; max-height: 3.2em; overflow: hidden; }
   /* Eighth narrow-surface pass: mobile navigation, floating action and type scale. */
   .lc-checkin__mobile-nav { box-sizing: border-box; }
   .lc-checkin__mobile-nav button { color: color-mix(in srgb, var(--lc-checkin-muted) 86%, var(--lc-checkin-bg)); }
@@ -1203,18 +1202,18 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   .lc-checkin { --lc-checkin-radius-sm: 7px; --lc-checkin-radius: 11px; --lc-checkin-radius-lg: 15px; font-size: 13px; line-height: 1.5; scrollbar-width: thin; }
   /* Ninth narrow-surface pass: mobile empty states, headers and occasion forms. */
   .lc-checkin__sync-notice { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lc-checkin__back-button { flex: 0 0 40px; min-height: 40px; border-radius: 50%; }
-  .lc-checkin__header-actions .lc-checkin__small-button { min-width: 30px; min-height: 30px; }
-  .lc-checkin__header-actions .lc-checkin__icon-button { flex: 0 0 40px; }
+  .lc-checkin__back-button { flex: 0 0 44px; min-height: 44px; min-width: 44px; border-radius: 50%; }
+  .lc-checkin__header-actions .lc-checkin__small-button { min-width: 44px; min-height: 44px; }
+  .lc-checkin__header-actions .lc-checkin__icon-button { flex: 0 0 44px; }
   .lc-checkin__icon-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-  .lc-checkin__icon-option { min-width: 0; min-height: 38px; height: 38px; border-radius: 8px; font-size: 18px; }
+  .lc-checkin__icon-option { min-width: 44px; min-height: 44px; height: 44px; border-radius: 8px; font-size: 18px; }
   /* Tenth narrow-surface pass: sticky layers, touch targets and calendar markers. */
   /* Completed cards already carry the semantic .is-complete treatment. Do
        not stack a second parent opacity on the whole card, which compounds
        with the action/text state and drops contrast below the theme tokens. */
   .lc-checkin button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-  .lc-checkin :is(button, select, input, textarea) { min-height: 40px; }
-  .lc-checkin__small-button { min-width: 32px; min-height: 32px; }
+  .lc-checkin :is(button, select, input, textarea) { min-height: 44px; }
+  .lc-checkin__small-button { min-width: 44px; min-height: 44px; }
   .lc-checkin button:active { transform: scale(.98); }
   .lc-checkin input:focus,
     .lc-checkin select:focus,
@@ -1290,7 +1289,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 @media (max-width: 380px) {
   .lc-checkin { padding-right: 12px; padding-left: 12px; }
-  .lc-checkin__small-button { min-height: 36px; }
+  .lc-checkin__small-button { min-height: 44px; }
 }
 
 /* Eighteenth compatibility pass: contrast, forced colors, motion and touch input. */
@@ -1318,13 +1317,13 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 }
 
 @media (hover: none), (pointer: coarse) {
-  .lc-checkin__small-button { opacity: 1; min-height: 34px; touch-action: manipulation; }
+  .lc-checkin__small-button { opacity: 1; min-height: 44px; touch-action: manipulation; }
   .lc-checkin__today-search input { font-size: 16px; }
   .lc-checkin__header-actions { flex-wrap: wrap; justify-content: flex-end; }
-  .lc-checkin__record-button, .lc-checkin__focus-button { min-height: 36px; }
+  .lc-checkin__record-button, .lc-checkin__focus-button { min-height: 44px; }
   .lc-checkin__record-button { touch-action: manipulation; padding-inline: 8px; }
-  .lc-checkin__amount { width: 42px; height: 36px; font-size: 14px; }
-  .lc-checkin__form input:not([type="checkbox"]), .lc-checkin__form select { height: 42px; font-size: 16px; }
+  .lc-checkin__amount { width: 44px; height: 44px; font-size: 14px; }
+  .lc-checkin__form input:not([type="checkbox"]), .lc-checkin__form select { height: 44px; font-size: 16px; }
   .lc-checkin__form :is(button, input, select) { -webkit-tap-highlight-color: transparent; }
 }
 
@@ -1412,7 +1411,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         place-items: center;
         box-shadow: 0 6px 18px color-mix(in srgb, var(--lc-checkin-accent) 38%, transparent);
     }
-  .lc-checkin__mobile-nav .lc-checkin__mobile-nav-add small { margin-top: 1px; color: inherit; font-size: 8px; }
+  .lc-checkin__mobile-nav .lc-checkin__mobile-nav-add small { margin-top: 1px; color: inherit; font-size: 12px; }
 }
 
 /* 完整桌面：左侧导航栏 + 内容列（中宽容器同样启用双列，避免透明粘性导航与滚动内容重叠） */
@@ -1498,7 +1497,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 .lc-checkin__mobile-nav button span { align-items:center; justify-content:center; display: grid; place-items: center; width: 30px; height: 24px; border-radius: 50%;
     margin: 0; }
 
-.lc-checkin__mobile-nav button small { display: block; overflow: hidden; max-width: 100%; font-size: 9px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.lc-checkin__mobile-nav button small { display: block; overflow: hidden; max-width: 100%; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 
 .lc-checkin__mobile-nav button.is-selected { color: var(--lc-checkin-accent-text); background: transparent; }
 
@@ -2219,7 +2218,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-agent-compare-summary { margin:8px 0 4px; color:var(--lc-checkin-muted); font-size:11px; font-weight:650; }
 
-@container lc5 (max-width: 520px) { .lc-agent-compare-diff { max-height:180px; margin-inline:0; font-size:10px; } }
+@container lc5 (max-width: 520px) { .lc-agent-compare-diff { max-height:180px; margin-inline:0; font-size:12px; } }
 
 .lc-agent-suggestion-impact { margin:10px 0 6px; padding:7px 9px; border-radius:8px; color:var(--lc-checkin-accent-text); background:var(--lc-checkin-accent-soft); font-size:11px; font-weight:650; }
 
@@ -3224,7 +3223,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   /* --- 顶栏压缩为单行 36px --- */
   .lc-checkin__title,
     .lc-checkin h1 { font-size: 16px; }
-  .lc-checkin__header-actions .lc-checkin__icon-button { width: 30px; height: 30px; }
+  .lc-checkin__header-actions .lc-checkin__icon-button { width: 44px; height: 44px; }
   /* --- 搜索/筛选行：单行 30px --- */
   /* --- 卡片压缩：52px 行高 --- */
   /* 操作按钮：32px 高 */
@@ -3466,7 +3465,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 }
 
 @container lc-dock (max-width: 320px) {
-  .lc-checkin-dock-host .lc-agent-compare-diff { max-height: 140px; font-size: 10px; }
+  .lc-checkin-dock-host .lc-agent-compare-diff { max-height: 140px; font-size: 12px; }
   .lc-checkin-dock-host .lc-checkin__reminder-row :is(strong, small) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
@@ -3934,7 +3933,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     width: 100%;
     max-width: none;
     height: auto;
-    min-height: 42px;
+    min-height: 44px;
     margin: 0;
     border: 0;
     border-radius: 10px;
@@ -5839,7 +5838,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 
 @media (max-width: 400px) {
     /* UI 审计 A3-P0：复习矩阵格子是真按钮（review.ts 按钮元素），26px 拇指误触率高，提到 44px 触控底线 */
-    .lc-checkin__matrix-cell { min-height: 44px; font-size: 10px; }
+    .lc-checkin__matrix-cell { min-height: 44px; font-size: 12px; }
 }
 
 /* T-1818 & T-1821 表单字段微视觉与分节分隔规范 */

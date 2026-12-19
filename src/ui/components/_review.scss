@@ -85,7 +85,7 @@
     .lc-checkin__insight-grid span.is-missed { background: color-mix(in srgb, var(--lc-checkin-danger) 62%, var(--lc-checkin-surface)); }
   .lc-checkin__calendar-day { min-width: 0; }
   .lc-checkin__calendar-day button,
-    .lc-checkin__calendar-day[data-date] { min-height: 38px; }
+    .lc-checkin__calendar-day[data-date] { min-height: 44px; }
   .lc-checkin__calendar-day.is-selected, .lc-checkin__occasion-manager-row:active { border-color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); }
   .lc-checkin__insight-stats div, .lc-checkin__summary-stats div, .lc-checkin--insights .lc-checkin__coaching-item { overflow: hidden; }
   .lc-checkin__insight-stats strong,
@@ -97,15 +97,15 @@
 
 @container lc5 (max-width: 600px) {
   .lc-checkin--history:not(.lc-checkin--insights):not(.lc-checkin--archived) .lc-checkin__calendar { padding: 4px; margin-bottom: 10px; }
-  .lc-checkin--history:not(.lc-checkin--insights):not(.lc-checkin--archived) .lc-checkin__calendar-day { min-height: 42px; padding: 4px; border-radius: 7px; font-size: 11px; }
-  .lc-checkin--history:not(.lc-checkin--insights):not(.lc-checkin--archived) .lc-checkin__calendar-day strong { font-size: 11px; }
+  .lc-checkin--history:not(.lc-checkin--insights):not(.lc-checkin--archived) .lc-checkin__calendar-day { min-height: 44px; padding: 4px; border-radius: 7px; font-size: 12px; }
+  .lc-checkin--history:not(.lc-checkin--insights):not(.lc-checkin--archived) .lc-checkin__calendar-day strong { font-size: 12px; }
   .lc-checkin__insight-stats,
     .lc-checkin__summary-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
   .lc-checkin__insight-stats div,
     .lc-checkin__summary-stats div { min-height: 64px; border-radius: 9px; }
   .lc-checkin__insight-stats strong,
     .lc-checkin__summary-stats strong { font-size: 18px; }
-  .lc-checkin__insight-stats span, .lc-checkin__summary-stats span, .lc-checkin__item-tag { font-size: 11px; }
+  .lc-checkin__insight-stats span, .lc-checkin__summary-stats span, .lc-checkin__item-tag { font-size: 12px; }
   .lc-checkin__calendar-day { position: relative; border: 1px solid transparent; }
   .lc-checkin__calendar-day.is-today { border-color: var(--lc-checkin-accent-text); }
   .lc-checkin__calendar-day.is-selected { box-shadow: 0 0 0 2px var(--lc-checkin-accent-soft); }
@@ -156,7 +156,7 @@
 }
 
 @media (hover: none), (pointer: coarse) {
-  .lc-checkin__calendar-day button { min-width: 34px; min-height: 34px; }
+  .lc-checkin__calendar-day button { min-width: 44px; min-height: 44px; }
 }
 
 @media print {
@@ -543,7 +543,7 @@
 @container lc-dock (max-width: 719px) {
   .lc-checkin-dock-host .lc-checkin__count, .lc-checkin-dock-host > .lc-checkin__mobile-nav button span, .lc-checkin-dock-host .lc-checkin__calendar-day span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lc-checkin-dock-host .lc-checkin__calendar { gap: 2px; }
-  .lc-checkin-dock-host .lc-checkin__calendar-day { min-width: 0; min-height: 28px; padding: 3px 2px; font-size: 10px; }
+  .lc-checkin-dock-host .lc-checkin__calendar-day { min-width: 0; min-height: 44px; padding: 3px 2px; font-size: 12px; }
   .lc-checkin-dock-host .lc-checkin--review .lc-checkin__header-actions > .lc-checkin__range-tabs { justify-content: flex-start;
         display: flex;
         grid-column: 1 / -1;
@@ -929,9 +929,9 @@
 
 @container lc-dock (max-width: 479px) {
   .lc-checkin-dock-host .lc-checkin--review .lc-checkin__range-tabs button {
-        min-height: 28px;
+        min-height: 44px;
         padding-inline: 9px;
-        font-size: 11px;
+        font-size: 12px;
     }
   .lc-checkin-dock-host .lc-checkin--review .lc-checkin__review-tool-button,
     .lc-checkin-dock-host .lc-checkin--review .lc-checkin__review-more > summary {

@@ -43,8 +43,8 @@ assert.match(stylesSource, /\.lc-checkin__priority-reminder-more summary/);
 assert.match(stylesSource, /@container lc5 \(max-width: 520px\)/);
 const {assertEffectiveStyle} = require("./helpers/css-cascade.cjs");
 assert.match(stylesSource, /grid-template-rows: 24px 13px/);
-assertEffectiveStyle(".lc-checkin__mobile-nav button small", {"font-size": "9px"},
-    "the final compact navigation layer must keep labels readable");
+assertEffectiveStyle(".lc-checkin__mobile-nav button small", {"font-size": "12px"},
+    "the final compact navigation layer must keep labels readable (Q-02 12px floor)");
 assert.match(stylesSource, /priority-reminder-row-mark/);
 assert.match(i18nSource, /"today\.priorityTitle"/);
 assert.match(i18nSource, /"today\.priorityActionAria"/);

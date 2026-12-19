@@ -19,7 +19,7 @@ assert.match(source, /private async archiveEditingItem\(root\?: HTMLElement\)[\s
     "delete action must use reversible persistence rather than removing the item");
 
 const {assertEffectiveStyle} = require("./helpers/css-cascade.cjs");
-assert.match(components, /@media \(hover:\s*none\), \(pointer:\s*coarse\)[\s\S]*\.lc-checkin--editor \.lc-checkin__archive-button\s*\{[^}]*min-height:\s*40px/,
+assert.match(components, /@media \(hover:\s*none\), \(pointer:\s*coarse\)[\s\S]*\.lc-checkin--editor \.lc-checkin__archive-button\s*\{[^}]*min-height:\s*44px/,
     "archive/delete action must be touch-sized on mobile");
 assert.match(components, /Editor foundations[\s\S]*\.lc-checkin__editor-actions\s*\{[^}]*background:\s*var\(--lc-checkin-bg\)/,
     "delete action must stay on a solid action surface above the keyboard");

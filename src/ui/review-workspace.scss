@@ -96,8 +96,8 @@
             button[data-review-workspace],
             .lc-checkin__subnav-secondary {
                 padding: 4px 7px !important;
-                font-size: 11.5px !important;
-                min-height: 30px !important;
+                font-size: 12px !important;
+                min-height: 44px !important;
                 border-radius: 7px !important;
             }
         }
@@ -1102,7 +1102,7 @@
                 font-size: 17px !important;
                 line-height: 1.2 !important;
                 small {
-                    font-size: 11px !important;
+                    font-size: 12px !important;
                 }
             }
         }
@@ -1116,7 +1116,7 @@
             text-overflow: ellipsis;
 
             @media (max-width: 768px), (max-device-width: 900px) {
-                font-size: 11px !important;
+                font-size: 12px !important;
                 line-height: 1.25 !important;
                 white-space: normal !important;
                 word-break: break-all !important;
@@ -1252,10 +1252,10 @@
             transition: all var(--lc-checkin-motion-fast);
 
             @media (max-width: 768px), (pointer: coarse) {
-                width: 36px;
-                height: 36px;
-                min-width: 36px;
-                min-height: 36px;
+                width: 44px;
+                height: 44px;
+                min-width: 44px;
+                min-height: 44px;
             }
 
             &:hover:not(:disabled) {
@@ -2167,10 +2167,10 @@
                 padding: 4px;
             }
             .lc-checkin__month-day-num {
-                font-size: 11px;
+                font-size: 12px;
             }
             .lc-checkin__month-badge {
-                font-size: 11px;
+                font-size: 12px;
                 padding: 1px 3px;
             }
             .lc-checkin__week-cards-grid {
@@ -2482,7 +2482,7 @@
             width: 100% !important;
 
             span {
-                font-size: 11px !important;
+                font-size: 12px !important;
                 color: var(--lc-checkin-muted) !important;
             }
 
@@ -2497,7 +2497,7 @@
 
         .lc-checkin__text-button {
             grid-column: 1 / -1;
-            font-size: 11.5px;
+            font-size: 12px;
         }
     }
 }

@@ -25,7 +25,7 @@ assertEffectiveStyle(".lc-checkin--editor .lc-checkin__form-scroll", {"padding-b
     "mobile editor scroll must leave room for the fixed action area");
 assert.match(liveStyles, /@media \(hover:\s*none\), \(pointer:\s*coarse\)[\s\S]*\.lc-checkin--editor \.lc-checkin__template\s*\{[^}]*min-height:\s*64px;[^}]*padding:\s*9px/,
     "apply template buttons must remain touch friendly");
-assert.match(liveStyles, /@media \(hover:\s*none\), \(pointer:\s*coarse\)[\s\S]*\.lc-checkin__form input:not\(\[type=\"checkbox\"\]\), \.lc-checkin__form select \{[^}]*height:\s*42px/,
+assert.match(liveStyles, /@media \(hover:\s*none\), \(pointer:\s*coarse\)[\s\S]*\.lc-checkin__form input:not\(\[type=\"checkbox\"\]\), \.lc-checkin__form select \{[^}]*height:\s*44px/,
     "mobile form controls must meet the touch target");
 assert.match(liveStyles, /Editor organization[\s\S]*\.lc-checkin__save-button\s*\{[^}]*height:\s*36px/,
     "save action must have a stable mobile-friendly height");
