@@ -151,7 +151,8 @@ const overviewCount = html => {
     const labelBody = indexSource.slice(indexSource.indexOf("private todayProgressLabel()"), indexSource.indexOf("private upcomingOccasionBadgeCount()"));
     assert.match(labelBody, /summarizeTodayProgress\(this\.store, currentCalendarDate\(\)\)/, "todayProgressLabel 委托单一口径");
     assert.doesNotMatch(labelBody, /isComplete\(/, "todayProgressLabel 不再自行数完成");
-    const patchBlock = indexSource.slice(indexSource.indexOf("for (const surface of new Set(cards.map"), indexSource.indexOf("this.syncRecentRecordToast();", indexSource.indexOf("for (const surface of new Set(cards.map")));
+    const localLoopStart = indexSource.indexOf("for (const root of new Set(cards.map");
+    const patchBlock = indexSource.slice(localLoopStart, indexSource.indexOf("this.syncRecentRecordToast();", localLoopStart));
     assert.match(patchBlock, /summarizeTodayProgress\(this\.store, date\)/, "局部刷新补丁也走同一口径");
     assert.doesNotMatch(patchBlock, /scheduledItems\.length/, "局部刷新补丁不再把守住项算入应做");
     assert.match(fragmentsSource, /const todayProgress = summarizeTodayProgress\(ctx\.store, now\)/, "概览渲染走同一口径");
@@ -256,6 +257,212 @@ test("打卡-01 真实计算：390×844 移动端守住口径说明可见且 >=1
         assert.equal(metrics.metaText, "已完成 1 / 应做 2", "移动顶栏与概览同口径");
         assert.equal(metrics.metaWhiteSpace, "nowrap", "顶栏进度保持单行");
         assert.equal(metrics.overflowX, false, "390 宽不出现横向溢出");
+    } finally {
+        await browser.close();
+    }
+});
+
+/* —— 6. 返工守门：patchItemCard / patchTodaySurface / 顶栏同步都走统一口径 —— */
+{
+    const indexSource = fs.readFileSync(path.join(srcRoot, "index.ts"), "utf8");
+    const start = indexSource.indexOf("public patchItemCard(itemId: string");
+    const end = indexSource.indexOf("private syncTodayTopbarProgress", start);
+    assert.ok(start > 0 && end > start, "patchItemCard and syncTodayTopbarProgress must exist");
+    const patchBody = indexSource.slice(start, end);
+    assert.match(patchBody, /const progressSummary = summarizeTodayProgress\(this\.store, today\)/, "patchItemCard uses the shared progress projection");
+    assert.doesNotMatch(patchBody, /scheduledItems\.length/, "patchItemCard no longer counts holding items in the denominator");
+    assert.doesNotMatch(patchBody, /isComplete\(this\.store, entry, today\)/, "patchItemCard no longer counts holding atMost items as completed");
+    assert.match(patchBody, /overviewRingPercent:\s*progressSummary\.percent[\s\S]*?completedCount:\s*progressSummary\.done[\s\S]*?scheduledCount:\s*progressSummary\.due[\s\S]*?holdingCount:\s*progressSummary\.holding/,
+        "patchItemCard passes done/due/percent/holding from the shared projection");
+    assert.match(patchBody, /this\.syncTodayTopbarProgress\(root, today\)/, "patchItemCard syncs the mobile topbar meta after patching");
+    const localStart = indexSource.indexOf("private renderTodayItemLocally(");
+    const localBody = indexSource.slice(localStart, indexSource.indexOf("private updateTodayWeekStrip(", localStart));
+    assert.match(localBody, /this\.syncTodayTopbarProgress\(root, date\)/, "renderTodayItemLocally also syncs the topbar meta");
+    const topbarStart = end;
+    const topbarEnd = indexSource.indexOf("private setRecentRecord", topbarStart);
+    const topbarBody = indexSource.slice(topbarStart, topbarEnd);
+    assert.match(topbarBody, /summarizeTodayProgress\(this\.store, date\)/, "topbar partial sync uses the shared projection");
+    assert.match(topbarBody, /t\("today\.progressShort",\s*\{done:\s*progress\.done,\s*total:\s*progress\.due\}\)/, "topbar partial sync renders done/due wording");
+    const patcherSource = fs.readFileSync(path.join(srcRoot, "render", "patcher", "card-patcher.ts"), "utf8");
+    assert.match(patcherSource, /lc-checkin__count-label">\$\{t\("today\.doneLabel"\)\}/, "patchTodaySurface keeps the explicit done label");
+    assert.match(patcherSource, /lc-checkin__count-label">\$\{t\("today\.dueLabel"\)\}/, "patchTodaySurface keeps the explicit due label");
+    assert.match(patcherSource, /today\.progressNotCounted/, "patchTodaySurface keeps/creates the holding note");
+}
+
+/* —— 7. patchTodaySurface 行为：带标签计数 + 环/进度条 + 守住说明 —— */
+{
+    const {patchTodaySurface} = loadProduction("render/patcher/card-patcher.ts");
+    const makeNode = () => {
+        const node = {
+            innerHTML: "", textContent: "", className: "", style: {width: "", props: {}, setProperty(k, v) { this.props[k] = v; }},
+            children: [], removed: false,
+            appendChild(child) { this.children.push(child); child.parentElement = this; },
+            remove() { this.removed = true; },
+        };
+        return node;
+    };
+    const makeRoot = existingHolding => {
+        const nodes = {
+            ".lc-checkin__overview-ring": makeNode(),
+            ".lc-checkin__overview-progress .lc-checkin__progress span": makeNode(),
+            ".lc-checkin__overview-progress .lc-checkin__count": makeNode(),
+        };
+        const holding = existingHolding ? makeNode() : null;
+        if (holding) nodes[".lc-checkin__overview-holding"] = holding;
+        const parent = makeNode();
+        nodes[".lc-checkin__overview-progress .lc-checkin__count"].parentElement = parent;
+        const card = {
+            isConnected: true, dataset: {kind: "binary", direction: "atLeast"}, offsetWidth: 0,
+            classList: {toggle() {}, remove() {}, add() {}},
+            style: {setProperty() {}},
+            querySelector() { return null; },
+        };
+        const root = {
+            isConnected: true, ownerDocument: {createElement() { return makeNode(); }},
+            querySelector(selector) {
+                if (selector.startsWith(".lc-checkin__item[data-item-id=")) return card;
+                return nodes[selector] || null;
+            },
+        };
+        return {root, nodes, parent, card};
+    };
+    const cardPatch = {itemId: "q", complete: false, progress: 1, target: 5, unit: "杯", percent: 20, currentStreak: 0, remainingValue: 4};
+    {
+        const {root, nodes, parent} = makeRoot(false);
+        const ok = patchTodaySurface(root, {card: cardPatch, overviewRingPercent: 50, completedCount: 1, scheduledCount: 2, holdingCount: 1});
+        assert.equal(ok, true);
+        assert.equal(nodes[".lc-checkin__overview-progress .lc-checkin__count"].innerHTML,
+            '<small class="lc-checkin__count-label">已完成</small>1<span class="lc-checkin__count-sep">/</span><small class="lc-checkin__count-label">应做</small>2',
+            "patch count keeps labels and uses done 1 / due 2 (holding excluded)");
+        assert.equal(nodes[".lc-checkin__overview-ring"].textContent, "50%");
+        assert.equal(nodes[".lc-checkin__overview-ring"].style.props["--overview-progress"], "50%");
+        assert.equal(nodes[".lc-checkin__overview-progress .lc-checkin__progress span"].style.width, "50%");
+        const created = parent.children.find(child => child.className.includes("lc-checkin__overview-holding"));
+        assert.ok(created, "holding note is appended when absent");
+        assert.equal(created.textContent, "另 1 项守住中，不计入应做");
+    }
+    {
+        const {root, nodes} = makeRoot(true);
+        patchTodaySurface(root, {card: cardPatch, overviewRingPercent: 50, completedCount: 1, scheduledCount: 2, holdingCount: 0});
+        assert.equal(nodes[".lc-checkin__overview-holding"].removed, true, "holding note is removed once holding becomes 0");
+    }
+}
+
+test("打卡-01 返工：真实 Chrome 记录后 patchItemCard 路径的顶栏/概览/环/说明同口径（含守住项）", {timeout: 60000}, async t => {
+    const distIndex = path.join(root, "dist", "index.js");
+    const distCss = path.join(root, "dist", "index.css");
+    if (!fs.existsSync(distIndex) || !fs.existsSync(distCss)) {
+        t.skip("dist 尚未构建，跳过真实 bundle 局部刷新回归");
+        return;
+    }
+    const chrome = systemChrome();
+    if (!chrome) {
+        t.skip("本机未安装系统 Chrome，跳过真实 bundle 局部刷新回归");
+        return;
+    }
+    const {installMemoryKernelFs} = require("./helpers/qa-kernel-fs.cjs");
+    const {chromium} = require("playwright");
+    const browser = await chromium.launch({channel: "chrome", headless: true});
+    try {
+        const page = await browser.newPage({viewport: {width: 390, height: 844}, deviceScaleFactor: 2});
+        const pageErrors = [];
+        page.on("pageerror", error => pageErrors.push(error.message));
+        await page.setContent(`<style>html,body{margin:0;height:100%}body{padding:0;background:#f6f7fb}</style><div id="dock" style="width:390px;height:844px"></div>`);
+        await page.evaluate(installMemoryKernelFs);
+        await page.addStyleTag({path: distCss});
+        await page.evaluate(() => {
+            const now = new Date();
+            const today = (hour, minute) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute).toISOString();
+            window.__store = {
+                version: 1,
+                items: [
+                    {id: "q", name: "配额喝水", icon: "💧", kind: "count", target: 5, unit: "杯", schedule: {type: "daily"}, createdAt: now.toISOString()},
+                    {id: "done", name: "晨间拉伸", icon: "☀", kind: "binary", target: 1, unit: "次", schedule: {type: "daily"}, createdAt: now.toISOString()},
+                    {id: "hold", name: "不熬夜", icon: "🌙", kind: "binary", target: 1, unit: "次", direction: "atMost", schedule: {type: "daily"}, createdAt: now.toISOString()},
+                ],
+                events: [
+                    {id: "e-done", itemId: "done", occurredAt: today(8, 0), value: 1, unit: "次", source: "manual"},
+                ],
+            };
+            window.__otherStores = {};
+            window.module = {exports: {}};
+            window.siyuan = {config: {appearance: {mode: 0}, system: {appDir: "", os: "windows"}}};
+            window.require = (name) => {
+                if (name !== "siyuan") throw new Error(`Unexpected external: ${name}`);
+                return {
+                    Plugin: class {
+                        addIcons() {}
+                        addDock(options) { window.__dockOptions = options; }
+                        addTab(options) { window.__tabOptions = options; }
+                        addTopBar() {}
+                        addCommand() {}
+                        loadData(name) { return Promise.resolve(structuredClone(name === "checkin-store" ? window.__store : (window.__otherStores || {})[name] || "")); }
+                        saveData(name, value) { return new Promise((resolve) => setTimeout(() => { if (name === "checkin-store") window.__store = structuredClone(value); else (window.__otherStores ||= {})[name] = structuredClone(value); resolve(); }, 10)); }
+                    },
+                    getFrontend() { return "mobile"; },
+                    openTab(options) { window.__openTabOptions = options; return Promise.resolve({close() {}}); },
+                    showMessage(message) { window.__messages = [...(window.__messages || []), message]; },
+                    fetchSyncPost: async () => ({code: 0, data: []}),
+                };
+            };
+        });
+        await page.addScriptTag({path: distIndex});
+        for (const file of fs.readdirSync(path.join(root, "dist"))) {
+            if (file.endsWith(".chunk.js")) await page.addScriptTag({path: path.join(root, "dist", file)});
+        }
+        await page.evaluate(async () => {
+            const PluginClass = window.module.exports.default || window.module.exports;
+            const plugin = new PluginClass();
+            window.__plugin = plugin;
+            plugin.onload();
+            window.__dockOptions.init.call({element: document.querySelector("#dock")});
+            await plugin.onLayoutReady();
+            plugin.appearance = "light";
+            plugin.showToday();
+            plugin.render();
+            await new Promise(resolve => setTimeout(resolve, 80));
+        });
+        await page.waitForSelector('.lc-checkin__item[data-item-id="q"]', {timeout: 15000});
+        const readDom = () => page.evaluate(() => {
+            const text = selector => document.querySelector(selector)?.textContent?.trim() ?? null;
+            const countEl = document.querySelector(".lc-checkin__overview-progress .lc-checkin__count");
+            return {
+                meta: text(".lc-checkin__mobile-topbar .lc-checkin__topbar-meta"),
+                countHtml: countEl?.innerHTML ?? "",
+                countText: (countEl?.textContent || "").replace(/\s+/g, ""),
+                ring: text(".lc-checkin__overview-ring"),
+                ringVar: document.querySelector(".lc-checkin__overview-ring")?.style.getPropertyValue("--overview-progress") ?? "",
+                barWidth: document.querySelector(".lc-checkin__overview-progress .lc-checkin__progress span")?.style.width ?? "",
+                holding: text(".lc-checkin__overview-holding"),
+            };
+        });
+        const before = await readDom();
+        assert.equal(before.meta, "已完成 1 / 应做 2", "初始移动顶栏按统一口径：守住项不计入应做");
+        assert.equal(before.countText, "已完成1/应做2", "初始概览计数与顶栏一致且保留标签");
+        assert.equal(before.ring, "50%", "初始环 1/2=50%");
+        assert.equal(before.holding, "另 1 项守住中，不计入应做", "初始显示守住口径说明");
+
+        const patchResult = await page.evaluate(() => {
+            const plugin = window.__plugin;
+            const now = new Date();
+            const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+            plugin.store.events.push({
+                id: "e-q", itemId: "q", occurredAt: now.toISOString(), localDate: key,
+                value: 1, unit: "杯", kind: "checkin", source: "manual",
+            });
+            return plugin.patchItemCard("q");
+        });
+        assert.equal(patchResult, true, "未跨完成态的增量记录应走 patchItemCard 局部刷新路径");
+        const after = await readDom();
+        assert.equal(after.meta, "已完成 1 / 应做 2", "记录后 patch 路径仍同步顶栏 meta");
+        assert.equal(after.countText, "已完成1/应做2", "记录后概览仍不把守住项算入应做/已完成");
+        assert.match(after.countHtml, /lc-checkin__count-label">已完成</, "patch 后保留已完成标签");
+        assert.match(after.countHtml, /lc-checkin__count-label">应做</, "patch 后保留应做标签");
+        assert.equal(after.ring, "50%", "记录后环保持 1/2=50%");
+        assert.equal(after.ringVar, "50%", "记录后环 CSS 变量同步 50%");
+        assert.equal(after.barWidth, "50%", "记录后进度条同步 50%");
+        assert.equal(after.holding, "另 1 项守住中，不计入应做", "记录后守住说明保持");
+        assert.deepEqual(pageErrors.filter(message => /patch|progress|overview/i.test(message)), [], `页面不应出现进度相关异常: ${pageErrors.join(" | ")}`);
     } finally {
         await browser.close();
     }

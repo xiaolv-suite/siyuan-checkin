@@ -7436,19 +7436,19 @@ private reviewCompatibilitySnapshot?: {
             /* T-1878：局部刷新成功后同样给出轻量徽脉冲动（减少动效时短路）。 */
             this.pulseCard(root, itemId);
         }
-        for (const surface of new Set(cards.map(({surface}) => surface))) {
+        for (const root of new Set(cards.map(({root}) => root))) {
             const progressSummary = summarizeTodayProgress(this.store, date);
-            const count = surface.querySelector<HTMLElement>(".lc-checkin__count");
+            const count = root.querySelector<HTMLElement>(".lc-checkin__count");
             if (count) count.innerHTML = `<small class="lc-checkin__count-label">${t("today.doneLabel")}</small>${progressSummary.done}<span class="lc-checkin__count-sep">/</span><small class="lc-checkin__count-label">${t("today.dueLabel")}</small>${progressSummary.due}`;
-            const progress = surface.querySelector<HTMLElement>(".lc-checkin__progress > span");
+            const progress = root.querySelector<HTMLElement>(".lc-checkin__progress > span");
             if (progress) progress.style.width = `${progressSummary.percent}%`;
             const percent = progressSummary.percent;
-            const ring = surface.querySelector<HTMLElement>(".lc-checkin__overview-ring");
+            const ring = root.querySelector<HTMLElement>(".lc-checkin__overview-ring");
             if (ring) {
                 ring.style.setProperty("--overview-progress", `${percent}%`);
                 ring.textContent = `${percent}%`;
             }
-            let holdingLabel = surface.querySelector<HTMLElement>(".lc-checkin__overview-holding");
+            let holdingLabel = root.querySelector<HTMLElement>(".lc-checkin__overview-holding");
             if (progressSummary.holding) {
                 if (!holdingLabel) {
                     holdingLabel = document.createElement("span");
@@ -7457,7 +7457,8 @@ private reviewCompatibilitySnapshot?: {
                 }
                 holdingLabel.textContent = t("today.progressNotCounted", {n: progressSummary.holding});
             } else holdingLabel?.remove();
-            this.updateTodayWeekStrip(surface, date);
+            this.syncTodayTopbarProgress(root, date);
+            this.updateTodayWeekStrip(root, date);
         }
         this.syncRecentRecordToast();
         return true;
@@ -13952,19 +13953,21 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             if ((resolvedPatch.currentStreak > 1) !== hasStreakBadge) return false;
         }
 
-        const scheduledItems = this.store.items.filter((entry) => !entry.archived && isScheduledToday(entry, today));
-        const completed = scheduledItems.filter((entry) => isComplete(this.store, entry, today)).length;
-        const completionRate = scheduledItems.length ? Math.round((completed / scheduledItems.length) * 100) : 0;
+        /* 打卡-01 返工：与完整渲染/顶栏共用 summarizeTodayProgress 单一口径，
+           守住/顺延项不计入应做与已完成。 */
+        const progressSummary = summarizeTodayProgress(this.store, today);
 
         let allPatched = true;
         for (const root of todayRoots) {
             const ok = patchTodaySurface(root, {
                 card: resolvedPatch,
-                overviewRingPercent: completionRate,
-                completedCount: completed,
-                scheduledCount: scheduledItems.length,
+                overviewRingPercent: progressSummary.percent,
+                completedCount: progressSummary.done,
+                scheduledCount: progressSummary.due,
+                holdingCount: progressSummary.holding,
             });
             if (!ok) allPatched = false;
+            else this.syncTodayTopbarProgress(root, today);
         }
 
         if (!allPatched) {
@@ -13972,6 +13975,15 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         }
 
         return true;
+    }
+
+    /* 局部刷新路径同步移动顶栏进度，保证记录后顶栏与概览同屏一致。 */
+    private syncTodayTopbarProgress(root: HTMLElement, date: Date): void {
+        const meta = root.querySelector<HTMLElement>(".lc-checkin__topbar-meta");
+        if (!meta) return;
+        const progress = summarizeTodayProgress(this.store, date);
+        if (!progress.total) return;
+        meta.textContent = t("today.progressShort", {done: progress.done, total: progress.due});
     }
 
     private setRecentRecord(record: RecentRecord) {

@@ -164,7 +164,24 @@ export function patchTodaySurface(
     if (patch.completedCount !== undefined && patch.scheduledCount !== undefined) {
         const countEl = root.querySelector<HTMLElement>(".lc-checkin__overview-progress .lc-checkin__count");
         if (countEl) {
-            countEl.innerHTML = `${patch.completedCount}<span>/</span>${patch.scheduledCount}`;
+            countEl.innerHTML = `<small class="lc-checkin__count-label">${t("today.doneLabel")}</small>${patch.completedCount}<span class="lc-checkin__count-sep">/</span><small class="lc-checkin__count-label">${t("today.dueLabel")}</small>${patch.scheduledCount}`;
+        }
+    }
+    if (patch.holdingCount !== undefined) {
+        let holdingLabel = root.querySelector<HTMLElement>(".lc-checkin__overview-holding");
+        if (patch.holdingCount > 0) {
+            if (!holdingLabel) {
+                const doc = root.ownerDocument ?? (typeof document !== "undefined" ? document : undefined);
+                holdingLabel = doc?.createElement("span") ?? null;
+                if (holdingLabel) {
+                    holdingLabel.className = "lc-checkin__overview-caption lc-checkin__overview-holding";
+                    const countEl = root.querySelector<HTMLElement>(".lc-checkin__overview-progress .lc-checkin__count");
+                    countEl?.parentElement?.appendChild(holdingLabel);
+                }
+            }
+            if (holdingLabel) holdingLabel.textContent = t("today.progressNotCounted", {n: patch.holdingCount});
+        } else {
+            holdingLabel?.remove();
         }
     }
 
