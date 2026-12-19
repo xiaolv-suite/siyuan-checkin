@@ -1,4 +1,4 @@
-/* 打卡-04 回归：概览卡标签单行与桌面同组行数一致。
+﻿/* 打卡-04 回归：概览卡标签单行与桌面同组行数一致。
    静态：i18n 短标签双语在位、渲染使用短标签 + 完整 aria/title、CSS nowrap+ellipsis 守门；
    真实 Chrome（恢复浏览器测试后跑）：390×844 标签不换行、1440×900 三卡标签行数一致、320 窄容器不溢出。 */
 const assert = require("node:assert/strict");
@@ -126,7 +126,7 @@ test("打卡-04 真实计算：390 概览标签不换行、1440 三卡标签行�
     }
     const {chromium} = require("playwright");
     const css = compiledUiCss();
-    const browser = await chromium.launch({channel: "chrome", headless: true});
+    const browser = await chromium.launch({headless: true});
     try {
         for (const entry of [
             {label: "mobile-390", width: 390, mobile: true},

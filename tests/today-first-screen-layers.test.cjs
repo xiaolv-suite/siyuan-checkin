@@ -1,4 +1,4 @@
-/* 打卡-02 回归：今日首屏信息层级收口。
+﻿/* 打卡-02 回归：今日首屏信息层级收口。
    验收：
    1) 首卡上方横幅层数 <=2（概览层含内嵌七日条；下一步/优先提醒/重要日子统一收进唯一重点层）；
    2) 同一任务在首屏只出现一次（card / hero / 优先提醒 / 概览连续 / 专注候选不重复）；
@@ -199,7 +199,7 @@ test("打卡-02 真实计算：首屏横幅 <=2 层、任务名仅出现一次�
     }
     const css = compiledUiCss();
     const {chromium} = require("playwright");
-    const browser = await chromium.launch({channel: "chrome", headless: true});
+    const browser = await chromium.launch({headless: true});
     try {
         const cases = [
             {scenario: "rich", mobile: false, task: "晨间阅读", maxCardTop: 500, minLayers: 2},

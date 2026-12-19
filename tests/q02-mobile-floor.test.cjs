@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 /* Q-02 移动端 44px 触控热区 / 12px 最小字号回归。
    1) 静态：编译全部 UI SCSS，按媒体/容器上下文断言 —— 移动/窄屏查询内无 <12px 字号；
       粗指针/无 hover 规则内可交互控件不声明 <44px 尺寸；关键控件契约保持 12/44。
@@ -197,7 +197,7 @@ test("Q-02 真实计算：390×844 移动宿主触控 ≥44、字号 ≥12", {ti
         return;
     }
     const { chromium } = require("playwright");
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
+    const browser = await chromium.launch({ headless: true });
     try {
         const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
         const page = await context.newPage();
