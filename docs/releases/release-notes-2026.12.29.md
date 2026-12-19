@@ -12,12 +12,12 @@ Q 波体验修复：阶段 1 S 级 C-01~C-04（日记块缓存自愈、清键 `n
 ## 产物
 
 - `package.zip`（dist 根目录）
-- 大小：1723861 bytes
-- SHA-256: `d7d74c57f713ed7bb1b9df123e5ba196d51b4b66e23aacbf19b488091c75b154`
+- 大小：1723861 bytes（GitHub Actions Linux 实测，与本地 Windows 快照同字节数）
+- SHA-256: `fbbb815cc2425b7002afb8699e398b683c83bd8b7df31007505676dab4f2226b`（Release 实际资产，`package.zip.sha256` 与本文件均按此回填）
 
 - Release 实际构建（GitHub Actions Linux，v2026.12.29 tag CI）：package.zip 1723861 B / SHA-256 `fbbb815cc2425b7002afb8699e398b683c83bd8b7df31007505676dab4f2226b`；`package.zip.sha256` 已按 Release 实际资产回填，发行校验以 GitHub Release 实际资产为准（上表为本地 Windows 快照，字节不同但内容等价）。
 
-> 口径说明：以上为本地 Windows 构建（2026-12-19 16:16）实测值；Linux CI/Release 资产字节因平台差异哈希不同，正式发布后以 GitHub Release 实际资产回填 `package.zip.sha256` 与本文件（CI 上只校验 dist 版本并跳过摘要比对，见 `tests/release-assets.test.cjs`）。
+> 口径说明：以上为 v2026.12.29 tag CI（Linux）Release 实际资产实测值，已回填 `package.zip.sha256` 与本文件；本地 Windows 构建（2026-12-19 16:16，SHA-256 `d7d74c57f713ed7bb1b9df123e5ba196d51b4b66e23aacbf19b488091c75b154`）字节不同、内容等价；Linux CI/Release 资产字节因平台差异哈希不同，正式发布后以 GitHub Release 实际资产回填 `package.zip.sha256` 与本文件（CI 上只校验 dist 版本并跳过摘要比对，见 `tests/release-assets.test.cjs`）。
 
 ## 验证
 
