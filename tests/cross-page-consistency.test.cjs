@@ -189,8 +189,8 @@ try {
         const tokens = read("src", "ui", "tokens.scss");
         const componentsSheet = readComponentsScss();
         const maintenance = read("src", "ui", "maintenance-responsive.scss");
-        /* 三档令牌在档：标题 720 / 次级强调 650 / 帮助 11px（主题无关）。 */
-        for (const token of ["--lc-checkin-settings-title-weight: 720", "--lc-checkin-settings-strong-weight: 650", "--lc-checkin-settings-help-size: 11px"]) {
+        /* 三档令牌在档：标题 720 / 次级强调 650 / 帮助 12px（主题无关；打卡-03 字号地板 ≥12px）。 */
+        for (const token of ["--lc-checkin-settings-title-weight: 720", "--lc-checkin-settings-strong-weight: 650", "--lc-checkin-settings-help-size: 12px"]) {
             assert.ok(tokens.includes(token), `typography token must exist: ${token}`);
         }
         /* 设置面规则消费令牌（散布字重 620/640/660/700 在设置面退役）。 */

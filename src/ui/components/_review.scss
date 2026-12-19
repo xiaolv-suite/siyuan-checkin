@@ -31,7 +31,7 @@
 
 @container lc5 (min-width: 900px) {
   .lc-checkin--review .lc-checkin__review-hero { min-height: 138px; }
-  .lc-checkin__summary-stats .lc-checkin__analytics-badge { display:inline-flex; min-width:0; align-items:center; justify-content:center; padding:4px 7px; border:1px solid var(--lc-checkin-border); border-radius:var(--lc-checkin-radius-sm); color:var(--lc-checkin-muted); background:var(--lc-checkin-muted-surface); font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .lc-checkin__summary-stats .lc-checkin__analytics-badge { display:inline-flex; min-width:0; align-items:center; justify-content:center; padding:4px 7px; border:1px solid var(--lc-checkin-border); border-radius:var(--lc-checkin-radius-sm); color:var(--lc-checkin-muted); background:var(--lc-checkin-muted-surface); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 }
 
 @media (max-width: 600px) and (orientation: landscape) {
@@ -73,7 +73,7 @@
     &.is-selected { box-shadow: 0 0 0 1px var(--lc-checkin-accent); }
     &.is-today span { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
     &:disabled { cursor: default; }
-    i { position: absolute; right: 3px; bottom: 2px; font-size: 11px; font-style: normal; opacity: .78; }
+    i { position: absolute; right: 3px; bottom: 2px; font-size: 12px; font-style: normal; opacity: .78; }
 }
 
 @container lc5 (max-width: 600px) {
@@ -240,7 +240,7 @@
     gap: 14px;
 }
 
-.lc-checkin--today .lc-checkin__exact-entry > span, .lc-checkin__occasion-banner-body > small, .lc-checkin--review .lc-checkin__custom-range-separator, .lc-checkin__priority-reminder .lc-checkin__priority-reminder-row-text { color: var(--lc-checkin-muted); font-size: 11px; }
+.lc-checkin--today .lc-checkin__exact-entry > span, .lc-checkin__occasion-banner-body > small, .lc-checkin--review .lc-checkin__custom-range-separator, .lc-checkin__priority-reminder .lc-checkin__priority-reminder-row-text { color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin--review .lc-checkin__range-tabs {
     display: inline-flex;
@@ -286,13 +286,13 @@
 
 .lc-checkin--review .lc-checkin__summary-stats strong { letter-spacing: -.01em; line-height: 1; }
 
-.lc-checkin--review .lc-checkin__summary-stats span { display: block; margin-top: 3px; color: var(--lc-checkin-muted); font-size: 11px; font-weight: 600; }
+.lc-checkin--review .lc-checkin__summary-stats span { display: block; margin-top: 3px; color: var(--lc-checkin-muted); font-size: 12px; font-weight: 600; }
 
 .lc-checkin--review .lc-checkin__header-actions { align-items: center; gap: 6px; max-width: none; flex-wrap: nowrap; }
 
 .lc-checkin--review .lc-checkin__header-actions > .lc-checkin__text-button { min-height: 32px; padding-inline: 11px; border-radius: 999px; }
 
-.lc-checkin--review .lc-checkin__summary-stats .lc-checkin__analytics-badge { font-size: 11px; letter-spacing: .01em; }
+.lc-checkin--review .lc-checkin__summary-stats .lc-checkin__analytics-badge { font-size: 12px; letter-spacing: .01em; }
 
 @container lc5 (min-width: 880px) {
     .lc-checkin__review-layout { align-items: start; }
@@ -309,7 +309,7 @@
 
 .lc-checkin__calendar-weekdays { padding: 0 2px; }
 
-.lc-checkin__calendar-weekdays span { font-size: 11px; font-weight: 600; }
+.lc-checkin__calendar-weekdays span { font-size: 12px; font-weight: 600; }
 
 .lc-checkin__calendar-day {
     display: grid;
@@ -353,11 +353,11 @@
 
 .lc-checkin__history-holding strong { color: var(--lc-checkin-accent); font-size: 12px; }
 
-.lc-checkin__history-holding > span { color: var(--lc-checkin-muted); font-size: 11px; }
+.lc-checkin__history-holding > span { color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__history-holding ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
 
-.lc-checkin__history-holding li { padding: 1px 6px; border-radius: 999px; background: var(--lc-checkin-surface); color: var(--lc-checkin-text); font-size: 11px; }
+.lc-checkin__history-holding li { padding: 1px 6px; border-radius: 999px; background: var(--lc-checkin-surface); color: var(--lc-checkin-text); font-size: 12px; }
 
 .lc-checkin__calendar-day b {
     position: absolute;
@@ -369,7 +369,7 @@
     border-radius: 999px;
     color: var(--lc-checkin-muted);
     background: color-mix(in srgb, var(--lc-checkin-surface) 80%, transparent);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.4;
     text-overflow: ellipsis;
@@ -378,13 +378,13 @@
 
 .lc-checkin__review-hero { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:10px 0 14px; padding:16px 20px; border:1px solid var(--lc-checkin-border); border-radius:18px; background:linear-gradient(120deg,var(--lc-checkin-lilac-soft),var(--lc-checkin-surface)); }
 
-.lc-checkin__review-hero small,.lc-checkin__review-hero p { color:var(--lc-checkin-muted); font-size:11px; }
+.lc-checkin__review-hero small,.lc-checkin__review-hero p { color:var(--lc-checkin-muted); font-size:12px; }
 
 .lc-checkin__review-hero h2 { margin:4px 0; font-size:20px; }
 
-.lc-checkin__review-attention { display:block; margin-top:6px; color:var(--lc-checkin-warning-text, var(--lc-checkin-accent-text)); font-size:11px; font-weight:600; }
+.lc-checkin__review-attention { display:block; margin-top:6px; color:var(--lc-checkin-warning-text, var(--lc-checkin-accent-text)); font-size:12px; font-weight:600; }
 
-.lc-checkin__review-advice { display:block; margin-top:4px; color:var(--lc-checkin-text); font-size:11px; }
+.lc-checkin__review-advice { display:block; margin-top:4px; color:var(--lc-checkin-text); font-size:12px; }
 
 .lc-checkin__review-subnav { display:flex; gap:6px; position:sticky; top:0; z-index:2; overflow-x:auto; }
 
@@ -439,7 +439,7 @@
 
 .lc-checkin__review-item strong { grid-area: name; overflow: hidden; font-size: 12.5px; font-weight: 680; text-overflow: ellipsis; white-space: nowrap; }
 
-.lc-checkin__review-item-meta { grid-area: meta; color: var(--lc-checkin-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.lc-checkin__review-item-meta { grid-area: meta; color: var(--lc-checkin-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .lc-checkin__review-item-bar { grid-area: bar; display: block; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--lc-checkin-accent) 10%, var(--lc-checkin-muted-surface)); overflow: hidden; }
 
@@ -452,9 +452,9 @@
         min-height: 34px;
         padding: 3px 2px;
         border-radius: 8px;
-        font-size: 11px;
+        font-size: 12px;
     }
-  .lc-checkin--history .lc-checkin__calendar-day b { right: 3px; bottom: 2px; font-size: 9px; }
+  .lc-checkin--history .lc-checkin__calendar-day b { right: 3px; bottom: 2px; font-size: 12px; }
 }
 
 .lc-checkin--review .lc-checkin__custom-range-disclosure, .lc-checkin__snapshot-list .lc-checkin__text-button, .lc-checkin__renderblock-today-icon { flex: none; }
@@ -496,7 +496,7 @@
   .lc-checkin--review .lc-checkin__summary-stats > div { display: grid; place-content: center; overflow: hidden; }
   .lc-checkin--review .lc-checkin__summary-stats .lc-checkin__analytics-badge { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .lc-checkin--review .lc-checkin__review-subnav { overscroll-behavior: contain; box-shadow: 0 1px 0 color-mix(in srgb, var(--lc-checkin-border) 70%, transparent); }
-  .lc-checkin--review .lc-checkin__history-result { min-height: 30px; font-size: 11px; }
+  .lc-checkin--review .lc-checkin__history-result { min-height: 30px; font-size: 12px; }
   .lc-checkin--review .lc-checkin__history-date { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
   .lc-checkin--review .lc-checkin__history-date > span { flex: 0 0 auto; white-space: nowrap; }
   .lc-checkin--review .lc-checkin__history-selected { padding: 10px 12px; }
@@ -982,7 +982,7 @@
 
 .lc-checkin__compare.is-empty, .lc-checkin__renderblock-empty {
     color: var(--lc-checkin-muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .lc-checkin__compare-stats {
@@ -1005,7 +1005,7 @@
     justify-content: flex-end;
     gap: 10px;
     color: var(--lc-checkin-muted);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .lc-checkin__compare-chart-legend span { display: inline-flex; align-items: center; gap: 4px; }
@@ -1023,7 +1023,7 @@
 .lc-checkin__compare-chart-row > strong {
     overflow: hidden;
     color: var(--lc-checkin-text);
-    font-size: 11px;
+    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -1031,7 +1031,7 @@
 .lc-checkin__compare-chart-row > span {
     min-width: 54px;
     color: var(--lc-checkin-muted);
-    font-size: 11px;
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
     text-align: right;
 }
@@ -1060,7 +1060,7 @@
 
 .lc-checkin__compare-stat small {
     color: var(--lc-checkin-muted);
-    font-size: 11px;
+    font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1076,7 +1076,7 @@
 .lc-checkin__compare-item em {
     font-style: normal;
     color: var(--lc-checkin-muted);
-    font-size: 11px;
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -1086,7 +1086,7 @@
 
 .lc-checkin__compare-stat span, .lc-checkin__compare-item small {
     color: var(--lc-checkin-muted);
-    font-size: 11px;
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -1103,7 +1103,7 @@
     gap: 8px;
     padding: 8px 10px;
     color: var(--lc-checkin-accent-text);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
 }
@@ -1122,7 +1122,7 @@
 
 .lc-checkin__compare-item strong {
     color: var(--lc-checkin-text);
-    font-size: 11px;
+    font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1130,7 +1130,7 @@
 
 .lc-checkin__compare-item-rate, .lc-checkin__renderblock-row span {
     color: var(--lc-checkin-muted);
-    font-size: 11px;
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -1157,7 +1157,7 @@
     align-items: center;
     gap: 6px;
     color: var(--lc-checkin-text);
-    font-size: 11px;
+    font-size: 12px;
     white-space: nowrap;
     cursor: pointer;
 }

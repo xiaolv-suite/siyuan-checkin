@@ -90,7 +90,7 @@
 }
 .lc-checkin__focus-mini > small {
     color: var(--lc-checkin-muted);
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.35;
 }
 .lc-checkin__focus-mini > .lc-checkin__text-button {
@@ -512,7 +512,7 @@
         display: block;
         margin-top: 4px;
         color: var(--lc-checkin-danger);
-        font-size: 11.5px;
+        font-size: 12px;
         font-weight: 550;
         line-height: 1.4;
     }
@@ -1027,7 +1027,7 @@
             border-radius: var(--lc-checkin-radius-pill, 9999px);
         }
         .lc-checkin__occasion-cycle-track { height: 5px; }
-        .lc-checkin__occasion-late { border: 1px solid var(--lc-checkin-border); font-size: 11.5px; }
+        .lc-checkin__occasion-late { border: 1px solid var(--lc-checkin-border); font-size: 12px; }
     }
 
     /* ---- Settings 设置健康卡与详情提升 ---- */
@@ -1075,7 +1075,7 @@
         padding: 2px 7px;
         background: var(--lc-checkin-muted-surface);
         color: var(--lc-checkin-muted);
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 600;
         line-height: 1.2;
     }
@@ -1190,7 +1190,7 @@
     /* ---- UI-03：事项农历推算提示安全边距 ---- */
     [data-occasion-lunar-hint] {
         margin-top: 6px;
-        font-size: 11.5px;
+        font-size: 12px;
         line-height: 1.5;
         color: var(--lc-checkin-muted);
         display: block;
@@ -1652,7 +1652,7 @@
 .lc-checkin__ai-draft-card-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .lc-checkin__ai-draft-meta-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .lc-checkin__ai-draft-badge { font-size: 16px; }
-.lc-checkin__ai-draft-meta { color: var(--lc-checkin-muted); font-size: 11.5px; }
+.lc-checkin__ai-draft-meta { color: var(--lc-checkin-muted); font-size: 12px; }
 .lc-checkin .lc-checkin__ai-privacy-note,
 .lc-checkin__ai-privacy-note {
     display: block;
@@ -1666,11 +1666,11 @@
     overflow-wrap: anywhere;
     writing-mode: horizontal-tb;
     color: var(--lc-checkin-muted);
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.45;
 }
 .lc-checkin__ai-draft-history { display: grid; gap: 4px; padding-top: 4px; border-top: 1px dashed var(--lc-checkin-border); }
-.lc-checkin__ai-draft-history-head { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--lc-checkin-muted); }
+.lc-checkin__ai-draft-history-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--lc-checkin-muted); }
 .lc-checkin__ai-draft-history-list { display: flex; flex-wrap: wrap; gap: 4px; }
 .lc-checkin__ai-draft-history-chip { display: inline-flex; align-items: center; gap: 2px; }
 .lc-checkin__ai-draft-history-del {
@@ -1743,7 +1743,7 @@
     align-items: center;
     padding: 1px 7px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 650;
     font-variant-numeric: tabular-nums;
     background: var(--lc-checkin-accent-soft);
@@ -1786,7 +1786,7 @@
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        font-size: 11px;
+        font-size: 12px;
         padding: 2px 8px;
         border-radius: 9999px;
         background: color-mix(in srgb, var(--lc-checkin-success, #10b981) 12%, var(--lc-checkin-surface));
@@ -1800,7 +1800,7 @@
             min-height: 28px;
             padding: 3px 8px;
             margin: 0;
-            font-size: 11.5px;
+            font-size: 12px;
             touch-action: manipulation;
             border-radius: 6px;
             color: var(--lc-checkin-accent-text);
@@ -1837,7 +1837,7 @@
     font-size: 12px;
     cursor: pointer;
     user-select: none;
-    em { font-style: normal; font-size: 11px; color: var(--lc-checkin-muted); font-variant-numeric: tabular-nums; }
+    em { font-style: normal; font-size: 12px; color: var(--lc-checkin-muted); font-variant-numeric: tabular-nums; }
     &.is-active {
         border-color: color-mix(in srgb, var(--lc-checkin-accent) 42%, var(--lc-checkin-border));
         background: var(--lc-checkin-accent-soft);
@@ -1854,13 +1854,13 @@
         gap: 4px;
         min-height: 24px;
         color: var(--lc-checkin-muted);
-        font-size: 11px;
+        font-size: 12px;
         cursor: pointer;
         user-select: none;
     }
 }
 .lc-checkin__occasion-detail-body { display: grid; gap: 4px; padding-top: 4px; }
-.lc-checkin__occasion-detail-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11.5px; color: var(--lc-checkin-muted); }
+.lc-checkin__occasion-detail-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--lc-checkin-muted); }
 .lc-checkin__occasion-chip.is-th-task {
     display: inline-flex;
     align-items: center;

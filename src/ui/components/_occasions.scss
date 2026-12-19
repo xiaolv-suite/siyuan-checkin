@@ -146,7 +146,7 @@
     color: var(--lc-checkin-text);
     background: var(--lc-checkin-surface);
     box-shadow: var(--lc-checkin-shadow-sm);
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .lc-checkin__occasion-chip small { color: var(--lc-checkin-accent-text); font-weight: 650; }
@@ -194,7 +194,7 @@
     transition: border-color var(--lc-checkin-motion-fast);
 }
 
-.lc-checkin__occasion-manager-row .lc-checkin__text-button { min-height: 28px; font-size: 11px; }
+.lc-checkin__occasion-manager-row .lc-checkin__text-button { min-height: 28px; font-size: 12px; }
 
 .lc-checkin__occasion-templates {
     display: flex;
@@ -216,7 +216,7 @@
     border-radius: 999px;
     color: var(--lc-checkin-text);
     background: var(--lc-checkin-muted-surface);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
@@ -227,7 +227,7 @@
 
 .lc-checkin__occasion-template-categories { display: flex; overflow-x: auto; }
 
-.lc-checkin__occasion-template-categories button { flex: 0 0 auto; padding: 3px 8px; border: 0; border-radius: 999px; color: var(--lc-checkin-muted); font-size: 10px; }
+.lc-checkin__occasion-template-categories button { flex: 0 0 auto; padding: 3px 8px; border: 0; border-radius: 999px; color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__occasion-template-categories button.is-active { color: var(--lc-checkin-accent-text); border-color: var(--lc-checkin-border); background: var(--lc-checkin-surface); }
 
@@ -237,7 +237,7 @@
 
 .lc-checkin__occasion-row-body strong { overflow: hidden; color: var(--lc-checkin-text); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 
-.lc-checkin__occasion-row-body small { color: var(--lc-checkin-muted); font-size: 10.5px; }
+.lc-checkin__occasion-row-body small { color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__occasion-row-note { color: color-mix(in srgb, var(--lc-checkin-muted) 80%, transparent); }
 
@@ -352,7 +352,7 @@
 
 .lc-checkin__occ-tools-body { display: grid; gap: 2px; }
 
-.lc-checkin__occ-tools-label { padding: 8px 10px 2px; color: var(--lc-checkin-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.lc-checkin__occ-tools-label { padding: 8px 10px 2px; color: var(--lc-checkin-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
 
 .lc-checkin__occ-tools-item {
     display: flex;
@@ -392,7 +392,7 @@
     min-width: 0;
     flex: 1 1 auto;
     strong { font-size: 13px; font-weight: 600; line-height: 1.35; }
-    small { font-size: 11.5px; line-height: 1.35; color: var(--lc-checkin-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    small { font-size: 12px; line-height: 1.35; color: var(--lc-checkin-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 .lc-checkin__occ-tools-go { flex: 0 0 auto; color: var(--lc-checkin-muted); font-size: 15px; line-height: 1; }
@@ -591,7 +591,7 @@
     border-radius: 999px;
     color: var(--lc-checkin-muted);
     background: var(--lc-checkin-surface-soft);
-    font-size: 10.5px;
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -927,7 +927,7 @@
     border-radius: var(--lc-checkin-radius-sm, 10px);
     background: var(--lc-checkin-muted-surface);
     color: var(--lc-checkin-muted);
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .lc-checkin__occasion-federated {
@@ -963,7 +963,7 @@
 }
 
 .lc-checkin__occasion-federated-info small {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--lc-checkin-muted);
 }
 

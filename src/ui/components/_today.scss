@@ -203,7 +203,7 @@
     border-top: 1px solid var(--lc-checkin-border-strong);
     .lc-checkin__section-toggle { padding-right: 3px;
         .lc-checkin__section-title { display: inline-flex; align-items: center; gap: 6px; color: var(--lc-checkin-muted); font-weight: 600; }
-        .lc-checkin__section-title i { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0; border-radius: 50%; color: var(--lc-checkin-accent-contrast); background: var(--lc-checkin-accent); font-size: 10px; }
+        .lc-checkin__section-title i { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin: 0; border-radius: 50%; color: var(--lc-checkin-accent-contrast); background: var(--lc-checkin-accent); font-size: 12px; }
     }
 }
 
@@ -868,7 +868,7 @@
     border-radius: 50%;
     color: var(--lc-checkin-success-contrast);
     background: var(--lc-checkin-success);
-    font-size: 10px;
+    font-size: 12px;
     font-style: normal;
 }
 
@@ -1061,11 +1061,11 @@
 
 .lc-checkin__item-compare-series { display: grid; gap: 4px; padding: 8px; border: 1px solid var(--lc-checkin-border); border-radius: var(--lc-checkin-radius-sm); }
 
-.lc-checkin__item-compare-series strong, .lc-checkin__weekly-facts strong { font-size: 11.5px; }
+.lc-checkin__item-compare-series strong, .lc-checkin__weekly-facts strong { font-size: 12px; }
 
-.lc-checkin__item-compare-series small, .lc-checkin__weekly-facts small, .lc-checkin__weekly-status, .lc-checkin__share-status, .lc-checkin__import-hint, .lc-checkin__import-meta, .lc-checkin__kbd-plus { color: var(--lc-checkin-muted); font-size: 10.5px; }
+.lc-checkin__item-compare-series small, .lc-checkin__weekly-facts small, .lc-checkin__weekly-status, .lc-checkin__share-status, .lc-checkin__import-hint, .lc-checkin__import-meta, .lc-checkin__kbd-plus { color: var(--lc-checkin-muted); font-size: 12px; }
 
-.lc-checkin__item-compare-table { width: 100%; max-width: 100%; border-collapse: collapse; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.lc-checkin__item-compare-table { width: 100%; max-width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .lc-checkin__item-compare-table th, .lc-checkin__item-compare-table td { padding: 3px 6px; border-bottom: 1px solid var(--lc-checkin-border); text-align: end; overflow-wrap: anywhere; }
 
@@ -1260,7 +1260,7 @@
     overflow: hidden;
     padding: 1px 6px;
     border-radius: 4px;
-    font-size: 9.5px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.4;
     text-overflow: ellipsis;
@@ -1885,7 +1885,7 @@
 
 .lc-checkin__item-context-menu button.lc-checkin__menu-quick-skip {
     padding-left: 20px;
-    font-size: 11px;
+    font-size: 12px;
     opacity: 0.85;
 }
 
@@ -2010,7 +2010,7 @@
         font-weight: 600;
         &::before {
             content: "🔥";
-            font-size: 11px;
+            font-size: 12px;
             line-height: 1;
         }
     }

@@ -13,10 +13,10 @@
     .lc-checkin__settings-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 240px); gap: 12px; border-bottom: 0; font-size: 13px; }
     .lc-checkin__settings-label { gap: 3px; }
     .lc-checkin__settings-label > span { font-size: 13px; font-weight: 550; }
-    .lc-checkin__settings-label small { line-height: 1.45; font-size: 11.5px; color: var(--lc-checkin-muted); }
+    .lc-checkin__settings-label small { line-height: 1.45; font-size: 12px; color: var(--lc-checkin-muted); }
     .lc-checkin__settings-value { font-size: 12.5px; line-height: 1.45; font-variant-numeric: tabular-nums; }
     .lc-checkin__kbd,
-    .lc-checkin__kbd-plus { font-size: 11.5px; }
+    .lc-checkin__kbd-plus { font-size: 12px; }
     .lc-checkin__kbd-group { justify-self: end; flex-wrap: nowrap; }
     .lc-checkin__settings-link { display: inline-flex; align-items: center; min-height: 40px; font-size: 12.5px; }
     .lc-checkin__settings-card button:not(.lc-checkin__switch) {
@@ -71,11 +71,11 @@
     .lc-checkin__occasion-manager-row.is-disabled::after, .lc-checkin__occasion-manager-row.is-disabled .lc-checkin__occasion-milestone, .lc-checkin__occasion-manager-row.is-disabled .lc-checkin__occasion-late, .lc-checkin__occasion-manager-row.is-disabled .lc-checkin__occasion-move { display: none; }
     .lc-checkin__occasion-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .lc-checkin__occasion-row-title strong { white-space: normal; overflow: visible; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.35; -webkit-line-clamp: unset; }
-    .lc-checkin__occasion-status { display: inline-block; border-radius: 4px; font-size: 11.5px; }
+    .lc-checkin__occasion-status { display: inline-block; border-radius: 4px; font-size: 12px; }
     .lc-checkin__occasion-icon { display: grid; place-items: center; width: 32px; height: 32px; margin-top: 1px; border-radius: 10px; background: var(--lc-checkin-muted-surface); font-size: 16px; }
     .lc-checkin__occasion-icon .lc-checkin__glyph { width: 17px; height: 17px; color: var(--lc-checkin-muted); }
     /* T-1491 纪念日里程碑徽标：满 N 天/个月/周年（生日为 N 岁），当天命中转数据语义色（两色分工）。 */
-    .lc-checkin__occasion-milestone { display: inline-flex; align-items: center; margin-top: 4px; border: 1px solid var(--lc-checkin-border); border-radius: var(--lc-checkin-radius-pill, 9999px); color: var(--lc-checkin-muted); background: var(--lc-checkin-muted-surface); font-size: 11.5px; overflow-wrap: anywhere; }
+    .lc-checkin__occasion-milestone { display: inline-flex; align-items: center; margin-top: 4px; border: 1px solid var(--lc-checkin-border); border-radius: var(--lc-checkin-radius-pill, 9999px); color: var(--lc-checkin-muted); background: var(--lc-checkin-muted-surface); font-size: 12px; overflow-wrap: anywhere; }
     .lc-checkin__occasion-milestone.is-today { border-color: color-mix(in srgb, var(--lc-checkin-data-semantic) 35%, transparent); font-weight: 650; }
     /* T-1492 长周期进度条：呈现「本周期」而非完成率，细条 + 数值冗余。 */
     .lc-checkin__occasion-cycle { display: flex; align-items: center; gap: 8px; margin-top: 5px; }

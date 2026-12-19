@@ -192,14 +192,14 @@
     list-style: none;
 }
 
-.lc-checkin__settings-group > summary::after { content: "▸"; font-size: 10px; color: var(--lc-checkin-muted); }
+.lc-checkin__settings-group > summary::after { content: "▸"; font-size: 12px; color: var(--lc-checkin-muted); }
 
 .lc-checkin__settings-group[open] > summary::after, .lc-checkin__source-panel[open] > summary::after { content: "▾"; }
 
 .lc-checkin__settings-group[open] > summary { border-bottom: 1px solid var(--lc-checkin-border); }
 
 .lc-checkin__settings-group > summary .lc-checkin__settings-group-badge {
-    flex: none; padding: 1px 7px; border-radius: 9px; font-size: 10px; font-weight: 540;
+    flex: none; padding: 1px 7px; border-radius: 9px; font-size: 12px; font-weight: 540;
     color: var(--lc-checkin-accent-text); background: color-mix(in srgb, var(--lc-checkin-accent) 12%, var(--lc-checkin-surface));
 }
 
@@ -214,12 +214,12 @@
 .lc-checkin__source-category {
     margin: 14px 10px 4px; padding-bottom: 4px;
     border-bottom: 1px solid var(--lc-checkin-border);
-    font-size: 11px; font-weight: 650; color: var(--lc-checkin-muted);
+    font-size: 12px; font-weight: 650; color: var(--lc-checkin-muted);
 }
 
 .lc-checkin__source-panel > summary { position: relative; padding-right: 16px; cursor: pointer; list-style: none; }
 
-.lc-checkin__source-panel > summary::after { content: "▸"; position: absolute; top: 50%; right: 0; transform: translateY(-50%); color: var(--lc-checkin-muted); font-size: 10px; }
+.lc-checkin__source-panel > summary::after { content: "▸"; position: absolute; top: 50%; right: 0; transform: translateY(-50%); color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__source-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 
@@ -243,7 +243,7 @@
 
 .lc-checkin__settings-fold-item { display: block; padding: 0; border: 0; background: transparent; }
 
-.lc-checkin__settings-fold > summary { padding: 8px 10px; color: var(--lc-checkin-accent-text); font-size: 11px; font-weight: var(--lc-checkin-settings-strong-weight); cursor: pointer; list-style: none; }
+.lc-checkin__settings-fold > summary { padding: 8px 10px; color: var(--lc-checkin-accent-text); font-size: 12px; font-weight: var(--lc-checkin-settings-strong-weight); cursor: pointer; list-style: none; }
 
 .lc-checkin__settings-fold > summary::before { content: "⌄"; display: inline-block; margin-right: 6px; transition: transform var(--lc-checkin-motion-fast); }
 
@@ -254,7 +254,7 @@
     .lc-checkin__snapshot-list li small { font-size: 12px; }
 }
 
-.lc-checkin__settings-value { flex: none; color: var(--lc-checkin-muted); font-size: 11.5px; font-weight: var(--lc-checkin-settings-strong-weight); }
+.lc-checkin__settings-value { flex: none; color: var(--lc-checkin-muted); font-size: 12px; font-weight: var(--lc-checkin-settings-strong-weight); }
 
 .lc-checkin__settings-link { flex: none; color: var(--lc-checkin-accent-text); font-size: 12px; font-weight: var(--lc-checkin-settings-strong-weight); text-decoration: none; }
 
@@ -477,13 +477,13 @@
     }
     .lc-checkin__settings-health-fold-title { font-size: 13px; font-weight: 600; color: var(--lc-checkin-text); white-space: nowrap; }
     .lc-checkin__settings-health-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
-    .lc-checkin__settings-health-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--lc-checkin-muted-surface); color: var(--lc-checkin-muted); white-space: nowrap;
+    .lc-checkin__settings-health-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--lc-checkin-muted-surface); color: var(--lc-checkin-muted); white-space: nowrap;
         i { width: 6px; height: 6px; border-radius: 50%; background: var(--lc-checkin-muted); flex: none; }
         &.is-success { background: var(--lc-checkin-success-soft); color: var(--lc-checkin-success-text); i { background: var(--lc-checkin-success); } }
         &.is-warning { background: var(--lc-checkin-warning-soft); color: var(--lc-checkin-warning-text); i { background: var(--lc-checkin-warning); } }
         &.is-error { background: color-mix(in srgb, var(--lc-checkin-danger) 14%, transparent); color: var(--lc-checkin-danger-text); i { background: var(--lc-checkin-danger); } }
     }
-    .lc-checkin__settings-health-pending { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--lc-checkin-warning-soft); color: var(--lc-checkin-warning-text); white-space: nowrap; }
+    .lc-checkin__settings-health-pending { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--lc-checkin-warning-soft); color: var(--lc-checkin-warning-text); white-space: nowrap; }
     .lc-checkin__settings-health-fold-body { padding: 12px 14px; display: grid; gap: 12px; }
     .lc-checkin__journal-target-settings {
         padding-block: 8px;
@@ -527,7 +527,7 @@
     .lc-checkin__document-target-kind {
         flex: none; padding: 2px 8px; border: 1px solid var(--lc-checkin-border); border-radius: 9px;
         color: var(--lc-checkin-accent-text); background: color-mix(in srgb, var(--lc-checkin-accent) 9%, var(--lc-checkin-surface));
-        font-size: 10px; font-weight: 650; white-space: nowrap;
+        font-size: 12px; font-weight: 650; white-space: nowrap;
     }
     .lc-checkin__document-target-body,
     .lc-checkin__document-target-id,
@@ -562,7 +562,7 @@
     .lc-checkin__journal-target-settings > button,
     .lc-checkin__notebook-target-card .lc-checkin__document-target-actions > button { width: 100%; min-height: 44px; }
     .lc-checkin__document-target-card .lc-checkin__diary-create { display: grid; align-items: stretch; gap: 8px; }
-    .lc-checkin__document-target-card .lc-checkin__diary-create label { display: grid; gap: 5px; min-width: 0; color: var(--lc-checkin-muted); font-size: 10.5px; }
+    .lc-checkin__document-target-card .lc-checkin__diary-create label { display: grid; gap: 5px; min-width: 0; color: var(--lc-checkin-muted); font-size: 12px; }
     .lc-checkin__document-target-card .lc-checkin__diary-create :is(input, select) { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; }
     .lc-checkin__document-target-card .lc-checkin__diary-create button { min-height: 44px; }
     .lc-checkin__notebook-target-card .lc-checkin__document-target-actions { display: grid; align-items: stretch; }

@@ -115,7 +115,7 @@
     .lc-checkin__pack-entry > .lc-checkin__text-button { grid-column: 2; }
 }
 
-.lc-checkin__journal-config legend { font-size: 11px; color: var(--lc-checkin-muted); padding: 0 4px; }
+.lc-checkin__journal-config legend { font-size: 12px; color: var(--lc-checkin-muted); padding: 0 4px; }
 
 .lc-checkin__journal-target { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 
@@ -456,7 +456,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     border: 1px dashed var(--lc-checkin-border-strong);
     border-radius: var(--lc-checkin-radius-sm);
     background: var(--lc-checkin-muted-surface);
-    font-size: 11px;
+    font-size: 12px;
     > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; cursor: pointer; color: var(--lc-checkin-text); font-weight: 600; small { color: var(--lc-checkin-muted); font-weight: 400; } }
 }
 
@@ -470,7 +470,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     gap: 8px;
     align-items: baseline;
     color: var(--lc-checkin-text);
-    time { color: var(--lc-checkin-muted); font-variant-numeric: tabular-nums; font-size: 10.5px; }
+    time { color: var(--lc-checkin-muted); font-variant-numeric: tabular-nums; font-size: 12px; }
     small { color: var(--lc-checkin-muted); text-align: right; font-variant-numeric: tabular-nums; }
     &.is-done span { color: var(--lc-checkin-success-text); }
     &.is-skip span { color: var(--lc-checkin-warm-text); }
@@ -479,11 +479,11 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__custom-range { display:flex; align-items:end; gap:7px; margin-top:10px; }
 
-.lc-checkin__custom-range label { display:flex; min-width:0; flex:1; gap:4px; flex-direction:column; color:var(--lc-checkin-muted); font-size:10px; }
+.lc-checkin__custom-range label { display:flex; min-width:0; flex:1; gap:4px; flex-direction:column; color:var(--lc-checkin-muted); font-size:12px; }
 
-.lc-checkin__custom-range input { min-width:0; height:var(--lc-checkin-field-height); box-sizing:border-box; padding:0 var(--lc-checkin-field-padding-x); border:var(--lc-checkin-field-border-strong); border-radius:var(--lc-checkin-field-radius); color:var(--lc-checkin-text); background:var(--lc-checkin-field-bg); font:inherit; font-size:11px; }
+.lc-checkin__custom-range input { min-width:0; height:var(--lc-checkin-field-height); box-sizing:border-box; padding:0 var(--lc-checkin-field-padding-x); border:var(--lc-checkin-field-border-strong); border-radius:var(--lc-checkin-field-radius); color:var(--lc-checkin-text); background:var(--lc-checkin-field-bg); font:inherit; font-size:12px; }
 
-.lc-checkin__custom-range-separator { padding-bottom:8px; color:var(--lc-checkin-muted); font-size:11px; }
+.lc-checkin__custom-range-separator { padding-bottom:8px; color:var(--lc-checkin-muted); font-size:12px; }
 
 .lc-checkin__habit-saturation-banner {
     display: flex;
@@ -502,7 +502,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     gap: 8px;
     font-size: 12px;
     strong { font-weight: 650; }
-    small { margin-left: auto; color: var(--lc-checkin-muted); font-size: 11px; }
+    small { margin-left: auto; color: var(--lc-checkin-muted); font-size: 12px; }
 }
 
 .lc-checkin__habit-stage-badge {
@@ -510,7 +510,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     align-items: center;
     padding: 2px 8px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     &.is-seed { background: var(--lc-checkin-muted-surface); color: var(--lc-checkin-text); }
     &.is-climb { background: var(--lc-checkin-warm-soft); color: var(--lc-checkin-warm-text); }
@@ -536,7 +536,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__habit-saturation-hint {
     margin: 0;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--lc-checkin-muted);
     line-height: 1.45;
 }
@@ -622,7 +622,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__field :is(input, select, textarea):disabled { opacity: 0.62; cursor: not-allowed; background-color: var(--lc-checkin-muted-surface); }
 
-.lc-checkin__kbd { min-height:20px; border-bottom-width:2px; font:10px ui-monospace,monospace; }
+.lc-checkin__kbd { min-height:20px; border-bottom-width:2px; font:12px ui-monospace,monospace; }
 
 .lc-checkin__progress[aria-hidden="true"], .lc-checkin__group-header [aria-expanded="false"] + * { visibility: hidden; }
 
@@ -662,7 +662,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__manage-info strong { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
-.lc-checkin__manage-info small { color:var(--lc-checkin-muted); font-size:11px; }
+.lc-checkin__manage-info small { color:var(--lc-checkin-muted); font-size:12px; }
 
 /* T-1777：规则变更历史时间线（编辑器高级区内只读 details）。 */
 
@@ -678,17 +678,17 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__rule-timeline-head { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; }
 
-.lc-checkin__rule-timeline-head em { font-style:normal; color:var(--lc-checkin-accent); font-size:11px; }
+.lc-checkin__rule-timeline-head em { font-style:normal; color:var(--lc-checkin-accent); font-size:12px; }
 
 .lc-checkin__rule-timeline-changes { display:flex; flex-direction:column; gap:4px; margin-top:6px; }
 
 .lc-checkin__rule-timeline-change { display:flex; justify-content:space-between; gap:8px; font-size:12px; }
 
-.lc-checkin__rule-timeline-why { margin:6px 0 0; padding-left:16px; color:var(--lc-checkin-muted); font-size:11px; }
+.lc-checkin__rule-timeline-why { margin:6px 0 0; padding-left:16px; color:var(--lc-checkin-muted); font-size:12px; }
 
 .lc-checkin__range-tabs { display:flex; align-self:flex-start; gap:3px; margin:-7px 0 14px 40px; }
 
-.lc-checkin__range-tabs button { min-width:32px; min-height:28px; height:28px; padding:0 8px; color:var(--lc-checkin-muted); background:transparent; font-size:11px; }
+.lc-checkin__range-tabs button { min-width:32px; min-height:28px; height:28px; padding:0 8px; color:var(--lc-checkin-muted); background:transparent; font-size:12px; }
 
 .lc-checkin__summary-text { border-left:2px solid var(--lc-checkin-accent); color:var(--lc-checkin-text); line-height:1.65; white-space:pre-wrap; }
 
@@ -772,7 +772,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     color: var(--lc-checkin-muted);
     background: var(--lc-checkin-surface);
     span { font-size: 14px; line-height: 1; }
-    input { width: 76px; min-width: 0; padding: 0; border: 0; outline: 0; color: var(--lc-checkin-text); background: transparent; font-size: 11px; }
+    input { width: 76px; min-width: 0; padding: 0; border: 0; outline: 0; color: var(--lc-checkin-text); background: transparent; font-size: 12px; }
     button { width: 16px; height: 16px; padding: 0; border: 0; color: var(--lc-checkin-muted); background: transparent; font-size: 15px; line-height: 1; cursor: pointer; }
 }
 
@@ -783,7 +783,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     flex-direction: column;
     color: var(--lc-checkin-muted);
     strong { margin-top: 9px; color: var(--lc-checkin-text); font-size: 13px; }
-    small { margin-top: 5px; font-size: 11px; }
+    small { margin-top: 5px; font-size: 12px; }
 }
 
 .lc-checkin__group-header,
@@ -797,11 +797,11 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     border: 0;
     color: var(--lc-checkin-muted);
     background: transparent;
-    font-size: 11px;
+    font-size: 12px;
     text-align: left;
     cursor: pointer;
     span:first-child { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-    em { min-width: 17px; padding: 1px 4px; border-radius: 9px; color: var(--lc-checkin-muted); background: var(--lc-checkin-muted-surface); font-size: 9px; font-style: normal; text-align: center; }
+    em { min-width: 17px; padding: 1px 4px; border-radius: 9px; color: var(--lc-checkin-muted); background: var(--lc-checkin-muted-surface); font-size: 12px; font-style: normal; text-align: center; }
     i { margin-left: auto; color: var(--lc-checkin-muted); font-size: 13px; font-style: normal; }
     &:hover { color: var(--lc-checkin-accent-text); }
 }
@@ -990,8 +990,8 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__form { display: flex; flex-direction: column; gap: 16px; }
 
-.lc-checkin__field-heading { display: flex; align-items: baseline; justify-content: space-between; color: var(--lc-checkin-muted); font-size: 11px;
-    small { color: var(--lc-checkin-muted); font-size: 10px; }
+.lc-checkin__field-heading { display: flex; align-items: baseline; justify-content: space-between; color: var(--lc-checkin-muted); font-size: 12px;
+    small { color: var(--lc-checkin-muted); font-size: 12px; }
 }
 
 .lc-checkin__search-field { position: relative; display: flex; align-items: center; min-width: 0;
@@ -1005,15 +1005,15 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__search-symbol { position: absolute; z-index: 1; left: 9px; color: var(--lc-checkin-muted); font-size: 17px; line-height: 1; pointer-events: none; }
 
-.lc-checkin__result-line { display: flex; min-height: 14px; align-items: center; justify-content: space-between; gap: 8px; color: var(--lc-checkin-muted); font-size: 10px;
-    button { padding: 0; border: 0; color: var(--lc-checkin-accent-text); background: transparent; font: inherit; font-size: 10px; cursor: pointer; }
+.lc-checkin__result-line { display: flex; min-height: 14px; align-items: center; justify-content: space-between; gap: 8px; color: var(--lc-checkin-muted); font-size: 12px;
+    button { padding: 0; border: 0; color: var(--lc-checkin-accent-text); background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
 }
 
-.lc-checkin__search-empty { display: flex; min-height: 76px; align-items: center; justify-content: center; flex-direction: column; gap: 5px; padding: 12px; border: 1px dashed var(--lc-checkin-border-strong); border-radius: 8px; color: var(--lc-checkin-muted); text-align: center; overflow-wrap: anywhere; font-size: 10px;
+.lc-checkin__search-empty { display: flex; min-height: 76px; align-items: center; justify-content: center; flex-direction: column; gap: 5px; padding: 12px; border: 1px dashed var(--lc-checkin-border-strong); border-radius: 8px; color: var(--lc-checkin-muted); text-align: center; overflow-wrap: anywhere; font-size: 12px;
     strong { color: var(--lc-checkin-text); font-size: 12px; font-weight: 550; }
-    button { padding: 2px 7px; border: 0; border-radius: 5px; color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); font: inherit; font-size: 10px; cursor: pointer; }
+    button { padding: 2px 7px; border: 0; border-radius: 5px; color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); font: inherit; font-size: 12px; cursor: pointer; }
     &--compact { min-height: 42px; padding: 8px; flex-direction: row; justify-content: space-between;
-        strong { font-size: 11px; }
+        strong { font-size: 12px; }
     }
 }
 
@@ -1021,7 +1021,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     &.is-searching { .lc-checkin__icon-panel { margin-bottom: 10px; } .lc-checkin__icon-panel-heading { display: block; } }
 }
 
-.lc-checkin__field { flex-direction: column; color: var(--lc-checkin-muted); font-size: 11px;
+.lc-checkin__field { flex-direction: column; color: var(--lc-checkin-muted); font-size: 12px;
     input:not([type="checkbox"]), select { width: 100%; height: 34px; box-sizing: border-box; padding: 0 9px; border: var(--lc-checkin-field-border-strong); border-radius: var(--lc-checkin-field-radius); outline: 0; color: var(--lc-checkin-text); background: var(--lc-checkin-field-bg); font: inherit; font-size: 13px;
         &:focus { border-color: var(--lc-checkin-accent-text); }
     }
@@ -1062,15 +1062,15 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__anchor-choice :is(strong, small) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.lc-checkin__anchor-choice small { color: var(--lc-checkin-muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; }
+.lc-checkin__anchor-choice small { color: var(--lc-checkin-muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
 
 .lc-checkin__anchor-create-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: end; }
 
-.lc-checkin__anchor-create-row label { display: grid; gap: 4px; min-width: 0; color: var(--lc-checkin-muted); font-size: 10px; }
+.lc-checkin__anchor-create-row label { display: grid; gap: 4px; min-width: 0; color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__anchor-create-row input,.lc-checkin__anchor-create-row select { min-width: 0; width: 100%; height: 30px; box-sizing: border-box; }
 
-.lc-checkin__anchor-empty { margin: 0; color: var(--lc-checkin-muted); font-size: 10px; line-height: 1.4; }
+.lc-checkin__anchor-empty { margin: 0; color: var(--lc-checkin-muted); font-size: 12px; line-height: 1.4; }
 
 .lc-checkin__field .lc-checkin__search-field input { height: 32px; padding-right: 30px; padding-left: 28px; }
 
@@ -1080,7 +1080,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         &:focus-visible { outline: 2px solid var(--lc-checkin-accent); outline-offset: -2px; }
         > span:first-child { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
         strong { font-size: 12px; font-weight: 550; }
-        small { overflow: hidden; color: var(--lc-checkin-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+        small { overflow: hidden; color: var(--lc-checkin-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
     }
     &[open] { border-color: color-mix(in srgb, var(--lc-checkin-accent) 45%, var(--lc-checkin-border-strong));
         .lc-checkin__advanced-arrow { transform: rotate(180deg); }
@@ -1093,7 +1093,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__unit-options,
 .lc-checkin__group-options { display: flex; flex-wrap: wrap; gap: 4px; margin-top: -2px;
-    button { min-height: 28px; padding: 4px 8px; border: 0; border-radius: 4px; color: var(--lc-checkin-muted); background: var(--lc-checkin-muted-surface); font-size: 9px; cursor: pointer;
+    button { min-height: 28px; padding: 4px 8px; border: 0; border-radius: 4px; color: var(--lc-checkin-muted); background: var(--lc-checkin-muted-surface); font-size: 12px; cursor: pointer;
         &:hover, &.is-selected { color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); }
         &:focus-visible { outline: 2px solid var(--lc-checkin-accent); outline-offset: 1px; }
     }
@@ -1105,7 +1105,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__save-button { box-shadow:0 3px 8px color-mix(in srgb,var(--lc-checkin-accent) 22%,transparent); height: 36px; margin-top: 4px; font-size: 13px; }
 
-.lc-checkin__archive-button { height: 30px; border: 0; color: var(--lc-checkin-muted); background: transparent; font-size: 11px; cursor: pointer;
+.lc-checkin__archive-button { height: 30px; border: 0; color: var(--lc-checkin-muted); background: transparent; font-size: 12px; cursor: pointer;
     &:hover { color: var(--lc-checkin-accent-text); }
 }
 
@@ -1119,7 +1119,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     }
 }
 
-.lc-checkin__field-action { align-self: flex-start; min-height: 28px; padding: 0 8px; border: 1px solid var(--lc-checkin-border-strong); border-radius: 6px; color: var(--lc-checkin-accent-text); background: transparent; font-size: 11px; cursor: pointer; }
+.lc-checkin__field-action { align-self: flex-start; min-height: 28px; padding: 0 8px; border: 1px solid var(--lc-checkin-border-strong); border-radius: 6px; color: var(--lc-checkin-accent-text); background: transparent; font-size: 12px; cursor: pointer; }
 
 .lc-checkin :where(a, button, input, select, textarea):focus-visible { position: relative; z-index: 1; }
 
@@ -1436,7 +1436,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     cursor: pointer;
 }
 
-.lc-checkin__rail button small { font-size: 10px; font-weight: 600; }
+.lc-checkin__rail button small { font-size: 12px; font-weight: 600; }
 
 .lc-checkin__rail button span { display: grid; place-items: center; width: 34px; height: 34px; }
 
@@ -1519,7 +1519,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__header-date { overflow: hidden; color: var(--lc-checkin-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 
-.lc-checkin__eyebrow { margin-bottom: 2px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.lc-checkin__eyebrow { margin-bottom: 2px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
 
 .lc-checkin__header-actions { flex: none; gap: 6px; }
 
@@ -1764,7 +1764,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__streak-repair-text { display: flex; flex-direction: column; min-width: 0; font-size: 13px;
     strong { color: var(--lc-checkin-text); }
-    span { color: var(--lc-checkin-muted); font-size: 11.5px; }
+    span { color: var(--lc-checkin-muted); font-size: 12px; }
 }
 
 .lc-checkin__streak-repair-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
@@ -1832,15 +1832,15 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     border: 1px solid var(--lc-checkin-border);
     background: var(--lc-checkin-card-bg);
     color: var(--lc-checkin-muted);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.2;
     user-select: none;
 
     span {
-        font-size: 11px;
+        font-size: 12px;
     }
     small {
-        font-size: 10px;
+        font-size: 12px;
         font-weight: 500;
     }
 
@@ -1869,7 +1869,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 }
 
 .lc-checkin__energy-title {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--lc-checkin-muted);
     white-space: nowrap;
@@ -1905,7 +1905,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         color: var(--lc-checkin-text);
         transition: transform var(--lc-checkin-motion-fast), background var(--lc-checkin-motion-fast), border-color var(--lc-checkin-motion-fast), box-shadow var(--lc-checkin-motion-fast), color var(--lc-checkin-motion-fast), opacity var(--lc-checkin-motion-fast);
         small {
-            font-size: 10px;
+            font-size: 12px;
             opacity: 0.7;
             font-variant-numeric: tabular-nums;
         }
@@ -1938,7 +1938,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     justify-content: space-between;
     strong { font-size: 13px; font-weight: 650; }
     em.lc-checkin__energy-score { font-style: normal; color: var(--lc-checkin-accent-text); font-size: 16px; margin-inline: 4px; }
-    small { color: var(--lc-checkin-muted); font-size: 11px; margin-left: 12px; }
+    small { color: var(--lc-checkin-muted); font-size: 12px; margin-left: 12px; }
 }
 
 .lc-checkin__energy-bars {
@@ -1952,7 +1952,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     grid-template-columns: 88px minmax(0, 1fr) 68px;
     align-items: center;
     gap: 10px;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .lc-checkin__energy-bar-label {
@@ -1983,7 +1983,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     text-align: right;
     font-variant-numeric: tabular-nums;
     color: var(--lc-checkin-muted);
-    small { font-size: 10px; opacity: 0.8; }
+    small { font-size: 12px; opacity: 0.8; }
 }
 
 /* completed section */
@@ -1996,7 +1996,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 /* R-18.5 里程碑分级庆祝：连击命中阶梯时升级——加重弹跳+金标（纯 transform 零布局位移，
    双闸 reducedMotion 降级为静态金标文字，三通道可辨）。 */
 
-.lc-checkin__milestone-tag { display: inline-flex; align-items: center; gap: 2px; font-style: normal; font-weight: 700; color: var(--lc-checkin-gold-text, #d97706); background: color-mix(in srgb, #f59e0b 16%, var(--lc-checkin-surface)); border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent); border-radius: 9999px; padding: 1px 7px; font-size: 10px; }
+.lc-checkin__milestone-tag { display: inline-flex; align-items: center; gap: 2px; font-style: normal; font-weight: 700; color: var(--lc-checkin-gold-text, #d97706); background: color-mix(in srgb, #f59e0b 16%, var(--lc-checkin-surface)); border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent); border-radius: 9999px; padding: 1px 7px; font-size: 12px; }
 
 @keyframes lc-checkin-toast-in {
     from { opacity: 0; transform: translate(-50%, 4px); }
@@ -2073,13 +2073,13 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     border-radius: 50%;
     color: var(--lc-checkin-accent-contrast);
     background: var(--lc-checkin-accent-fill);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 720;
 }
 
 .lc-checkin__onboard-steps strong { color: var(--lc-checkin-text); font-size: 12.5px; }
 
-.lc-checkin__onboard-steps small { color: var(--lc-checkin-muted); font-size: 11px; line-height: 1.5; }
+.lc-checkin__onboard-steps small { color: var(--lc-checkin-muted); font-size: 12px; line-height: 1.5; }
 
 .lc-checkin__onboard-features {
     width: min(100%, 360px);
@@ -2093,7 +2093,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     max-width: 100%;
     color: var(--lc-checkin-accent-text);
     cursor: pointer;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 650;
 }
 
@@ -2102,7 +2102,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     gap: 5px;
     margin: 7px 0 2px;
     padding: 0 0 0 18px;
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1.4;
 }
 
@@ -2153,7 +2153,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     min-height: 24px;
     padding: 2px 8px;
     border-radius: var(--lv-r-pill, 9999px);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--lc-checkin-accent-text);
     background: var(--lc-checkin-accent-soft);
 }
@@ -2166,15 +2166,15 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-agent-suggestion-changes { display:grid; gap:6px; margin:12px 0; padding:0; list-style:none; }
 
-.lc-agent-suggestion-changes li { display:flex; align-items:baseline; gap:8px; padding:7px 9px; border:1px solid var(--lc-checkin-border); border-radius:8px; background:var(--lc-checkin-muted-surface); font-size:11px; }
+.lc-agent-suggestion-changes li { display:flex; align-items:baseline; gap:8px; padding:7px 9px; border:1px solid var(--lc-checkin-border); border-radius:8px; background:var(--lc-checkin-muted-surface); font-size:12px; }
 
-.lc-agent-suggestion-changes code { color:var(--lc-checkin-accent-text); font-size:10px; font-weight:700; }
+.lc-agent-suggestion-changes code { color:var(--lc-checkin-accent-text); font-size:12px; font-weight:700; }
 
 .lc-agent-suggestion-changes span { color:var(--lc-checkin-text); }
 
-.lc-agent-suggestion-empty { margin:12px 0; color:var(--lc-checkin-muted); font-size:11px; }
+.lc-agent-suggestion-empty { margin:12px 0; color:var(--lc-checkin-muted); font-size:12px; }
 
-.lc-agent-suggestion-more { padding:4px 9px; color:var(--lc-checkin-muted); font-size:10px; font-style:italic; }
+.lc-agent-suggestion-more { padding:4px 9px; color:var(--lc-checkin-muted); font-size:12px; font-style:italic; }
 
 .lc-checkin__suggestion-workflow { display:grid; gap:8px; margin:12px 0; padding:12px; border:1px solid var(--lc-checkin-border); border-radius:12px; background:var(--lc-checkin-surface-soft); }
 
@@ -2182,21 +2182,21 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__suggestion-workflow header > strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
-.lc-checkin__suggestion-workflow header > span { flex:0 0 auto; color:var(--lc-checkin-accent-text); font-size:11px; font-weight:700; }
+.lc-checkin__suggestion-workflow header > span { flex:0 0 auto; color:var(--lc-checkin-accent-text); font-size:12px; font-weight:700; }
 
-.lc-checkin__suggestion-workflow > p { margin:0; color:var(--lc-checkin-muted); font-size:11px; }
+.lc-checkin__suggestion-workflow > p { margin:0; color:var(--lc-checkin-muted); font-size:12px; }
 
-.lc-checkin__suggestion-workflow > small { color:var(--lc-checkin-muted); font-size:10px; }
+.lc-checkin__suggestion-workflow > small { color:var(--lc-checkin-muted); font-size:12px; }
 
 .lc-checkin__suggestion-workflow .lc-agent-suggestion-updated { opacity:.82; }
 
 .lc-agent-suggestion-audits { margin-top:2px; border-top:1px solid var(--lc-checkin-border); padding-top:6px; }
 
-.lc-agent-suggestion-audits summary { cursor:pointer; color:var(--lc-checkin-accent-text); font-size:10px; }
+.lc-agent-suggestion-audits summary { cursor:pointer; color:var(--lc-checkin-accent-text); font-size:12px; }
 
 .lc-agent-suggestion-audits ol { display:grid; gap:4px; margin:6px 0 0; padding-left:18px; }
 
-.lc-agent-suggestion-audits li { display:grid; grid-template-columns:auto 1fr; gap:2px 8px; color:var(--lc-checkin-muted); font-size:10px; }
+.lc-agent-suggestion-audits li { display:grid; grid-template-columns:auto 1fr; gap:2px 8px; color:var(--lc-checkin-muted); font-size:12px; }
 
 .lc-agent-suggestion-audits time { justify-self:end; font-variant-numeric:tabular-nums; }
 
@@ -2204,7 +2204,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__suggestion-workflow footer button[disabled] { cursor:wait; opacity:.6; }
 
-.lc-agent-compare-diff { margin:10px 0; padding:8px 10px; list-style:none; max-height:220px; overflow:auto; border:1px solid var(--lc-checkin-border); border-radius:8px; background:var(--lc-checkin-muted-surface); font:11px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; white-space:pre-wrap; }
+.lc-agent-compare-diff { margin:10px 0; padding:8px 10px; list-style:none; max-height:220px; overflow:auto; border:1px solid var(--lc-checkin-border); border-radius:8px; background:var(--lc-checkin-muted-surface); font:12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; white-space:pre-wrap; }
 
 .lc-agent-compare-diff li { padding:1px 4px; border-radius:3px; }
 
@@ -2214,21 +2214,21 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-agent-compare-diff li.is-removed { color:var(--lc-checkin-danger-text); background:color-mix(in srgb, var(--lc-checkin-danger) 10%, transparent); }
 
-.lc-agent-compare-empty { margin:10px 0; color:var(--lc-checkin-muted); font-size:11px; }
+.lc-agent-compare-empty { margin:10px 0; color:var(--lc-checkin-muted); font-size:12px; }
 
-.lc-agent-compare-summary { margin:8px 0 4px; color:var(--lc-checkin-muted); font-size:11px; font-weight:650; }
+.lc-agent-compare-summary { margin:8px 0 4px; color:var(--lc-checkin-muted); font-size:12px; font-weight:650; }
 
 @container lc5 (max-width: 520px) { .lc-agent-compare-diff { max-height:180px; margin-inline:0; font-size:12px; } }
 
-.lc-agent-suggestion-impact { margin:10px 0 6px; padding:7px 9px; border-radius:8px; color:var(--lc-checkin-accent-text); background:var(--lc-checkin-accent-soft); font-size:11px; font-weight:650; }
+.lc-agent-suggestion-impact { margin:10px 0 6px; padding:7px 9px; border-radius:8px; color:var(--lc-checkin-accent-text); background:var(--lc-checkin-accent-soft); font-size:12px; font-weight:650; }
 
-.lc-agent-compare-direction { margin:10px 0 0; color:var(--lc-checkin-accent-text); font-size:11px; font-weight:700; }
+.lc-agent-compare-direction { margin:10px 0 0; color:var(--lc-checkin-accent-text); font-size:12px; font-weight:700; }
 
-.lc-agent-compare-meta { margin:6px 0; color:var(--lc-checkin-muted); font-size:10px; line-height:1.5; }
+.lc-agent-compare-meta { margin:6px 0; color:var(--lc-checkin-muted); font-size:12px; line-height:1.5; }
 
 .lc-agent-compare-select { display:flex; flex-wrap:wrap; align-items:end; gap:8px; padding:8px; border:1px solid var(--lc-checkin-border); border-radius:8px; background:var(--lc-checkin-muted-surface); }
 
-.lc-agent-compare-select label { display:grid; gap:3px; min-width:120px; color:var(--lc-checkin-muted); font-size:10px; }
+.lc-agent-compare-select label { display:grid; gap:3px; min-width:120px; color:var(--lc-checkin-muted); font-size:12px; }
 
 .lc-agent-compare-select select { min-height:30px; }
 
@@ -2238,7 +2238,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__summary-text { margin-top: 12px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--lc-checkin-accent) 28%, var(--lc-checkin-border)); border-radius: var(--lc-checkin-radius-lg); background: linear-gradient(135deg,var(--lc-checkin-lilac-soft),var(--lc-checkin-surface)); font-size: 12.5px; }
 
-.lc-checkin__summary-text small { display:block; margin-bottom:6px; color:var(--lc-checkin-accent-text); font-size:10px; font-weight:700; letter-spacing:.02em; }
+.lc-checkin__summary-text small { display:block; margin-bottom:6px; color:var(--lc-checkin-accent-text); font-size:12px; font-weight:700; letter-spacing:.02em; }
 
 .lc-checkin__summary-text.is-local { border-style: dashed; background: var(--lc-checkin-muted-surface); }
 
@@ -2258,11 +2258,11 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__priority-reminder-row.is-primary { padding:0; }
 
-.lc-checkin__priority-reminder-row-mark { display:grid; place-items:center; flex:0 0 20px; width:20px; height:20px; border:1px solid var(--lc-checkin-border); border-radius:50%; color:var(--lc-checkin-accent-text); font-size:11px; font-weight:800; }
+.lc-checkin__priority-reminder-row-mark { display:grid; place-items:center; flex:0 0 20px; width:20px; height:20px; border:1px solid var(--lc-checkin-border); border-radius:50%; color:var(--lc-checkin-accent-text); font-size:12px; font-weight:800; }
 
 .lc-checkin__priority-reminder-row.is-primary .lc-checkin__priority-reminder-row-mark { color:var(--lc-checkin-accent-contrast); border-color:transparent; background:var(--lc-checkin-accent-fill); }
 
-.lc-checkin__priority-reminder-row-text small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--lc-checkin-muted); font-size:10px; }
+.lc-checkin__priority-reminder-row-text small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--lc-checkin-muted); font-size:12px; }
 
 .lc-checkin__priority-reminder-more { margin-top:7px; padding-top:5px; border-top:1px solid color-mix(in srgb,var(--lc-checkin-border) 70%,transparent); flex: 1 1 auto; min-width: 0; }
 
@@ -2294,7 +2294,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__section-heading { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 
-.lc-checkin__section-kicker { color: var(--lc-checkin-muted); font-size: 10px; font-weight: 620; letter-spacing: .04em; text-transform: uppercase; }
+.lc-checkin__section-kicker { color: var(--lc-checkin-muted); font-size: 12px; font-weight: 620; letter-spacing: .04em; text-transform: uppercase; }
 
 .lc-checkin__section-heading strong { overflow: hidden; color: var(--lc-checkin-text); font-size: 13.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -2304,7 +2304,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__field { display: grid; gap: 4px; }
 
-.lc-checkin__field > span { color: var(--lc-checkin-muted); font-size: 11px; font-weight: 620; }
+.lc-checkin__field > span { color: var(--lc-checkin-muted); font-size: 12px; font-weight: 620; }
 
 .lc-checkin__field :is(input, select, textarea) { min-height: 36px; padding: 6px 10px; }
 
@@ -2316,19 +2316,19 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .editor-schedule-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 3px; margin: 8px 0 0; padding: 0; list-style: none; }
 
-.editor-schedule-days li { display: grid; place-items: center; gap: 1px; min-height: 34px; padding: 3px 2px; border-radius: var(--lc-checkin-radius-sm); font-size: 10px; font-variant-numeric: tabular-nums; }
+.editor-schedule-days li { display: grid; place-items: center; gap: 1px; min-height: 34px; padding: 3px 2px; border-radius: var(--lc-checkin-radius-sm); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .editor-schedule-days li.is-on { border: 1px solid var(--lc-checkin-accent); color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); font-weight: 600; }
 
 .editor-schedule-days li.is-off { border: 1px dashed var(--lc-checkin-border); color: var(--lc-checkin-muted); }
 
-.editor-schedule-summary { margin: 6px 0 0; color: var(--lc-checkin-muted); font-size: 10.5px; }
+.editor-schedule-summary { margin: 6px 0 0; color: var(--lc-checkin-muted); font-size: 12px; }
 
 .editor-schedule-quota { margin: 6px 0 0; padding: 0; list-style: none; }
 
-.editor-schedule-quota li { font-size: 10.5px; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.editor-schedule-quota li { font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; }
 
-.editor-schedule-invalid { margin: 6px 0 0; color: var(--lc-checkin-danger-text); font-size: 11px; }
+.editor-schedule-invalid { margin: 6px 0 0; color: var(--lc-checkin-danger-text); font-size: 12px; }
 
 /* T-1514 规则修改对照：字段级差异行 + 历史保留说明。 */
 
@@ -2356,19 +2356,19 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__denominator-defs, .lc-checkin__denominator-items, .lc-checkin__change-section { display: grid; gap: 4px; }
 
-.lc-checkin__denominator-defs small { color: var(--lc-checkin-muted); font-size: 10.5px; line-height: 1.5; }
+.lc-checkin__denominator-defs small { color: var(--lc-checkin-muted); font-size: 12px; line-height: 1.5; }
 
 .lc-checkin__denominator-days { display: flex; flex-wrap: wrap; gap: 4px; }
 
-.lc-checkin__denominator-days .lc-checkin__text-button { min-height: 30px; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.lc-checkin__denominator-days .lc-checkin__text-button { min-height: 30px; font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .lc-checkin__denominator-item { border: 1px solid var(--lc-checkin-border); border-radius: var(--lc-checkin-radius-sm); padding: 6px 10px; }
 
-.lc-checkin__denominator-item > summary { min-height: 32px; display: flex; align-items: center; font-size: 11.5px; cursor: pointer; }
+.lc-checkin__denominator-item > summary { min-height: 32px; display: flex; align-items: center; font-size: 12px; cursor: pointer; }
 
-.lc-checkin__denominator-item > small { display: block; margin-top: 4px; color: var(--lc-checkin-muted); font-size: 10.5px; }
+.lc-checkin__denominator-item > small { display: block; margin-top: 4px; color: var(--lc-checkin-muted); font-size: 12px; }
 
-.lc-checkin__denominator-list { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; margin-top: 4px; font-size: 10.5px; }
+.lc-checkin__denominator-list { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; margin-top: 4px; font-size: 12px; }
 
 /* T-1517 横向比较：选择器 + 按单位分组的图与表。 */
 
@@ -2376,39 +2376,39 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__weekly-facts { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--lc-checkin-border); border-radius: var(--lc-checkin-radius-sm); background: var(--lc-checkin-muted-surface); }
 
-.lc-checkin__weekly-facts ul { margin: 4px 0 0; padding-inline-start: 18px; font-size: 11px; line-height: 1.7; }
+.lc-checkin__weekly-facts ul { margin: 4px 0 0; padding-inline-start: 18px; font-size: 12px; line-height: 1.7; }
 
-.lc-checkin__weekly-field, .lc-checkin__share-file { display: grid; gap: 4px; font-size: 11.5px; }
+.lc-checkin__weekly-field, .lc-checkin__share-file { display: grid; gap: 4px; font-size: 12px; }
 
 .lc-checkin__weekly-field textarea { width: 100%; min-height: 72px; line-height: 1.5; padding: 6px 8px; border: 1px solid var(--lc-checkin-border-strong); border-radius: var(--lc-checkin-radius-sm); background: var(--lc-checkin-surface); color: inherit; font: inherit; resize: vertical; }
 
-.lc-checkin__weekly-field small, .lc-checkin__sandbox-result > small { color: var(--lc-checkin-muted); font-size: 10px; }
+.lc-checkin__weekly-field small, .lc-checkin__sandbox-result > small { color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__weekly-actions, .lc-checkin__share-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 /* T-1519 模板分享：复用 item-compare-option 选择器样式；预览用等宽窄块。 */
 
-.lc-checkin__share-preview { margin: 0; padding: 8px; max-height: 180px; overflow: auto; border: 1px solid var(--lc-checkin-border); border-radius: var(--lc-checkin-radius-sm); background: var(--lc-checkin-muted-surface); font-size: 10px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lc-checkin__share-preview { margin: 0; padding: 8px; max-height: 180px; overflow: auto; border: 1px solid var(--lc-checkin-border); border-radius: var(--lc-checkin-radius-sm); background: var(--lc-checkin-muted-surface); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* T-1520 模板包导入：逐项决策行（新/重名）+ 确认/取消。 */
 
 .lc-checkin__share-import { display: grid; gap: 6px; padding-top: 6px; border-top: 1px dashed var(--lc-checkin-border); }
 
-.lc-checkin__share-file input { max-width: 100%; font-size: 11px; }
+.lc-checkin__share-file input { max-width: 100%; font-size: 12px; }
 
 .lc-checkin__import-list { display: grid; gap: 4px; max-height: 220px; overflow: auto; }
 
 .lc-checkin__import-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--lc-checkin-border); }
 
-.lc-checkin__import-row > strong { min-width: 0; flex: 1 1 30%; font-size: 11.5px; overflow-wrap: anywhere; }
+.lc-checkin__import-row > strong { min-width: 0; flex: 1 1 30%; font-size: 12px; overflow-wrap: anywhere; }
 
 .lc-checkin__import-radios { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-inline-start: auto; }
 
-.lc-checkin__import-option { display: inline-flex; gap: 4px; align-items: center; min-height: 26px; font-size: 10.5px; }
+.lc-checkin__import-option { display: inline-flex; gap: 4px; align-items: center; min-height: 26px; font-size: 12px; }
 
 /* T-1521 设置变更清单：分节 + 前后值 + 撤回；敏感值已遮罩。 */
 
-.lc-checkin__change-empty { margin: 0 0 8px; color: var(--lc-checkin-muted); font-size: 10.5px; }
+.lc-checkin__change-empty { margin: 0 0 8px; color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__change-list, .lc-checkin__conflict-panel { margin-bottom: 8px; border: 1px solid var(--lc-checkin-accent); border-radius: var(--lc-checkin-radius-sm); background: var(--lc-checkin-surface); }
 
@@ -2418,9 +2418,9 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__change-section-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 
-.lc-checkin__change-section-head strong { font-size: 11.5px; }
+.lc-checkin__change-section-head strong { font-size: 12px; }
 
-.lc-checkin__change-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: space-between; font-size: 10.5px; }
+.lc-checkin__change-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: space-between; font-size: 12px; }
 
 .lc-checkin__change-row > span:first-child { flex: none; min-width: 0; }
 
@@ -2434,11 +2434,11 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__sandbox-body { display: grid; gap: 6px; padding: 6px 0; }
 
-.lc-checkin__sandbox-text { width: 100%; min-height: 64px; padding: 6px 8px; border: 1px solid var(--lc-checkin-border-strong); border-radius: var(--lc-checkin-radius-sm); background: var(--lc-checkin-surface); color: inherit; font: inherit; font-size: 11px; resize: vertical; }
+.lc-checkin__sandbox-text { width: 100%; min-height: 64px; padding: 6px 8px; border: 1px solid var(--lc-checkin-border-strong); border-radius: var(--lc-checkin-radius-sm); background: var(--lc-checkin-surface); color: inherit; font: inherit; font-size: 12px; resize: vertical; }
 
 .lc-checkin__sandbox-result { display: grid; gap: 3px; }
 
-.lc-checkin__sandbox-line { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; font-size: 10.5px; line-height: 1.5; }
+.lc-checkin__sandbox-line { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; font-size: 12px; line-height: 1.5; }
 
 .lc-checkin__sandbox-line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 
@@ -2450,7 +2450,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__field-heading { gap: 8px; margin: 2px 0 7px; }
 
-.lc-checkin__field-heading span { color: var(--lc-checkin-muted); font-size: 11px; font-weight: 650; }
+.lc-checkin__field-heading span { color: var(--lc-checkin-muted); font-size: 12px; font-weight: 650; }
 
 .lc-checkin__icon-results { max-height: 210px; overflow: auto; }
 
@@ -2466,7 +2466,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__reminder-preset-chips { flex-wrap: wrap; justify-content: flex-end; }
 
-.lc-checkin__reminder-simulation code { font-size: 11px; padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--lc-checkin-accent) 8%, var(--lc-checkin-surface)); }
+.lc-checkin__reminder-simulation code { font-size: 12px; padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--lc-checkin-accent) 8%, var(--lc-checkin-surface)); }
 
 .lc-checkin__tag.is-quiet { color: var(--lc-checkin-muted); opacity: 0.85; }
 
@@ -2483,9 +2483,9 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__external-overview strong { color: var(--lc-checkin-text); font-size: 12px; font-weight: var(--lc-checkin-settings-title-weight); }
 
-.lc-checkin__external-overview span { color: var(--lc-checkin-accent-text); font-size: 11.5px; font-weight: 650; }
+.lc-checkin__external-overview span { color: var(--lc-checkin-accent-text); font-size: 12px; font-weight: 650; }
 
-.lc-checkin__external-overview small { color: var(--lc-checkin-muted); font-size: var(--lc-checkin-settings-help-size); font-size: 10.5px; line-height: 1.45; }
+.lc-checkin__external-overview small { color: var(--lc-checkin-muted); font-size: var(--lc-checkin-settings-help-size); font-size: 12px; line-height: 1.45; }
 
 /* T-1442 · R-A10 来源子面板：每个外部来源一块，含头部（名称+状态徽标）与编号步骤。 */
 
@@ -2514,21 +2514,21 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__source-steps { margin: 4px 0 8px; padding-left: 20px; display: grid; gap: 2px; }
 
-.lc-checkin__source-steps li { font-size: 11.5px; line-height: 1.5; color: var(--lc-checkin-muted); }
+.lc-checkin__source-steps li { font-size: 12px; line-height: 1.5; color: var(--lc-checkin-muted); }
 
-.lc-checkin__source-boundary { display: block; margin: 2px 0 7px; font-size: var(--lc-checkin-settings-help-size); color: var(--lc-checkin-muted); font-size: 10.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.lc-checkin__source-boundary { display: block; margin: 2px 0 7px; font-size: var(--lc-checkin-settings-help-size); color: var(--lc-checkin-muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
 
 .lc-checkin__source-status {
     display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 8px;
-    font-size: 10.5px; line-height: 1.5; color: var(--lc-checkin-muted);
+    font-size: 12px; line-height: 1.5; color: var(--lc-checkin-muted);
 }
 
-.lc-checkin__source-report { display: grid; gap: 3px; margin: 5px 0 9px; font-size: 10.5px; line-height: 1.5; color: var(--lc-checkin-muted); }
+.lc-checkin__source-report { display: grid; gap: 3px; margin: 5px 0 9px; font-size: 12px; line-height: 1.5; color: var(--lc-checkin-muted); }
 
-.lc-checkin__source-report strong { font-size: 11px; color: var(--lc-checkin-text); }
+.lc-checkin__source-report strong { font-size: 12px; color: var(--lc-checkin-text); }
 
 .lc-checkin__source-today {
-    padding: 1px 8px; border-radius: 9px; font-size: 10px; font-weight: 620;
+    padding: 1px 8px; border-radius: 9px; font-size: 12px; font-weight: 620;
     color: var(--lc-checkin-accent-text); background: color-mix(in srgb, var(--lc-checkin-accent) 10%, var(--lc-checkin-surface));
 }
 
@@ -2565,9 +2565,9 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__coaching-item { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--lc-checkin-border); border-left: 3px solid var(--lc-checkin-accent); border-radius: var(--lc-checkin-radius); background: var(--lc-checkin-muted-surface); }
 
-.lc-checkin__coaching-item span { color: var(--lc-checkin-muted); font-size: 11px; line-height: 1.5; }
+.lc-checkin__coaching-item span { color: var(--lc-checkin-muted); font-size: 12px; line-height: 1.5; }
 
-.lc-checkin__coaching-item small { color: var(--lc-checkin-muted); font-size: 10px; }
+.lc-checkin__coaching-item small { color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__coaching-item.is-primary { border-left-color: var(--lc-checkin-accent-text); background: var(--lc-checkin-lilac-soft); }
 
@@ -2596,9 +2596,9 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 /* ---------------- occasions v5 additions ---------------- */
 
-.lc-checkin__field-label { color: var(--lc-checkin-muted); font-size: 11px; font-weight: 620; }
+.lc-checkin__field-label { color: var(--lc-checkin-muted); font-size: 12px; font-weight: 620; }
 
-.lc-checkin__field-hint { color: var(--lc-checkin-accent-text); font-size: 10.5px; }
+.lc-checkin__field-hint { color: var(--lc-checkin-accent-text); font-size: 12px; }
 
 /* T-1723（D-364）：原 ::after 写死中文"已停用"已删——停用状态由渲染层 status 徽章
    （occ.statusDisabled，双语）承担，CSS 不再有 i18n 漏出。 */
@@ -2623,7 +2623,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     border-radius: 999px;
     color: var(--lc-checkin-accent-text);
     background: var(--lc-checkin-accent-soft);
-    font-size: 10.5px;
+    font-size: 12px;
     font-style: normal;
     font-weight: 650;
     text-align: center;
@@ -2784,7 +2784,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     border-radius: 999px;
     color: var(--lc-checkin-text);
     background: transparent;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 650;
     cursor: pointer;
     &:hover { background: var(--lc-checkin-muted-surface); }
@@ -2801,13 +2801,13 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 /* T-1496：解析提示是轻量辅助层，不改变筛选框的布局语义。片段按钮可逐个撤销，
    颜色只作类型提示并保留文字通道，低压力/暗色主题下不依赖颜色识别。 */
 
-.lc-checkin__quick-entry-preview { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; min-width: 0; padding: 4px 2px; color: var(--lc-checkin-muted); font-size: 11px; }
+.lc-checkin__quick-entry-preview { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; min-width: 0; padding: 4px 2px; color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__quick-entry-label { font-weight: 700; }
 
 .lc-checkin__quick-entry-tokens { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 
-.lc-checkin__quick-entry-token { min-height: 26px; border: 1px solid var(--lc-checkin-border); border-radius: 999px; padding: 0 8px; color: var(--lc-checkin-text); background: var(--lc-checkin-surface); cursor: pointer; font-size: 11px; }
+.lc-checkin__quick-entry-token { min-height: 26px; border: 1px solid var(--lc-checkin-border); border-radius: 999px; padding: 0 8px; color: var(--lc-checkin-text); background: var(--lc-checkin-surface); cursor: pointer; font-size: 12px; }
 
 .lc-checkin__quick-entry-token:hover, .lc-checkin__quick-entry-token:focus-visible { border-color: var(--lc-checkin-accent); outline: 2px solid color-mix(in srgb, var(--lc-checkin-accent) 32%, transparent); }
 
@@ -2845,17 +2845,17 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__achievement-icon { font-size: 22px; }
 
-.lc-checkin__achievement strong { color: var(--lc-checkin-text); font-size: 11.5px; font-weight: 680; }
+.lc-checkin__achievement strong { color: var(--lc-checkin-text); font-size: 12px; font-weight: 680; }
 
-.lc-checkin__achievement small { color: var(--lc-checkin-muted); font-size: 10px; }
+.lc-checkin__achievement small { color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__achievement-categories { display: grid; gap: 7px; }
 
 .lc-checkin__achievement-category { border: 1px solid var(--lc-checkin-border); background: var(--lc-checkin-surface); overflow: hidden; }
 
-.lc-checkin__achievement-category > summary { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 11px; color: var(--lc-checkin-text); cursor: pointer; font-size: 11.5px; font-weight: 700; list-style: none; }
+.lc-checkin__achievement-category > summary { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 11px; color: var(--lc-checkin-text); cursor: pointer; font-size: 12px; font-weight: 700; list-style: none; }
 
-.lc-checkin__achievement-category > summary em { margin-left: auto; color: var(--lc-checkin-muted); font-size: 10px; font-style: normal; font-weight: 600; }
+.lc-checkin__achievement-category > summary em { margin-left: auto; color: var(--lc-checkin-muted); font-size: 12px; font-style: normal; font-weight: 600; }
 
 .lc-checkin__achievement-category > summary i, .lc-checkin__log-group > summary > i, .lc-checkin__log-month > summary > i, .lc-checkin__log-week > summary > i, .lc-checkin__log-more > summary > i { color: var(--lc-checkin-muted); font-style: normal; transition: transform var(--lc-checkin-motion-fast); }
 
@@ -2884,7 +2884,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__log-main strong { color: var(--lc-checkin-text); font-size: 12.5px; }
 
-.lc-checkin__log-main small { color: var(--lc-checkin-muted); font-size: 10.5px; }
+.lc-checkin__log-main small { color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__log-value { color: var(--lc-checkin-accent-text); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
@@ -2894,7 +2894,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__log-group-events { display: grid; padding: 0 12px 8px 52px; }
 
-.lc-checkin__log-subrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 34px; border-top: 1px solid color-mix(in srgb, var(--lc-checkin-border) 72%, transparent); color: var(--lc-checkin-muted); font-size: 10.5px; }
+.lc-checkin__log-subrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 34px; border-top: 1px solid color-mix(in srgb, var(--lc-checkin-border) 72%, transparent); color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__log-subrow.has-thumb { grid-template-columns: 28px auto minmax(0, 1fr) auto; }
 
@@ -2904,7 +2904,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__log-subrow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.lc-checkin__log-subrow strong { color: var(--lc-checkin-text); font-size: 11px; white-space: nowrap; }
+.lc-checkin__log-subrow strong { color: var(--lc-checkin-text); font-size: 12px; white-space: nowrap; }
 
 @container lc5 (max-width: 520px) {
     .lc-checkin__log-group-events { padding-left: 12px; }
@@ -2981,7 +2981,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     stroke-width: 1.5;
 }
 
-.lc-yearheatmap__label { fill: var(--lc-checkin-muted); font-size: 11px; }
+.lc-yearheatmap__label { fill: var(--lc-checkin-muted); font-size: 12px; }
 
 /* ============================================================
    8.2b 回顾页折叠区块（趋势/日志/近期事项/成就）
@@ -3016,7 +3016,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__balance-row strong { overflow: hidden; color: var(--lc-checkin-text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 
-.lc-checkin__balance-row span { color: var(--lc-checkin-muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lc-checkin__balance-row span { color: var(--lc-checkin-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .lc-checkin__balance-bar { display: block; height: 6px; border-radius: 6px; background: color-mix(in srgb, var(--lc-checkin-accent) 10%, var(--lc-checkin-muted-surface)); overflow: hidden; }
 
@@ -3025,7 +3025,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 .lc-checkin__balance-row em {
     min-width: 36px;
     color: var(--lc-checkin-accent-text);
-    font-size: 11px;
+    font-size: 12px;
     font-style: normal;
     font-weight: 720;
     text-align: right;
@@ -3046,7 +3046,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     font-weight: 720;
     font-variant-numeric: tabular-nums;
     padding: 0 5px;
-    font-size: 9.5px;
+    font-size: 12px;
     line-height: 1.6;
     border: 0;
     cursor: pointer;
@@ -3195,7 +3195,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     border-radius: 999px;
     color: var(--lc-checkin-accent-text);
     background: color-mix(in srgb, var(--lc-checkin-accent-soft) 72%, var(--lc-checkin-bg));
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     line-height: 1;
     font-variant-numeric: tabular-nums;
@@ -3680,7 +3680,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     border-radius: 8px;
     color: var(--lc-checkin-accent-contrast);
     background: var(--lc-checkin-accent-fill);
-    font-size: 10px;
+    font-size: 12px;
     font-style: normal;
     font-weight: 720;
     line-height: 1;
@@ -3839,13 +3839,13 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__size-cell .lc-checkin__size-icon img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 50%; }
 
-.lc-checkin__size-cell small { color: var(--lc-checkin-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.lc-checkin__size-cell small { color: var(--lc-checkin-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* 我的图标：图片/文字子分组 */
 
-.lc-checkin__icon-subgroup > small { color: var(--lc-checkin-muted); font-size: 10px; font-weight: 650; }
+.lc-checkin__icon-subgroup > small { color: var(--lc-checkin-muted); font-size: 12px; font-weight: 650; }
 
-.lc-checkin__custom-library-empty { color: var(--lc-checkin-muted); font-size: 11px; }
+.lc-checkin__custom-library-empty { color: var(--lc-checkin-muted); font-size: 12px; }
 
 /* 页签数量角标 */
 
@@ -4125,7 +4125,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     margin: 0;
     padding-inline: 7px;
     overflow: hidden;
-    font-size: 10.5px;
+    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
     }
@@ -4215,7 +4215,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         border-radius: 8px;
         color: var(--lc-checkin-muted);
         background: var(--lc-checkin-muted-surface);
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 650;
         list-style: none;
         cursor: pointer;
@@ -4226,7 +4226,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         border-radius: 999px;
         color: var(--lc-checkin-accent-text);
         background: var(--lc-checkin-accent-soft);
-        font-size: 9px;
+        font-size: 12px;
         font-style: normal;
         text-align: center;
     }
@@ -4240,7 +4240,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     .lc-checkin--occasions .lc-checkin__occasion-filter select {
         height: 34px;
         padding-inline: 7px 22px;
-        font-size: 11px;
+        font-size: 12px;
     }
     .lc-checkin--occasions .lc-checkin__occasion-manager-list {
         display: grid;
@@ -4268,7 +4268,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     }
     .lc-checkin--occasions .lc-checkin__occasion-row-meta {
         gap: 1px 6px;
-        font-size: 10px;
+        font-size: 12px;
         line-height: 1.3;
         max-height: 2.6em;
         overflow: hidden;
@@ -4384,7 +4384,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         border-radius: 999px;
         color: var(--lc-checkin-accent-text);
         background: var(--lc-checkin-accent-soft);
-        font-size: 10px;
+        font-size: 12px;
         font-style: normal;
         text-align: center;
         font-variant-numeric: tabular-nums;
@@ -4437,7 +4437,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         border-radius: 9px;
     }
     .lc-checkin--editor .lc-checkin__popup-current { width: 32px; height: 32px; }
-    .lc-checkin--editor .lc-checkin__kind-field legend { margin-bottom: 4px; font-size: 11px; }
+    .lc-checkin--editor .lc-checkin__kind-field legend { margin-bottom: 4px; font-size: 12px; }
     .lc-checkin--editor .lc-checkin__kind-grid {
         grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 3px;
@@ -4454,7 +4454,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     }
     .lc-checkin--editor .lc-checkin__kind-option span strong {
         overflow: hidden;
-        font-size: 10.5px;
+        font-size: 12px;
         line-height: 1.2;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -4492,7 +4492,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         white-space: nowrap;
     }
     .lc-checkin--editor .lc-checkin__preview-body strong { font-size: 12.5px; }
-    .lc-checkin--editor .lc-checkin__preview-body small { color: var(--lc-checkin-muted); font-size: 10px; }
+    .lc-checkin--editor .lc-checkin__preview-body small { color: var(--lc-checkin-muted); font-size: 12px; }
     .lc-checkin--editor .lc-checkin__preview-progress {
         display: block;
         height: 3px;
@@ -4511,7 +4511,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         max-width: 88px;
         overflow: hidden;
         color: var(--lc-checkin-accent-text);
-        font-size: 10.5px;
+        font-size: 12px;
         font-weight: 680;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -4537,7 +4537,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     .lc-checkin--today .lc-checkin__overview { gap: 6px !important; margin-bottom: 6px !important; }
     .lc-checkin--today .lc-checkin__overview > div { min-height: 52px !important; padding: 6px 10px !important; border-radius: 10px !important; }
     .lc-checkin--today .lc-checkin__overview-progress .lc-checkin__count { font-size: 20px !important; margin-top: 2px !important; }
-    .lc-checkin--today .lc-checkin__overview-ring { width: 38px !important; height: 38px !important; flex-basis: 38px !important; font-size: 11px !important; }
+    .lc-checkin--today .lc-checkin__overview-ring { width: 38px !important; height: 38px !important; flex-basis: 38px !important; font-size: 12px !important; }
     .lc-checkin--today .lc-checkin__overview-streak > strong { font-size: 18px !important; }
     .lc-checkin--today .lc-checkin__week-strip { margin: 0 0 6px !important; gap: 3px !important; }
     .lc-checkin--today .lc-checkin__week-strip .lc-checkin__day-chip { min-height: 36px; padding: 3px 2px; }
@@ -4612,7 +4612,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
     .lc-checkin--review .lc-checkin__summary-stats span:not(.lc-checkin__analytics-badge) {
         margin-top: 2px;
-        font-size: 9.5px;
+        font-size: 12px;
     }
 
     .lc-checkin--review .lc-checkin__review-hero {
@@ -4635,7 +4635,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         display: -webkit-box;
         margin: 0;
         overflow: hidden;
-        font-size: 10.5px;
+        font-size: 12px;
         line-height: 1.35;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
@@ -4653,7 +4653,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         min-height: 28px;
         margin-top: 5px;
         padding: 0 9px;
-        font-size: 10.5px;
+        font-size: 12px;
     }
 
     .lc-checkin--settings .lc-checkin__settings-layout,
@@ -4742,14 +4742,14 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
             writing-mode: horizontal-tb;
             overflow: hidden;
             text-overflow: ellipsis;
-            font-size: 10px;
+            font-size: 12px;
         }
         .lc-checkin__header-actions > [data-action="copy-weekly-report"] { flex-basis: 64px; min-width: 64px; padding-inline: 3px; }
         .lc-checkin__header-actions > [data-action="archived"] { flex-basis: 48px; min-width: 48px; padding-inline: 2px; }
         .lc-checkin__month-nav { min-height: 36px; padding: 2px 4px;
             button { width: 28px; height: 28px; font-size: 14px; }
         }
-        .lc-checkin__calendar-day { height: 40px; min-height: 40px; aspect-ratio: auto; padding: 2px; border-radius: 8px; font-size: 11px; }
+        .lc-checkin__calendar-day { height: 40px; min-height: 40px; aspect-ratio: auto; padding: 2px; border-radius: 8px; font-size: 12px; }
     }
     .lc-checkin--editor .lc-checkin__layout {
         position: static;
@@ -5002,7 +5002,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 :is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .lc-checkin-tab-host.lc-checkin-has-mobile-topbar) {
     .lc-checkin--occasions .lc-checkin__occasion-form-hint { display: none; }
-    .lc-checkin--occasions .lc-checkin__occasion-template-browser-head { font-size: 9px; }
+    .lc-checkin--occasions .lc-checkin__occasion-template-browser-head { font-size: 12px; }
     .lc-checkin--occasions .lc-checkin__occasion-template-categories button { min-height: 28px; padding-inline: 8px; touch-action: manipulation; }
     .lc-checkin--occasions .lc-checkin__occasion-templates-fold[open] > .lc-checkin__occasion-template-browser {
         max-height: 190px;
@@ -5014,7 +5014,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         overflow-y: auto;
         overscroll-behavior: contain;
     }
-    .lc-checkin--occasions .lc-checkin__occasion-template { min-height: 29px; padding-inline: 6px; font-size: 10.5px; }
+    .lc-checkin--occasions .lc-checkin__occasion-template { min-height: 29px; padding-inline: 6px; font-size: 12px; }
 }
 
 /* Dock: five bottom actions always share equal tracks; item actions may shrink
@@ -5236,7 +5236,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 .lc-checkin__delete-button {
     height: 30px;
     border: 0;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 /* dock 各页窄面板收口：设置行单列、卡片内距、审计限高、统计三列、hero 换行、
@@ -5286,7 +5286,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     padding: 1px 6px;
     border-radius: 999px;
     border: 1px solid var(--lc-checkin-accent-soft);
-    font-size: 9px;
+    font-size: 12px;
     line-height: 1.4;
     white-space: nowrap;
 }
@@ -5295,7 +5295,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     display: block;
     margin: 2px 0 0;
     color: var(--lc-checkin-muted);
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1.5;
 }
 
@@ -5316,7 +5316,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     gap: 10px;
     align-items: baseline;
     justify-content: space-between;
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1.5;
 }
 
@@ -5341,7 +5341,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__progress-tick { position: absolute; inset-block: 0; width: 2px; background: color-mix(in srgb, var(--lc-checkin-text) 30%, transparent); z-index: 2; pointer-events: none; }
 
-.lc-checkin__freeze-banner { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; padding: 6px 12px; border: 1px solid color-mix(in srgb, #60A5FA 40%, transparent); border-radius: 12px; background: color-mix(in srgb, #3B82F6 10%, var(--lc-checkin-surface)); font-size: 11.5px; strong { display: block; font-size: 12px; color: var(--lc-checkin-text); } span { color: var(--lc-checkin-muted); font-size: 11px; } }
+.lc-checkin__freeze-banner { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; padding: 6px 12px; border: 1px solid color-mix(in srgb, #60A5FA 40%, transparent); border-radius: 12px; background: color-mix(in srgb, #3B82F6 10%, var(--lc-checkin-surface)); font-size: 12px; strong { display: block; font-size: 12px; color: var(--lc-checkin-text); } span { color: var(--lc-checkin-muted); font-size: 12px; } }
 
 /* T-1223 反内疚：连续重新开始的温和说明（洞察页）。 */
 
@@ -5361,7 +5361,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__renderblock-error {
     color: var(--lc-checkin-danger-text);
-    font-size: 10.5px;
+    font-size: 12px;
     padding: 6px 8px;
     border: 1px solid var(--lc-checkin-border);
     border-radius: 8px;
@@ -5378,7 +5378,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 .lc-checkin__renderblock-wd {
     text-align: center;
     color: var(--lc-checkin-muted);
-    font-size: 9px;
+    font-size: 12px;
 }
 
 .lc-checkin__renderblock-cell {
@@ -5390,7 +5390,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     border-radius: 6px;
     background: var(--lc-checkin-muted-surface);
     color: var(--lc-checkin-text);
-    font-size: 10px;
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
     border: none;
     padding: 0;
@@ -5432,7 +5432,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__renderblock-meta {
     color: var(--lc-checkin-muted);
-    font-size: 9.5px;
+    font-size: 12px;
 }
 
 /* T-1412 今日视图渲染块：每项目一行的概览 + 打卡按钮。 */
@@ -5444,7 +5444,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     min-width: 0;
     padding: 4px 4px;
     border-bottom: 1px solid color-mix(in srgb, var(--lc-checkin-border) 55%, transparent);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .lc-checkin__renderblock-today-row:last-child { border-bottom: 0; }
@@ -5453,7 +5453,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__renderblock-today-status,
 .lc-checkin__renderblock-today-streak,
-.lc-checkin__renderblock-today-missed { flex: none; color: var(--lc-checkin-muted); font-size: 10px; }
+.lc-checkin__renderblock-today-missed { flex: none; color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__renderblock-today-done { flex: none; color: var(--lc-checkin-success); font-weight: 600; }
 
@@ -5469,9 +5469,9 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 /* R-17.3：today 块时段分组计数（早/午/晚），仅 ≥2 条记录的行出现。 */
 
-.lc-checkin__renderblock-today-slots { flex: none; color: var(--lc-checkin-muted); font-size: 10px; white-space: nowrap; }
+.lc-checkin__renderblock-today-slots { flex: none; color: var(--lc-checkin-muted); font-size: 12px; white-space: nowrap; }
 
-.lc-checkin__renderblock-today-truncated { margin-bottom:6px; color:var(--lc-checkin-muted); font-size:11px; }
+.lc-checkin__renderblock-today-truncated { margin-bottom:6px; color:var(--lc-checkin-muted); font-size:12px; }
 
 /* R-17.2：超额日正向表达——accent 描边环（不改色阶，克制呈现）。 */
 
@@ -5495,13 +5495,13 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__diag-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
-.lc-checkin__diag-range { margin: 0; color: var(--lc-checkin-muted); font-size: 11px; overflow-wrap: anywhere; }
+.lc-checkin__diag-range { margin: 0; color: var(--lc-checkin-muted); font-size: 12px; overflow-wrap: anywhere; }
 
 .lc-checkin__diag-details { display: flex; flex-direction: column; gap: 5px; }
 
 .lc-checkin__diag-details ul { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; }
 
-.lc-checkin__diag-details li { display: grid; grid-template-columns: auto 1fr; gap: 2px 7px; padding: 5px 6px; border: 1px solid var(--lc-checkin-border); border-radius: var(--lc-checkin-radius-sm); background: var(--lc-checkin-muted-surface); font-size: 11px; }
+.lc-checkin__diag-details li { display: grid; grid-template-columns: auto 1fr; gap: 2px 7px; padding: 5px 6px; border: 1px solid var(--lc-checkin-border); border-radius: var(--lc-checkin-radius-sm); background: var(--lc-checkin-muted-surface); font-size: 12px; }
 
 .lc-checkin__diag-details li strong { font-weight: 600; }
 
@@ -5521,11 +5521,11 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__binding-feature { font-weight: 600; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.lc-checkin__binding-target { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--lc-checkin-muted); }
+.lc-checkin__binding-target { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--lc-checkin-muted); }
 
 .lc-checkin__binding-off { font-style: normal; color: var(--lc-checkin-muted); }
 
-.lc-checkin__binding-status { font-size: 11px; color: var(--lc-checkin-muted); white-space: nowrap; }
+.lc-checkin__binding-status { font-size: 12px; color: var(--lc-checkin-muted); white-space: nowrap; }
 
 .lc-checkin__binding-status.is-ok { color: var(--lc-checkin-success-text); font-weight: 600; }
 
@@ -5547,13 +5547,13 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__renderblock-row strong {
     color: var(--lc-checkin-text);
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .lc-checkin__renderblock-row em {
     font-style: normal;
     color: var(--lc-checkin-muted);
-    font-size: 9.5px;
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -5593,19 +5593,19 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 }
 
 .lc-checkin__log-month > summary > span,
-.lc-checkin__log-week > summary > span { color: var(--lc-checkin-muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.lc-checkin__log-week > summary > span { color: var(--lc-checkin-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 .lc-checkin__log-month > summary { background: var(--lc-checkin-muted-surface); font-size: 13px; }
 
 .lc-checkin__log-month-body { padding: 8px; }
 
-.lc-checkin__log-week > summary { font-size: 11.5px; }
+.lc-checkin__log-week > summary { font-size: 12px; }
 
 .lc-checkin__log-week-body { padding: 0 8px 8px; }
 
 .lc-checkin__log-more { grid-column: 1 / -1; }
 
-.lc-checkin__log-more > summary { min-height: 32px; border: 1px dashed var(--lc-checkin-border-strong); border-radius: var(--lc-checkin-radius-sm); color: var(--lc-checkin-accent-text); font-size: 10.5px; }
+.lc-checkin__log-more > summary { min-height: 32px; border: 1px dashed var(--lc-checkin-border-strong); border-radius: var(--lc-checkin-radius-sm); color: var(--lc-checkin-accent-text); font-size: 12px; }
 
 .lc-checkin__log-more-body, .lc-checkin__log-day.is-folded > .lc-checkin__log-day-body { padding-top: 8px; }
 
@@ -5634,7 +5634,7 @@ details.lc-checkin__log-day.is-folded > summary:hover { color: var(--lc-checkin-
 
 .lc-checkin__log-day-count {
     color: var(--lc-checkin-muted);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 550;
     font-variant-numeric: tabular-nums;
 }
@@ -5764,7 +5764,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 
 .review-batch-entry input[type="number"] { width: 120px; max-width: 40%; min-height: 36px; padding: 4px 8px; border: 1px solid var(--lc-checkin-border-strong); border-radius: var(--lc-checkin-radius-sm); background: var(--lc-checkin-surface); color: inherit; font: inherit; }
 
-.lc-checkin__maturity-days, .review-batch-state { color: var(--lc-checkin-muted); font-size: 11px; }
+.lc-checkin__maturity-days, .review-batch-state { color: var(--lc-checkin-muted); font-size: 12px; }
 
 /* T-1875 日历矩阵快速补卡（对标 Loop Habit Tracker） */
 
@@ -5783,7 +5783,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
         font-size: 12px;
         font-weight: 620;
         cursor: pointer;
-        small { color: var(--lc-checkin-muted); font-size: 11px; font-weight: 400; }
+        small { color: var(--lc-checkin-muted); font-size: 12px; font-weight: 400; }
     }
 }
 
@@ -5791,11 +5791,11 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 
 .lc-checkin__matrix-blocked { margin: 4px 0 0; color: var(--lc-checkin-muted); font-size: 12px; line-height: 1.5; }
 
-.lc-checkin__matrix-head { display: flex; align-items: center; justify-content: space-between; color: var(--lc-checkin-muted); font-size: 11px; }
+.lc-checkin__matrix-head { display: flex; align-items: center; justify-content: space-between; color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__matrix-dirty { color: var(--lc-checkin-accent-text); font-weight: 600; }
 
-.lc-checkin__matrix-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; color: var(--lc-checkin-muted); font-size: 10px; }
+.lc-checkin__matrix-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__matrix-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 
@@ -5812,7 +5812,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     color: var(--lc-checkin-muted);
     background: var(--lc-checkin-muted-surface);
     font: inherit;
-    font-size: 11px;
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
     &.is-scheduled { color: var(--lc-checkin-text); background: var(--lc-checkin-surface); }
@@ -5822,7 +5822,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     &:focus-visible { outline: 2px solid var(--lc-checkin-accent); outline-offset: 1px; }
 }
 
-.lc-checkin__matrix-legend { display: flex; flex-wrap: wrap; gap: 10px; color: var(--lc-checkin-muted); font-size: 10px; }
+.lc-checkin__matrix-legend { display: flex; flex-wrap: wrap; gap: 10px; color: var(--lc-checkin-muted); font-size: 12px; }
 
 .lc-checkin__matrix-legend span { display: inline-flex; align-items: center; gap: 4px; }
 
@@ -5902,7 +5902,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     display: inline-flex;
     align-items: center;
     padding: 2px 6px;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 14px;
     border-radius: 4px;
     background: var(--lc-checkin-muted-surface);
@@ -6053,7 +6053,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     overflow-wrap: anywhere;
     writing-mode: horizontal-tb;
     color: var(--lc-checkin-muted);
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.45;
 }
 
@@ -6097,7 +6097,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     border-radius: 9999px;
     background: var(--lv-brand-soft);
     color: #4338CA;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
 }
 
@@ -6273,7 +6273,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1;
     padding: 2px 7px;
@@ -6417,7 +6417,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     }
 
     .lc-reflection-streak-badge {
-        font-size: 11px;
+        font-size: 12px;
         padding: 2px 7px;
         border-radius: 9999px;
         background: var(--lc-checkin-warm-soft);
@@ -6426,7 +6426,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     }
 
     .lc-reflection-resilience-badge {
-        font-size: 11px;
+        font-size: 12px;
         padding: 2px 7px;
         border-radius: 9999px;
         background: var(--lc-checkin-accent-soft);
@@ -6522,7 +6522,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     }
 
     .lc-reflection-word-count {
-        font-size: 11px;
+        font-size: 12px;
         color: var(--lc-checkin-muted);
     }
 
@@ -6553,7 +6553,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
         }
 
         small {
-            font-size: 11px;
+            font-size: 12px;
             color: var(--lc-checkin-muted);
         }
 
@@ -6601,7 +6601,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     }
 
     .lc-reflection-tag-chip {
-        font-size: 11.5px;
+        font-size: 12px;
         padding: 3px 8px;
         border-radius: 9999px;
         border: 1px solid var(--lc-checkin-border);
@@ -6685,7 +6685,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     z-index: 4;
     padding: 3px 10px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     pointer-events: none;
     white-space: nowrap;
