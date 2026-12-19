@@ -3057,3 +3057,36 @@ body.lc-checkin-has-mobile-dialog .b3-dialog__container.lc-checkin-dialog .lc-ch
    插件的罗盘与启动台。共享浮层的配色/对比度统一由 lv-kit 源维护，打卡样式只允许命中
    自身根作用域（.lc-checkin 等），不得再直接改写共享浮层根。 */
 
+/* 打卡 P3（doc#194 遗留）：≤480px 重点层「重要日子」条压成单行——
+   图标 + 标题 + 横向滑动胶囊 + 管理入口同一行（复用既有移动规则里的图标/44px 胶囊/管理样式），
+   桌面（1440）不命中。 */
+@container lc5 (max-width: 480px) {
+    .lc-mobile .lc-checkin.lc-checkin--today .lc-checkin__occasion-banner:not(.is-empty) {
+        flex-wrap: nowrap !important;
+        gap: 6px !important;
+        padding: 4px 0 0 !important;
+        margin: 0 !important;
+    }
+    .lc-mobile .lc-checkin.lc-checkin--today .lc-checkin__occasion-banner:not(.is-empty) .lc-checkin__occasion-banner-body {
+        > strong {
+            flex: 0 0 auto !important;
+            min-width: 0 !important;
+        }
+        > .lc-checkin__occasion-chips {
+            order: 2;
+            flex: 1 1 auto !important;
+            width: auto !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            display: flex !important;
+            flex-wrap: nowrap !important;
+            align-items: center !important;
+            gap: 6px !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            padding: 0 !important;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+        }
+    }
+}
