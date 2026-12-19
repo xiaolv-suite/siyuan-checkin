@@ -2979,3 +2979,13 @@ body.lc-checkin-has-mobile-dialog .b3-dialog__container.lc-checkin-dialog .lc-ch
     .lc-checkin__streak-repair-btn,
     .lc-checkin__streak-freeze-btn { min-height: 44px !important; }
 }
+
+/* Q-02 对比度：罗盘快捷打卡浮层（kit 注入样式）在打卡仓配色下补足 WCAG AA。
+   浅色：done 药丸底 #e5f5f2 上文本 #475569（6.74）、数值深绿 #065f46（6.83）；
+   深色：保持浅字 #cbd5e1（9.24）与 #34d399（7.14）；未读徽标白字压 #b91c1c（6.47）。
+   只覆盖三处颜色，不新增类名/依赖，避免 css-hygiene 死类与 kit 副本漂移。 */
+#lv-desktop-launchpad-popover [class~="lv-pop-ticker-pill"][class~="done"] { color: #475569; }
+#lv-desktop-launchpad-popover [class~="lv-pop-ticker-pill"][class~="done"] [class~="lv-pop-ticker-val"] { color: #065f46; }
+#lv-desktop-launchpad-popover [class~="lv-pop-inbox-badge"] { background-color: #b91c1c; }
+:is([data-theme-mode="dark"], [data-appearance="dark"], [data-lv-theme="dark"]) #lv-desktop-launchpad-popover [class~="lv-pop-ticker-pill"][class~="done"] { color: #cbd5e1; }
+:is([data-theme-mode="dark"], [data-appearance="dark"], [data-lv-theme="dark"]) #lv-desktop-launchpad-popover [class~="lv-pop-ticker-pill"][class~="done"] [class~="lv-pop-ticker-val"] { color: #34d399; }
