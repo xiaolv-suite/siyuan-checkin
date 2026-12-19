@@ -398,7 +398,7 @@
    Keep a date line and a compact overview so the first habit remains reachable. */
 .lc-mobile .lc-checkin.lc-checkin--today {
     .lc-checkin__layout > .lc-checkin__header { min-height: 0; padding: 2px 0; margin-bottom: 4px; }
-    .lc-checkin__header .lc-checkin__title, .lc-checkin__header .lc-checkin__header-actions, .lc-checkin__overview-caption, .lc-checkin__priority-reminder-row-text small { display: none; }
+    .lc-checkin__header .lc-checkin__title, .lc-checkin__header .lc-checkin__header-actions, .lc-checkin__overview-caption:not(.lc-checkin__overview-holding), .lc-checkin__priority-reminder-row-text small { display: none; }
     .lc-checkin__overview { margin-bottom: 8px; }
     .lc-checkin__overview > div { min-height: 0; padding: 8px 12px; }
     .lc-checkin__overview-progress .lc-checkin__count { margin-top: 2px; font-size: 18px; }
@@ -454,7 +454,7 @@
     .lc-checkin__item-action { margin-top: 6px; gap: 4px 6px; flex-wrap: wrap; }
     .lc-checkin__overview { gap: 10px; margin-bottom: 14px; }
     .lc-checkin__overview > div { min-height: 0; padding: 12px 16px; border-radius: 14px; }
-    .lc-checkin__overview-caption, .lc-checkin__overview-focus { display: none; }
+    .lc-checkin__overview-caption:not(.lc-checkin__overview-holding), .lc-checkin__overview-focus { display: none; }
     .lc-checkin__overview-progress .lc-checkin__count, .lc-checkin__overview-streak > strong { font-size: 24px; margin-top: 3px; }
     .lc-checkin__overview-ring { width: 52px; height: 52px; flex-basis: 52px; }
     .lc-checkin__overview--has-focus { grid-template-columns: minmax(0, 1fr); }
@@ -472,7 +472,7 @@
         .lc-checkin__item-action { display: flex; flex-direction: row; flex-wrap: wrap; width: auto; max-width: 172px; padding: 0; margin: 0; gap: 4px; justify-content: flex-end; }
         .lc-checkin__item-action > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { order: -1; flex: 0 0 88px; width: 88px; min-width: 0; min-height: 44px; padding-inline: 5px; }
         .lc-checkin__item-action--no-focus.lc-checkin__item-action--has-more > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { flex-basis: 44px; width: 44px; padding-inline: 2px; }
-        .lc-checkin__quick-button > span, .lc-checkin__item-action > .lc-checkin__drag-handle, .lc-checkin__overview-caption, .lc-checkin__priority-reminder-more:not([open]) .lc-checkin__reminder-more-label, .lc-checkin__focus-label { display: none; }
+        .lc-checkin__quick-button > span, .lc-checkin__item-action > .lc-checkin__drag-handle, .lc-checkin__overview-caption:not(.lc-checkin__overview-holding), .lc-checkin__priority-reminder-more:not([open]) .lc-checkin__reminder-more-label, .lc-checkin__focus-label { display: none; }
         .lc-checkin__item-action > :is(.lc-checkin__focus-button, .lc-checkin__more-button, .lc-checkin__bulk-check, .lc-checkin__drag-handle, .lc-checkin__menu-btn) { flex: 0 0 44px; width: 44px; min-width: 44px; min-height: 44px; }
         .lc-checkin__item.lc-checkin__item--multi-action {
             grid-template-rows: auto auto;

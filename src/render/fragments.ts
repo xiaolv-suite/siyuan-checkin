@@ -4,8 +4,9 @@ import {t, getPluginLocale} from "../i18n";
 import {daysBetweenHalfOpen} from "../date-keys";
 import {buildTodayDashboard, type TodayDashboard} from "../features/today-dashboard";
 import {buildTodayItemFact} from "../features/today-fact";
+import {summarizeTodayProgress} from "../features/today-progress";
 import {abstinenceMilestones} from "../features/pace-projection";
-import {dateKey, evaluateItemRule, findActiveGlobalFreezePeriod, getEventById, getEventDateKey, getEventsForDay, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, isComplete, isDateInFreezePeriods, isHoldingToday, isItemAvailableOnDate, isScheduledToday, isSkipEvent, sortCheckinItems} from "../model";
+import {dateKey, evaluateItemRule, findActiveGlobalFreezePeriod, getEventById, getEventDateKey, getEventsForDay, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, isComplete, isDateInFreezePeriods, isItemAvailableOnDate, isScheduledToday, isSkipEvent, sortCheckinItems} from "../model";
 import {currentCalendarDate, escapeHtml, formatHistoryDate, formatNumber, formatSkipNoteDisplay, parseLocalDateKey, renderIconMarkup, getRecordStep, formatScheduleLabel, safeAttachmentUrl} from "../shared";
 import {describeOccasionMilestone, getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, nextOccasionMilestones} from "../occasions";
 import {buildThisDayHistory} from "../features/this-day-history";
@@ -713,11 +714,14 @@ export function renderTodayView(ctx: TodayViewContext): string {
         return {id: item.id, name: item.name, kind: revision.kind, unit: revision.unit, direction: item.direction};
     }));
     const quickEntryTarget = pendingItems.find((item) => item.id === quickEntryTargetId);
-    /* OPT-02：今日进度只计主动完成；atMost「守住」单独显示，不再把 0 条记录算成完成。 */
-    const holdingProgressCount = scheduledItems.filter((item) => isHoldingToday(ctx.store, item, now)).length;
-    const holdingOnlyAllDone = scheduledItems.length > 0 && holdingProgressCount === scheduledItems.length;
-    const completed = scheduledItems.filter((item) => isComplete(ctx.store, item, now) && !isHoldingToday(ctx.store, item, now)).length;
-    const completionRate = scheduledItems.length ? Math.round((completed / scheduledItems.length) * 100) : 0;
+    /* OPT-02 / 打卡-01：今日进度只计主动完成；atMost「守住」单独显示，不再把 0 条记录算成完成。
+       顺延/守住项也不计入「应做」，与移动顶栏 todayProgressLabel 共用同一投影。 */
+    const todayProgress = summarizeTodayProgress(ctx.store, now);
+    const holdingProgressCount = todayProgress.holding;
+    const holdingOnlyAllDone = todayProgress.total > 0 && holdingProgressCount === todayProgress.total;
+    const completed = todayProgress.done;
+    const dueCount = todayProgress.due;
+    const completionRate = todayProgress.percent;
     /* T-1420 今日行动台投影：事实经 model 单一实现计算，编排排序委托投影层。
        T-1610：单项目切片经 today-fact 取当日生效修订的目标/单位/类型，不再混用 item 级现值。 */
     const priorityEntries = /* contract anchor: attention: selectTodayPriorityEntries */ selectTodayPriorityEntries(ctx.store, ctx.occasionStore, now, ctx.reminderUserActions || []);
@@ -901,7 +905,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
                 </div>
             </header>
             <section class="${overviewClasses}" aria-label="${t("today.progressAria")}">
-                <div class="lc-checkin__overview-progress"><div><span class="lc-checkin__overview-label">${t("today.progressAria")}</span><span class="lc-checkin__count" role="status" aria-label="${t("today.progressAria")}"><small class="lc-checkin__count-label">${t("today.doneLabel")}</small>${completed}<span class="lc-checkin__count-sep">/</span><small class="lc-checkin__count-label">${t("today.dueLabel")}</small>${scheduledItems.length}</span><span class="lc-checkin__overview-caption">${t("today.atYourPace")}</span>${holdingProgressCount ? `<span class="lc-checkin__overview-caption lc-checkin__overview-holding">${t("today.progressNotCounted", {n: holdingProgressCount})}</span>` : ""}</div><span class="lc-checkin__overview-ring" aria-hidden="true" style="--overview-progress: ${completionRate}%">${completionRate}%</span><div class="lc-checkin__progress" aria-hidden="true"><span style="width: ${completionRate}%"></span></div></div>
+                <div class="lc-checkin__overview-progress"><div><span class="lc-checkin__overview-label">${t("today.progressAria")}</span><span class="lc-checkin__count" role="status" aria-label="${t("today.progressAria")}"><small class="lc-checkin__count-label">${t("today.doneLabel")}</small>${completed}<span class="lc-checkin__count-sep">/</span><small class="lc-checkin__count-label">${t("today.dueLabel")}</small>${dueCount}</span><span class="lc-checkin__overview-caption">${t("today.atYourPace")}</span>${holdingProgressCount ? `<span class="lc-checkin__overview-caption lc-checkin__overview-holding">${t("today.progressNotCounted", {n: holdingProgressCount})}</span>` : ""}</div><span class="lc-checkin__overview-ring" aria-hidden="true" style="--overview-progress: ${completionRate}%">${completionRate}%</span><div class="lc-checkin__progress" aria-hidden="true"><span style="width: ${completionRate}%"></span></div></div>
                 ${ctx.bestStreakValue > 1 && ctx.bestStreakItem ? `<div class="lc-checkin__overview-streak"><span class="lc-checkin__overview-label">${t("today.bestStreakTitle")}</span><strong>${ctx.bestStreakValue} <small>${t("common.days")}</small></strong> <span class="lc-checkin__overview-streak-name" title="${escapeHtml(ctx.bestStreakItem.name)}">${escapeHtml(ctx.bestStreakItem.name)}</span></div>` : ""}
                 ${focusCandidate ? `<div class="lc-checkin__overview-focus"><span class="lc-checkin__overview-label">${t("today.focusMoment")}</span><strong>${escapeHtml(focusCandidate.name)}</strong><button type="button" class="lc-checkin__text-button" data-overview-focus="${escapeHtml(focusCandidate.id)}">${uiIcon("timer")}${t("item.focus")}</button></div>` : ""}
             </section>

@@ -105,7 +105,7 @@ import {
     type TaskHorizonCompletedEventDetail,
     type TaskHorizonItem,
 } from "./ecosystem-bridge-kit";
-import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, findActiveGlobalFreezePeriod, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, invalidateStoreIndex, isComplete, isHoldingToday, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, planStoreSnapshotHistoryAppend, STORE_SNAPSHOT_HISTORY_MIN_INTERVAL_MS, STORE_SNAPSHOT_HISTORY_WRITE_LIMIT, removeEvents, updateEventDetails, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
+import {appendEvent, appendEvents, computeLongestStreaks, appendStoreAudit, areNormalizedStoresEqual, createDefaultStore, createEmptyStoreSnapshotHistory, createStoreSnapshotEnvelope, countCompletedDays, dateKey, deleteItemCascade, deleteItemsCascade, evaluateItemRule, findActiveGlobalFreezePeriod, getActiveItemById, getEventById, getEventsForDay, getEventsInDateRange, getItemById, getItemDirectionForDate, getItemRevisionForDate, getProgress, getSkipDatesForItem, invalidateStoreIndex, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, makeId, mergeNormalizedStores, mergeStoreAudits, normalizeItem as normalizeCheckinItem, normalizeStore, normalizeStoreAudit, parseStoreSnapshotHistoryExport, inspectStoreSnapshotHistory, readStoreSnapshotHistory, planStoreSnapshotHistoryAppend, STORE_SNAPSHOT_HISTORY_MIN_INTERVAL_MS, STORE_SNAPSHOT_HISTORY_WRITE_LIMIT, removeEvents, updateEventDetails, type StoreAuditEntry, type StreakFreezePeriod} from "./model";
 import {computeHabitResilience, applyStreakFreezePeriod, canApplyStreakFreeze, getMonthlyStreakFreezeCount, MONTHLY_STREAK_FREEZE_LIMIT} from "./features/habit-resilience";
 import {openMicroReflectionDialog} from "./render/micro-reflection-dialog";
 import {openConfirmDialog} from "./render/notice";
@@ -428,6 +428,7 @@ import {toDocumentChoiceRows} from "./features/diary-search";
 import {CHECKIN_BATCH_RECORD_LIMITS} from "./api-contract";
 import {isTaskHorizonExternalRef, TASK_HORIZON_CONTRACT} from "./ecosystem";
 import {FocusSessionStateMachine} from "./features/focus";
+import {summarizeTodayProgress} from "./features/today-progress";
 import {CompositeDisposer} from "./lifecycle/disposer";
 import {SurfaceRegistry, type SurfaceKind} from "./surface";
 import {patchCardNode, patchItemInRoots, patchTodaySurface, type CardPatchData} from "./render/patcher";
@@ -7436,27 +7437,25 @@ private reviewCompatibilitySnapshot?: {
             this.pulseCard(root, itemId);
         }
         for (const surface of new Set(cards.map(({surface}) => surface))) {
-            const scheduledItems = this.store.items.filter((candidate) => !candidate.archived && isItemAvailableOnDate(candidate, date) && isScheduledToday(candidate, date));
-            const holdingCount = scheduledItems.filter((candidate) => isHoldingToday(this.store, candidate, date)).length;
-            const completedCount = scheduledItems.filter((candidate) => isComplete(this.store, candidate, date) && !isHoldingToday(this.store, candidate, date)).length;
+            const progressSummary = summarizeTodayProgress(this.store, date);
             const count = surface.querySelector<HTMLElement>(".lc-checkin__count");
-            if (count) count.innerHTML = `<small class="lc-checkin__count-label">${t("today.doneLabel")}</small>${completedCount}<span class="lc-checkin__count-sep">/</span><small class="lc-checkin__count-label">${t("today.dueLabel")}</small>${scheduledItems.length}`;
+            if (count) count.innerHTML = `<small class="lc-checkin__count-label">${t("today.doneLabel")}</small>${progressSummary.done}<span class="lc-checkin__count-sep">/</span><small class="lc-checkin__count-label">${t("today.dueLabel")}</small>${progressSummary.due}`;
             const progress = surface.querySelector<HTMLElement>(".lc-checkin__progress > span");
-            if (progress) progress.style.width = `${scheduledItems.length ? Math.round((completedCount / scheduledItems.length) * 100) : 0}%`;
-            const percent = scheduledItems.length ? Math.round((completedCount / scheduledItems.length) * 100) : 0;
+            if (progress) progress.style.width = `${progressSummary.percent}%`;
+            const percent = progressSummary.percent;
             const ring = surface.querySelector<HTMLElement>(".lc-checkin__overview-ring");
             if (ring) {
                 ring.style.setProperty("--overview-progress", `${percent}%`);
                 ring.textContent = `${percent}%`;
             }
             let holdingLabel = surface.querySelector<HTMLElement>(".lc-checkin__overview-holding");
-            if (holdingCount) {
+            if (progressSummary.holding) {
                 if (!holdingLabel) {
                     holdingLabel = document.createElement("span");
                     holdingLabel.className = "lc-checkin__overview-caption lc-checkin__overview-holding";
                     count?.parentElement?.appendChild(holdingLabel);
                 }
-                holdingLabel.textContent = t("today.progressNotCounted", {n: holdingCount});
+                holdingLabel.textContent = t("today.progressNotCounted", {n: progressSummary.holding});
             } else holdingLabel?.remove();
             this.updateTodayWeekStrip(surface, date);
         }
@@ -11609,13 +11608,12 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         }
         return `<nav class="lc-checkin__mobile-nav" aria-label="${t("app.navAria")}">${buttons}</nav>`;
     }
-    /* 顶栏进度：与今日页口径一致（未归档 + 当日可用 + 当日排期）。 */
+    /* 打卡-01：与今日概览共用 summarizeTodayProgress 单一口径——顺延/守住（isHoldingToday）项
+       不计入应做与已完成，避免移动顶栏与概览卡显示不同数字。 */
     private todayProgressLabel(): string {
-        const date = currentCalendarDate();
-        const items = this.store.items.filter((item) => !item.archived && isItemAvailableOnDate(item, date) && isScheduledToday(item, date));
-        if (!items.length) return "";
-        const done = items.filter((item) => isComplete(this.store, item, date)).length;
-        return t("today.progressShort", {done, total: items.length});
+        const progress = summarizeTodayProgress(this.store, currentCalendarDate());
+        if (!progress.total) return "";
+        return t("today.progressShort", {done: progress.done, total: progress.due});
     }
 
     /* 桌面顶栏「重要日子」角标：只统计已启用且 7 天内到期的条目，避免长期数字噪音。 */
