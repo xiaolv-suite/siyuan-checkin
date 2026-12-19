@@ -1,4 +1,4 @@
-/* Visual polish pass: page-level surfaces only.  Keep this file late in the
+﻿/* Visual polish pass: page-level surfaces only.  Keep this file late in the
    import order so the token-backed treatment wins over legacy density layers. */
 
 /* The reference uses a calm canvas with clear card edges. */
@@ -2978,6 +2978,69 @@ body.lc-checkin-has-mobile-dialog .b3-dialog__container.lc-checkin-dialog .lc-ch
     .lc-checkin__console.lc-checkin__next-hero .lc-checkin__hero-btn-secondary { min-height: 44px; height: 44px; }
     .lc-checkin__streak-repair-btn,
     .lc-checkin__streak-freeze-btn { min-height: 44px !important; }
+}
+
+/* 打卡-02：今日首屏信息层级收口。
+   概览层内嵌七日条（横向铺满概览网格），不再单独占一层；下一步/优先提醒/重要日子统一
+   收进唯一的 .lc-checkin__today-focus 重点层，使首卡上方横幅层数 <=2。 */
+.lc-checkin--today .lc-checkin__overview > .lc-checkin__week-strip {
+    grid-column: 1 / -1;
+    margin: 0 !important;
+    min-width: 0;
+}
+.lc-checkin--today .lc-checkin__today-focus {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 0 8px;
+    padding: 6px 10px;
+    min-width: 0;
+    border: 1px solid var(--lc-checkin-border);
+    border-radius: var(--lc-checkin-radius);
+    background: var(--lc-checkin-surface);
+}
+.lc-checkin--today .lc-checkin__today-focus > * {
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    min-width: 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+.lc-checkin--today .lc-checkin__today-focus > * + * {
+    padding-top: 6px !important;
+    border-top: 1px solid var(--lc-checkin-border) !important;
+}
+/* 窄容器下守住在重点层内的重要日子条保持单行横向滑动胶囊，不把首卡继续往下推。 */
+@container lc5 (max-width: 719px) {
+    .lc-checkin.lc-checkin--today[data-density][data-bulk] .lc-checkin__today-focus.lc-checkin__today-focus .lc-checkin__occasion-chips {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        gap: 6px !important;
+        width: 100% !important;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: auto !important;
+        scrollbar-width: none;
+        padding: 4px 0 0 !important;
+    }
+    .lc-checkin.lc-checkin--today[data-density][data-bulk] .lc-checkin__today-focus.lc-checkin__today-focus .lc-checkin__occasion-chip {
+        display: inline-flex !important;
+        flex: 0 0 auto !important;
+        width: auto !important;
+        max-width: 240px !important;
+        min-width: 0 !important;
+        min-height: 44px !important;
+        padding: 4px 10px !important;
+        gap: 6px !important;
+    }
+    .lc-checkin.lc-checkin--today[data-density][data-bulk] .lc-checkin__today-focus.lc-checkin__today-focus .lc-checkin__occasion-chip strong {
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+    }
 }
 
 /* Q-02 对比度：罗盘快捷打卡浮层（kit 注入样式）在打卡仓配色下补足 WCAG AA。

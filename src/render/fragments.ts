@@ -586,12 +586,14 @@ function todayGroupEntries(items: CheckinItem[], ctx: TodayViewContext): [string
     });
 }
 
-/** A-CK-01：首屏列表中第一张实际可见的待完成卡片（尊重分组排序与折叠状态）。 */
-function firstVisiblePendingCardId(items: CheckinItem[], ctx: TodayViewContext): string | undefined {
+/** 首屏列表中实际可见的待完成卡片 id（尊重分组排序与折叠状态）。 */
+function visiblePendingCardIds(items: CheckinItem[], ctx: TodayViewContext): Set<string> {
+    const ids = new Set<string>();
     for (const [key, groupItems] of todayGroupEntries(items, ctx)) {
-        if (!ctx.collapsedTodayGroups.has(`${ctx.todayGroupMode}:${key}`)) return groupItems[0]?.id;
+        if (ctx.collapsedTodayGroups.has(`${ctx.todayGroupMode}:${key}`)) continue;
+        for (const item of groupItems) ids.add(item.id);
     }
-    return undefined;
+    return ids;
 }
 
 export function renderTodayGroupsView(items: CheckinItem[], date: Date, ctx: TodayViewContext): string {
@@ -615,9 +617,11 @@ function renderTodayDashboardStrip(
     focusCandidate?: CheckinItem,
     foldedPriorityEntries?: ReturnType<typeof selectTodayPriorityEntries>,
     holdingOnly = false,
-    nextItemOnFirstCard = false,
+    nextItemVisibleInList = false,
 ): string {
     if (!dashboard.totals.scheduled) return "";
+    /* 打卡-02：下一步任务已在首屏卡片列表中展示时不再重复渲染 hero，保证同一任务只出现一次。 */
+    if (nextItemVisibleInList && dashboard.nextAction?.type === "record") return "";
     /* T-1577：行动台收束为「下一步」行动条——进度展示唯一归 overview 大环
        （原环+总数重复已并入 overview 计数）；跳过计数与专注警告为行动台独有信息保留；
        记录仍走原卡片路径（撤销/失败回滚不变）。 */
@@ -645,7 +649,7 @@ function renderTodayDashboardStrip(
         const reminderLink = firstPriority && foldedPriorityEntries
             ? `<button class="lc-checkin__text-button lc-checkin__reminder-view-all" type="button" data-action="summary" data-reminder-center-link aria-label="${escapeHtml(t("today.priorityViewAll"))}" title="${escapeHtml(t("today.priorityViewAll"))}">${uiIcon("forward")}<span class="lc-checkin__reminder-view-all-label">${t("today.priorityViewAll")}</span></button>`
             : "";
-        const scrollLabel = t(nextItemOnFirstCard ? "today.heroLocate" : "today.atMostHeroView");
+        const scrollLabel = t("today.atMostHeroView");
         return `<section class="lc-checkin__console lc-checkin__next-hero" data-today-dashboard${priorityAttrs} aria-label="${t("today.consoleNextAria")}">
             <div class="lc-checkin__next-hero-main">
                 <span class="lc-checkin__next-hero-icon" aria-hidden="true">${escapeHtml(nextItem.icon || "🎯")}</span>
@@ -655,9 +659,9 @@ function renderTodayDashboardStrip(
                 </div>
             </div>
             <div class="lc-checkin__next-hero-actions">
-                ${nextItem.direction === "atMost" || nextItemOnFirstCard
+                ${nextItem.direction === "atMost"
                     ? `<button type="button" class="lc-checkin__hero-btn-secondary" data-hero-scroll="${escapeHtml(nextItem.id)}" aria-label="${escapeHtml(scrollLabel + " · " + nextItem.name)}">
-                        <span>${nextItemOnFirstCard ? uiIcon("forward") : "⚠️"} ${escapeHtml(scrollLabel)}</span>
+                        <span>⚠️ ${escapeHtml(scrollLabel)}</span>
                     </button>`
                     : `<button type="button" class="lc-checkin__hero-btn-primary" data-hero-record="${escapeHtml(nextItem.id)}" aria-label="${escapeHtml(t("item.checkin") + " · " + nextItem.name)}">
                         ${uiIcon("check")}<span>${t("item.checkin")}</span>
@@ -739,24 +743,35 @@ export function renderTodayView(ctx: TodayViewContext): string {
     const nextActionItem = dashboard.nextAction?.type === "record" && ctx.todaySortMode === "manual" && pendingItems.length > 0
         ? (pendingItems.find((item) => getItemDirectionForDate(item, now) !== "atMost") || pendingItems[0])
         : (dashboard.nextAction?.itemId ? scheduledItems.find((item) => item.id === dashboard.nextAction?.itemId) : undefined);
+    const visiblePendingIds = visiblePendingCardIds(pendingItems, ctx);
+    const nextActionVisibleInList = Boolean(nextActionItem && visiblePendingIds.has(nextActionItem.id));
+    const heroTaskItem = !nextActionVisibleInList && dashboard.nextAction?.type === "record" ? nextActionItem : undefined;
+    /* 打卡-02：同一任务在首屏只展示一次——规划在卡片列表中的下一步不再重复 hero；
+       打卡类优先提醒若指向已可见卡片或已展示的 hero 任务，则不再重复标题。 */
+    const displayPriorityEntries = priorityEntries.filter((entry) => {
+        if (entry.source !== "checkin") return true;
+        if (visiblePendingIds.has(entry.sourceId)) return false;
+        if (heroTaskItem && entry.sourceId === heroTaskItem.id) return false;
+        return true;
+    });
     const focusCandidate = pendingItems.find((item) => {
         const kind = getItemRevisionForDate(item, now).kind;
         return item.direction !== "atMost" && (kind === "duration" || item.completionSource === "tomato" && kind !== "binary");
     });
+    /* 概览专注卡也只在候选任务未以卡片形式出现时展示，避免任务名重复。 */
+    const overviewFocusItem = focusCandidate && !visiblePendingIds.has(focusCandidate.id) ? focusCandidate : undefined;
     const foldPriorityIntoHero = Boolean(
         !ctx.isMobile
-        && nextActionItem
-        && dashboard.nextAction?.type === "record"
-        && !priorityEntries.some((entry) => entry.source === "occasion"),
+        && heroTaskItem
+        && !displayPriorityEntries.some((entry) => entry.source === "occasion"),
     );
-    const nextItemOnFirstCard = Boolean(nextActionItem && nextActionItem.id === firstVisiblePendingCardId(pendingItems, ctx));
     const dashboardStrip = renderTodayDashboardStrip(
         dashboard,
         nextActionItem || (dashboard.nextAction?.itemId ? scheduledItems.find((item) => item.id === dashboard.nextAction?.itemId)?.name : undefined),
         focusCandidate,
-        foldPriorityIntoHero ? priorityEntries : undefined,
+        foldPriorityIntoHero ? displayPriorityEntries : undefined,
         holdingOnlyAllDone,
-        nextItemOnFirstCard,
+        nextActionVisibleInList,
     );
     const weekStrip = Array.from({length: 7}, (_, index) => {
         const day = new Date(now);
@@ -838,7 +853,12 @@ export function renderTodayView(ctx: TodayViewContext): string {
     const occasionBanner = renderOccasionBannerView(ctx.occasionStore, now, thTasksForToday, Boolean(ctx.taskHorizonTodayMixed && ctx.taskHorizonAvailable), ctx.federatedOccasions);
     const priorityReminder = foldPriorityIntoHero
         ? ""
-        : renderPriorityReminderView(ctx.store, ctx.occasionStore, now, ctx.reminderUserActions || [], ctx.priorityReminderExpanded === true, ctx.reminderQuiet === true, priorityEntries);
+        : renderPriorityReminderView(ctx.store, ctx.occasionStore, now, ctx.reminderUserActions || [], ctx.priorityReminderExpanded === true, ctx.reminderQuiet === true, displayPriorityEntries);
+    /* 打卡-02：首屏只保留「概览」与「今日重点」两层。下一步 hero（需要时）、
+       优先提醒与重要日子横幅统一收进同一重点层；移动端 hero 由 CSS 隐藏，不再生成空层。 */
+    const heroStripVisible = Boolean(dashboardStrip) && !(ctx.isMobile && dashboardStrip.includes("lc-checkin__next-hero"));
+    const focusParts = [heroStripVisible ? dashboardStrip : "", priorityReminder, occasionBanner].filter(Boolean);
+    const todayFocus = focusParts.length ? `<div class="lc-checkin__today-focus" data-today-focus>${focusParts.join("")}</div>` : "";
     const streakRepairCards = ctx.streakRepairs && ctx.streakRepairs.length
         ? `<section class="lc-checkin__streak-repair" aria-label="${t("today.streakRepairSectionAria")}">${ctx.streakRepairs.slice(0, 1).map((rep) => {
             const freezesUsed = getMonthlyStreakFreezeCount(ctx.streakFreezePeriods, rep.yesterdayKey.slice(0, 7));
@@ -871,7 +891,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
         ? `<div class="lc-checkin__freeze-banner" role="status"><span class="lc-checkin__freeze-icon" aria-hidden="true">🧊</span><div class="lc-checkin__freeze-text"><strong>${t("today.freezeBannerTitle")}</strong><span>${t("today.freezeBannerDesc", {start: activeFreeze.startDate, end: activeFreeze.endDate, reason: activeFreeze.reason ? ` · ${escapeHtml(activeFreeze.reason)}` : ""})}</span></div></div>`
         : "";
     const hasOverviewStreak = ctx.bestStreakValue > 1 && Boolean(ctx.bestStreakItem);
-    const hasOverviewFocus = Boolean(focusCandidate);
+    const hasOverviewFocus = Boolean(overviewFocusItem);
     const overviewClasses = [
         "lc-checkin__overview",
         hasOverviewStreak ? "lc-checkin__overview--has-streak" : "",
@@ -906,16 +926,14 @@ export function renderTodayView(ctx: TodayViewContext): string {
             </header>
             <section class="${overviewClasses}" aria-label="${t("today.progressAria")}">
                 <div class="lc-checkin__overview-progress"><div><span class="lc-checkin__overview-label">${t("today.progressAria")}</span><span class="lc-checkin__count" role="status" aria-label="${t("today.progressAria")}"><small class="lc-checkin__count-label">${t("today.doneLabel")}</small>${completed}<span class="lc-checkin__count-sep">/</span><small class="lc-checkin__count-label">${t("today.dueLabel")}</small>${dueCount}</span><span class="lc-checkin__overview-caption">${t("today.atYourPace")}</span>${holdingProgressCount ? `<span class="lc-checkin__overview-caption lc-checkin__overview-holding">${t("today.progressNotCounted", {n: holdingProgressCount})}</span>` : ""}</div><span class="lc-checkin__overview-ring" aria-hidden="true" style="--overview-progress: ${completionRate}%">${completionRate}%</span><div class="lc-checkin__progress" aria-hidden="true"><span style="width: ${completionRate}%"></span></div></div>
-                ${ctx.bestStreakValue > 1 && ctx.bestStreakItem ? `<div class="lc-checkin__overview-streak"><span class="lc-checkin__overview-label">${t("today.bestStreakTitle")}</span><strong>${ctx.bestStreakValue} <small>${t("common.days")}</small></strong> <span class="lc-checkin__overview-streak-name" title="${escapeHtml(ctx.bestStreakItem.name)}">${escapeHtml(ctx.bestStreakItem.name)}</span></div>` : ""}
-                ${focusCandidate ? `<div class="lc-checkin__overview-focus"><span class="lc-checkin__overview-label">${t("today.focusMoment")}</span><strong>${escapeHtml(focusCandidate.name)}</strong><button type="button" class="lc-checkin__text-button" data-overview-focus="${escapeHtml(focusCandidate.id)}">${uiIcon("timer")}${t("item.focus")}</button></div>` : ""}
+                ${ctx.bestStreakValue > 1 && ctx.bestStreakItem ? `<div class="lc-checkin__overview-streak"><span class="lc-checkin__overview-label">${t("today.bestStreakTitle")}</span><strong>${ctx.bestStreakValue} <small>${t("common.days")}</small></strong></div>` : ""}
+                ${overviewFocusItem ? `<div class="lc-checkin__overview-focus"><span class="lc-checkin__overview-label">${t("today.focusMoment")}</span><strong>${escapeHtml(overviewFocusItem.name)}</strong><button type="button" class="lc-checkin__text-button" data-overview-focus="${escapeHtml(overviewFocusItem.id)}">${uiIcon("timer")}${t("item.focus")}</button></div>` : ""}
+                ${ctx.weekStripVisible ? `<section class="lc-checkin__week-strip" aria-label="${t("today.weekStripAria")}">${weekStrip}</section>` : ""}
             </section>
-            ${ctx.weekStripVisible ? `<section class="lc-checkin__week-strip" aria-label="${t("today.weekStripAria")}">${weekStrip}</section>` : ""}
             ${streakRepairCards}
             ${freezeBanner}
-            ${dashboardStrip}
+            ${todayFocus}
             ${saveStatus}
-            ${priorityReminder}
-            ${occasionBanner}
             ${scheduledItems.length ? `<div class="lc-checkin__organize${!ctx.todayQuery ? " is-query-empty" : ""}">
                 <label class="lc-checkin__today-search${ctx.todayQuery ? " lc-checkin__today-search--has-clear" : ""}"><span aria-hidden="true">${uiIcon("search")}</span><input data-today-search type="search" value="${escapeHtml(ctx.todayQuery)}" placeholder="${t("today.filterPlaceholder")}" aria-label="${t("today.filterPlaceholder")}" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false" />${ctx.todayQuery ? `<button type="button" data-action="clear-search" aria-label="${t("today.clearFilter")}" title="${t("today.clearFilter")}">${uiIcon("close")}</button>` : ""}</label>
                 ${renderQuickEntryPreview(quickEntry, quickEntryTarget)}

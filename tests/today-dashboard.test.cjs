@@ -185,8 +185,9 @@ assert.doesNotMatch(
     "polish.scss 不得无条件覆盖 .lc-checkin__overview 网格列数（否则无连击卡时单卡无法满宽）",
 );
 
-/* —— 14. A-CK-01：hero「下一步」指向首屏列表首张可见卡片时去掉重复主「打卡」CTA，保留滚动锚点；
-   指向不同任务或首卡被折叠时保留 hero CTA。渲染走真实生产 fragments/model/i18n。 —— */
+/* —— 14. A-CK-01 / 打卡-02：hero「下一步」去重升级——
+   下一步任务已作为首屏卡片可见时，不再渲染重复 hero（同一任务只出现一次）；
+   首卡被折叠/隐藏时仍保留 hero CTA。渲染走真实生产 fragments/model/i18n。 —— */
 const productionModules = new Map();
 function loadProduction(relative) {
     const filename = path.resolve(root, "src", relative);
@@ -220,52 +221,56 @@ function renderTodayFixture(items, options = {}) {
         reducedMotion: true, bestStreakValue: 0, quickEntryNlp: false, ...options,
     });
     const match = html.match(/<section[^>]*data-today-dashboard[\s\S]*?<\/section>/);
-    assert.ok(match, "today view renders the hero strip");
-    return {html, hero: match[0]};
+    return {html, hero: match?.[0] || ""};
 }
 {
-    const {html, hero} = renderTodayFixture([makeTodayItem("first", 1), makeTodayItem("second", 2)]);
-    assert.match(hero, /data-hero-scroll="first"/, "duplicate hero keeps a scroll anchor to the card");
-    assert.doesNotMatch(hero, /data-hero-record/, "duplicate hero drops the primary record CTA");
+    const {html, hero} = renderTodayFixture([
+        makeTodayItem("first", 1, {name: "First Task"}),
+        makeTodayItem("second", 2, {name: "Second Task"}),
+    ], {bestStreakValue: 5, bestStreakItem: makeTodayItem("first", 1, {name: "First Task"})});
+    assert.equal(hero, "", "task visible in the list no longer renders a duplicate next-hero");
+    assert.doesNotMatch(html, /lc-checkin__next-hero-title/, "no duplicated next-action task title");
+    assert.doesNotMatch(html, /data-hero-record|data-hero-scroll/, "no duplicated hero CTA for a visible task");
     assert.match(html, /data-item-id="first"[\s\S]*?data-action="record"/, "the first card keeps its own record CTA");
-    assert.match(hero, /lc-checkin__hero-btn-secondary/, "scroll anchor stays a secondary action");
+    assert.doesNotMatch(html, /lc-checkin__overview-streak-name/, "overview streak no longer repeats a task name");
+    assert.doesNotMatch(html, /data-priority-reminder/, "pending tasks already in the list are not repeated as priority reminders");
     const mobile = renderTodayFixture([makeTodayItem("first", 1), makeTodayItem("second", 2)], {isMobile: true});
-    assert.match(mobile.hero, /data-hero-scroll="first"/);
-    assert.doesNotMatch(mobile.hero, /data-hero-record/, "mobile also dedupes the same-task CTA");
+    assert.equal(mobile.hero, "", "mobile also omits the duplicate next-hero");
+    assert.doesNotMatch(mobile.html, /data-hero-record|data-hero-scroll/);
 }
 {
     const priorityFirst = renderTodayFixture([
         makeTodayItem("b-high", 1, {name: "B", priority: "high"}),
         makeTodayItem("a-low", 2, {name: "A", priority: "low"}),
     ], {todaySortMode: "priority"});
-    assert.match(priorityFirst.hero, /data-hero-record="a-low"/, "hero keeps its CTA when it points to a different task than the first card");
-    assert.doesNotMatch(priorityFirst.hero, /data-hero-scroll="a-low"/);
+    assert.equal(priorityFirst.hero, "", "next action visible anywhere in the list also omits the duplicate hero");
+    assert.doesNotMatch(priorityFirst.html, /data-hero-record="a-low"/);
 }
 {
     const collapsed = renderTodayFixture([makeTodayItem("first", 1)], {collapsedTodayGroups: new Set(["none:__all__"])});
     assert.match(collapsed.hero, /data-hero-record="first"/, "collapsed list leaves the hero CTA available");
+    assert.match(collapsed.hero, /lc-checkin__next-hero-title/, "hidden task keeps its next-action title in the hero");
 }
 {
     const groupedAhead = renderTodayFixture([
         makeTodayItem("manual-first", 1, {group: "Zeta"}),
         makeTodayItem("group-first", 2, {group: "Alpha"}),
     ], {todayGroupMode: "group"});
-    assert.match(groupedAhead.hero, /data-hero-record="manual-first"/, "group ordering keeps the hero CTA when another card is rendered first");
+    assert.equal(groupedAhead.hero, "", "group ordering still suppresses hero when the next task card is visible");
     const sameGroup = renderTodayFixture([
         makeTodayItem("manual-first", 1, {group: "Alpha"}),
         makeTodayItem("second", 2, {group: "Alpha"}),
     ], {todayGroupMode: "group"});
-    assert.match(sameGroup.hero, /data-hero-scroll="manual-first"/);
-    assert.doesNotMatch(sameGroup.hero, /data-hero-record/);
+    assert.equal(sameGroup.hero, "", "visible grouped cards do not duplicate the next task in a hero");
 }
-assert.match(fragmentsSource, /today\.heroLocate/, "hero scroll anchor uses a localized label");
+assert.doesNotMatch(fragmentsSource, /nextItemOnFirstCard/, "legacy hero scroll-anchor duplication path removed");
 assert.ok((i18nSource.split('"today.heroLocate"').length - 1) >= 2, "today.heroLocate must exist in zh-CN and en-US");
 
 /* —— 15. A-CK-02：今日页次级说明字号统一 >=12px（桌面与移动同一来源） —— */
 const UI = path.join(root, "src", "ui");
 const readUi = (relative) => fs.readFileSync(path.join(UI, relative), "utf8");
 const workbenchScss = readUi("workbench.scss");
-for (const selector of ["lc-checkin__overview-label", "lc-checkin__overview-caption", "lc-checkin__overview-streak-name", "lc-checkin__next-hero-eyebrow"]) {
+for (const selector of ["lc-checkin__overview-label", "lc-checkin__overview-caption", "lc-checkin__next-hero-eyebrow"]) {
     const rule = new RegExp(`\\.${selector}\\s*\\{[^}]*font-size:\\s*([0-9.]+)px;`).exec(workbenchScss);
     assert.ok(rule, `${selector} rule present`);
     assert.ok(Number(rule[1]) >= 12, `${selector} must be >=12px, got ${rule[1]}px`);
