@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 // topic#75 第一批：打卡手机端底栏 47→44、chip 视觉 36 + 热区 44。
 // 用编译后的完整 components CSS + 真实 Chromium 断言，避免源码正则假绿。
 const test = require("node:test");
@@ -49,7 +49,7 @@ test("打卡手机端底栏 44、chip 视觉 36 且伪元素补到 44 热区", {
         style: "expanded",
         loadPaths: [path.join(root, "src", "ui"), path.join(root, "src", "ui", "components")],
     }).css;
-    const browser = await chromium.launch({channel: "chrome", headless: true});
+    const browser = await chromium.launch({headless: true});
     try {
         const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2});
         const page = await context.newPage();

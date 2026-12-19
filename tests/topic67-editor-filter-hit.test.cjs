@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 // topic#67 FINAL FIX：打卡编辑器模板筛选按钮 390 窄屏实际热区 ≥44。
 // 用编译后 components CSS + 系统 Chrome，断言视觉 36、伪元素 ±4、命中 44、换行不重叠。
 const test = require("node:test");
@@ -43,7 +43,7 @@ test("打卡编辑器模板筛选按钮在 390 窄屏实际热区 ≥44", {timeo
         style: "expanded",
         loadPaths: [path.join(root, "src", "ui"), path.join(root, "src", "ui", "components")],
     }).css;
-    const browser = await chromium.launch({channel: "chrome", headless: true});
+    const browser = await chromium.launch({headless: true});
     try {
         const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2});
         const page = await context.newPage();

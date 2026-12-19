@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 // topic#83 P1：390 今日待完成卡片过高（视觉走查 111px/条）回归。
 // 用编译后的真实 components CSS + 系统 Chrome，断言卡片高度 64–88px、
 // 操作与标题同排、主操作/菜单 ≥44px、无横向溢出。
@@ -69,7 +69,7 @@ test("打卡 390 今日卡片 64–88px、操作同排且触控 ≥44px", {timeo
         style: "expanded",
         loadPaths: [path.join(root, "src", "ui"), path.join(root, "src", "ui", "components")],
     }).css).join("\n");
-    const browser = await chromium.launch({channel: "chrome", headless: true});
+    const browser = await chromium.launch({headless: true});
     try {
         const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2});
         const page = await context.newPage();

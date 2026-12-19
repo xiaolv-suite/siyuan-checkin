@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 /* topic#116（msg#14610）回归：小驴打卡「重要日子」手机端紧凑化 + 关闭清理。
    1) 静态契约：mobile 紧凑层（页头动作与一句话录入同排、卡片两列、动作栏底行、无内嵌滚动、
       FAB 不压底栏/表单/键盘、倒计时徽标并入元信息行）+ 关闭时全局类清理守卫；
@@ -158,7 +158,7 @@ function fixture(css, { formOpen = false, keyboardOpen = false } = {}) {
     }
     const { chromium } = require("playwright");
     const css = compileCss();
-    const browser = await chromium.launch({ channel: "chrome", headless: true });
+    const browser = await chromium.launch({ headless: true });
     try {
         const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
         const page = await context.newPage();
