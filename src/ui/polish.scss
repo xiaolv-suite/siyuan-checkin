@@ -3052,12 +3052,8 @@ body.lc-checkin-has-mobile-dialog .b3-dialog__container.lc-checkin-dialog .lc-ch
     }
 }
 
-/* Q-02 对比度：罗盘快捷打卡浮层（kit 注入样式）在打卡仓配色下补足 WCAG AA。
-   浅色：done 药丸底 #e5f5f2 上文本 #475569（6.74）、数值深绿 #065f46（6.83）；
-   深色：保持浅字 #cbd5e1（9.24）与 #34d399（7.14）；未读徽标白字压 #b91c1c（6.47）。
-   只覆盖三处颜色，不新增类名/依赖，避免 css-hygiene 死类与 kit 副本漂移。 */
-#lv-desktop-launchpad-popover [class~="lv-pop-ticker-pill"][class~="done"] { color: #475569; }
-#lv-desktop-launchpad-popover [class~="lv-pop-ticker-pill"][class~="done"] [class~="lv-pop-ticker-val"] { color: #065f46; }
-#lv-desktop-launchpad-popover [class~="lv-pop-inbox-badge"] { background-color: #b91c1c; }
-:is([data-theme-mode="dark"], [data-appearance="dark"], [data-lv-theme="dark"]) #lv-desktop-launchpad-popover [class~="lv-pop-ticker-pill"][class~="done"] { color: #cbd5e1; }
-:is([data-theme-mode="dark"], [data-appearance="dark"], [data-lv-theme="dark"]) #lv-desktop-launchpad-popover [class~="lv-pop-ticker-pill"][class~="done"] [class~="lv-pop-ticker-val"] { color: #34d399; }
+/* 说明：罗盘快捷打卡浮层（#lv-desktop-launchpad-popover）由共享 lv-kit 注入到全局 DOM，
+   不是打卡自有表面。此处曾用全局选择器覆盖其 ticker 药丸 / 未读徽标颜色，会泄漏到所有
+   插件的罗盘与启动台。共享浮层的配色/对比度统一由 lv-kit 源维护，打卡样式只允许命中
+   自身根作用域（.lc-checkin 等），不得再直接改写共享浮层根。 */
+
