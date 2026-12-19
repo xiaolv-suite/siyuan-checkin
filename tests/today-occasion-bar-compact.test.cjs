@@ -82,12 +82,12 @@ const manyOccasions = { version: 1, occasions: [
     makeOccasion("m3", "结婚纪念日", { kind: "anniversary", date: dayKey(1), recurrence: "annual" }),
     makeOccasion("m4", "年度体检预约", { kind: "scheduled", date: dayKey(0), recurrence: "once" }),
 ] };
-function render(scenario, mobile) {
+function render(scenario, mobile, theme = "light") {
     const base = {
         currentStreaks: new Map(), streakRepairs: [], bulkMode: false, bulkSelected: new Set(),
         todaySortMode: "manual", todayGroupMode: "none", collapsedTodayGroups: new Set(),
         completedCollapsed: false, pendingOnly: false, todayQuery: "", weekStripVisible: true,
-        saveState: "idle", supportsCustomTab: false, appearance: "light", reducedMotion: true,
+        saveState: "idle", supportsCustomTab: false, appearance: theme === "dark" ? "dark" : "light", reducedMotion: true,
         bestStreakValue: 5, bestStreakItem: items[0], quickEntryNlp: false, focusAvailable: true, isMobile: mobile,
     };
     return renderTodayView({ ...base, store, occasionStore: scenario === "many" ? manyOccasions : richOccasions, isMobile: mobile });
@@ -99,17 +99,17 @@ function compiledUiCss() {
         sass.compile(path.join(dir, `${file}.scss`), { style: "expanded", loadPaths: [dir, path.join(dir, "components")], quietDeps: true }).css,
     ).join("\n");
 }
-function layoutFixture(html, mobile) {
+function layoutFixture(html, mobile, theme = "light") {
     const opening = /^<div([^>]*)>/.exec(html);
     const surfaceOpen = opening[0];
     const body = html.slice(surfaceOpen.length, html.lastIndexOf("</div>"));
     const topbar = mobile
-        ? `<div class="lc-checkin__mobile-topbar" data-appearance="light" data-palette="default" data-page="today"><div class="lc-checkin__topbar-leading"><button class="lc-checkin__topbar-close" type="button" data-action="close-dialog">×</button></div><strong class="lc-checkin__topbar-title">今日</strong><div class="lc-checkin__topbar-trailing"><span class="lc-checkin__topbar-meta" role="status">已完成 1 / 应做 2</span><button class="lc-checkin__topbar-utility">⌕</button><button class="lc-checkin__topbar-utility">⋯</button></div></div>`
+        ? `<div class="lc-checkin__mobile-topbar" data-appearance="${theme}" data-palette="default" data-page="today"><div class="lc-checkin__topbar-leading"><button class="lc-checkin__topbar-close" type="button" data-action="close-dialog">×</button></div><strong class="lc-checkin__topbar-title">今日</strong><div class="lc-checkin__topbar-trailing"><span class="lc-checkin__topbar-meta" role="status">已完成 1 / 应做 2</span><button class="lc-checkin__topbar-utility">⌕</button><button class="lc-checkin__topbar-utility">⋯</button></div></div>`
         : "";
     const nav = mobile
         ? `<nav class="lc-checkin__mobile-nav" aria-label="导航"><button type="button"><span>⌂</span><small>今日</small></button><button type="button"><span>▤</span><small>回顾</small></button><button type="button"><span>▦</span><small>重要日子</small></button><button type="button" class="lc-checkin__mobile-nav-add"><span>＋</span><small>新建</small></button></nav>`
         : "";
-    return `<div class="lc-checkin-dialog-host${mobile ? " lc-checkin-dialog-host--mobile lc-mobile lc-checkin-host--mobile lc-checkin-has-mobile-topbar" : ""}" data-appearance="light" style="width:${mobile ? 390 : 1440}px;height:${mobile ? 844 : 900}px;display:flex;flex-direction:column;overflow:hidden">${topbar}${surfaceOpen}<div class="lc-checkin__layout">${body}</div></div>${nav}</div>`;
+    return `<div class="lc-checkin-dialog-host${mobile ? " lc-checkin-dialog-host--mobile lc-mobile lc-checkin-host--mobile lc-checkin-has-mobile-topbar" : ""}" data-appearance="${theme}" style="width:${mobile ? 390 : 1440}px;height:${mobile ? 844 : 900}px;display:flex;flex-direction:column;overflow:hidden">${topbar}${surfaceOpen}<div class="lc-checkin__layout">${body}</div></div>${nav}</div>`;
 }
 
 const test = require("node:test");
@@ -130,11 +130,12 @@ test("打卡 P3 真实计算：390 重要日子条单行压缩（banner ≤58px�
             { scenario: "many", theme: "light", maxCardTop: 360, maxBannerH: 58 },
             { scenario: "many", theme: "dark", maxCardTop: 360, maxBannerH: 58 },
         ];
+        const themeSamples = {};
         for (const entry of mobileCases) {
-            const html = render(entry.scenario, true);
+            const html = render(entry.scenario, true, entry.theme);
             const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
             const page = await context.newPage();
-            const fixture = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><style>html,body{margin:0;height:100%}body{padding:0;background:#f6f7fb}</style></head><body data-theme-mode="${entry.theme}">${layoutFixture(html, true)}</body></html>`;
+            const fixture = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><style>html,body{margin:0;height:100%}body{padding:0;background:#f6f7fb}</style></head><body data-theme-mode="${entry.theme}">${layoutFixture(html, true, entry.theme)}</body></html>`;
             await page.setContent(fixture, { waitUntil: "load" });
             await page.waitForTimeout(100);
             const m = await page.evaluate(() => {
@@ -158,7 +159,15 @@ test("打卡 P3 真实计算：390 重要日子条单行压缩（banner ≤58px�
                     const fs = parseFloat(getComputedStyle(el).fontSize);
                     if (fs > 0 && fs < 12) { smallFonts.push(`${String(el.className).slice(0, 24)}:${fs}`); if (smallFonts.length >= 5) break; }
                 }
+                const surfaceStyle = getComputedStyle(surface);
                 return {
+                    appearance: surface.getAttribute("data-appearance"),
+                    themeColors: {
+                        surfaceBg: surfaceStyle.backgroundColor,
+                        surfaceColor: surfaceStyle.color,
+                        cardBg: firstCard ? getComputedStyle(firstCard).backgroundColor : null,
+                        cardColor: firstCard ? getComputedStyle(firstCard).color : null,
+                    },
                     bannerH: banner ? Math.round(banner.getBoundingClientRect().height) : null,
                     bannerWrap: banner ? getComputedStyle(banner).flexWrap : null,
                     bannerDisplay: banner ? getComputedStyle(banner).display : null,
@@ -177,6 +186,8 @@ test("打卡 P3 真实计算：390 重要日子条单行压缩（banner ≤58px�
                 };
             });
             const label = `${entry.scenario}-390-${entry.theme}`;
+            themeSamples[label] = m.themeColors;
+            assert.equal(m.appearance, entry.theme, `${label}: 表面 data-appearance 必须跟随主题`);
             assert.ok(m.bannerH !== null && m.bannerH <= entry.maxBannerH, `${label}: 重要日子条高度应 <= ${entry.maxBannerH}px，实际 ${m.bannerH}`);
             assert.equal(m.bannerWrap, "nowrap", `${label}: 重要日子条应单行不换行`);
             assert.ok(m.titleRect && m.titleRect.w > 20 && m.titleText.length > 0, `${label}: 标题仍可见（不可隐藏重要日子信息）`);
@@ -197,11 +208,19 @@ test("打卡 P3 真实计算：390 重要日子条单行压缩（banner ≤58px�
             }
             await context.close();
         }
+        // 真实主题校验：light/dark 两轮的有效计算背景色/前景色必须不同（不再只比 data 属性或 class）。
+        for (const scenario of ["rich", "many"]) {
+            const light = themeSamples[`${scenario}-390-light`];
+            const dark = themeSamples[`${scenario}-390-dark`];
+            assert.ok(light && dark, `${scenario}-390: 缺少浅/深主题采样`);
+            assert.notEqual(light.surfaceBg, dark.surfaceBg, `${scenario}-390: 浅/深表面有效背景色应不同（light=${light.surfaceBg} dark=${dark.surfaceBg}）`);
+            assert.notEqual(light.surfaceColor, dark.surfaceColor, `${scenario}-390: 浅/深表面有效前景色应不同（light=${light.surfaceColor} dark=${dark.surfaceColor}）`);
+        }
         for (const theme of ["light", "dark"]) {
-            const html = render("rich", false);
+            const html = render("rich", false, theme);
             const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
             const page = await context.newPage();
-            const fixture = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${css}</style><style>html,body{margin:0;height:100%}body{padding:0;background:#f6f7fb}</style></head><body data-theme-mode="${theme}">${layoutFixture(html, false)}</body></html>`;
+            const fixture = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${css}</style><style>html,body{margin:0;height:100%}body{padding:0;background:#f6f7fb}</style></head><body data-theme-mode="${theme}">${layoutFixture(html, false, theme)}</body></html>`;
             await page.setContent(fixture, { waitUntil: "load" });
             await page.waitForTimeout(100);
             const m = await page.evaluate(() => {
@@ -211,7 +230,13 @@ test("打卡 P3 真实计算：390 重要日子条单行压缩（banner ≤58px�
                 const chips = banner && banner.querySelector(".lc-checkin__occasion-chips");
                 const chip = banner && banner.querySelector(".lc-checkin__occasion-chip");
                 const firstCard = document.querySelector(".lc-checkin__item");
+                const surfaceStyle = getComputedStyle(surface);
                 return {
+                    appearance: surface.getAttribute("data-appearance"),
+                    themeColors: {
+                        surfaceBg: surfaceStyle.backgroundColor,
+                        surfaceColor: surfaceStyle.color,
+                    },
                     bannerH: banner ? Math.round(banner.getBoundingClientRect().height) : null,
                     bannerWrap: banner ? getComputedStyle(banner).flexWrap : null,
                     chipsOverflowX: chips ? getComputedStyle(chips).overflowX : null,
@@ -220,12 +245,18 @@ test("打卡 P3 真实计算：390 重要日子条单行压缩（banner ≤58px�
                 };
             });
             const label = `rich-1440-${theme}`;
+            themeSamples[label] = m.themeColors;
+            assert.equal(m.appearance, theme, `${label}: 表面 data-appearance 必须跟随主题`);
             assert.ok(m.bannerH !== null && m.bannerH <= 45, `${label}: 桌面 banner 高度不应变差（期望 <=45px），实际 ${m.bannerH}`);
             assert.equal(m.chipsOverflowX, "visible", `${label}: 桌面胶囊保持原流式布局（不套用窄屏横向滚动）`);
             assert.ok(m.chipH !== null && m.chipH <= 36, `${label}: 桌面胶囊尺寸不应被移动 44px 规则撑大`);
             assert.ok(m.card1Top !== null && m.card1Top <= 470, `${label}: 桌面首卡 y 不变差（期望 <=470），实际 ${m.card1Top}`);
             await context.close();
         }
+        const deskLight = themeSamples["rich-1440-light"];
+        const deskDark = themeSamples["rich-1440-dark"];
+        assert.notEqual(deskLight.surfaceBg, deskDark.surfaceBg, `rich-1440: 浅/深表面有效背景色应不同（light=${deskLight.surfaceBg} dark=${deskDark.surfaceBg}）`);
+        assert.notEqual(deskLight.surfaceColor, deskDark.surfaceColor, `rich-1440: 浅/深表面有效前景色应不同（light=${deskLight.surfaceColor} dark=${deskDark.surfaceColor}）`);
     } finally {
         await browser.close();
     }
