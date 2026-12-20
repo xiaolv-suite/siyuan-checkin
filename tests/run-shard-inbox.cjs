@@ -5,6 +5,7 @@ const path = require("node:path");
 const files = [
     "event-shard-read-failure.test.cjs",
     "event-shard-conflict-heal.test.cjs",
+    "event-shard-incremental-hydrate.test.cjs",
     "docktomato-tier2-inbox-merge.test.cjs",
     "p1-minute-unit.test.cjs",
     "p1-style-scope.test.cjs",
