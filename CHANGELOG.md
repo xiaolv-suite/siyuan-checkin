@@ -4,6 +4,19 @@
 
 ---
 
+## [v2026.12.32] - 2026-12-20
+
+### 2026.12.32 · 共享 kit 生命周期与 CI 收口（KIT P1 + KIT-09/10/11/04/05 + CI-A-04/02/03）
+- **共享 kit P1 批次**：KIT-01 顶栏收敛精确 8 插件白名单与关闭/最后 owner 恢复；KIT-13 bridge 循环/重入防护、结构化打卡 outcome 与 caller-proof 懒重试；KIT-06 AI 路由策略拒绝降级不中断与 source 感知 `isConfigured`；KIT-07/08 统一 secret-host 单写入口与 gate 默认拒绝并接入 router/notice；全仓残余小于 12px 字号对齐 12px。
+- **KIT-09 流式 reader 释放**：`lv-ai-router.ts` 流式 reader `try/finally` 释放、仅 404/405 回退与移除死 User-Agent。
+- **KIT-10/11 显式生命周期**：router/gate/ui-prefs 以显式 install 与首/最后 owner 启停管理并恢复旧全局；notice 监听与导入期副作用随 owner 生命周期启停、可重载，最后 owner 清理监听/hub/shell。
+- **KIT-04/05 通知与弹窗**：原生 snackbar 先投递后隐藏（post receipt）并收窄升级文案；外部弹窗收拢默认关闭、压缩块只隐藏不代点且可恢复。
+- **CI-A-04 内核调用收敛**：新增 `src/api/kernel.ts` 统一 endpoint、超时、只读 SQL 守卫、同步锁重试与 disposed 守卫；index 与 render 直接内核调用迁移并新增防散布回归。
+- **CI-B-02 features 文案 i18n**：24 条成就、韧性 5 级、错误摘要标题/默认校验文案、渲染块缺项与阶梯徽标改为返回 i18n 键并由 render 层 `t()` 翻译，补齐 zh/en keys 与回归。
+- **CI-A-03 分片增量水合**：manifest 携带 `updatedAt/seq` 修订号并严格校验；水合按清单缓存与脏检查仅回读变化月份；旧/缺失修订号强制回读、混版回写不漏读；并发 flush 保存前重读合并修订号；启动与 30s 低频孤儿分片兜底扫描；原始 getFile 区分缺失与空/空白损坏并隔离备份。
+- **CI 红修复**：verify job 安装 Playwright Chromium/headless shell 以跑移动结构测试；visual-qa 空字符串 `loadData` 按缺失分片/清单处理；`lv-secret-host` 静态导入与测试 mock 收口。
+- 不改思源原文 Markdown 与本地存储格式。
+
 ## [v2026.12.31] - 2026-12-20
 
 ### 2026.12.31 · 数据安全与 P1 快修（CI-A-01/02/08/09 + CI-B-01/03 + KIT-02）
