@@ -15,6 +15,7 @@
 - **CI-B-02 features 文案 i18n**：24 条成就、韧性 5 级、错误摘要标题/默认校验文案、渲染块缺项与阶梯徽标改为返回 i18n 键并由 render 层 `t()` 翻译，补齐 zh/en keys 与回归。
 - **CI-A-03 分片增量水合**：manifest 携带 `updatedAt/seq` 修订号并严格校验；水合按清单缓存与脏检查仅回读变化月份；旧/缺失修订号强制回读、混版回写不漏读；并发 flush 保存前重读合并修订号；启动与 30s 低频孤儿分片兜底扫描；原始 getFile 区分缺失与空/空白损坏并隔离备份。
 - **CI 红修复**：verify job 安装 Playwright Chromium/headless shell 以跑移动结构测试；visual-qa 空字符串 `loadData` 按缺失分片/清单处理；`lv-secret-host` 静态导入与测试 mock 收口。
+- **发版资产**：v2026.12.32 tag CI Linux Release `package.zip` 1747110 B / SHA-256 `1360c046e6a7802014fa1580ecbbd09dfc923320c348231e3f8cad4028ff4e4e`；本地 Windows 快照同字节数（SHA-256 `ea2907a5dbc4d65ce073f5cc94e918a2454756fca1e5aa69b6cec5be6ff71031`），`package.zip.sha256` 已按 Release 实际资产回写。
 - 不改思源原文 Markdown 与本地存储格式。
 
 ## [v2026.12.31] - 2026-12-20
