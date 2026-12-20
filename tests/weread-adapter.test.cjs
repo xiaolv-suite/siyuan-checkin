@@ -232,12 +232,14 @@ assert.equal(controlPlane.telemetry, "none");
 
 /* 全套触点断言。 */
 const indexSource = fs.readFileSync(path.join(__dirname, "..", "src/index.ts"), "utf8");
+const kernelApiSource = fs.readFileSync(path.join(__dirname, "..", "src/api/kernel.ts"), "utf8");
 assert.match(indexSource, /source: "weread", externalRef/, "write path stamps the weread source");
 assert.match(indexSource, /event\.source === "weread" && event\.externalRef === ref/, "daily write guarded by identity");
 assert.match(indexSource, /tombstone\.source === "weread"/, "tombstoned days never rewritten");
-assert.match(indexSource, /\/api\/network\/forwardProxy/, "outbound pull goes through the kernel forward proxy");
+assert.match(kernelApiSource, /forwardProxy: "\/api\/network\/forwardProxy"/, "outbound pull goes through the kernel forward proxy endpoint");
+assert.match(indexSource, /KERNEL_ENDPOINTS\.forwardProxy/, "weread gateway uses the unified forwardProxy endpoint constant");
 assert.match(indexSource, /WEREAD_GATEWAY_URL/, "gateway URL from the adapter module");
-assert.match(indexSource, /\/api\/network\/forwardProxy[\s\S]{0,400}WEREAD_GATEWAY_URL/, "all weread pulls share the forwardProxy channel");
+assert.match(indexSource, /KERNEL_ENDPOINTS\.forwardProxy[\s\S]{0,400}WEREAD_GATEWAY_URL/, "all weread pulls share the forwardProxy channel");
 assert.match(indexSource, /buildWereadShelfRequest\(\)/, "finished-book ingest pulls the shelf");
 assert.match(indexSource, /buildWereadBookProgressRequest\(/, "finish verified via getprogress");
 assert.match(indexSource, /wereadFinishRefPrefix\(/, "per-book existence check before writing");

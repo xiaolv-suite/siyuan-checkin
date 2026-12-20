@@ -9,6 +9,7 @@ const files = [
     "p1-minute-unit.test.cjs",
     "p1-style-scope.test.cjs",
     "p1-anchor-batch.test.cjs",
+    "kernel-api-unified.test.cjs",
 ];
 for (const file of files) {
     const result = spawnSync(process.execPath, [path.join(__dirname, file)], {stdio: "inherit"});

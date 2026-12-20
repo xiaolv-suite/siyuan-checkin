@@ -17,6 +17,7 @@ import type {OccasionStore} from "../occasions";
 import type {FocusTimerProvider, TodayGroupMode} from "../view-preferences";
 import {applyQuickEntryCancellations, parseQuickEntryText, resolveQuickEntryRecordTarget} from "../features/quick-entry-nlp";
 import {bindDailyNoteEntry} from "./daily-note-entry";
+import {getBlockInfo} from "../api/kernel";
 
 export interface BindTodayHost {
     disposed?: boolean;
@@ -559,7 +560,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
             const blockId = btn.dataset.anchorPeek;
             if (!blockId) return;
             try {
-                const res = await (host as unknown as {kernelPost?: (url: string, payload: unknown) => Promise<{code?: number; data?: {content?: string}}>}).kernelPost?.("/api/block/getBlockInfo", {id: blockId});
+                const res = await getBlockInfo({id: blockId}, {isDisposed: () => host.disposed === true || host.disposing === true});
                 const content = (res && res.code === 0 && res.data && typeof res.data.content === "string") ? res.data.content.trim() : "";
                 if (content) {
                     const snippet = content.length > 100 ? content.slice(0, 97) + "…" : content;

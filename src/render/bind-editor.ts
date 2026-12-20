@@ -19,7 +19,7 @@ import {parseTemplateShare, planImportDecisions, TEMPLATE_IMPORT_MAX_BYTES, type
 import {buildNameInference, inferFieldsFromName} from "../features/name-inference";
 import {formSignatureFromData} from "../features/editor-draft";
 import {sanitizeDiagnosticDetail} from "../features/diagnostics";
-import { fetchSyncPost } from "siyuan";
+import {createDocWithMd, getIDsByHPath, lsNotebooks} from "../api/kernel";
 import { showMessage, openConfirmDialog } from "./notice";
 import {cleanAnchorBlockId, validateAnchorBlockId} from "../features/note-anchor";
 import {checkinEncryptedNotebookGuard} from "../features/encrypted-notebook";
@@ -364,7 +364,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         const select = root.querySelector<HTMLSelectElement>("[data-anchor-notebook]");
         if (!select || select.dataset.loaded === "true") return;
         try {
-            const response = await fetchSyncPost("/api/notebook/lsNotebooks", {}) as unknown as {code?: number; data?: {notebooks?: Array<{id?: string; name?: string; closed?: boolean}>}};
+            const response = await lsNotebooks();
             /* An editor render can replace this select while the host request is in flight.
                Keep the detached root untouched and let the current session load its own list. */
             if (!isCurrentSession() || !select.isConnected || root.querySelector("[data-anchor-notebook]") !== select) return;
@@ -419,7 +419,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
                 }
             }
             try {
-                const response = await fetchSyncPost("/api/filetree/createDocWithMd", {notebook, path, markdown: ""}) as unknown as {code?: number; msg?: string; data?: unknown};
+                const response = await createDocWithMd({notebook, path, markdown: ""}) as unknown as {code?: number; msg?: string; data?: unknown};
                 createMsg = response?.msg || "";
                 if (response?.code === 0) {
                     blockId = extractCreatedId(response.data);
@@ -428,7 +428,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
                 createMsg = safeEditorErrorDetail(createErr);
             }
             if (!blockId) {
-                const recovered = await fetchSyncPost("/api/filetree/getIDsByHPath", {notebook, path}) as unknown as {code?: number; data?: unknown};
+                const recovered = await getIDsByHPath({notebook, path}) as unknown as {code?: number; data?: unknown};
                 if (recovered?.code === 0 && Array.isArray(recovered.data)) {
                     const hit = recovered.data.find((id): id is string => typeof id === "string" && id.trim().length > 0);
                     if (hit) blockId = hit.trim();

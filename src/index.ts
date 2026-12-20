@@ -1,4 +1,5 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
+import {DEFAULT_KERNEL_POST_TIMEOUT_MS, KERNEL_ENDPOINTS, createDocWithMd, getIDsByHPath, insertBlock, kernelPost as postKernelRequest, lsNotebooks, rawKernelFetch} from "./api/kernel";
 import {bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findTodayDailyNoteProbe, isLvSyncLockError, isSiyuanSyncInProgress, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, resolveOrCreateTodayDailyNoteResult, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, XIAOLV_DIARY_ZONE_HEADING, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {installLvUiPrefsAutoApply} from "./render/lv-ui-prefs";
 import {lvMascot} from "./render/ui/mascots";
@@ -502,7 +503,6 @@ declare let fallbackStorageQueue: Promise<void>;
 /* R-18.5（D-263 收尾）：连击里程碑阶梯——命中即触发里程碑级庆祝（其余完成保持日常轻反馈）。 */
 const STREAK_MILESTONES = [7, 14, 30, 60, 100, 180, 365, 500, 1000];
 /* T-1854：内核读取与网关调用的有界超时常数（客户端兜底超时，防止内核挂起或网络死锁）。 */
-const DEFAULT_KERNEL_POST_TIMEOUT_MS = 10000;
 const WEREAD_CLIENT_TIMEOUT_MS = 18000;
 /* T-1509：重试拒绝原因 → 可读提示（双语键见 i18n）。 */
 const REFUSE_TOAST_KEYS: Record<string, string> = {
@@ -2968,25 +2968,22 @@ export default class CheckinPlugin extends Plugin {
         const timeoutPromise = new Promise<undefined>((resolve) => {
             timer = setTimeout(() => resolve(undefined), WEREAD_CLIENT_TIMEOUT_MS);
         });
-        const forwardPromise = (typeof fetch === "function"
-            ? fetch("/api/network/forwardProxy", {
+        const forwardPromise = rawKernelFetch(KERNEL_ENDPOINTS.forwardProxy, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                url: WEREAD_GATEWAY_URL,
                 method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({
-                    url: WEREAD_GATEWAY_URL,
-                    method: "POST",
-                    headers: [{"Content-Type": "application/json"}, {Authorization: `Bearer ${apiKey}`}],
-                    payload: body,
-                    timeout: 15000,
-                    redirect: true,
-                }),
-                signal: ctrl?.signal,
-            }).then(async (res) => {
-                if (!res || typeof res.json !== "function") return undefined;
-                return await res.json().catch(() => undefined);
-            })
-            : Promise.resolve(undefined)
-        ).then((val) => {
+                headers: [{"Content-Type": "application/json"}, {Authorization: `Bearer ${apiKey}`}],
+                payload: body,
+                timeout: 15000,
+                redirect: true,
+            }),
+            signal: ctrl?.signal,
+        }, {timeoutMs: WEREAD_CLIENT_TIMEOUT_MS}).then(async (res) => {
+            if (!res || typeof res.json !== "function") return undefined;
+            return await res.json().catch(() => undefined);
+        }).then((val) => {
             settled = true;
             return val;
         }).catch(() => {
@@ -5369,7 +5366,7 @@ private reviewCompatibilitySnapshot?: {
             const blockId = item.noteAnchor?.blockId;
             if (!blockId) continue;
             try {
-                await fetchSyncPost("/api/attr/setBlockAttrs", {id: blockId, attrs: {[ANCHOR_ATTR_KEY]: null}});
+                await postKernelRequest(KERNEL_ENDPOINTS.setBlockAttrs, {id: blockId, attrs: {[ANCHOR_ATTR_KEY]: null}});
             } catch {
                 // 尽力而为；卸载流程不因单个失败中断。
             }
@@ -10305,7 +10302,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             const fetchYeguifNotebooks = async (): Promise<boolean> => {
                 if (yeguifNbCache) return true;
                 try {
-                    const response = await fetchSyncPost("/api/notebook/lsNotebooks", {}) as unknown as {code?: number; data?: {notebooks?: Array<{id?: string; name?: string; closed?: boolean}>}};
+                    const response = await lsNotebooks();
                     yeguifNbCache = response.code === 0 ? (response.data?.notebooks || []).filter((entry) => entry.id && !entry.closed).map((entry) => ({id: entry.id || "", name: entry.name || entry.id || ""})) : [];
                     return yeguifNbCache.length > 0;
                 } catch { return false; }
@@ -10468,7 +10465,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             select.disabled = true;
             select.replaceChildren(new Option(t("set.diaryNotebookLoading"), ""));
             try {
-                const response = await fetchSyncPost("/api/notebook/lsNotebooks", {}) as unknown as {code?: number; data?: {notebooks?: Array<{id?: string; name?: string; closed?: boolean}>}};
+                const response = await lsNotebooks();
                 if (!select.isConnected || request !== diaryNotebookRequest) return;
                 const notebooks = response.code === 0
                     ? (response.data?.notebooks || []).filter((entry) => entry.id && !entry.closed)
@@ -10547,11 +10544,11 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     const targetPath = `/${safeTitle}`;
                     let docId = "";
                     try {
-                        const response = await fetchSyncPost("/api/filetree/createDocWithMd", {notebook, path: targetPath, markdown: ""}) as unknown as {code?: number; data?: unknown};
+                        const response = await createDocWithMd({notebook, path: targetPath, markdown: ""}) as unknown as {code?: number; data?: unknown};
                         if (response?.code === 0) docId = extractCreatedDocId(response.data);
                     } catch { /* fall through to read-only check */ }
                     if (!docId) {
-                        const recovered = await fetchSyncPost("/api/filetree/getIDsByHPath", {notebook, path: targetPath}).catch(() => undefined) as {code?: number; data?: unknown} | undefined;
+                        const recovered = await getIDsByHPath({notebook, path: targetPath}).catch(() => undefined) as {code?: number; data?: unknown} | undefined;
                         if (recovered?.code === 0 && Array.isArray(recovered.data)) {
                             const hit = recovered.data.find((id): id is string => typeof id === "string" && id.trim().length > 0);
                             if (hit) docId = hit.trim();
@@ -11785,7 +11782,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             return;
         }
         try {
-            const response = await fetchSyncPost("/api/block/insertBlock", {data: blockPresetMarkdown(preset), dataType: "markdown", parentID: rootID});
+            const response = await insertBlock({data: blockPresetMarkdown(preset), dataType: "markdown", parentID: rootID});
             if (!response || response.code !== 0) throw new Error(response?.msg || "insert-block-failed");
             showMessage(t("blockPreset.inserted"), 2200);
         } catch {
@@ -14660,7 +14657,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 if (typeof fetch !== "function") return [];
                 const targetPath = relDir ? `${baseDir}/${relDir}` : baseDir;
                 try {
-                    const res = await fetch("/api/file/readDir", {
+                    const res = await rawKernelFetch(KERNEL_ENDPOINTS.readDir, {
                         method: "POST",
                         headers: {"Content-Type": "application/json"},
                         body: JSON.stringify({path: targetPath}),
@@ -14676,7 +14673,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             readRawFile: async (relPath) => {
                 if (typeof fetch !== "function") return {status: "error" as const, reason: "fetch-unavailable"};
                 try {
-                    const res = await fetch("/api/file/getFile", {
+                    const res = await rawKernelFetch(KERNEL_ENDPOINTS.getFile, {
                         method: "POST",
                         cache: "no-store",
                         headers: {"Content-Type": "application/json"},
@@ -14702,7 +14699,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 form.append("path", fullPath);
                 form.append("isDir", "false");
                 form.append("file", new Blob([content], {type: "application/json"}), relPath.split("/").pop() || "shard.json");
-                const res = await fetch("/api/file/putFile", {method: "POST", body: form});
+                const res = await rawKernelFetch(KERNEL_ENDPOINTS.putFile, {method: "POST", body: form});
                 if (!res.ok) throw new Error(`shard-putfile-http-${res.status}`);
                 const parsed = await res.json().catch(() => null) as {code?: number} | null;
                 if (parsed && typeof parsed.code === "number" && parsed.code !== 0) {
@@ -14711,7 +14708,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             },
             removeRawFile: async (relPath) => {
                 if (typeof fetch !== "function") return;
-                await fetch("/api/file/removeFile", {
+                await rawKernelFetch(KERNEL_ENDPOINTS.removeFile, {
                     method: "POST",
                     headers: {"Content-Type": "application/json"},
                     body: JSON.stringify({path: `${baseDir}/${relPath}`}),
@@ -14906,45 +14903,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     /* T-1231 / T-1854：内核调用有界超时与卸载阻断——
        卸载期间立即拒绝；超时 10s 竞态兜底，清理定时器；尽力而为旁路，不阻断打卡主路径。 */
     private async kernelPost<T = {code?: number; msg?: string}>(url: string, payload: unknown, timeoutMs = DEFAULT_KERNEL_POST_TIMEOUT_MS): Promise<T> {
-        if (this.disposed || this.disposing) {
-            return Promise.reject(new Error("plugin-disposed"));
-        }
-        if (url === "/api/query/sql") {
-            const stmt = typeof (payload as {stmt?: unknown})?.stmt === "string" ? ((payload as {stmt: string}).stmt).trim() : "";
-            if (!stmt || !/^SELECT\b/i.test(stmt)) {
-                console.warn("[小驴打卡] 拦截非只读或空 SQL 请求:", stmt);
-                return Promise.resolve({code: -1, msg: "empty-or-invalid-sql", data: []} as unknown as T);
-            }
-        }
-        const runOnce = (): Promise<T> => {
-            let timer: ReturnType<typeof setTimeout> | undefined;
-            const timeoutPromise = new Promise<never>((_, reject) => {
-                timer = setTimeout(() => reject(new Error("kernel-post-timeout")), timeoutMs);
-            });
-            return Promise.race([
-                fetchSyncPost(url, payload) as Promise<T>,
-                timeoutPromise,
-            ]).finally(() => {
-                if (timer) clearTimeout(timer);
-            });
-        };
-        let lastSyncLockResponse: T | undefined;
-        try {
-            return await safeWithSyncRetry(async () => {
-                if (this.disposed || this.disposing) throw new Error("plugin-disposed");
-                const res = await runOnce();
-                if (res && typeof res === "object" && (res as {code?: unknown}).code === -1 && isLvSyncLockError(res)) {
-                    lastSyncLockResponse = res;
-                    throw res;
-                }
-                return res;
-            });
-        } catch (err) {
-            if (lastSyncLockResponse !== undefined && err === lastSyncLockResponse) {
-                return lastSyncLockResponse;
-            }
-            throw err;
-        }
+        return postKernelRequest<T>(url, payload, {
+            timeoutMs,
+            isDisposed: () => this.disposed || this.disposing,
+        });
     }
 
     /** 在思源文档指定 Markdown 小节（或默认「#### 🐴 小驴记录」折叠区）下按时间顺序追加块（思源标题块 h 为叶子节点，不可作为 appendBlock 的 parentID）。 */

@@ -8,15 +8,17 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const pluginSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+const kernelSource = fs.readFileSync(path.join(root, "src", "api", "kernel.ts"), "utf8");
 
 /* 1. 超时常数定义与语义审查 */
-assert.match(pluginSource, /const DEFAULT_KERNEL_POST_TIMEOUT_MS = 10000;/, "kernelPost default timeout constant 10000ms");
+assert.match(kernelSource, /export const DEFAULT_KERNEL_POST_TIMEOUT_MS = 10000;/, "kernelPost default timeout constant 10000ms");
 assert.match(pluginSource, /const WEREAD_CLIENT_TIMEOUT_MS = 18000;/, "weread client timeout constant 18000ms");
+assert.match(pluginSource, /private async kernelPost<T = \{code\?: number; msg\?: string\}>\(url: string, payload: unknown, timeoutMs = DEFAULT_KERNEL_POST_TIMEOUT_MS\): Promise<T> \{\s*return postKernelRequest<T>\(url, payload, \{[\s\S]*?isDisposed: \(\) => this\.disposed \|\| this\.disposing,/, "index kernelPost delegates to unified src/api/kernel transport with disposal guard");
 
-/* 2. kernelPost 有界超时与卸载阻断接线 */
-assert.match(pluginSource, /if \(this\.disposed \|\| this\.disposing\)\s*\{\s*return Promise\.reject\(new Error\("plugin-disposed"\)\);\s*\}/, "kernelPost immediate rejection during disposal");
-assert.match(pluginSource, /setTimeout\(\(\) => reject\(new Error\("kernel-post-timeout"\)\), timeoutMs\);/, "kernelPost timeout rejection");
-assert.match(pluginSource, /Promise\.race\(\[\s*fetchSyncPost\(url, payload\) as Promise<T>,\s*timeoutPromise,\s*\]\)\.finally\(\(\) => \{\s*if \(timer\) clearTimeout\(timer\);\s*\}\);/, "kernelPost race and clearTimeout in finally");
+/* 2. kernelPost 有界超时与卸载阻断接线（已迁至 src/api/kernel.ts） */
+assert.match(kernelSource, /const isDisposed = \(\): boolean => Boolean\(options\.isDisposed\?\.\(\)\);[\s\S]*?if \(isDisposed\(\)\) \{\s*return Promise\.reject\(new Error\("plugin-disposed"\)\);\s*\}/, "kernelPost immediate rejection during disposal");
+assert.match(kernelSource, /setTimeout\(\(\) => reject\(new Error\("kernel-post-timeout"\)\), timeoutMs\);/, "kernelPost timeout rejection");
+assert.match(kernelSource, /Promise\.race\(\[\s*post\(url, payload\) as Promise<T>,\s*timeoutPromise,\s*\]\)\.finally\(\(\) => \{\s*if \(timer\) clearTimeout\(timer\);\s*\}\);/, "kernelPost race and clearTimeout in finally");
 
 /* 3. wereadGateway 客户端超时与卸载阻断接线 */
 assert.match(pluginSource, /private async wereadGateway\(body: Record<string, unknown>\): Promise<\{payload\?: unknown; status\?: number\}> \{\s*if \(this\.disposed \|\| this\.disposing\)\s*\{\s*return \{status: 0\};\s*\}/, "wereadGateway immediate rejection during disposal");

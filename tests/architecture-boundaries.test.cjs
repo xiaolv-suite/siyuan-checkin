@@ -49,6 +49,7 @@ for (const file of allFiles) {
 /* —— 2. 非渲染层的宿主 API 准入清单（新增文件触碰宿主前必须显式登记） —— */
 const HOST_API_ALLOWLIST = new Set([
     "src/api.ts", // 公开 API 面向宿主
+    "src/api/kernel.ts", // CI-A-04：内核调用统一传输入口（超时/只读守卫/同步锁重试/文件 API）
     "src/dock-tomato.ts", // 番茄钟提供方桥
     "src/download.ts", // 下载通道
     "src/ecosystem.ts", // 事件订阅与 externalRef 注册表

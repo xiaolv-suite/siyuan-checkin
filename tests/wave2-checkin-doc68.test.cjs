@@ -220,7 +220,7 @@ function transpile(relPath) {
     assert.ok(gwMatch, "wereadGateway method must exist in src/index.ts");
     const gwBody = gwMatch[0];
     assert.doesNotMatch(gwBody, /fetchSyncPost/, "wereadGateway MUST NOT call fetchSyncPost for /api/network/forwardProxy");
-    assert.match(gwBody, /fetch\(\s*"\/api\/network\/forwardProxy"/, "wereadGateway must call non-blocking fetch('/api/network/forwardProxy')");
+    assert.match(gwBody, /rawKernelFetch\(KERNEL_ENDPOINTS\.forwardProxy/, "wereadGateway must call rawKernelFetch(KERNEL_ENDPOINTS.forwardProxy)");
     assert.match(gwBody, /new AbortController\(\)/, "wereadGateway must create AbortController");
     assert.match(gwBody, /signal:\s*ctrl\?\.signal/, "wereadGateway must pass AbortController signal to fetch");
     assert.match(gwBody, /wereadAbortControllers/, "wereadGateway must register AbortController for onunload abort");
