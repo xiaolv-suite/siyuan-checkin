@@ -3094,11 +3094,16 @@ body.lc-checkin-has-mobile-dialog .b3-dialog__container.lc-checkin-dialog .lc-ch
 /* 移动/≤560：今日页三处折叠 <summary> 触控热区补齐 44px（今日行动轨迹 / 小驴全家桶·今日活动流 / 先了解这几个入口）。
    只抬 summary 命中盒，不改 details 外框 padding 与折叠行为；桌面 1440 不命中。 */
 @media (max-width: 560px) {
-    .lc-checkin--today .lc-checkin__today-lifelog-fold > summary,
-    .lc-checkin--today .lc-checkin__onboard-features > summary {
-        display: flex;
-        align-items: center;
+    /* 两处 lifelog-fold 自带自定义 chevron（flex + space-between），只补高度。 */
+    .lc-checkin--today .lc-checkin__today-lifelog-fold > summary {
         min-height: 44px;
         box-sizing: border-box;
+    }
+    /* 空态「先了解这几个入口」无自定义 chevron：保留原生 list-item 的 ▼ 指示器。 */
+    .lc-checkin--today .lc-checkin__onboard-features > summary {
+        display: list-item;
+        min-height: 44px;
+        box-sizing: border-box;
+        line-height: 44px;
     }
 }

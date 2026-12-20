@@ -16,8 +16,10 @@ const polish = fs.readFileSync(path.join(srcRoot, "ui", "polish.scss"), "utf8");
 const blockStart = polish.lastIndexOf("@media (max-width: 560px)");
 assert.ok(blockStart > 0, "polish.scss must own the mobile summary touch block");
 const block = polish.slice(blockStart);
-assert.match(block, /\.lc-checkin--today \.lc-checkin__today-lifelog-fold > summary,\s*\.lc-checkin--today \.lc-checkin__onboard-features > summary\s*\{[^}]*display:\s*flex;[^}]*align-items:\s*center;[^}]*min-height:\s*44px;[^}]*box-sizing:\s*border-box;/s,
-    "≤560 mobile must give both Today fold summaries a 44px hit box");
+assert.match(block, /\.lc-checkin--today \.lc-checkin__today-lifelog-fold > summary\s*\{[^}]*min-height:\s*44px;[^}]*box-sizing:\s*border-box;/s,
+    "≤560 mobile must give lifelog-fold summaries a 44px hit box without overriding their flex/chevron layout");
+assert.match(block, /\.lc-checkin--today \.lc-checkin__onboard-features > summary\s*\{[^}]*display:\s*list-item;[^}]*min-height:\s*44px;[^}]*box-sizing:\s*border-box;[^}]*line-height:\s*44px;/s,
+    "≤560 mobile must keep onboard-features summary as list-item (native disclosure marker) while reaching 44px");
 const baseScss = fs.readFileSync(path.join(srcRoot, "ui", "components", "_base.scss"), "utf8");
 assert.match(baseScss, /\.lc-checkin__today-lifelog-fold\s*\{[\s\S]*?padding:\s*8px 12px;/, "details outer padding must stay unchanged");
 
@@ -126,7 +128,7 @@ test("移动 390 今日页 3 处折叠 summary 命中高度 ≥44px 且可折叠
                     toggle.push({ before, opened, closed });
                 }
                 return {
-                    summaries: sums.map((s) => { const b = s.getBoundingClientRect(); return { text: (s.textContent || "").trim().slice(0, 24), w: Math.round(b.width), h: Math.round(b.height) }; }),
+                    summaries: sums.map((s) => { const b = s.getBoundingClientRect(); const cs = getComputedStyle(s); return { text: (s.textContent || "").trim().slice(0, 24), w: Math.round(b.width), h: Math.round(b.height), display: cs.display, hasMarker: cs.display === "list-item" || !!(s.querySelector("svg, .lc-checkin__chevron, [class*='chevron']")) }; }),
                     toggle,
                     overflowX: surface.scrollWidth > surface.clientWidth + 1 || document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
                     firstCardTop: firstCard ? Math.round(firstCard.getBoundingClientRect().top - surface.getBoundingClientRect().top) : null,
@@ -138,8 +140,11 @@ test("移动 390 今日页 3 处折叠 summary 命中高度 ≥44px 且可折叠
                 assert.ok(m.summaries.some((s) => s.text.includes(expectText)), `${label}: 缺少折叠条 ${expectText}`);
             }
             for (const s of m.summaries) {
+                assert.equal(s.hasMarker, true, `${label}: summary「${s.text}」必须保留可展开指示器（display=${s.display}）`);
                 if (entry.mobile) {
                     assert.ok(s.h >= 44 && s.w >= 44, `${label}: summary「${s.text}」命中区应 ≥44×44，实际 ${s.w}×${s.h}`);
+                    if (s.text.includes("先了解这几个入口")) assert.equal(s.display, "list-item", `${label}: 空态引导 summary 必须保留原生 list-item 指示器，实际 ${s.display}`);
+                    else assert.equal(s.display, "flex", `${label}: lifelog summary 应保持 flex + 自定义 chevron，实际 ${s.display}`);
                 } else {
                     assert.ok(s.h > 0 && s.h <= entry.maxH, `${label}: 桌面 summary「${s.text}」应保持紧凑原高度（≤${entry.maxH}），实际 ${s.h}`);
                 }
