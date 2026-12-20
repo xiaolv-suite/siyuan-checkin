@@ -50,7 +50,7 @@ export async function saveEditorForm(
     if (!validation.valid) {
         if (options?.root) {
             const form = options.root.querySelector<HTMLFormElement>("form");
-            if (form) applyEditorValidationFeedback(form, validation.errors, false);
+            if (form) applyEditorValidationFeedback(form, validation.errors, false, undefined, {title: t("editor.errorSummaryTitle")});
         }
         showMessage(`[小驴打卡] ${validation.errors.name || validation.errors.target || validation.errors.unit || validation.errors.schedule || t("msg.formInvalid")}`);
         return undefined;
@@ -83,7 +83,7 @@ export async function saveEditorForm(
     if (requestedAnchorBlock && !anchorBlockId) {
         if (options?.root) {
             const form = options.root.querySelector<HTMLFormElement>("form");
-            if (form) applyEditorValidationFeedback(form, {}, true, t("editor.anchorInvalid"));
+            if (form) applyEditorValidationFeedback(form, {}, true, t("editor.anchorInvalid"), {title: t("editor.errorSummaryTitle")});
         }
         showMessage(`[小驴打卡] ${t("editor.anchorInvalid")}`);
         return undefined;

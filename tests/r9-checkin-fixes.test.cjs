@@ -727,7 +727,7 @@ function loadCheckinPluginClass() {
             date: new Date(),
             isMobileFrontend: false,
             currentStreak: 3,
-            resilience: { score: 80, grade: "A", label: "稳固", hint: "良好", inResilienceBuffer: false },
+            resilience: { score: 80, grade: "A", labelKey: "resilience.A.label", hintKey: "resilience.A.hint", inResilienceBuffer: false },
             onSave: async () => true,
         });
         global.document.activeElement = prevActive;

@@ -101,15 +101,15 @@ console.log("▶ [Test 1] calculateHabitStrength 总纲 v4 唯一 EMA 科学平�
 console.log("▶ [Test 2] getHabitResilienceMeta 等级分阶");
 {
     assert.equal(getHabitResilienceMeta(95).grade, "S");
-    assert.equal(getHabitResilienceMeta(95).label, "扎根期");
+    assert.equal(getHabitResilienceMeta(95).labelKey, "resilience.S.label");
     assert.equal(getHabitResilienceMeta(80).grade, "A");
-    assert.equal(getHabitResilienceMeta(80).label, "稳固期");
+    assert.equal(getHabitResilienceMeta(80).labelKey, "resilience.A.label");
     assert.equal(getHabitResilienceMeta(65).grade, "B");
-    assert.equal(getHabitResilienceMeta(65).label, "爬坡期");
+    assert.equal(getHabitResilienceMeta(65).labelKey, "resilience.B.label");
     assert.equal(getHabitResilienceMeta(45).grade, "C");
-    assert.equal(getHabitResilienceMeta(45).label, "萌芽期");
+    assert.equal(getHabitResilienceMeta(45).labelKey, "resilience.C.label");
     assert.equal(getHabitResilienceMeta(20).grade, "D");
-    assert.equal(getHabitResilienceMeta(20).label, "起步期");
+    assert.equal(getHabitResilienceMeta(20).labelKey, "resilience.D.label");
     console.log("  ✓ 等级与指导语映射通过");
 }
 

@@ -5,8 +5,9 @@ import type {CheckinStore} from "../types";
 
 export interface Achievement {
     id: string;
-    name: string;
-    description: string;
+    /** i18n key：由 render 层 t() 解析。 */
+    nameKey: string;
+    descriptionKey: string;
     icon: string;
     achieved: boolean;
     progress: number;
@@ -113,30 +114,30 @@ function buildContext(store: CheckinStore, asOf: Date): AchievementsContext {
 export function buildAchievements(store: CheckinStore, asOf = new Date()): Achievement[] {
     const context = buildContext(store, asOf);
     const definition: Array<Omit<Achievement, "achieved">> = [
-        {id: "first", name: "第一次打卡", description: "迈出坚持的第一步", icon: "🎯", progress: context.totalEvents, target: 1, category: "milestone"},
-        {id: "events-10", name: "初露锋芒", description: "累计记录 10 条", icon: "🌱", progress: context.totalEvents, target: 10, category: "milestone"},
-        {id: "events-50", name: "积少成多", description: "累计记录 50 条", icon: "🧱", progress: context.totalEvents, target: 50, category: "milestone"},
-        {id: "events-200", name: "稳定记录者", description: "累计记录 200 条", icon: "🏗️", progress: context.totalEvents, target: 200, category: "milestone"},
-        {id: "events-500", name: "行动档案馆", description: "累计记录 500 条", icon: "🏛️", progress: context.totalEvents, target: 500, category: "milestone"},
-        {id: "days-7", name: "坚持一周", description: "累计 7 天有打卡", icon: "📅", progress: context.activeDays, target: 7, category: "consistency"},
-        {id: "days-30", name: "坚持一月", description: "累计 30 天有打卡", icon: "🌙", progress: context.activeDays, target: 30, category: "consistency"},
-        {id: "days-100", name: "百日足迹", description: "累计 100 天有打卡", icon: "🗓️", progress: context.activeDays, target: 100, category: "consistency"},
-        {id: "perfect-1", name: "完美一天", description: "单日完成全部安排", icon: "✨", progress: context.perfectDays, target: 1, category: "quality"},
-        {id: "perfect-10", name: "十次全清", description: "累计 10 个全清日", icon: "🏅", progress: context.perfectDays, target: 10, category: "quality"},
-        {id: "perfect-30", name: "全清专家", description: "累计 30 个全清日", icon: "💎", progress: context.perfectDays, target: 30, category: "quality"},
-        {id: "streak-3", name: "三日连胜", description: "连续 3 天完成全部安排", icon: "⚡", progress: context.bestPerfectStreak, target: 3, category: "quality"},
-        {id: "streak-7", name: "连续七天全清", description: "连续 7 天完成全部安排", icon: "🔥", progress: context.bestPerfectStreak, target: 7, category: "quality"},
-        {id: "streak-14", name: "双周不辍", description: "连续 14 天完成全部安排", icon: "🏆", progress: context.bestPerfectStreak, target: 14, category: "quality"},
-        {id: "overachieve-1", name: "超额一天", description: "单日完成量达到目标的 150%", icon: "🚀", progress: Math.min(context.overachievedDays, 1), target: 1, category: "quality"},
-        {id: "overachieve-10", name: "十次超额", description: "累计 10 天完成量达到目标的 150%", icon: "🛸", progress: context.overachievedDays, target: 10, category: "quality"},
-        {id: "notes-5", name: "复盘起步", description: "为 5 条记录写下备注", icon: "✍️", progress: context.notedEvents, target: 5, category: "reflection"},
-        {id: "notes-30", name: "思考留痕", description: "为 30 条记录写下备注", icon: "📓", progress: context.notedEvents, target: 30, category: "reflection"},
-        {id: "photos-5", name: "影像日记", description: "为 5 条记录添加照片", icon: "📷", progress: context.photoEvents, target: 5, category: "reflection"},
-        {id: "items-3", name: "多线成长", description: "在 3 个不同项目留下记录", icon: "🧩", progress: context.usedItems, target: 3, category: "reflection"},
-        {id: "sources-2", name: "多元记录", description: "使用 2 种记录来源", icon: "🔗", progress: context.usedSources, target: 2, category: "reflection"},
-        {id: "early-bird", name: "晨间早起鸟", description: "晨间打卡 20 次", icon: "🌅", progress: context.morningCompletions, target: 20, category: "rhythm"},
-        {id: "night-owl", name: "夜间收尾者", description: "晚间打卡 20 次", icon: "🌃", progress: context.eveningCompletions, target: 20, category: "rhythm"},
-        {id: "tomato-10", name: "专注启动", description: "通过番茄钟记录 10 次", icon: "🍅", progress: context.tomatoEvents, target: 10, category: "rhythm"},
+        {id: "first", nameKey: "review.achievement.first.name", descriptionKey: "review.achievement.first.description", icon: "🎯", progress: context.totalEvents, target: 1, category: "milestone"},
+        {id: "events-10", nameKey: "review.achievement.events10.name", descriptionKey: "review.achievement.events10.description", icon: "🌱", progress: context.totalEvents, target: 10, category: "milestone"},
+        {id: "events-50", nameKey: "review.achievement.events50.name", descriptionKey: "review.achievement.events50.description", icon: "🧱", progress: context.totalEvents, target: 50, category: "milestone"},
+        {id: "events-200", nameKey: "review.achievement.events200.name", descriptionKey: "review.achievement.events200.description", icon: "🏗️", progress: context.totalEvents, target: 200, category: "milestone"},
+        {id: "events-500", nameKey: "review.achievement.events500.name", descriptionKey: "review.achievement.events500.description", icon: "🏛️", progress: context.totalEvents, target: 500, category: "milestone"},
+        {id: "days-7", nameKey: "review.achievement.days7.name", descriptionKey: "review.achievement.days7.description", icon: "📅", progress: context.activeDays, target: 7, category: "consistency"},
+        {id: "days-30", nameKey: "review.achievement.days30.name", descriptionKey: "review.achievement.days30.description", icon: "🌙", progress: context.activeDays, target: 30, category: "consistency"},
+        {id: "days-100", nameKey: "review.achievement.days100.name", descriptionKey: "review.achievement.days100.description", icon: "🗓️", progress: context.activeDays, target: 100, category: "consistency"},
+        {id: "perfect-1", nameKey: "review.achievement.perfect1.name", descriptionKey: "review.achievement.perfect1.description", icon: "✨", progress: context.perfectDays, target: 1, category: "quality"},
+        {id: "perfect-10", nameKey: "review.achievement.perfect10.name", descriptionKey: "review.achievement.perfect10.description", icon: "🏅", progress: context.perfectDays, target: 10, category: "quality"},
+        {id: "perfect-30", nameKey: "review.achievement.perfect30.name", descriptionKey: "review.achievement.perfect30.description", icon: "💎", progress: context.perfectDays, target: 30, category: "quality"},
+        {id: "streak-3", nameKey: "review.achievement.streak3.name", descriptionKey: "review.achievement.streak3.description", icon: "⚡", progress: context.bestPerfectStreak, target: 3, category: "quality"},
+        {id: "streak-7", nameKey: "review.achievement.streak7.name", descriptionKey: "review.achievement.streak7.description", icon: "🔥", progress: context.bestPerfectStreak, target: 7, category: "quality"},
+        {id: "streak-14", nameKey: "review.achievement.streak14.name", descriptionKey: "review.achievement.streak14.description", icon: "🏆", progress: context.bestPerfectStreak, target: 14, category: "quality"},
+        {id: "overachieve-1", nameKey: "review.achievement.overachieve1.name", descriptionKey: "review.achievement.overachieve1.description", icon: "🚀", progress: Math.min(context.overachievedDays, 1), target: 1, category: "quality"},
+        {id: "overachieve-10", nameKey: "review.achievement.overachieve10.name", descriptionKey: "review.achievement.overachieve10.description", icon: "🛸", progress: context.overachievedDays, target: 10, category: "quality"},
+        {id: "notes-5", nameKey: "review.achievement.notes5.name", descriptionKey: "review.achievement.notes5.description", icon: "✍️", progress: context.notedEvents, target: 5, category: "reflection"},
+        {id: "notes-30", nameKey: "review.achievement.notes30.name", descriptionKey: "review.achievement.notes30.description", icon: "📓", progress: context.notedEvents, target: 30, category: "reflection"},
+        {id: "photos-5", nameKey: "review.achievement.photos5.name", descriptionKey: "review.achievement.photos5.description", icon: "📷", progress: context.photoEvents, target: 5, category: "reflection"},
+        {id: "items-3", nameKey: "review.achievement.items3.name", descriptionKey: "review.achievement.items3.description", icon: "🧩", progress: context.usedItems, target: 3, category: "reflection"},
+        {id: "sources-2", nameKey: "review.achievement.sources2.name", descriptionKey: "review.achievement.sources2.description", icon: "🔗", progress: context.usedSources, target: 2, category: "reflection"},
+        {id: "early-bird", nameKey: "review.achievement.earlyBird.name", descriptionKey: "review.achievement.earlyBird.description", icon: "🌅", progress: context.morningCompletions, target: 20, category: "rhythm"},
+        {id: "night-owl", nameKey: "review.achievement.nightOwl.name", descriptionKey: "review.achievement.nightOwl.description", icon: "🌃", progress: context.eveningCompletions, target: 20, category: "rhythm"},
+        {id: "tomato-10", nameKey: "review.achievement.tomato10.name", descriptionKey: "review.achievement.tomato10.description", icon: "🍅", progress: context.tomatoEvents, target: 10, category: "rhythm"},
     ];
     return definition.map((entry) => ({...entry, achieved: entry.progress >= entry.target}));
 }

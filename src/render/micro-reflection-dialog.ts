@@ -102,7 +102,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
                         <h3 class="lc-reflection-name">${escapeHtml(deps.item.name)}</h3>
                         <div class="lc-reflection-meta">
                             <span class="lc-reflection-streak-badge" title="${escapeHtml(t("microReflection.streakTitle"))}">${escapeHtml(t("microReflection.streakBadge", { n: deps.currentStreak }))}</span>
-                            <span class="lc-reflection-resilience-badge is-${deps.resilience.grade.toLowerCase()}" title="${escapeHtml(deps.resilience.hint)}">${escapeHtml(t("microReflection.resilienceBadge", { score: deps.resilience.score, label: deps.resilience.label }))}</span>
+                            <span class="lc-reflection-resilience-badge is-${deps.resilience.grade.toLowerCase()}" title="${escapeHtml(t(deps.resilience.hintKey))}">${escapeHtml(t("microReflection.resilienceBadge", { score: deps.resilience.score, label: `${t(deps.resilience.labelKey)} (${deps.resilience.score}%)` }))}</span>
                         </div>
                     </div>
                 </div>

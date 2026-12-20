@@ -19,10 +19,10 @@ export interface HabitResilienceResult {
     grade: HabitResilienceGrade;
     /** 趋势：up (上升) / down (轻微回撤) / stable (平稳) */
     trend: "up" | "down" | "stable";
-    /** 阶段标签，如 "扎根期 (92%)" */
-    label: string;
-    /** 心理呵护指导语 */
-    hint: string;
+    /** 阶段标签 i18n 键（render 层 t() 解析；显示时附百分比） */
+    labelKey: string;
+    /** 心理呵护指导语 i18n 键 */
+    hintKey: string;
     /** 昨日断卡是否处于韧性保护缓冲期（score >= 60 即心流未散） */
     inResilienceBuffer: boolean;
 }
@@ -81,42 +81,14 @@ export function calculateHabitStrength(
     return Math.min(100, Math.max(0, Math.round(last ? last.score : initialScore)));
 }
 
-/** 获取韧性分级元数据 */
-export function getHabitResilienceMeta(score: number): { grade: HabitResilienceGrade; label: string; hint: string } {
+/** 获取韧性分级元数据（i18n 键由 render 层 t() 解析） */
+export function getHabitResilienceMeta(score: number): { grade: HabitResilienceGrade; labelKey: string; hintKey: string } {
     const s = Math.min(100, Math.max(0, Math.round(score)));
-    if (s >= 90) {
-        return {
-            grade: "S",
-            label: "扎根期",
-            hint: "习惯已融入潜意识，自动化心流形成，偶有漏打亦无伤大雅",
-        };
-    }
-    if (s >= 75) {
-        return {
-            grade: "A",
-            label: "稳固期",
-            hint: "自律韧性强大，已跨越阻力期，保持当下节奏即可稳步精进",
-        };
-    }
-    if (s >= 60) {
-        return {
-            grade: "B",
-            label: "爬坡期",
-            hint: "习惯正在加速巩固，心流保持良好，连续推进 3 天即可突破稳固期",
-        };
-    }
-    if (s >= 40) {
-        return {
-            grade: "C",
-            label: "萌芽期",
-            hint: "处于行为初建阶段，注意微习惯启动法，两分钟即可轻松完成",
-        };
-    }
-    return {
-        grade: "D",
-        label: "起步期",
-        hint: "不要把目标定得过大，降低心理启动门槛，行动一次就是胜利",
-    };
+    if (s >= 90) return {grade: "S", labelKey: "resilience.S.label", hintKey: "resilience.S.hint"};
+    if (s >= 75) return {grade: "A", labelKey: "resilience.A.label", hintKey: "resilience.A.hint"};
+    if (s >= 60) return {grade: "B", labelKey: "resilience.B.label", hintKey: "resilience.B.hint"};
+    if (s >= 40) return {grade: "C", labelKey: "resilience.C.label", hintKey: "resilience.C.hint"};
+    return {grade: "D", labelKey: "resilience.D.label", hintKey: "resilience.D.hint"};
 }
 
 const resilienceStoreCache = new WeakMap<CheckinStore, Map<string, HabitResilienceResult>>();
@@ -133,7 +105,7 @@ export function computeHabitResilience(
 ): HabitResilienceResult {
     if (!store || !item) {
         const meta = getHabitResilienceMeta(0);
-        return {score: 0, grade: meta.grade, trend: "stable", label: meta.label, hint: meta.hint, inResilienceBuffer: false};
+        return {score: 0, grade: meta.grade, trend: "stable", labelKey: meta.labelKey, hintKey: meta.hintKey, inResilienceBuffer: false};
     }
 
     const todayDate = new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate(), 12);
@@ -171,8 +143,8 @@ export function computeHabitResilience(
         score: currentScore,
         grade: meta.grade,
         trend,
-        label: `${meta.label} (${currentScore}%)`,
-        hint: meta.hint,
+        labelKey: meta.labelKey,
+        hintKey: meta.hintKey,
         inResilienceBuffer,
     };
     if (storeMap.size < 500) storeMap.set(cacheKey, result);

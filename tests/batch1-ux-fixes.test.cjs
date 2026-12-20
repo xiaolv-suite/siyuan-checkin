@@ -339,7 +339,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
             date: new Date(2026, 10, 26),
             isMobileFrontend: true,
             currentStreak: 5,
-            resilience: {score: 88, grade: "S", label: "极稳", hint: "棒", inResilienceBuffer: false},
+            resilience: {score: 88, grade: "S", labelKey: "resilience.S.label", hintKey: "resilience.S.hint", inResilienceBuffer: false},
             appearance: "dark",
             palette: "ocean",
             onSave: async () => true,
@@ -482,7 +482,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
                 if (spec === "../shared") return shared;
                 if (spec === "../occasions") return {describeOccasionMilestone: () => "", getOccurrenceDate: () => undefined, getVisibleOccasions: () => [], isOccasionCompleted: () => false, nextOccasionMilestones: () => []};
                 if (spec === "../features/today-fact") return {buildTodayItemFact: () => "0/2000 ml"};
-                if (spec === "../features/habit-resilience") return {computeHabitResilience: () => ({score: 0, grade: "C", label: "", hint: "", inResilienceBuffer: false}), getMonthlyStreakFreezeCount: () => 0, MONTHLY_STREAK_FREEZE_LIMIT: 2};
+                if (spec === "../features/habit-resilience") return {computeHabitResilience: () => ({score: 0, grade: "C", labelKey: "", hintKey: "", inResilienceBuffer: false}), getMonthlyStreakFreezeCount: () => 0, MONTHLY_STREAK_FREEZE_LIMIT: 2};
                 if (spec === "../ui/icons") return {uiIcon: (k) => `[${k}]`};
                 if (spec === "../ui/labels") return {KIND_LABELS: {}, PRIORITY_LABELS: {}, SORT_LABELS: {}, TIME_SLOT_LABELS: {any: "any", morning: "morning", afternoon: "afternoon", evening: "evening"}};
                 if (spec === "../integrations") return {DOCK_TOMATO_ADAPTER_ID: "docktomato"};

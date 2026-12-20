@@ -198,7 +198,7 @@ export function renderErrorSummary(
     options?: {title?: string},
 ): string {
     if (!errors.length) return "";
-    const title = options?.title || "请修正以下错误后再保存：";
+    const title = options?.title ?? "";
     const itemsMarkup = errors.map((entry) => {
         return `<li><button type="button" class="lc-checkin__error-summary-link" data-focus-control="${escapeErrorText(entry.field)}">${escapeErrorText(entry.message)}</button></li>`;
     }).join("");
@@ -262,6 +262,7 @@ export function applyEditorValidationFeedback(
     errors: {name?: string; target?: string; unit?: string; schedule?: string},
     anchorInvalid = false,
     anchorErrorMessage?: string,
+    options?: {title?: string},
 ): FocusableElementLike | null {
     if (!form) return null;
     clearFormValidationErrors(form);
@@ -290,12 +291,12 @@ export function applyEditorValidationFeedback(
         }
     }
     if (anchorInvalid) {
-        const msg = anchorErrorMessage || "无效的笔记锚点块 ID";
+        const msg = anchorErrorMessage ?? "";
         errorEntries.push({field: "anchorBlockId", message: msg, control: form.querySelector("input[name='anchorBlockId']")});
         markFormControlInvalid(form.querySelector("input[name='anchorBlockId']"), msg);
     }
     if (errorEntries.length) {
-        attachErrorSummary(form, errorEntries);
+        attachErrorSummary(form, errorEntries, options);
     }
     const firstInvalid = findFirstRepairableControl(form);
     if (firstInvalid && typeof firstInvalid.focus === "function") {
@@ -313,22 +314,23 @@ export function applyEditorValidationFeedback(
 export function applyOccasionValidationFeedback(
     form: FocusContainerLike | null | undefined,
     errors: {name?: boolean | string; date?: boolean | string},
+    options?: {title?: string; nameMessage?: string; dateMessage?: string},
 ): FocusableElementLike | null {
     if (!form) return null;
     clearFormValidationErrors(form);
     const errorEntries: FormErrorEntry[] = [];
     if (errors.name) {
-        const msg = typeof errors.name === "string" ? errors.name : "请填写事项名称";
+        const msg = typeof errors.name === "string" ? errors.name : (options?.nameMessage ?? "");
         errorEntries.push({field: "name", message: msg, control: form.querySelector("input[name='name']")});
         markFormControlInvalid(form.querySelector("input[name='name']"), msg);
     }
     if (errors.date) {
-        const msg = typeof errors.date === "string" ? errors.date : "请选择有效日期";
+        const msg = typeof errors.date === "string" ? errors.date : (options?.dateMessage ?? "");
         errorEntries.push({field: "date", message: msg, control: form.querySelector("input[name='date']")});
         markFormControlInvalid(form.querySelector("input[name='date']"), msg);
     }
     if (errorEntries.length) {
-        attachErrorSummary(form, errorEntries);
+        attachErrorSummary(form, errorEntries, options);
     }
     const firstInvalid = findFirstRepairableControl(form);
     if (firstInvalid && typeof firstInvalid.focus === "function") {

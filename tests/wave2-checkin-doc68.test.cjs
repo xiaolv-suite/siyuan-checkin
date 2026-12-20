@@ -126,7 +126,7 @@ function transpile(relPath) {
         date: new Date("2026-12-03T00:00:00Z"),
         isMobileFrontend: false,
         currentStreak: 3,
-        resilience: { score: 85, grade: "A", label: "稳固", hint: "good", inResilienceBuffer: false },
+        resilience: { score: 85, grade: "A", labelKey: "resilience.A.label", hintKey: "resilience.A.hint", inResilienceBuffer: false },
         onSave: async () => true,
     };
 

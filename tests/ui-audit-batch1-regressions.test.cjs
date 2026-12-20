@@ -171,7 +171,7 @@ assert.match(
         date: new Date("2026-12-02T00:00:00Z"),
         isMobileFrontend: true,
         currentStreak: 5,
-        resilience: { score: 90, grade: "A", label: "稳固", hint: "good", inResilienceBuffer: false },
+        resilience: { score: 90, grade: "A", labelKey: "resilience.A.label", hintKey: "resilience.A.hint", inResilienceBuffer: false },
         onSave: async () => true,
     });
     assert.match(lastDialog.content, /class="lc-checkin__mobile-modal-header"/, "移动端微反思弹窗必须渲染移动头部");
@@ -187,7 +187,7 @@ assert.match(
         date: new Date("2026-12-02T00:00:00Z"),
         isMobileFrontend: false,
         currentStreak: 5,
-        resilience: { score: 90, grade: "A", label: "稳固", hint: "good", inResilienceBuffer: false },
+        resilience: { score: 90, grade: "A", labelKey: "resilience.A.label", hintKey: "resilience.A.hint", inResilienceBuffer: false },
         onSave: async () => true,
     });
     assert.doesNotMatch(lastDialog.content, /lc-checkin__mobile-modal-header/, "桌面端不应重复渲染移动端头部");

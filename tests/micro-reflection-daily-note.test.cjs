@@ -196,7 +196,7 @@ console.log("▶ [Test 3] 习惯韧性与微反思演进闭环");
     assert.ok(resilience.score >= 60, `连续打卡20天韧性指数应达到60%以上（半衰期14天），实际: ${resilience.score}`);
     assert.ok(resilience.grade === "B" || resilience.grade === "A", `等级应为 B 或 A，实际: ${resilience.grade}`);
     assert.ok(resilience.inResilienceBuffer === true, "达到60分以上习惯必须处于韧性缓冲保护中");
-    console.log(`  ✓ 习惯韧性指数为 ${resilience.score}% (${resilience.label})，处于自律韧性保护缓冲内！`);
+    console.log(`  ✓ 习惯韧性指数为 ${resilience.score}% (${resilience.labelKey})，处于自律韧性保护缓冲内！`);
 }
 
 console.log("\n🎉 全部打卡伴生微反思回写与习惯韧性闭环测试通过！");

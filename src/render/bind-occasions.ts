@@ -776,7 +776,7 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
         const nameInvalid = !nameVal;
         const dateInvalid = !isValidLocalDateInput(dateVal);
         if (nameInvalid || dateInvalid) {
-            applyOccasionValidationFeedback(form, {name: nameInvalid ? t("val.name") : undefined, date: dateInvalid ? t("msg.occasionInvalid") : undefined});
+            applyOccasionValidationFeedback(form, {name: nameInvalid ? t("val.name") : undefined, date: dateInvalid ? t("msg.occasionInvalid") : undefined}, {title: t("editor.errorSummaryTitle")});
             if (isCurrentSurface()) showMessage(t("msg.occasionInvalid"));
             return;
         }

@@ -262,7 +262,7 @@ export function buildMonthViewHtml(store: CheckinStore, config: CheckinBlockConf
         const stateText = cell.skipOnly
             ? ` · ${t("anchor.stateSkip")}`
             : cell.scheduledCount
-                ? ` · ${cell.completedCount}/${cell.scheduledCount}${cell.overage ? ` · ${t("block.overageTag")}` : ""}${cell.incompleteNames.length ? `（缺：${cell.incompleteNames.join("、")}）` : ""}`
+                ? ` · ${cell.completedCount}/${cell.scheduledCount}${cell.overage ? ` · ${t("block.overageTag")}` : ""}${cell.incompleteNames.length ? t("block.missingNames", {names: cell.incompleteNames.join(t("block.listSeparator"))}) : ""}`
                 : "";
         body.push(`<button type="button" class="${classes}" data-jump-date="${cell.date}" aria-label="${escapeHtml(`${cell.date}${stateText}`)}" title="${escapeHtml(`${cell.date}${stateText}`)}"><i>${cell.dayOfMonth}</i></button>`);
     }
@@ -370,11 +370,11 @@ export function buildTodayRows(store: CheckinStore, items: CheckinItem[], asOf: 
             const target = Math.max(base, revision.target);
             const heroic = tieredSpec.heroic && tieredSpec.heroic > target ? tieredSpec.heroic : undefined;
             if (heroic && progress >= heroic) {
-                tieredBadge = "🔥 突破";
+                tieredBadge = t("block.tieredHeroic");
             } else if (progress >= target) {
-                tieredBadge = "🟢 达标";
+                tieredBadge = t("block.tieredTarget");
             } else if (tieredSpec.base && progress >= tieredSpec.base) {
-                tieredBadge = "⚪ 保底";
+                tieredBadge = t("block.tieredBase");
             }
         }
         rows.push({

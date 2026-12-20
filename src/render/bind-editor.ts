@@ -1301,7 +1301,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         const recordStep = normalizeRecordStep(kind, data.get("recordStep"));
         const validation = validateEditorInput({name, kind, target, unit, schedule: scheduleType, weekdays: data.getAll("weekday").map(Number), quotaAmount: Number(data.get("quotaAmount"))});
         if (!validation.valid) {
-            applyEditorValidationFeedback(form, validation.errors, false);
+            applyEditorValidationFeedback(form, validation.errors, false, undefined, {title: t("editor.errorSummaryTitle")});
             showMessage(`[小驴打卡] ${validation.errors.name || validation.errors.target || validation.errors.unit || validation.errors.schedule || t("msg.formInvalid")}`);
             return;
         }
@@ -1459,7 +1459,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
             const anchorBlockId = requestedAnchorBlock ? validateAnchorBlockId(requestedAnchorBlock) : undefined;
             const anchorInvalid = Boolean(requestedAnchorBlock && !anchorBlockId);
             if (!validation.valid || anchorInvalid) {
-                applyEditorValidationFeedback(form, validation.errors, anchorInvalid, t("editor.anchorInvalid"));
+                applyEditorValidationFeedback(form, validation.errors, anchorInvalid, t("editor.anchorInvalid"), {title: t("editor.errorSummaryTitle")});
                 showMessage(`[小驴打卡] ${validation.errors.name || validation.errors.target || validation.errors.unit || validation.errors.schedule || (anchorInvalid ? t("editor.anchorInvalid") : t("msg.formInvalid"))}`);
                 return;
             }

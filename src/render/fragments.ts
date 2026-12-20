@@ -358,7 +358,7 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
         ? `<span class="lc-checkin__item-tag is-freeze" title="${escapeHtml(t("today.singleFreezeHint"))}">🛡️ ${escapeHtml(t("today.singleFreezeTag"))}</span>`
         : "";
     const resilienceBadge = resilience.score > 0
-        ? `<span class="lc-checkin__resilience-badge is-${resilience.grade.toLowerCase()}" title="${escapeHtml(t("today.resilienceAria", {score: resilience.score, label: resilience.label, hint: resilience.hint}))}">🛡️ ${resilience.score}%</span>`
+        ? `<span class="lc-checkin__resilience-badge is-${resilience.grade.toLowerCase()}" title="${escapeHtml(t("today.resilienceAria", {score: resilience.score, label: `${t(resilience.labelKey)} (${resilience.score}%)`, hint: t(resilience.hintKey)}))}">🛡️ ${resilience.score}%</span>`
         : "";
     const longStep = stepText.length > 4 || [...unit].length > 4;
     const icon = isBinary && !ctx.bulkMode
