@@ -1,12 +1,18 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-20（已发布 `v2026.12.32`；Release 实际资产已回写 sidecar，本机 live 待同步）。
-- 本地候选构建（2026-12-20，v2026.12.32 本地 Windows 构建）：`dist/index.js` 2280051 B（gzip 679025 B）、`dist/index.css` 838054 B、`package.zip` 1747110 B / SHA-256 `ea2907a5dbc4d65ce073f5cc94e918a2454756fca1e5aa69b6cec5be6ff71031`（本地快照留档）。
-- Release 实际构建（2026-12-20，v2026.12.32 tag CI Linux）：`package.zip` 1747110 B / SHA-256 `1360c046e6a7802014fa1580ecbbd09dfc923320c348231e3f8cad4028ff4e4e`；`package.zip.sha256` 已按 Release 实际资产回写，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照字节数相同、哈希不同、内容等价）。
+更新：2026-12-20（已发布 `v2026.12.32`；本地候选已升版 `2026.12.33` 进入发版准备：构建、门禁进行中，未 push、未打 tag）。
 
-> **发布状态口径（2026-12-20）**：已发布的是 `v2026.12.32`（GitHub Release）。本地提交与 tag `v2026.12.32` 对齐，`package.zip.sha256` 已按 Release 实际资产回写；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
+> **发布状态口径（2026-12-20）**：已发布的是 `v2026.12.32`（GitHub Release）。当前本地 HEAD（本轮文档提交前为 `6cf65e16`）领先 `v2026.12.32` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` / `src/version.ts` 已统一升版为 `2026.12.33`（发版准备中）。本地候选增量单列见下节。
+
+## 下一版本候选（已升版 2026.12.33，发版准备中：未 push、未打 tag）
+
+- tag `v2026.12.32` 之后的本地提交：移动端空间与密度规范 v1 第二批（按 doc#200：390 首屏完整可见打卡项 4→5；概览/连续卡 58.1→48px；补卡/免死金牌横幅 112.3→58.1px 单行化；分组/条目间距收紧；首卡 121.6→88.2px；44px 真实热区与 9 点命中矩阵；桌面 1440×900 零回归；深色/320×568/字体 130% 回归）；CSS 硬上限经孙堃批准 820→840 KiB（860,160 B，实测 851,855 B 余 8,305 B）。
+- 以上均为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。
 
 ## v2026.12.32 发布记录（已发布，live 待同步）
+
+- 本地候选构建（2026-12-20，v2026.12.32 本地 Windows 构建）：`dist/index.js` 2280051 B（gzip 679025 B）、`dist/index.css` 838054 B、`package.zip` 1747110 B / SHA-256 `ea2907a5dbc4d65ce073f5cc94e918a2454756fca1e5aa69b6cec5be6ff71031`（本地快照留档）。
+- Release 实际构建（2026-12-20，v2026.12.32 tag CI Linux）：`package.zip` 1747110 B / SHA-256 `1360c046e6a7802014fa1580ecbbd09dfc923320c348231e3f8cad4028ff4e4e`；`package.zip.sha256` 已按 Release 实际资产回写，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照字节数相同、哈希不同、内容等价）。
 
 - tag `v2026.12.31` 之后的本地提交：共享 kit P1 批次（KIT-01 顶栏收敛精确 8 插件白名单与关闭/最后 owner 恢复；KIT-13 bridge 循环/重入防护与 caller-proof 懒重试；KIT-06 AI 路由策略拒绝降级不中断与 source 感知 `isConfigured`；KIT-07/08 统一 secret-host 单写入口、gate 默认拒绝、router/notice 接入与 12px 对齐；KIT-09 流式 reader try/finally 释放与仅 404/405 回退；KIT-10/11 router/gate/ui-prefs/notice 显式 install 生命周期、最后 owner 清理与全局别名可恢复；KIT-04 原生 snackbar 先投递后隐藏与升级文案收窄；KIT-05 外部弹窗收拢默认关闭、压缩块只隐藏不代点与可恢复）；本仓 CI 收口与补充小批（CI-A-04 内核调用统一入口、CI-B-02 features 文案 i18n 键化、CI-A-03 分片水合 manifest 修订缓存/旧清单强制回读/并发合并/孤儿兜底/空 manifest 隔离、visual-qa 空字符串缺失修复、verify 安装 Playwright Chromium、`lv-secret-host` 静态导入收口）。
 - 以上为 v2026.12.32 已发布内容记录；本机 live 同步与发布后复核由后续发布流程执行。

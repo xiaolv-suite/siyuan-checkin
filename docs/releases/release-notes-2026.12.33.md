@@ -1,0 +1,23 @@
+# 小驴打卡 v2026.12.33 发布说明
+
+- 版本：`v2026.12.33`
+- 日期：2026-12-20
+- 承接小驴生态统一 CalVer（2026.12.x）
+- 变更说明：[docs/v2026.12.33-change-log.md](../v2026.12.33-change-log.md)
+
+## 本版说明
+
+移动端空间与密度规范 v1 第二批（小驴打卡）：按 doc#200 §3.2/§3.4 收紧今日页移动端——390 首屏完整可见打卡项 4→5、概览/连续卡 58.1→48px、补卡/免死金牌横幅 112.3→58.1px 单行化、分组/条目间距收紧、首卡 121.6→88.2px；44px 真实热区与 9 点命中矩阵（390 浅/深、320×568、字体 130% 全过），桌面 1440×900 零回归；CSS 硬上限经孙堃批准由 820→840 KiB（860,160 B，实测 851,855 B 余 8,305 B），未改共享 kit、JS/gzip 预算与本地存储格式。不改思源原文 Markdown。
+
+## 产物
+
+- `package.zip`（dist 根目录）
+- 大小：__BUILD_ZIP_BYTES__ bytes（本地 Windows 构建 2026-12-20 实测）
+- SHA-256: `__BUILD_ZIP_SHA256__`（`package.zip.sha256` 与本文件均按本地构建回填）
+
+> 口径说明：以上为本地 Windows 构建实测值；正式发布后以 GitHub Release 实际资产回填 `package.zip.sha256` 与本文件（Linux CI 资产因平台差异哈希可能不同，见 `tests/release-assets.test.cjs`）。
+
+## 验证
+
+- 版本文字门禁：`package.json`、`plugin.json`、`src/version.ts`、中英文 README、CHANGELOG 顶部条目与变更说明统一 `2026.12.33`。
+- 构建与检查：`pnpm check`、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release`、`pnpm test`、`pnpm run test:mobile` 与 CSS 硬预算门禁结果见发版记录。
