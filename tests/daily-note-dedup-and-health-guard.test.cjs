@@ -22,6 +22,8 @@ fs.writeFileSync(
 );
 // LP4：lv-notice-kit 起 import "./lv-safe-mode"；临时转译目录只服务本用例，按测试约定 stub 为空模块。
 fs.writeFileSync(path.join(tmpDir, "lv-safe-mode.js"), "module.exports = {};\n");
+// KIT-07/08 阶段1：lv-notice-kit 静态 import "./lv-secret-host"；测试临时目录同样 stub 为空服务。
+fs.writeFileSync(path.join(tmpDir, "lv-secret-host.js"), "module.exports = { getLvSecretHostService: () => null };\n");
 const { findTodayDailyNoteProbe, findOrCreateTodayDailyNoteDocId } = require(kitJsPath);
 
 const indexPath = path.join(root, "src/index.ts");

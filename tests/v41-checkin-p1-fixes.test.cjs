@@ -263,6 +263,7 @@ async function run() {
         };
         const routerMod = loadWithMocks("render/lv-ai-router.ts", {
             "siyuan": {},
+            "./lv-secret-host": { getLvSecretHostService: () => null, LV_SECRET_HOST_PROTOCOL: "lv-secret-host/v1" },
         }, {
             window: windowStub,
         });
