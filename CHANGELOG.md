@@ -10,6 +10,7 @@
 - **移动端密度 v1 第二批**：按 doc#200 §3.2/§3.4 收紧今日页：概览/连续卡 58.1→48px、补卡/免死金牌横幅 112.3→58.1px 单行（说明2行截断、按钮视觉34/热区44显式 `::after` 44px）、分组头视觉占位28px+44px命中、条目 padding 4 8 / min-height 52（首卡 121.6→88.2、长名称卡 103.6→67.6、单行卡 63→53、数值卡 93.8→64）、搜索/筛选保持44px、操作按钮真实≥44px；390 首屏完整可见打卡项 4→5。
 - **移动 token / 命中门禁**：仅 `@media (max-width:640px)` 手机根 `.lc-mobile` 作用域追加 `--lv-m-*` token 与覆盖块，不写全局根、不改共享 kit；新增 `tests/topic151-mobile-density.test.cjs` 静态 + Playwright 计算门禁并挂入 `test:mobile`；390 浅/深、320×568、字体130% 命中矩阵 9/9，1440×900 桌面截图像素一致。
 - **CSS 硬预算经批准上调**：孙堃 2026-12-20 批准 CI-B-20 CSS 硬上限 820→840 KiB（860,160 B，+20 KiB）；同步 `tests/css-hygiene.test.cjs`、`tests/wo05-wave1-contract.test.cjs`、`scripts/audit-cross-surface-consistency.cjs`，实测 CSS 851,855 B（余 8,305 B），未改 JS/gzip 预算。
+- **发版资产**：v2026.12.33 tag CI Linux Release（Release id 490177588）`package.zip` 1748612 B / SHA-256 `ae538b43400d5d329ea0487725e3517bc1209117cef6393fbfc9e41d5db1accf`；本地 Windows 快照同字节数（SHA-256 `839aa9c4586a1dedc777a66c9f4961e7701ed45c57c343471155700a2bf98be3`），`package.zip.sha256` 已按 Release 实际资产回写。
 - 不改思源原文 Markdown 与本地存储格式。
 
 ## [v2026.12.32] - 2026-12-20
