@@ -5182,7 +5182,8 @@ private reviewCompatibilitySnapshot?: {
                 this.userTemplates = Array.isArray(storedTemplates) ? storedTemplates.map((item) => normalizeUserTemplate(item)).filter((item): item is UserTemplate => Boolean(item)) : [];
                 this.customIconLibrary = normalizeCustomIconLibrary(storedIconLibrary);
                 restoreDockTomatoCompletionIssues(mergeDockTomatoCompletionIssueArchives(serializeDockTomatoCompletionIssues(), storedFocusDiagnostics));
-                this.dockTomatoInbox = normalizeInboxStore(storedDockTomatoInbox);
+                /* CI-A-09：Tier 2 未就绪时已缓冲到内存的番茄完成通知必须与磁盘旧快照合并，不能整体覆盖。 */
+                this.dockTomatoInbox = mergeInboxStores(this.dockTomatoInbox, normalizeInboxStore(storedDockTomatoInbox));
                 /* T-1509：恢复待处理箱并按保留期剪除（到期条目数仅计入会话摘要，不静默丢弃未到期数据）。 */
                 this.externalPendingBox = normalizeExternalPendingBox(storedExternalPending);
                 this.aiDraftHistory = normalizeAiDraftHistoryBucket(storedAiDrafts);
