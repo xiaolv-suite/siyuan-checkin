@@ -91,7 +91,21 @@ function isSensitiveVaultKey(key: string, value: unknown): boolean {
     return false;
 }
 
-export function stripSensitiveFieldsForVault<T>(value: T): T {
+function cloneVaultValue<T>(value: T): T {
+    if (value === null || value === undefined) return value;
+    if (Array.isArray(value)) return value.map((item) => cloneVaultValue(item)) as unknown as T;
+    if (typeof value === "object") {
+        const out: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+            out[k] = cloneVaultValue(v);
+        }
+        return out as unknown as T;
+    }
+    return value;
+}
+
+/** 仅用于偏好桶持久化边界（preserveUnknownPreferenceFields）：未知敏感键过滤保持原策略，不属于快照/DR 路径。 */
+function stripSensitivePreferenceFields<T>(value: T): T {
     if (value === null || value === undefined) return value;
     if (typeof value === "string") {
         let next: string = value;
@@ -102,23 +116,27 @@ export function stripSensitiveFieldsForVault<T>(value: T): T {
         return next as unknown as T;
     }
     if (Array.isArray(value)) {
-        return value.map((item) => stripSensitiveFieldsForVault(item)) as unknown as T;
+        return value.map((item) => stripSensitivePreferenceFields(item)) as unknown as T;
     }
     if (typeof value === "object") {
         const out: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
             if (isSensitiveVaultKey(k, v)) continue;
-            out[k] = stripSensitiveFieldsForVault(v);
+            out[k] = stripSensitivePreferenceFields(v);
         }
         return out as unknown as T;
     }
     return value;
 }
 
+/** KIT-02：快照/DR 无损副本（保留函数名/导出兼容；普通文本与用户字段不再被启发式清洗）。 */
+export function stripSensitiveFieldsForVault<T>(value: T): T {
+    return cloneVaultValue(value);
+}
+
 export function sanitizeViewPreferencesForVault(preferences: unknown): Record<string, unknown> | undefined {
     if (!preferences || typeof preferences !== "object") return undefined;
-    const stripped = stripWereadSecretFromPreferences(preferences) as Record<string, unknown>;
-    const cloned = JSON.parse(JSON.stringify(stripped)) as Record<string, unknown>;
+    const cloned = cloneVaultValue(stripWereadSecretFromPreferences(preferences)) as Record<string, unknown>;
     const rawWeread = cloned.wereadIntegration;
     if (rawWeread && typeof rawWeread === "object") {
         const wi = rawWeread as Record<string, unknown>;
@@ -128,12 +146,10 @@ export function sanitizeViewPreferencesForVault(preferences: unknown): Record<st
             finishItemId: typeof wi.finishItemId === "string" ? wi.finishItemId : "",
             notesItemId: typeof wi.notesItemId === "string" ? wi.notesItemId : "",
         };
+        // 显式 WeRead 安全槽：不导出 wereadIntegration（含 cookie/token/skey/vid 等凭据）
+        delete cloned.wereadIntegration;
     }
-    delete cloned.wereadIntegration;
-    if (typeof cloned.avatarImage === "string" && cloned.avatarImage.length > 131072) {
-        delete cloned.avatarImage;
-    }
-    return stripSensitiveFieldsForVault(cloned);
+    return cloned;
 }
 
 export function buildCheckinVaultSnapshot(input: CheckinVaultSnapshotInput): CheckinVaultSnapshot {
@@ -280,7 +296,7 @@ export function preserveUnknownPreferenceFields(target: object, raw: unknown): v
     if (!raw || typeof raw !== "object") return;
     for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
         if (key in DEFAULT_VIEW_PREFERENCES || isSensitiveVaultKey(key, value)) continue;
-        (target as Record<string, unknown>)[key] = stripSensitiveFieldsForVault(value);
+        (target as Record<string, unknown>)[key] = stripSensitivePreferenceFields(value);
     }
 }
 

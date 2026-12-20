@@ -148,6 +148,16 @@ function cleanupTemp() {
             notesItemId: "read-note",
         });
 
+        // 显式 WeRead 安全槽仍不导出；普通文本/字段（含原噪音键）改为无损保留
+        const persistedPrefs = snapshot.viewPreferences;
+        assert.equal(persistedPrefs.wereadIntegration, undefined, "显式 WeRead 槽不导出");
+        assert.deepEqual(persistedPrefs.wereadBindings, {
+            itemId: "read-min",
+            thresholdMinutes: 45,
+            finishItemId: "read-fin",
+            notesItemId: "read-note",
+        });
+
         const serialized = JSON.stringify(snapshot);
         for (const leak of [
             "wrk-super-secret-key-001",
@@ -156,23 +166,30 @@ function cleanupTemp() {
             "secretSkey999",
             "888777666",
             "weread-oauth-token-xyz",
-            "sk-proj-abc1234567890",
-            "sk-inline-key-99999999",
-            "SecretBarkToken123",
-            "AnotherSecretBarkKey",
-            "checkin-store-audit",
-            "agent-analysis-cache",
-            "checkin-focus-diagnostics",
-            "ai-draft-history",
         ]) {
-            assert.equal(serialized.includes(leak), false, `快照绝不能泄漏敏感/噪音字段: ${leak}`);
+            assert.equal(serialized.includes(leak), false, `显式 WeRead 凭据不得进入快照: ${leak}`);
         }
+        assert.equal(persistedPrefs.aiKey, "sk-proj-abc1234567890", "普通 aiKey 字段应无损保留");
+        assert.equal(persistedPrefs.webhookUrl, "https://api.day.app/SecretBarkToken123/notify", "普通 webhookUrl 字段应无损保留");
+        assert.equal(persistedPrefs.barkUrl, "https://api.day.app/AnotherSecretBarkKey/hi", "普通 barkUrl 字段应无损保留");
+        assert.ok(serialized.includes("sk-inline-key-99999999"), "打卡事件备注普通文本应原样保留");
+        assert.deepEqual(persistedPrefs["checkin-store-audit"], [{type: "leak-test"}], "原噪音键按无损原则保留");
+        assert.deepEqual(persistedPrefs["agent-analysis-cache"], {stale: true});
+        assert.deepEqual(persistedPrefs["checkin-focus-diagnostics"], {debug: true});
+        assert.deepEqual(persistedPrefs["ai-draft-history"], [{prompt: "secret"}]);
+        assert.equal(serialized.includes("[REDACTED_SECRET]"), false, "快照不得出现启发式脱敏占位");
 
-        // 用真实 lv-kit-vault.js 校验脱敏与扫描零泄漏
+        // 用真实 lv-kit-vault.js 校验无损副本与诊断扫描（不再阻断/清洗）
         const vaultChunk = require(path.join(root, "public", "lv-kit-vault.js")).init({});
         const doubleSanitized = vaultChunk.sanitizeValueForVault(snapshot);
+        assert.deepEqual(doubleSanitized, snapshot, "lv-kit-vault sanitizeValueForVault 应无损保留快照");
         const secretHits = vaultChunk.scanVaultForPlaintextSecrets(JSON.stringify(doubleSanitized));
-        assert.deepEqual(secretHits, [], "lv-kit-vault 扫描器不得检出任何明文密钥");
+        assert.ok(secretHits.length > 0, "诊断扫描应能识别快照中保留的明文模式（仅诊断，不阻断/不脱敏）");
+        assert.deepEqual(
+            vaultChunk.scanVaultForPlaintextSecrets(JSON.stringify({note: "task-list-template / risk-assessment-2025"})),
+            [],
+            "普通文本不得被 sk- 扫描误报",
+        );
 
         // previewDiff 差异摘要
         const localStore = normalizeStore({
