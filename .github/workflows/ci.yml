@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install Playwright Chromium (headless shell for mobile structure tests)
+        run: pnpm exec playwright install --with-deps chromium
+
       - name: Release provenance verifier self-test
         run: node scripts/release-provenance.mjs selftest
 
