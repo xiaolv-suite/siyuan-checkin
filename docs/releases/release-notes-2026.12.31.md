@@ -12,10 +12,12 @@
 ## 产物
 
 - `package.zip`（dist 根目录）
-- 大小：1729367 bytes（本地 Windows 构建 2026-12-20 实测）
-- SHA-256: `3431e006c43a728dcea2425d0216bd050557ad3787ead830312a027e767847f8`（`package.zip.sha256` 与本文件均按本地构建回填）
+- 大小：1729367 bytes（GitHub Actions Linux 实测，与本地 Windows 快照同字节数）
+- SHA-256: `3be9a180078c03dea446a1faf8859fbfe3afdce879f672b87f5179311a5ac484`（Release 实际资产，`package.zip.sha256` 与本文件均按此回填）
 
-> 口径说明：以上为本地 Windows 构建实测值；正式发布后以 GitHub Release 实际资产回填 `package.zip.sha256` 与本文件（Linux CI 资产因平台差异哈希可能不同，见 `tests/release-assets.test.cjs`）。
+- Release 实际构建（GitHub Actions Linux，v2026.12.31 tag CI）：package.zip 1729367 B / SHA-256 `3be9a180078c03dea446a1faf8859fbfe3afdce879f672b87f5179311a5ac484`；`package.zip.sha256` 已按 Release 实际资产回填，发行校验以 GitHub Release 实际资产为准（上表为本地 Windows 快照，字节数相同、哈希不同、内容等价）。
+
+> 口径说明：以上为 v2026.12.31 tag CI（Linux）Release 实际资产实测值，已回填 `package.zip.sha256` 与本文件；本地 Windows 构建（2026-12-20，SHA-256 `3431e006c43a728dcea2425d0216bd050557ad3787ead830312a027e767847f8`）字节数相同、哈希不同、内容等价；Linux CI/Release 资产字节因平台差异哈希不同，正式发布后以 GitHub Release 实际资产回填 `package.zip.sha256` 与本文件（CI 上只校验 dist 版本并跳过摘要比对，见 `tests/release-assets.test.cjs`）。
 
 ## 验证
 
