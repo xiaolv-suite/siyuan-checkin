@@ -12,6 +12,18 @@ const MS_PER_DAY = 86400000;
 /* 4 位年份-两位月-两位日；月 01-12、日 00-99 由正则放宽，真实日历由 splitDateKey 复核。 */
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+/** 时长单位统一判定：小时类（供番茄钟/适配器共享，避免各处字面量漂移）。 */
+export function isHourDurationUnit(unit: string | undefined): boolean {
+    const clean = (unit || "").trim().toLowerCase();
+    return clean === "小时" || clean === "时" || clean === "h" || clean === "hr" || clean === "hrs" || clean === "hour" || clean === "hours";
+}
+
+/** 时长单位统一判定：分钟类（分钟/分/min/mins/minute/minutes，大小写与空白归一）。 */
+export function isMinuteDurationUnit(unit: string | undefined): boolean {
+    const clean = (unit || "").trim().toLowerCase();
+    return clean === "分钟" || clean === "分" || clean === "min" || clean === "mins" || clean === "minute" || clean === "minutes";
+}
+
 export interface DateKeyParts {
     year: number;
     month: number;

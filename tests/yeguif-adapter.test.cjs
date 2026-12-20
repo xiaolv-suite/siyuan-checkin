@@ -176,5 +176,4 @@ for (const key of ["source.yeguif", "set.yeguifIntegration", "set.yeguifTitle", 
 }
 const msgSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
 assert.match(msgSource, /msg\.yeguifNeedConfig/, "缺配置提示键在位");
-
 console.log("yeguif adapter gates passed: unbounded mappings, source interval attribution, explicit local moments in three timezones/DST, stable block identity, parsing and host contracts.");

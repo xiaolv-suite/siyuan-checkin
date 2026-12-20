@@ -8,7 +8,7 @@
    当天第一条没有前置时间时长未知 → 不记；BlockId 天然幂等身份
    （yeguif:<blockId>:<localDate>），用户改写记录内容不产生重复记账。
    无时钟（日期由调用方注入）、fail-closed。 */
-import {splitDateKey} from "../date-keys";
+import {isMinuteDurationUnit, splitDateKey} from "../date-keys";
 import type {ActionMoment} from "../shared";
 import type {SourceIngestReport} from "./source-ingest-report";
 
@@ -219,7 +219,7 @@ function addYeguifReadAmount(totals: YeguifReadTotals, status: YeguifReadStatus,
 
 export function buildYeguifProjectReadReport(options: YeguifProjectReadOptions): YeguifProjectReadReport {
     const targets = new Map(options.targets.map(target => [target.id, target]));
-    const candidates = options.targets.filter(target => !target.archived && target.unit === "分钟" && target.available !== false);
+    const candidates = options.targets.filter(target => !target.archived && isMinuteDurationUnit(target.unit) && target.available !== false);
     const groups = new Map<string, YeguifProjectReadGroup>();
     const totals: YeguifReadTotals = {records: 0, minutes: 0, byStatus: {}};
     const seen = new Set<string>();
@@ -242,7 +242,7 @@ export function buildYeguifProjectReadReport(options: YeguifProjectReadOptions):
             status = "missing-target";
         } else if (target.archived) {
             status = "archived-target";
-        } else if (target.unit !== "分钟") {
+        } else if (!isMinuteDurationUnit(target.unit)) {
             status = "non-minute-target";
         } else if (target.available === false) {
             status = "unavailable-target";

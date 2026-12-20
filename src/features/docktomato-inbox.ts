@@ -2,6 +2,8 @@
    完成时刻钟表、载荷规范化、收件箱存储模型与重试节奏。
    只保存经过校验的纯数据；不保存 Event/DOM/函数/provider 对象。 */
 import {dateKey} from "../model";
+import {isHourDurationUnit, isMinuteDurationUnit} from "../date-keys";
+export {isHourDurationUnit, isMinuteDurationUnit};
 
 export type DockTomatoCompletionWriteResult =
     | {kind: "recorded"; eventId: string}
@@ -40,16 +42,6 @@ export const DOCKTOMATO_INBOX_SCHEMA_VERSION = 1;
 export const DOCKTOMATO_INBOX_CAPACITY = 200;
 /** 暂时性失败的自动重试节奏：1s/5s/30s，之后保持待处理等待手动恢复。 */
 export const INBOX_RETRY_DELAYS_MS: readonly number[] = [1000, 5000, 30000];
-
-export function isHourDurationUnit(unit: string | undefined): boolean {
-    const clean = (unit || "").trim().toLowerCase();
-    return clean === "小时" || clean === "时" || clean === "h" || clean === "hr" || clean === "hrs" || clean === "hour" || clean === "hours";
-}
-
-export function isMinuteDurationUnit(unit: string | undefined): boolean {
-    const clean = (unit || "").trim().toLowerCase();
-    return clean === "分钟" || clean === "分" || clean === "min" || clean === "mins" || clean === "minute" || clean === "minutes";
-}
 
 /** 完成值计算单一边界：计次项目记 1 次；小时项目按 60 分钟折算；其余按分钟。
     写入端必须用完成日期的项目修订（单位/模式）来调用,不能用今天的项目配置。 */

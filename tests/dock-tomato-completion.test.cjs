@@ -23,7 +23,8 @@ const localDateKey = (date = new Date()) => {
     const day = String(date.getDate()).padStart(2, "0");
     return year + "-" + month + "-" + day;
 };
-const inboxModule = loadTs("src/features/docktomato-inbox.ts", {"../model": {dateKey: localDateKey}});
+const dateKeysModule = loadTs("src/date-keys.ts", {});
+const inboxModule = loadTs("src/features/docktomato-inbox.ts", {"../model": {dateKey: localDateKey}, "../date-keys": dateKeysModule});
 const focusTypes = loadTs("src/features/focus/types.ts", {});
 const focusStateMachine = loadTs("src/features/focus/state-machine.ts", {"./types": focusTypes});
 const focusModule = loadTs("src/features/focus/index.ts", {"./types": focusTypes, "./state-machine": focusStateMachine});

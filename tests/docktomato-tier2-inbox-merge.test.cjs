@@ -16,7 +16,17 @@ const inboxCode = ts.transpileModule(inboxSource, {
 }).outputText;
 const inboxModule = {exports: {}};
 new Function("require", "module", "exports", inboxCode)(
-    (id) => id === "../model" ? {dateKey: (date) => date.toISOString().slice(0, 10)} : {},
+    (id) => {
+        if (id === "../model") return {dateKey: (date) => date.toISOString().slice(0, 10)};
+        if (id === "../date-keys") {
+            const norm = (unit) => String(unit || "").trim().toLowerCase();
+            return {
+                isHourDurationUnit: (unit) => ["小时", "时", "h", "hr", "hrs", "hour", "hours"].includes(norm(unit)),
+                isMinuteDurationUnit: (unit) => ["分钟", "分", "min", "mins", "minute", "minutes"].includes(norm(unit)),
+            };
+        }
+        return {};
+    },
     inboxModule,
     inboxModule.exports,
 );

@@ -508,7 +508,8 @@ function assertActive(fixture, expectedId) {
 
 // Rendered settings markup: every category button controls one section, and every section is named by its own heading.
 {
-    const inbox = loadTypeScriptModule("src/features/docktomato-inbox.ts", {"../model": {}}).exports;
+    const dateKeys = loadTypeScriptModule("src/date-keys.ts").exports;
+    const inbox = loadTypeScriptModule("src/features/docktomato-inbox.ts", {"../model": {}, "../date-keys": dateKeys}).exports;
     const anchorPicker = loadTypeScriptModule("src/features/note-anchor-picker.ts").exports;
     const noteBindings = loadTypeScriptModule("src/features/note-bindings.ts").exports;
     /* Keep the settings renderer's pure recommendation/candidate helpers in the

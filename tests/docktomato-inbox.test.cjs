@@ -9,6 +9,13 @@ const compiled = ts.transpileModule(source, {compilerOptions: {module: ts.Module
 const moduleUnderTest = {exports: {}};
 new Function("require", "module", "exports", compiled)((id) => {
     if (id === "../model") return {dateKey: (date = new Date()) => { const year = date.getFullYear(); const month = String(date.getMonth() + 1).padStart(2, "0"); const day = String(date.getDate()).padStart(2, "0"); return `${year}-${month}-${day}`; }};
+    if (id === "../date-keys") {
+        const norm = (unit) => String(unit || "").trim().toLowerCase();
+        return {
+            isHourDurationUnit: (unit) => ["小时", "时", "h", "hr", "hrs", "hour", "hours"].includes(norm(unit)),
+            isMinuteDurationUnit: (unit) => ["分钟", "分", "min", "mins", "minute", "minutes"].includes(norm(unit)),
+        };
+    }
     throw new Error(`Unexpected dependency: ${id}`);
 }, moduleUnderTest, moduleUnderTest.exports);
 
