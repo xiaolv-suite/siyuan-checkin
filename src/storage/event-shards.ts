@@ -9,6 +9,8 @@ import type {CheckinEvent, CheckinEventTombstone, CheckinStore} from "../types";
 export const SHARD_COALESCE_MS = 2000;
 export const SHARD_COALESCE_MAX_ITEMS = 10;
 export const SHARD_BACKUP_RETENTION_DAYS = 30;
+/* CI-A-03：manifest 分片清单之外的目录兜底扫描间隔；启动后首次水合必扫一次，其余低频扫描。 */
+export const HYDRATE_FALLBACK_SCAN_INTERVAL_MS = 30000;
 export const SHARD_MANIFEST_STORAGE_NAME = "checkin-events-manifest";
 export const SHARD_DEVICE_ID_STORAGE_NAME = "checkin-shard-device-id";
 export const SHARD_MIGRATION_BAK_STORAGE_NAME = "checkin-store-pre-shard.bak.json";
@@ -600,6 +602,8 @@ export class CheckinEventShardManager {
     private shardRevisionCache = new Map<string, CheckinShardRevision>();
     /* 仅记录本实例待写入 manifest 的写分片修订号，避免用早先读缓存覆盖他端/跨窗口的新修订号。 */
     private pendingShardRevisions = new Map<string, CheckinShardRevision>();
+    private orphanNormalShardKeys = new Set<string>();
+    private lastDirectoryScanAt: number | null = null;
     private lastKnownEventMonths = new Map<string, string>();
     private lastSyncedEventIds = new Set<string>();
     private lastSyncedTombstoneIds = new Set<string>();
@@ -620,33 +624,104 @@ export class CheckinEventShardManager {
         }
     }
 
-    private async quarantineCorruptManifest(raw: unknown): Promise<string | undefined> {
+    private async quarantineCorruptManifest(raw: unknown, rawText?: string): Promise<string | undefined> {
         const backupKey = `${SHARD_MANIFEST_STORAGE_NAME}.corrupt.bak`;
-        try {
-            await this.transport.saveJson(backupKey, raw);
-            return backupKey;
-        } catch {
-            return undefined;
+        let wroteBackup = false;
+        if (rawText !== undefined && this.transport.writeRawFile) {
+            try {
+                await this.transport.writeRawFile(backupKey, rawText);
+                wroteBackup = true;
+            } catch {
+                /* 原始备份失败时仍尝试 JSON 存储通道。 */
+            }
         }
+        try {
+            await this.transport.saveJson(backupKey, rawText !== undefined ? rawText : raw);
+            wroteBackup = true;
+        } catch {
+            /* 见上：尽力保留损坏证据。 */
+        }
+        return wroteBackup ? backupKey : undefined;
     }
 
-    private async readManifest(): Promise<CheckinShardManifest> {
-        let raw: unknown;
+    private async readManifestViaLoadJson(): Promise<unknown> {
         try {
-            raw = await this.transport.loadJson(SHARD_MANIFEST_STORAGE_NAME);
+            return await this.transport.loadJson(SHARD_MANIFEST_STORAGE_NAME);
         } catch (error) {
             /* 读失败≠没有 manifest：否则随后写回会用只含本机 key 的空 manifest 覆盖全局清单。 */
             throw new Error(`[SHARD-MANIFEST-READ-FAILED] ${error instanceof Error ? error.message : String(error)}`);
         }
-        /* 只有真正缺失（null/undefined/空字符串，宿主流 loadData 对不存在文件返回 ""）才允许创建空清单；存在但结构/版本/类型非法一律隔离阻断。 */
-        if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) {
-            const manifest = emptyManifest();
-            this.manifestCache = manifest;
-            return manifest;
+    }
+
+    private missingManifest(): CheckinShardManifest {
+        const manifest = emptyManifest();
+        this.manifestCache = manifest;
+        return manifest;
+    }
+
+    private async readManifest(): Promise<CheckinShardManifest> {
+        let raw: unknown;
+        let rawTextForBackup: string | undefined;
+        if (this.transport.readRawFile) {
+            let rawState: ShardRawFileRead;
+            try {
+                rawState = normalizeRawFileRead(await this.transport.readRawFile(SHARD_MANIFEST_STORAGE_NAME));
+            } catch (error) {
+                throw new Error(`[SHARD-MANIFEST-READ-FAILED] ${error instanceof Error ? error.message : String(error)}`);
+            }
+            if (rawState.status === "error") {
+                throw new Error(`[SHARD-MANIFEST-READ-FAILED] ${rawState.reason || "raw-manifest-read-failed"}`);
+            }
+            if (rawState.status === "ok") {
+                rawTextForBackup = rawState.text;
+                /* 原始通道 HTTP 200 空体/空白文件按损坏隔离，绝不当作缺失覆盖全局清单。 */
+                if (rawState.text.trim() === "") {
+                    const backupKey = await this.quarantineCorruptManifest(rawState.text, rawState.text);
+                    throw new Error(`[SHARD-MANIFEST-CORRUPT] empty-manifest${backupKey ? ` backup=${backupKey}` : ""}`);
+                }
+                try {
+                    raw = JSON.parse(rawState.text);
+                } catch {
+                    const backupKey = await this.quarantineCorruptManifest(rawState.text, rawState.text);
+                    throw new Error(`[SHARD-MANIFEST-CORRUPT] invalid-json${backupKey ? ` backup=${backupKey}` : ""}`);
+                }
+            } else {
+                /* 原始 404 才是真缺失；兼容旧测试桩（原始通道未镜像 manifest，仅 loadJson 可见）。 */
+                const loaded = await this.readManifestViaLoadJson();
+                if (loaded === null || loaded === undefined || (typeof loaded === "string" && loaded.trim() === "")) {
+                    return this.missingManifest();
+                }
+                if (typeof loaded === "string") {
+                    try {
+                        raw = JSON.parse(loaded);
+                    } catch {
+                        const backupKey = await this.quarantineCorruptManifest(loaded);
+                        throw new Error(`[SHARD-MANIFEST-CORRUPT] invalid-json${backupKey ? ` backup=${backupKey}` : ""}`);
+                    }
+                } else {
+                    raw = loaded;
+                }
+            }
+        } else {
+            /* 无原始通道的旧测试桩：宿主流缺失时返回 ""，保留缺失兼容。 */
+            const loaded = await this.readManifestViaLoadJson();
+            if (loaded === null || loaded === undefined || (typeof loaded === "string" && loaded.trim() === "")) {
+                return this.missingManifest();
+            }
+            if (typeof loaded === "string") {
+                try {
+                    raw = JSON.parse(loaded);
+                } catch {
+                    const backupKey = await this.quarantineCorruptManifest(loaded);
+                    throw new Error(`[SHARD-MANIFEST-CORRUPT] invalid-json${backupKey ? ` backup=${backupKey}` : ""}`);
+                }
+            } else {
+                raw = loaded;
+            }
         }
         const normalized = normalizeManifest(raw);
         if ("error" in normalized) {
-            const backupKey = await this.quarantineCorruptManifest(raw);
+            const backupKey = await this.quarantineCorruptManifest(raw, rawTextForBackup);
             throw new Error(`[SHARD-MANIFEST-CORRUPT] ${normalized.error}${backupKey ? ` backup=${backupKey}` : ""}`);
         }
         this.manifestCache = normalized.manifest;
@@ -668,21 +743,32 @@ export class CheckinEventShardManager {
         this.pendingShardRevisions.delete(shardKey);
     }
 
-    private async writeManifest(manifest: CheckinShardManifest): Promise<void> {
-        /* 本实例刚写入的分片修订号覆盖旧值；其余 key 沿用传入 manifest 的现有修订号，
-           避免用早先读缓存覆盖他端/跨窗口已经写入的新修订号。 */
+    private async writeManifest(manifest: CheckinShardManifest, options?: {removeKeys?: readonly string[]}): Promise<void> {
+        /* 保存前重新读取最新 manifest，只合并本实例刚写分片的 pending 修订号；其余 key 采用最新修订号，
+           防止双窗口/他端交错 flush 时早先快照把已写入的新修订号回退。 */
+        const latest = await this.readManifest();
+        const removeKeys = new Set(options?.removeKeys || []);
+        const mergedKeys = new Set<string>([...latest.shardKeys, ...manifest.shardKeys]);
+        for (const key of removeKeys) mergedKeys.delete(key);
+        const latestRevisions = latest.shardRevisions || {};
         const revisions: Record<string, CheckinShardRevision> = {};
-        for (const key of manifest.shardKeys) {
+        for (const key of mergedKeys) {
             const pending = this.pendingShardRevisions.get(key);
-            const existing = manifest.shardRevisions?.[key];
             if (pending) revisions[key] = {...pending};
-            else if (existing) revisions[key] = {...existing};
+            else if (latestRevisions[key]) revisions[key] = {...latestRevisions[key]};
         }
+        const migratedAt = latest.migratedAt || manifest.migratedAt;
+        const lastSummary = manifest.lastSummary || latest.lastSummary;
         const nextManifest: CheckinShardManifest = {
-            ...manifest,
+            format: "siyuan-checkin-shard-manifest",
+            version: 1,
+            sharded: Boolean(latest.sharded || manifest.sharded),
+            ...(migratedAt ? {migratedAt} : {}),
+            deviceIds: [...new Set([...latest.deviceIds, ...manifest.deviceIds])],
+            shardKeys: [...mergedKeys].sort(),
             ...(Object.keys(revisions).length > 0 ? {shardRevisions: revisions} : {}),
+            ...(lastSummary ? {lastSummary} : {}),
         };
-        if (Object.keys(revisions).length === 0) delete nextManifest.shardRevisions;
         this.manifestCache = nextManifest;
         await this.transport.saveJson(SHARD_MANIFEST_STORAGE_NAME, nextManifest);
         this.pendingShardRevisions.clear();
@@ -1073,13 +1159,33 @@ export class CheckinEventShardManager {
     /** 将远端主 store 与全部分片双读水合为完整 CheckinStore。 */
     async hydrateRemoteStore(rawRemoteStore: unknown): Promise<CheckinStore> {
         const remoteNormalized = normalizeStore(rawRemoteStore);
-        /* 每次重新读取 manifest（单次 loadData）以感知跨窗口/他端新增或变更；分片清单直接取 manifest，
-           仅在旧清单为空时回退目录扫描，避免写路径在排他锁内做 2 次 readDir + N 次 getFile。 */
+        /* 每次重新读取 manifest（单次原始 getFile）以感知跨窗口/他端新增或变更；分片清单直接取 manifest，
+           启动后首次与低频兜底扫描仍合并目录中的孤儿分片，避免 manifest 写失败时漏水合。 */
         const manifest = await this.readManifest();
         const manifestNormalKeys = [...new Set(manifest.shardKeys.filter((key) => !isConflictCopyFileName(key) && parseShardFileKey(key)))].sort();
-        const normalKeys = manifestNormalKeys.length > 0
-            ? manifestNormalKeys
-            : (await this.discoverAllShardKeys(manifest)).normalKeys;
+        let normalKeys = manifestNormalKeys;
+        if (manifestNormalKeys.length === 0) {
+            /* 旧清单为空/缺失：保持旧行为每次目录发现。 */
+            const discovered = await this.discoverAllShardKeys(manifest);
+            this.lastDirectoryScanAt = this.now();
+            normalKeys = discovered.normalKeys;
+        } else {
+            const nowMs = this.now();
+            const scanDue = this.lastDirectoryScanAt === null
+                || nowMs < this.lastDirectoryScanAt
+                || nowMs - this.lastDirectoryScanAt >= HYDRATE_FALLBACK_SCAN_INTERVAL_MS;
+            if (scanDue) {
+                const discovered = await this.discoverAllShardKeys(manifest);
+                this.lastDirectoryScanAt = nowMs;
+                const manifestKeySet = new Set(manifestNormalKeys);
+                this.orphanNormalShardKeys = new Set(discovered.normalKeys.filter((key) => !manifestKeySet.has(key)));
+            }
+            const manifestKeySet = new Set(manifestNormalKeys);
+            for (const orphanKey of [...this.orphanNormalShardKeys]) {
+                if (manifestKeySet.has(orphanKey)) this.orphanNormalShardKeys.delete(orphanKey);
+            }
+            normalKeys = [...new Set([...manifestNormalKeys, ...this.orphanNormalShardKeys])].sort();
+        }
         const normalKeySet = new Set(normalKeys);
         for (const cachedKey of [...this.shardDataCache.keys()]) {
             if (!normalKeySet.has(cachedKey)) this.forgetShard(cachedKey);
@@ -1090,10 +1196,12 @@ export class CheckinEventShardManager {
             const manifestRevision = manifest.shardRevisions?.[key];
             const cachedShard = this.shardDataCache.get(key);
             const cachedRevision = this.shardRevisionCache.get(key);
-            /* 以 manifest 中 updatedAt/seq 做脏检查：修订号一致（或旧 manifest 无修订号）复用缓存；不一致时回读。 */
+            /* 只有 manifest 明确给出 updatedAt/seq 且与缓存一致才复用；旧 manifest 无修订号强制回读，
+               防止旧版本插件回写丢失 shardRevisions 后继续命中旧缓存漏掉他端新事件。 */
             const cacheFresh = cachedShard !== undefined && cachedRevision !== undefined
-                && (manifestRevision === undefined
-                    || (manifestRevision.updatedAt === cachedRevision.updatedAt && manifestRevision.seq === cachedRevision.seq));
+                && manifestRevision !== undefined
+                && manifestRevision.updatedAt === cachedRevision.updatedAt
+                && manifestRevision.seq === cachedRevision.seq;
             const shard = cacheFresh
                 ? cachedShard
                 : this.requireReadableShard(await this.readShard(key), key);
@@ -1303,7 +1411,7 @@ export class CheckinEventShardManager {
         await this.writeManifest({
             ...manifest,
             shardKeys: [...remainingKeys].sort(),
-        });
+        }, {removeKeys: removedEmptyKeys});
 
         return {compactedKeys, skippedForeignKeys, removedEmptyKeys};
     }
