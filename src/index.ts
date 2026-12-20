@@ -3683,27 +3683,45 @@ export default class CheckinPlugin extends Plugin {
         }
     }
 
-    /* T-1292:锚点归属索引(内核 getBlockInfo 解析,会话内缓存;缺失按未命中处理)。 */
+    /* T-1292/CI-A-08：锚点归属索引单次批量 SQL 解析（会话内缓存；缺失按未命中处理）。 */
     private anchorDocCache = new Map<string, {doc: string; notebook: string}>();
     private anchorDocAttempted = new Set<string>();
     private anchorJumpRequestId = 0;
 
     private async resolveAnchorDocsForRender(blockIds: string[]): Promise<void> {
         const isActive = () => !this.disposed && !this.disposing && this.acceptingOperations;
+        const pending: string[] = [];
         for (const blockId of blockIds.slice(0, 200)) {
             if (!isActive()) return;
-            if (this.anchorDocAttempted.has(blockId)) continue;
+            if (typeof blockId !== "string" || this.anchorDocAttempted.has(blockId)) continue;
             this.anchorDocAttempted.add(blockId);
-            try {
-                const response = await fetchSyncPost("/api/block/getBlockInfo", {id: blockId});
-                if (!isActive()) return;
-                /* 内核 getBlockInfo 的字段是驼峰 rootID(实测 3.8.4),不是 root_id。 */
-                if (response?.code === 0 && response.data?.rootID && response.data?.box) {
-                    this.anchorDocCache.set(blockId, {doc: String(response.data.rootID), notebook: String(response.data.box)});
-                }
-            } catch {
-                /* 查询失败按未命中处理,不阻塞渲染 */
+            pending.push(blockId);
+        }
+        if (pending.length === 0) return;
+        const idLiterals = pending.map((blockId) => `'${blockId.replace(/'/g, "''")}'`).join(",");
+        const stmt = `SELECT id, root_id, box FROM blocks WHERE id IN (${idLiterals})`;
+        try {
+            const response = await this.kernelPost("/api/query/sql", {stmt}) as {
+                code?: number;
+                data?: Array<{id?: unknown; root_id?: unknown; box?: unknown}>;
+            };
+            if (!isActive()) return;
+            if (response?.code !== 0 || !Array.isArray(response.data)) return;
+            const resolved = new Map<string, {doc: string; notebook: string}>();
+            for (const row of response.data) {
+                if (!row || typeof row.id !== "string" || typeof row.root_id !== "string" || typeof row.box !== "string") continue;
+                const rowId = row.id.trim();
+                const doc = row.root_id.trim();
+                const notebook = row.box.trim();
+                if (rowId && doc && notebook) resolved.set(rowId, {doc, notebook});
             }
+            /* 按请求原始顺序回填；SQL 未命中的 id 不写缓存、attempted 已标记（与 getBlockInfo 未命中语义一致）。 */
+            for (const blockId of pending) {
+                const entry = resolved.get(blockId);
+                if (entry) this.anchorDocCache.set(blockId, entry);
+            }
+        } catch {
+            /* 查询失败按未命中处理,不阻塞渲染 */
         }
     }
 
