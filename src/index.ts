@@ -1,11 +1,10 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
 import {DEFAULT_KERNEL_POST_TIMEOUT_MS, KERNEL_ENDPOINTS, createDocWithMd, getIDsByHPath, insertBlock, kernelPost as postKernelRequest, lsNotebooks, rawKernelFetch} from "./api/kernel";
 import {installLvNoticeRuntime, bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findTodayDailyNoteProbe, isLvSyncLockError, isSiyuanSyncInProgress, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, resolveOrCreateTodayDailyNoteResult, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, XIAOLV_DIARY_ZONE_HEADING, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
-import {installLvUiPrefsAutoApply, installLvUiPrefsRuntime} from "./render/lv-ui-prefs";
+import {installLvUiPrefsRuntime, resolveEffectiveMotion, updateLvUiPrefsRoot} from "./render/lv-ui-prefs";
 import {installLvAiGateRuntime} from "./render/lv-ai-gate";
 import {installLvAiRouterRuntime} from "./render/lv-ai-router";
 import {lvMascot} from "./render/ui/mascots";
-import {resolveEffectiveMotion} from "./render/lv-ui-prefs";
 import {watchSiYuanTheme} from "./render/lv-theme";
 import {setupLvUiRoot, lvxSkeleton} from "./render/lv-ui-lite";
 import {createPollerRegistry, LvPollerRegistry} from "./render/lv-ticker-kit";
@@ -8330,10 +8329,14 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
            三件套——根挂 data-lv-ui（token + b3 隔离罩）、单例主题通道、偏好自举。
            幂等：已挂主题通道的根只补 data-lv-ui，避免重复订阅。 */
         setupLvUiRoot(root);
+        const lvPrefsRoots = [...this.rootContexts.keys(), root].filter((r, i, all) => r && r.isConnected && all.indexOf(r) === i);
+        updateLvUiPrefsRoot("siyuan-checkin", lvPrefsRoots);
         if (!this.lvThemeCleanups.has(root)) {
             const unwatchLvTheme = watchSiYuanTheme(root);
-            const unPrefsLvTheme = installLvUiPrefsAutoApply(root);
-            this.lvThemeCleanups.set(root, () => { unwatchLvTheme(); unPrefsLvTheme(); });
+            this.lvThemeCleanups.set(root, () => {
+                unwatchLvTheme();
+                updateLvUiPrefsRoot("siyuan-checkin", Array.from(this.rootContexts.keys()).filter((r) => r !== root && r.isConnected));
+            });
         }
         const page = this.rootPages.ensure(root).page;
         const context = this.ensureRootContext(root);
