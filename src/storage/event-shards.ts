@@ -470,18 +470,29 @@ function emptyManifest(): CheckinShardManifest {
     };
 }
 
-function normalizeManifest(raw: unknown): CheckinShardManifest {
-    if (!raw || typeof raw !== "object") return emptyManifest();
-    const rec = raw as Partial<CheckinShardManifest>;
-    if (rec.format !== "siyuan-checkin-shard-manifest" || rec.version !== 1) return emptyManifest();
+function normalizeManifest(raw: unknown): {manifest: CheckinShardManifest} | {error: string} {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {error: "manifest-not-object"};
+    const rec = raw as Record<string, unknown>;
+    if (rec.format !== "siyuan-checkin-shard-manifest") return {error: "invalid-format"};
+    if (rec.version !== 1) return {error: typeof rec.version === "number" ? `unsupported-version-${rec.version}` : "invalid-version"};
+    if (typeof rec.sharded !== "boolean") return {error: "invalid-sharded"};
+    const isStringList = (value: unknown): value is string[] =>
+        Array.isArray(value) && value.every((entry) => typeof entry === "string" && entry.length > 0);
+    if (!isStringList(rec.deviceIds) || !isStringList(rec.shardKeys)) return {error: "invalid-key-lists"};
+    if (rec.migratedAt !== undefined && typeof rec.migratedAt !== "string") return {error: "invalid-migrated-at"};
+    if (rec.lastSummary !== undefined && (!rec.lastSummary || typeof rec.lastSummary !== "object" || Array.isArray(rec.lastSummary))) {
+        return {error: "invalid-last-summary"};
+    }
     return {
-        format: "siyuan-checkin-shard-manifest",
-        version: 1,
-        sharded: rec.sharded === true,
-        ...(typeof rec.migratedAt === "string" ? {migratedAt: rec.migratedAt} : {}),
-        deviceIds: Array.isArray(rec.deviceIds) ? [...new Set(rec.deviceIds.filter((d): d is string => typeof d === "string" && d.length > 0))] : [],
-        shardKeys: Array.isArray(rec.shardKeys) ? [...new Set(rec.shardKeys.filter((k): k is string => typeof k === "string" && k.length > 0))] : [],
-        ...(rec.lastSummary ? {lastSummary: rec.lastSummary} : {}),
+        manifest: {
+            format: "siyuan-checkin-shard-manifest",
+            version: 1,
+            sharded: rec.sharded,
+            ...(typeof rec.migratedAt === "string" ? {migratedAt: rec.migratedAt} : {}),
+            deviceIds: [...new Set(rec.deviceIds)],
+            shardKeys: [...new Set(rec.shardKeys)],
+            ...(rec.lastSummary ? {lastSummary: rec.lastSummary as ShardMigrationReconciliationSummary} : {}),
+        },
     };
 }
 
@@ -579,16 +590,37 @@ export class CheckinEventShardManager {
         }
     }
 
-    private async readManifest(): Promise<CheckinShardManifest> {
+    private async quarantineCorruptManifest(raw: unknown): Promise<string | undefined> {
+        const backupKey = `${SHARD_MANIFEST_STORAGE_NAME}.corrupt.bak`;
         try {
-            const raw = await this.transport.loadJson(SHARD_MANIFEST_STORAGE_NAME);
-            const manifest = normalizeManifest(raw);
-            this.manifestCache = manifest;
-            return manifest;
+            await this.transport.saveJson(backupKey, raw);
+            return backupKey;
+        } catch {
+            return undefined;
+        }
+    }
+
+    private async readManifest(): Promise<CheckinShardManifest> {
+        let raw: unknown;
+        try {
+            raw = await this.transport.loadJson(SHARD_MANIFEST_STORAGE_NAME);
         } catch (error) {
             /* 读失败≠没有 manifest：否则随后写回会用只含本机 key 的空 manifest 覆盖全局清单。 */
             throw new Error(`[SHARD-MANIFEST-READ-FAILED] ${error instanceof Error ? error.message : String(error)}`);
         }
+        /* 只有真正缺失（null/undefined）才允许创建空清单；存在但结构/版本/类型非法一律隔离阻断。 */
+        if (raw === null || raw === undefined) {
+            const manifest = emptyManifest();
+            this.manifestCache = manifest;
+            return manifest;
+        }
+        const normalized = normalizeManifest(raw);
+        if ("error" in normalized) {
+            const backupKey = await this.quarantineCorruptManifest(raw);
+            throw new Error(`[SHARD-MANIFEST-CORRUPT] ${normalized.error}${backupKey ? ` backup=${backupKey}` : ""}`);
+        }
+        this.manifestCache = normalized.manifest;
+        return normalized.manifest;
     }
 
     private async writeManifest(manifest: CheckinShardManifest): Promise<void> {

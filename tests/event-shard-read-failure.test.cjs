@@ -261,6 +261,69 @@ function makeHarness() {
         assert.equal(rawFiles.has(shards.shardKeyFor("dev-local", "2026-12")), true);
     }
 
+    /* 7) manifest 非法结构/未来版本/类型错误：不得当空清单覆盖；损坏证据备份；恢复后保留他设备 key。 */
+    {
+        const badManifests = [
+            ["missing-format", {foo: 1, shardKeys: ["events/dev-other-2026-11.json"]}],
+            ["future-version", {format: "siyuan-checkin-shard-manifest", version: 2, sharded: true, deviceIds: ["dev-other"], shardKeys: ["events/dev-other-2026-11.json"]}],
+            ["wrong-types", {format: "siyuan-checkin-shard-manifest", version: 1, sharded: true, deviceIds: "oops", shardKeys: "events/dev-other-2026-11.json"}],
+            ["array", ["events/dev-other-2026-11.json"]],
+            ["string", "not-a-manifest"],
+            ["number", 42],
+            ["null-key-list", {format: "siyuan-checkin-shard-manifest", version: 1, sharded: true, deviceIds: null, shardKeys: []}],
+        ];
+        for (const [name, bad] of badManifests) {
+            const {rawFiles, jsonStore, writes, transport} = makeHarness();
+            const key = shards.shardKeyFor("dev-local", "2026-12");
+            jsonStore.set(shards.SHARD_MANIFEST_STORAGE_NAME, structuredClone(bad));
+            const manager = new shards.CheckinEventShardManager("dev-local", transport);
+            const store = model.appendEvent(emptyStore(), makeEvent("ev-new"));
+            await assert.rejects(
+                () => manager.syncStoreEvents(store, {immediate: true}),
+                /SHARD-MANIFEST-CORRUPT/,
+                `${name}: corrupt manifest must abort flush`,
+            );
+            assert.deepEqual(jsonStore.get(shards.SHARD_MANIFEST_STORAGE_NAME), bad, `${name}: corrupt manifest must not be overwritten`);
+            assert.equal(rawFiles.has(key), false, `${name}: no shard may be written`);
+            assert.equal(writes.length, 0, `${name}: no raw writes allowed`);
+            assert.deepEqual(jsonStore.get(`${shards.SHARD_MANIFEST_STORAGE_NAME}.corrupt.bak`), bad, `${name}: corrupt manifest evidence must be backed up`);
+        }
+
+        /* 真正缺失（null）→ 正常产生空清单并写回本机 key。 */
+        const missing = makeHarness();
+        missing.jsonStore.set(shards.SHARD_MANIFEST_STORAGE_NAME, null);
+        const missingManager = new shards.CheckinEventShardManager("dev-local", missing.transport);
+        const missingStore = model.appendEvent(emptyStore(), makeEvent("ev-new"));
+        await missingManager.syncStoreEvents(missingStore, {immediate: true});
+        const created = missing.jsonStore.get(shards.SHARD_MANIFEST_STORAGE_NAME);
+        assert.equal(created.format, "siyuan-checkin-shard-manifest");
+        assert.equal(created.version, 1);
+        assert.equal(created.sharded, true);
+        assert.deepEqual(created.deviceIds, ["dev-local"]);
+        assert.ok(created.shardKeys.includes(shards.shardKeyFor("dev-local", "2026-12")), "true missing manifest must create empty manifest + own key");
+
+        /* 损坏阻断后恢复合法 manifest：pending 补落盘且保留 other-device key/deviceId。 */
+        const recovered = makeHarness();
+        const key = shards.shardKeyFor("dev-local", "2026-12");
+        const otherKey = "events/dev-other-2026-11.json";
+        recovered.jsonStore.set(shards.SHARD_MANIFEST_STORAGE_NAME, {
+            format: "siyuan-checkin-shard-manifest", version: 1, sharded: true,
+            deviceIds: "oops", shardKeys: "events/dev-other-2026-11.json",
+        });
+        const recoveredManager = new shards.CheckinEventShardManager("dev-local", recovered.transport);
+        const recoveredStore = model.appendEvent(emptyStore(), makeEvent("ev-new"));
+        await assert.rejects(() => recoveredManager.syncStoreEvents(recoveredStore, {immediate: true}), /SHARD-MANIFEST-CORRUPT/);
+        recovered.jsonStore.set(shards.SHARD_MANIFEST_STORAGE_NAME, {
+            format: "siyuan-checkin-shard-manifest", version: 1, sharded: true,
+            deviceIds: ["dev-other"], shardKeys: [otherKey],
+        });
+        await recoveredManager.flushPendingShards(recoveredStore, "normal");
+        const healedManifest = recovered.jsonStore.get(shards.SHARD_MANIFEST_STORAGE_NAME);
+        assert.deepEqual([...healedManifest.shardKeys].sort(), [otherKey, key].sort(), "recovered flush must keep other-device shardKeys");
+        assert.deepEqual([...healedManifest.deviceIds].sort(), ["dev-local", "dev-other"].sort(), "recovered flush must keep other-device ids");
+        assert.ok(recovered.rawFiles.has(key), "pending event must land after manifest recovery");
+    }
+
     console.log("event-shard read failure regression passed: three-state reads, pending retention, corrupt quarantine, hydrate/manifest fail-closed.");
     fs.rmSync(outputRoot, {recursive: true, force: true});
 })().catch((error) => {
