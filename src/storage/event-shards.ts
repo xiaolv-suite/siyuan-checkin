@@ -760,6 +760,7 @@ export class CheckinEventShardManager {
         healedTombstones: CheckinEventTombstone[];
     }> {
         const activeManifest = manifest || await this.readManifest();
+        let manifestState = activeManifest;
         const {conflictKeys} = await this.discoverAllShardKeys(activeManifest);
         const healedEvents: CheckinEvent[] = [];
         const healedTombstones: CheckinEventTombstone[] = [];
@@ -769,20 +770,46 @@ export class CheckinEventShardManager {
             /* 冲突副本同样三态读取：失败或损坏都保持原文件不动，不消费、不删除。 */
             const conflictRead = await this.readShard(conflictKey);
             if (conflictRead.status !== "ok") continue;
-            for (const ev of conflictRead.shard.events) healedEvents.push(ev);
-            for (const ts of conflictRead.shard.eventTombstones) healedTombstones.push(ts);
+            /* 每个副本独立归并，禁止把上一副本的事件/墓碑带进本副本的月份桶。 */
+            const copyEvents = conflictRead.shard.events;
+            const copyTombstones = conflictRead.shard.eventTombstones;
+            healedEvents.push(...copyEvents);
+            healedTombstones.push(...copyTombstones);
 
             // 将冲突副本里的事件/墓碑幂等归拢到本设备对应写月分片后再删除冲突副本
             const byMonth = new Map<string, {events: CheckinEvent[]; tombstones: CheckinEventTombstone[]}>();
-            for (const ev of healedEvents) {
+            const ensureBucket = (month: string) => {
+                let bucket = byMonth.get(month);
+                if (!bucket) {
+                    bucket = {events: [], tombstones: []};
+                    byMonth.set(month, bucket);
+                }
+                return bucket;
+            };
+            const monthsByEventId = new Map<string, Set<string>>();
+            for (const ev of copyEvents) {
                 const month = getWriteShardMonth(ev);
-                const bucket = byMonth.get(month) || {events: [], tombstones: []};
-                bucket.events = [...bucket.events, ev];
-                byMonth.set(month, bucket);
+                ensureBucket(month).events.push(ev);
+                let months = monthsByEventId.get(ev.id);
+                if (!months) {
+                    months = new Set<string>();
+                    monthsByEventId.set(ev.id, months);
+                }
+                months.add(month);
             }
-            if (byMonth.size === 0 && healedTombstones.length > 0) {
+            /* 墓碑按 eventId 落到同副本中对应事件所在的全部月份；无对应事件时落到本机当前月。 */
+            const unassignedTombstones: CheckinEventTombstone[] = [];
+            for (const ts of copyTombstones) {
+                const months = monthsByEventId.get(ts.eventId);
+                if (months && months.size > 0) {
+                    for (const month of months) ensureBucket(month).tombstones.push(ts);
+                } else {
+                    unassignedTombstones.push(ts);
+                }
+            }
+            if (unassignedTombstones.length > 0) {
                 const fallbackMonth = localShardMonth(new Date(this.now()));
-                byMonth.set(fallbackMonth, {events: [], tombstones: healedTombstones});
+                ensureBucket(fallbackMonth).tombstones.push(...unassignedTombstones);
             }
             const addedKeys: string[] = [];
             /* 先确认所有目标月分片可读，任一读失败/损坏就中止自愈，避免用 healed 项覆盖旧分片。 */
@@ -809,13 +836,13 @@ export class CheckinEventShardManager {
                 addedKeys.push(targetKey);
             }
             if (addedKeys.length > 0) {
-                const nextManifest: CheckinShardManifest = {
-                    ...activeManifest,
+                manifestState = {
+                    ...manifestState,
                     sharded: true,
-                    deviceIds: [...new Set([...activeManifest.deviceIds, this.deviceId])],
-                    shardKeys: [...new Set([...activeManifest.shardKeys, ...addedKeys])],
+                    deviceIds: [...new Set([...manifestState.deviceIds, this.deviceId])],
+                    shardKeys: [...new Set([...manifestState.shardKeys, ...addedKeys])],
                 };
-                await this.writeManifest(nextManifest);
+                await this.writeManifest(manifestState);
             }
             await this.removeShard(conflictKey);
             conflictCopiesConsumed += 1;
