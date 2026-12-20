@@ -1,7 +1,7 @@
 # 当前状态与开放待办指针
 
 更新：2026-12-20（已发布 `v2026.12.30`；本地候选已升版 `2026.12.31` 进入发版准备：构建、门禁进行中，未 push、未打 tag）。
-- 本地候选构建（2026-12-20，v2026.12.31 本地 Windows 构建）：`dist/index.js` 2218345 B（gzip 660563 B）、`dist/index.css` 838054 B、`package.zip` 1729316 B / SHA-256 `08ecadb4cf8136e91ce2d8c6b606b8143dd207f5f0341aa570dcc55164fb0f54`（`package.zip.sha256` 已按本地构建回填）。
+- 本地候选构建（2026-12-20，v2026.12.31 本地 Windows 构建）：`dist/index.js` 2218432 B（gzip 660614 B）、`dist/index.css` 838054 B、`package.zip` 1729367 B / SHA-256 `3431e006c43a728dcea2425d0216bd050557ad3787ead830312a027e767847f8`（`package.zip.sha256` 已按本地构建回填）。
 
 > **发布状态口径（2026-12-20）**：已发布的是 `v2026.12.30`（GitHub Release）。当前本地 HEAD（本轮文档提交前为 `306f6321`）领先 `v2026.12.30` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` / `src/version.ts` 已统一升版为 `2026.12.31`（发版准备中）。本地候选增量单列见下节。
 
