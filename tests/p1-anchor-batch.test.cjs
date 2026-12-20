@@ -1,6 +1,6 @@
-/* CI-A-08 回归：锚点归属解析改为单次批量 SQL（最多 200 个 id）。
-   覆盖：O(1) SQL、200 上限切片、转义/去重、乱序结果按原请求顺序映射、缺失 id 不缓存且不重试、
-   失败/非 0 响应不阻塞渲染、teardown 后不写缓存。 */
+/* CI-A-08 回归：锚点归属解析按 ≤50 分批 SQL（最多 200 个 id），防御内核 SQL 默认 64 行上限。
+   覆盖：每批 ≤50 + LIMIT 50、130/200 锚点模拟 64 行上限仍全量命中、200 上限切片、转义/去重、
+   乱序结果按原请求顺序映射、缺失 id 不缓存且不重试、失败/非 0 响应不阻塞渲染、teardown 后不写缓存。 */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -35,21 +35,24 @@ function makeHost(handler) {
 const ids = (count, prefix = "20261202080000-") => Array.from({length: count}, (_, index) => `${prefix}${String(index).padStart(7, "0")}`);
 
 (async () => {
-    /* 1) 200 锚点 → 1 次 SQL；结果乱序返回仍按请求顺序映射。 */
+    /* 1) 200 锚点 → 4 批 SQL（每批 ≤50 + LIMIT 50）；模拟内核最多回 64 行仍全部命中且按原请求顺序映射。 */
     {
         const blockIds = ids(200);
-        const rows = blockIds.map((id, index) => ({
-            id,
-            root_id: `doc-${index % 7}`,
-            box: `nb-${index % 7}`,
-        })).reverse();
-        const host = makeHost(async () => ({code: 0, data: rows}));
+        const host = makeHost(async (_url, payload) => {
+            const stmt = payload.stmt;
+            const requested = [...stmt.matchAll(/'(\d{14}-\d{7})'/g)].map((match) => match[1]);
+            assert.ok(requested.length > 0 && requested.length <= 50, `each batch must request <=50 ids, got ${requested.length}`);
+            assert.match(stmt, /LIMIT 50$/, "each batch SQL must carry an explicit LIMIT 50");
+            const rows = requested.map((id) => {
+                const index = blockIds.indexOf(id);
+                return {id, root_id: `doc-${index % 7}`, box: `nb-${index % 7}`};
+            }).reverse();
+            /* 模拟内核 SQL 默认 64 行上限（每批 ≤50 行，不受截断影响）。 */
+            return {code: 0, data: rows.slice(0, 64)};
+        });
         await host.resolveAnchorDocsForRender(blockIds);
-        assert.equal(host.calls.length, 1, "200 anchors must resolve in one SQL request");
-        assert.equal(host.calls[0].url, "/api/query/sql");
-        const stmt = host.calls[0].payload.stmt;
-        assert.match(stmt, /^SELECT id, root_id, box FROM blocks WHERE id IN \(/);
-        assert.equal((stmt.match(/'\d{14}-\d{7}'/g) || []).length, 200, "query must include all 200 ids");
+        assert.equal(host.calls.length, 4, "200 anchors must resolve in 4 batches of <=50");
+        assert.equal(host.calls.every((call) => call.url === "/api/query/sql"), true);
         assert.equal(host.anchorDocCache.size, 200);
         assert.deepEqual([...host.anchorDocCache.keys()], blockIds, "cache must be populated in original request order");
         for (let index = 0; index < blockIds.length; index += 1) {
@@ -58,13 +61,36 @@ const ids = (count, prefix = "20261202080000-") => Array.from({length: count}, (
         assert.equal(host.anchorDocAttempted.size, 200);
     }
 
+    /* 1b) 130 锚点（>64）+ 服务端每次只回前 64 行：每批 50 → 全量命中；缺失 id 语义明确。 */
+    {
+        const blockIds = ids(130);
+        const existing = new Set(blockIds.filter((_, index) => index % 2 === 0));
+        const host = makeHost(async (_url, payload) => {
+            const stmt = payload.stmt;
+            const requested = [...stmt.matchAll(/'(\d{14}-\d{7})'/g)].map((match) => match[1]);
+            const rows = requested.filter((id) => existing.has(id)).map((id) => ({id, root_id: `doc-${id}`, box: "nb-x"}));
+            return {code: 0, data: rows.slice(0, 64)};
+        });
+        await host.resolveAnchorDocsForRender(blockIds);
+        assert.equal(host.calls.length, 3, "130 anchors split into 3 batches (50+50+30)");
+        assert.equal(host.anchorDocCache.size, existing.size, "all existing anchors (>64) must be cached across batches");
+        for (const id of existing) assert.deepEqual(host.anchorDocCache.get(id), {doc: `doc-${id}`, notebook: "nb-x"});
+        assert.equal(host.anchorDocAttempted.size, 130);
+        await host.resolveAnchorDocsForRender(blockIds);
+        assert.equal(host.calls.length, 3, "already attempted (including missing) ids must not trigger another query");
+        const fresh = ids(2, "20261202080000-fresh-");
+        await host.resolveAnchorDocsForRender(fresh);
+        assert.equal(host.calls.length, 4, "only new ids trigger a query");
+        assert.equal(host.anchorDocCache.has(fresh[0]), false, "missing new id must not be cached");
+    }
+
     /* 2) 250 锚点只取前 200，超限 id 不进入 SQL、不标记 attempted。 */
     {
         const blockIds = ids(250);
         const host = makeHost(async () => ({code: 0, data: []}));
         await host.resolveAnchorDocsForRender(blockIds);
-        assert.equal(host.calls.length, 1);
-        const stmt = host.calls[0].payload.stmt;
+        assert.equal(host.calls.length, 4, "250 anchors are capped to 200 -> 4 batches");
+        const stmt = host.calls.map((call) => call.payload.stmt).join("\n");
         assert.ok(stmt.includes(`'${blockIds[0]}'`));
         assert.ok(stmt.includes(`'${blockIds[199]}'`));
         assert.equal(stmt.includes(blockIds[200]), false, "ids beyond the 200 cap must not be queried");
@@ -105,7 +131,7 @@ const ids = (count, prefix = "20261202080000-") => Array.from({length: count}, (
         await host.resolveAnchorDocsForRender(["b'quote", "b'quote"]);
         assert.equal(host.calls.length, 1);
         const stmt = host.calls[0].payload.stmt;
-        assert.equal(stmt.includes("WHERE id IN ('b''quote')"), true, "single quotes must be escaped and duplicates deduplicated");
+        assert.equal(stmt.includes("WHERE id IN ('b''quote') LIMIT 50"), true, "single quotes must be escaped and duplicates deduplicated");
         assert.deepEqual(host.anchorDocCache.get("b'quote"), {doc: "doc-q", notebook: "nb-q"});
         assert.equal(host.anchorDocAttempted.size, 1);
     }

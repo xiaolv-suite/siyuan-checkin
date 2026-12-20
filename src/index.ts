@@ -3698,30 +3698,36 @@ export default class CheckinPlugin extends Plugin {
             pending.push(blockId);
         }
         if (pending.length === 0) return;
-        const idLiterals = pending.map((blockId) => `'${blockId.replace(/'/g, "''")}'`).join(",");
-        const stmt = `SELECT id, root_id, box FROM blocks WHERE id IN (${idLiterals})`;
-        try {
-            const response = await this.kernelPost("/api/query/sql", {stmt}) as {
-                code?: number;
-                data?: Array<{id?: unknown; root_id?: unknown; box?: unknown}>;
-            };
+        /* 内核 /api/query/sql 默认最多回 64 行：显式按 ≤50 分批并带 LIMIT，避免 >64 锚点被截断。 */
+        const resolved = new Map<string, {doc: string; notebook: string}>();
+        for (let offset = 0; offset < pending.length; offset += 50) {
             if (!isActive()) return;
-            if (response?.code !== 0 || !Array.isArray(response.data)) return;
-            const resolved = new Map<string, {doc: string; notebook: string}>();
-            for (const row of response.data) {
-                if (!row || typeof row.id !== "string" || typeof row.root_id !== "string" || typeof row.box !== "string") continue;
-                const rowId = row.id.trim();
-                const doc = row.root_id.trim();
-                const notebook = row.box.trim();
-                if (rowId && doc && notebook) resolved.set(rowId, {doc, notebook});
+            const batch = pending.slice(offset, offset + 50);
+            const idLiterals = batch.map((blockId) => `'${blockId.replace(/'/g, "''")}'`).join(",");
+            const stmt = `SELECT id, root_id, box FROM blocks WHERE id IN (${idLiterals}) LIMIT 50`;
+            try {
+                const response = await this.kernelPost("/api/query/sql", {stmt}) as {
+                    code?: number;
+                    data?: Array<{id?: unknown; root_id?: unknown; box?: unknown}>;
+                };
+                if (!isActive()) return;
+                if (response?.code !== 0 || !Array.isArray(response.data)) continue;
+                for (const row of response.data) {
+                    if (!row || typeof row.id !== "string" || typeof row.root_id !== "string" || typeof row.box !== "string") continue;
+                    const rowId = row.id.trim();
+                    const doc = row.root_id.trim();
+                    const notebook = row.box.trim();
+                    if (rowId && doc && notebook) resolved.set(rowId, {doc, notebook});
+                }
+            } catch {
+                /* 单批查询失败按未命中处理,不阻塞渲染与其它批次 */
             }
-            /* 按请求原始顺序回填；SQL 未命中的 id 不写缓存、attempted 已标记（与 getBlockInfo 未命中语义一致）。 */
-            for (const blockId of pending) {
-                const entry = resolved.get(blockId);
-                if (entry) this.anchorDocCache.set(blockId, entry);
-            }
-        } catch {
-            /* 查询失败按未命中处理,不阻塞渲染 */
+        }
+        if (!isActive()) return;
+        /* 按请求原始顺序回填；SQL 未命中的 id 不写缓存、attempted 已标记（与 getBlockInfo 未命中语义一致）。 */
+        for (const blockId of pending) {
+            const entry = resolved.get(blockId);
+            if (entry) this.anchorDocCache.set(blockId, entry);
         }
     }
 
