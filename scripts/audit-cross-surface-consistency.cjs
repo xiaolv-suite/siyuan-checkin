@@ -26,13 +26,13 @@ function check(title, fn) {
     }
 }
 
-// 1. CSS 体积与 820KiB 基线（2026-12-10 负责人决策；12.10 实测 788,625 B）
-check("CSS 预算锁死在 820 KiB (839,680 B) 内", () => {
+// 1. CSS 体积与 840KiB 基线（2026-12-20 孙堃批准 820→840 KiB，topic#151 移动密度；原 12.10 基线 820KiB）
+check("CSS 预算锁死在 840 KiB (860,160 B) 内", () => {
     const cssPath = path.join(root, "dist", "index.css");
     const stat = fs.statSync(cssPath);
-    const maxSize = 839680;
-    assert(stat.size <= maxSize, `dist/index.css size (${stat.size}B) exceeds 820KiB limit (${maxSize}B)`);
-    console.log(`       Evidence: Actual CSS size = ${stat.size} B (${(stat.size / 1024).toFixed(2)} KiB) <= 839,680 B`);
+    const maxSize = 860160;
+    assert(stat.size <= maxSize, `dist/index.css size (${stat.size}B) exceeds 840KiB limit (${maxSize}B)`);
+    console.log(`       Evidence: Actual CSS size = ${stat.size} B (${(stat.size / 1024).toFixed(2)} KiB) <= 860,160 B`);
 });
 
 // 2. 图标规范：复用思源宿主原生 SVG 图标，零第三方字体图标库

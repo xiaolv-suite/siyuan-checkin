@@ -263,11 +263,11 @@ function makePost(overrides = {}) {
     assert.match(occasionSource, /guardOccasionBlocks\(\[existingTaskBlockId, bookDocId\]\)/, "事项任务块增量更新前必须校验加密本");
 
     /* CSS Plan B：本单按负责人裁定保持回退（整文件迁移会丢跨表面规则），
-       改由新工单按选择器级拆分或授权首屏预加载。这里守住「不得悄悄放宽既有 820 KiB 预算 / 不得半拆」。 */
+       改由新工单按选择器级拆分或授权首屏预加载。这里守住「预算常量只能按负责人批准值调整（2026-12-20 孙堃批准 820→840 KiB，topic#151）/ 不得半拆」。 */
     const componentHub = fs.readFileSync(path.join(sourceRoot, "ui", "components", "index.scss"), "utf8");
     assert.match(componentHub, /@forward "\.\/(?:editor|review|archived|occasions|settings)"/, "CSS Plan B 未落地：五表面 partial 必须仍在主样式表");
     const cssHygiene = fs.readFileSync(path.join(root, "tests", "css-hygiene.test.cjs"), "utf8");
-    assert.match(cssHygiene, /HARD_BUDGET_BYTES = 820 \* 1024/, "CSS Plan B 未落地前不得改动现有 820 KiB 预算");
+    assert.match(cssHygiene, /HARD_BUDGET_BYTES = 840 \* 1024/, "CSS 硬预算须保持负责人批准的 840 KiB（2026-12-20 孙堃批准 820→840，topic#151）");
     const webpackSource = fs.readFileSync(path.join(root, "webpack.config.js"), "utf8");
     assert.doesNotMatch(webpackSource, /chunkFilename: "\[name\]\.css"/, "CSS Plan B 未落地前不得启用 CSS chunk 输出");
 
