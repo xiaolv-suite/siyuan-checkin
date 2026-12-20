@@ -789,7 +789,8 @@ export class CheckinEventShardManager {
             const monthsByEventId = new Map<string, Set<string>>();
             for (const ev of copyEvents) {
                 const month = getWriteShardMonth(ev);
-                ensureBucket(month).events.push(ev);
+                const bucket = ensureBucket(month);
+                bucket.events = [...bucket.events, ev];
                 let months = monthsByEventId.get(ev.id);
                 if (!months) {
                     months = new Set<string>();
@@ -802,14 +803,18 @@ export class CheckinEventShardManager {
             for (const ts of copyTombstones) {
                 const months = monthsByEventId.get(ts.eventId);
                 if (months && months.size > 0) {
-                    for (const month of months) ensureBucket(month).tombstones.push(ts);
+                    for (const month of months) {
+                        const bucket = ensureBucket(month);
+                        bucket.tombstones = [...bucket.tombstones, ts];
+                    }
                 } else {
                     unassignedTombstones.push(ts);
                 }
             }
             if (unassignedTombstones.length > 0) {
                 const fallbackMonth = localShardMonth(new Date(this.now()));
-                ensureBucket(fallbackMonth).tombstones.push(...unassignedTombstones);
+                const bucket = ensureBucket(fallbackMonth);
+                bucket.tombstones = [...bucket.tombstones, ...unassignedTombstones];
             }
             const addedKeys: string[] = [];
             /* 先确认所有目标月分片可读，任一读失败/损坏就中止自愈，避免用 healed 项覆盖旧分片。 */
