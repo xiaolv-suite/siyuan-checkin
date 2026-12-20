@@ -1,6 +1,6 @@
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
 import {DEFAULT_KERNEL_POST_TIMEOUT_MS, KERNEL_ENDPOINTS, createDocWithMd, getIDsByHPath, insertBlock, kernelPost as postKernelRequest, lsNotebooks, rawKernelFetch} from "./api/kernel";
-import {bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findTodayDailyNoteProbe, isLvSyncLockError, isSiyuanSyncInProgress, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, resolveOrCreateTodayDailyNoteResult, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, XIAOLV_DIARY_ZONE_HEADING, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
+import {installLvNoticeRuntime, bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findTodayDailyNoteProbe, isLvSyncLockError, isSiyuanSyncInProgress, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, resolveOrCreateTodayDailyNoteResult, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, XIAOLV_DIARY_ZONE_HEADING, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
 import {installLvUiPrefsAutoApply, installLvUiPrefsRuntime} from "./render/lv-ui-prefs";
 import {installLvAiGateRuntime} from "./render/lv-ai-gate";
 import {installLvAiRouterRuntime} from "./render/lv-ai-router";
@@ -4374,6 +4374,7 @@ private reviewCompatibilitySnapshot?: {
         this.disposer.add(installLvAiGateRuntime("siyuan-checkin"));
         this.disposer.add(installLvAiRouterRuntime("siyuan-checkin"));
         this.disposer.add(installLvUiPrefsRuntime("siyuan-checkin"));
+        this.disposer.add(installLvNoticeRuntime("siyuan-checkin"));
         this.currentPage = "today";
         this.disposed = false;
         this.disposing = false;
