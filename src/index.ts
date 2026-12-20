@@ -473,6 +473,7 @@ import {
 import {
     OCCASIONS_MIGRATION_BAK_STORAGE_NAME,
     CheckinEventShardManager,
+    classifyRawFileResponse,
     createShardMigrationBackup,
     generateUniqueShardDeviceId,
     isShardMigrationBackupExpired,
@@ -14648,7 +14649,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 }
             },
             readRawFile: async (relPath) => {
-                if (typeof fetch !== "function") return null;
+                if (typeof fetch !== "function") return {status: "error" as const, reason: "fetch-unavailable"};
                 try {
                     const res = await fetch("/api/file/getFile", {
                         method: "POST",
@@ -14656,12 +14657,12 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         headers: {"Content-Type": "application/json"},
                         body: JSON.stringify({path: `${baseDir}/${relPath}`}),
                     });
-                    if (!res.ok || res.status === 404) return null;
+                    if (res.status === 404) return {status: "missing" as const};
+                    if (!res.ok) return {status: "error" as const, reason: `http-${res.status}`};
                     const text = await res.text();
-                    if (/^\s*\{\s*"code"\s*:\s*404\b/.test(text)) return null;
-                    return text;
-                } catch {
-                    return null;
+                    return classifyRawFileResponse(res.status, text);
+                } catch (error) {
+                    return {status: "error" as const, reason: error instanceof Error ? error.message : "fetch-failed"};
                 }
             },
             writeRawFile: async (relPath, content) => {

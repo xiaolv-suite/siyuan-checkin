@@ -165,17 +165,70 @@ export interface ShardMigrationBackupEnvelope {
 
 export type ShardFlushReason = "normal" | "coalesce" | "delete" | "remove" | "reset" | "restore" | "import" | "unload";
 
+/** CI-A-01：原始文件读取必须是三态，不能把读失败伪装成 404/不存在。 */
+export type ShardRawFileRead =
+    | {status: "ok"; text: string}
+    | {status: "missing"}
+    | {status: "error"; reason?: string};
+
+export type ShardReadResult =
+    | {status: "ok"; shard: CheckinEventShardFile; rawText?: string}
+    | {status: "missing"}
+    | {status: "error"; reason: string}
+    | {status: "corrupt"; reason: string; rawText?: string; backupKey?: string};
+
 export interface EventShardTransport {
     loadJson: (key: string) => Promise<unknown>;
     saveJson: (key: string, value: unknown) => Promise<unknown>;
     removeJson?: (key: string) => Promise<unknown>;
     listDirFiles?: (relDir: string) => Promise<string[]>;
-    readRawFile?: (relPath: string) => Promise<string | null>;
+    /* 兼容旧测试桩（string=存在、null=不存在）；生产 transport 必须返回显式三态。 */
+    readRawFile?: (relPath: string) => Promise<ShardRawFileRead | string | null | undefined>;
     writeRawFile?: (relPath: string, content: string) => Promise<void>;
     removeRawFile?: (relPath: string) => Promise<void>;
     setTimer?: (fn: () => void, ms: number) => unknown;
     clearTimer?: (handle: unknown) => void;
     nowMs?: () => number;
+}
+
+export function classifyRawFileResponse(status: number, text: string): ShardRawFileRead {
+    if (status === 404) return {status: "missing"};
+    if (!Number.isFinite(status) || status < 200 || status >= 300) {
+        return {status: "error", reason: `http-${status}`};
+    }
+    const rawText = typeof text === "string" ? text : "";
+    if (/^\s*\{\s*"code"\s*:\s*404\b/.test(rawText)) return {status: "missing"};
+    if (/^\s*\{\s*"code"\s*:\s*-?\d+\b/.test(rawText)) {
+        try {
+            const parsed = JSON.parse(rawText) as {code?: unknown; events?: unknown; format?: unknown};
+            if (parsed && typeof parsed === "object" && typeof parsed.code === "number"
+                && parsed.code !== 0 && parsed.events === undefined && parsed.format === undefined) {
+                return {status: "error", reason: `kernel-code-${parsed.code}`};
+            }
+        } catch {
+            /* 不是合法内核信封，交给上层按损坏 JSON 隔离 */
+        }
+    }
+    return {status: "ok", text: rawText};
+}
+
+function normalizeRawFileRead(raw: ShardRawFileRead | string | null | undefined): ShardRawFileRead {
+    if (typeof raw === "string") return {status: "ok", text: raw};
+    if (raw === null || raw === undefined) return {status: "missing"};
+    if (raw.status === "ok") {
+        return typeof raw.text === "string"
+            ? {status: "ok", text: raw.text}
+            : {status: "error", reason: "raw-ok-without-text"};
+    }
+    if (raw.status === "missing") return {status: "missing"};
+    return {status: "error", reason: typeof raw.reason === "string" && raw.reason ? raw.reason : "raw-read-failed"};
+}
+
+function isShardJsonShape(raw: unknown): boolean {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+    const rec = raw as {format?: unknown; events?: unknown; eventTombstones?: unknown};
+    if (typeof rec.format === "string" && rec.format !== "siyuan-checkin-event-shard") return false;
+    return rec.format === "siyuan-checkin-event-shard" || Array.isArray(rec.events) || Array.isArray(rec.eventTombstones);
 }
 
 export function generateUniqueShardDeviceId(): string {
@@ -527,10 +580,15 @@ export class CheckinEventShardManager {
     }
 
     private async readManifest(): Promise<CheckinShardManifest> {
-        const raw = await this.transport.loadJson(SHARD_MANIFEST_STORAGE_NAME).catch(() => null);
-        const manifest = normalizeManifest(raw);
-        this.manifestCache = manifest;
-        return manifest;
+        try {
+            const raw = await this.transport.loadJson(SHARD_MANIFEST_STORAGE_NAME);
+            const manifest = normalizeManifest(raw);
+            this.manifestCache = manifest;
+            return manifest;
+        } catch (error) {
+            /* 读失败≠没有 manifest：否则随后写回会用只含本机 key 的空 manifest 覆盖全局清单。 */
+            throw new Error(`[SHARD-MANIFEST-READ-FAILED] ${error instanceof Error ? error.message : String(error)}`);
+        }
     }
 
     private async writeManifest(manifest: CheckinShardManifest): Promise<void> {
@@ -538,26 +596,81 @@ export class CheckinEventShardManager {
         await this.transport.saveJson(SHARD_MANIFEST_STORAGE_NAME, manifest);
     }
 
-    private async readShard(shardKey: string): Promise<CheckinEventShardFile | null> {
+    private async quarantineCorruptShard(shardKey: string, rawText: string | undefined): Promise<string | undefined> {
+        if (typeof rawText !== "string" || !this.transport.writeRawFile) return undefined;
+        const backupKey = `${shardKey.replace(/\.json$/i, "")}.corrupt.bak`;
+        try {
+            if (this.transport.readRawFile) {
+                const existing = normalizeRawFileRead(await this.transport.readRawFile(backupKey));
+                if (existing.status === "ok") return backupKey;
+                if (existing.status === "error") return undefined;
+            }
+            await this.transport.writeRawFile(backupKey, rawText);
+            return backupKey;
+        } catch {
+            return undefined;
+        }
+    }
+
+    private async corruptShard(shardKey: string, reason: string, rawText?: string): Promise<ShardReadResult> {
+        const backupKey = await this.quarantineCorruptShard(shardKey, rawText);
+        return {status: "corrupt", reason, ...(rawText !== undefined ? {rawText} : {}), ...(backupKey ? {backupKey} : {})};
+    }
+
+    private async readShardFromJson(shardKey: string, fallbackDev: string, fallbackMonth: string): Promise<ShardReadResult> {
+        try {
+            const rawObj = await this.transport.loadJson(shardKey);
+            if (rawObj === null || rawObj === undefined) return {status: "missing"};
+            if (!isShardJsonShape(rawObj)) return {status: "corrupt", reason: "invalid-shard-shape"};
+            const shard = normalizeShardFile(rawObj, fallbackDev, fallbackMonth);
+            if (!shard) return {status: "corrupt", reason: "invalid-shard-shape"};
+            return {status: "ok", shard};
+        } catch (error) {
+            return {status: "error", reason: `json-read-failed: ${error instanceof Error ? error.message : String(error)}`};
+        }
+    }
+
+    private async readShard(shardKey: string): Promise<ShardReadResult> {
         const parsedKey = parseShardFileKey(shardKey);
         const fallbackDev = parsedKey?.deviceId || this.deviceId;
         const fallbackMonth = parsedKey?.shardMonth || "1970-01";
+        let rawState: ShardRawFileRead | undefined;
         if (this.transport.readRawFile) {
             try {
-                const rawText = await this.transport.readRawFile(shardKey);
-                if (rawText !== null && rawText.trim()) {
-                    return normalizeShardFile(JSON.parse(rawText), fallbackDev, fallbackMonth);
+                rawState = normalizeRawFileRead(await this.transport.readRawFile(shardKey));
+            } catch (error) {
+                rawState = {status: "error", reason: `raw-read-threw: ${error instanceof Error ? error.message : String(error)}`};
+            }
+            if (rawState.status === "ok") {
+                let parsed: unknown;
+                try {
+                    parsed = JSON.parse(rawState.text);
+                } catch {
+                    return await this.corruptShard(shardKey, "invalid-json", rawState.text);
                 }
-            } catch {
-                // fallback to loadJson
+                if (!isShardJsonShape(parsed)) {
+                    return await this.corruptShard(shardKey, "invalid-shard-shape", rawState.text);
+                }
+                const shard = normalizeShardFile(parsed, fallbackDev, fallbackMonth);
+                if (!shard) return await this.corruptShard(shardKey, "invalid-shard-shape", rawState.text);
+                return {status: "ok", shard, rawText: rawState.text};
+            }
+            if (rawState.status === "error") {
+                /* 读失败时不要把它当“不存在”；仅当旧 JSON 通道能给出完整有效分片时才兜底。 */
+                const jsonFallback = await this.readShardFromJson(shardKey, fallbackDev, fallbackMonth);
+                if (jsonFallback.status === "ok") return jsonFallback;
+                return {status: "error", reason: rawState.reason || "raw-read-failed"};
             }
         }
-        try {
-            const rawObj = await this.transport.loadJson(shardKey);
-            return normalizeShardFile(rawObj, fallbackDev, fallbackMonth);
-        } catch {
-            return null;
-        }
+        return await this.readShardFromJson(shardKey, fallbackDev, fallbackMonth);
+    }
+
+    private requireReadableShard(result: ShardReadResult, shardKey: string): CheckinEventShardFile | null {
+        if (result.status === "ok") return result.shard;
+        if (result.status === "missing") return null;
+        const code = result.status === "corrupt" ? "SHARD-CORRUPT" : "SHARD-READ-FAILED";
+        const backup = result.status === "corrupt" && result.backupKey ? ` backup=${result.backupKey}` : "";
+        throw new Error(`[${code}] ${shardKey}: ${result.reason}${backup}`);
     }
 
     private async writeShard(shardKey: string, shard: CheckinEventShardFile): Promise<void> {
@@ -621,34 +734,11 @@ export class CheckinEventShardManager {
         let conflictCopiesConsumed = 0;
 
         for (const conflictKey of conflictKeys) {
-            let parsedRaw: unknown = null;
-            if (this.transport.readRawFile) {
-                try {
-                    const txt = await this.transport.readRawFile(conflictKey);
-                    if (txt) parsedRaw = JSON.parse(txt);
-                } catch {
-                    parsedRaw = null;
-                }
-            }
-            if (!parsedRaw) {
-                try {
-                    parsedRaw = await this.transport.loadJson(conflictKey);
-                } catch {
-                    parsedRaw = null;
-                }
-            }
-            if (!parsedRaw || typeof parsedRaw !== "object") continue;
-
-            const rec = parsedRaw as {events?: unknown; eventTombstones?: unknown};
-            const rawEvents = Array.isArray(rec.events) ? rec.events : [];
-            const rawTombstones = Array.isArray(rec.eventTombstones) ? rec.eventTombstones : [];
-            for (const rawEv of rawEvents) {
-                const ev = normalizeEvent(rawEv);
-                if (ev) healedEvents.push(ev);
-            }
-            for (const ts of normalizeEventTombstones(rawTombstones)) {
-                healedTombstones.push(ts);
-            }
+            /* 冲突副本同样三态读取：失败或损坏都保持原文件不动，不消费、不删除。 */
+            const conflictRead = await this.readShard(conflictKey);
+            if (conflictRead.status !== "ok") continue;
+            for (const ev of conflictRead.shard.events) healedEvents.push(ev);
+            for (const ts of conflictRead.shard.eventTombstones) healedTombstones.push(ts);
 
             // 将冲突副本里的事件/墓碑幂等归拢到本设备对应写月分片后再删除冲突副本
             const byMonth = new Map<string, {events: CheckinEvent[]; tombstones: CheckinEventTombstone[]}>();
@@ -663,9 +753,14 @@ export class CheckinEventShardManager {
                 byMonth.set(fallbackMonth, {events: [], tombstones: healedTombstones});
             }
             const addedKeys: string[] = [];
+            /* 先确认所有目标月分片可读，任一读失败/损坏就中止自愈，避免用 healed 项覆盖旧分片。 */
+            const targetPlans: Array<{month: string; targetKey: string; existing: CheckinEventShardFile | null; bucket: {events: CheckinEvent[]; tombstones: CheckinEventTombstone[]}}> = [];
             for (const [month, bucket] of byMonth) {
                 const targetKey = shardKeyFor(this.deviceId, month);
-                const existing = await this.readShard(targetKey);
+                const existing = this.requireReadableShard(await this.readShard(targetKey), targetKey);
+                targetPlans.push({month, targetKey, existing, bucket});
+            }
+            for (const {month, targetKey, existing, bucket} of targetPlans) {
                 const mergedEvents = mergeEventsMap([...(existing?.events || []), ...bucket.events]);
                 const mergedTombstones = mergeTombstonesList([...(existing?.eventTombstones || []), ...bucket.tombstones]);
                 const nextShard: CheckinEventShardFile = {
@@ -735,7 +830,7 @@ export class CheckinEventShardManager {
         const shardTombstones: CheckinEventTombstone[] = [];
         let rawShardTotalEvents = 0;
         for (const key of normalKeys) {
-            const shard = await this.readShard(key);
+            const shard = this.requireReadableShard(await this.readShard(key), key);
             if (!shard) continue;
             rawShardTotalEvents += shard.events.length;
             for (const ev of shard.events) shardEvents.push(ev);
@@ -775,7 +870,7 @@ export class CheckinEventShardManager {
             const writtenKeys: string[] = [];
             for (const [month, evs] of shardGroups) {
                 const key = shardKeyFor(this.deviceId, month);
-                const prev = await this.readShard(key);
+                const prev = this.requireReadableShard(await this.readShard(key), key);
                 const combinedEvents = mergeEventsMap([...(prev?.events || []), ...evs]);
                 const combinedTombstones = mergeTombstonesList([...(prev?.eventTombstones || []), ...mergedStore.eventTombstones]);
                 const nextShard: CheckinEventShardFile = {
@@ -797,7 +892,7 @@ export class CheckinEventShardManager {
             const verifiedIds = new Set<string>();
             let verifiedRawCount = 0;
             for (const key of allKeys) {
-                const s = await this.readShard(key);
+                const s = this.requireReadableShard(await this.readShard(key), key);
                 if (!s) continue;
                 verifiedRawCount += s.events.length;
                 for (const ev of s.events) verifiedIds.add(ev.id);
@@ -849,7 +944,7 @@ export class CheckinEventShardManager {
         const shardEvents: CheckinEvent[] = [];
         const shardTombstones: CheckinEventTombstone[] = [];
         for (const key of normalKeys) {
-            const shard = await this.readShard(key);
+            const shard = this.requireReadableShard(await this.readShard(key), key);
             if (!shard) continue;
             for (const ev of shard.events) shardEvents.push(ev);
             for (const ts of shard.eventTombstones) shardTombstones.push(ts);
@@ -961,9 +1056,14 @@ export class CheckinEventShardManager {
             const tsLookup = new Set(pendingTs.map((t) => t.eventId));
             for (const delId of pendingDeletes) tsLookup.add(delId);
 
+            /* 先按三态读取全部待写月份：任一读失败/损坏即中止本次刷盘，pending 原样保留，不产生覆盖写。 */
+            const flushPlans: Array<{month: string; key: string; existing: CheckinEventShardFile | null}> = [];
             for (const month of touchedMonths) {
                 const key = shardKeyFor(this.deviceId, month);
-                const existing = await this.readShard(key);
+                const existing = this.requireReadableShard(await this.readShard(key), key);
+                flushPlans.push({month, key, existing});
+            }
+            for (const {month, key, existing} of flushPlans) {
                 const remainingExisting = (existing?.events || []).filter((e) => !tsLookup.has(e.id));
                 const nextEvents = mergeEventsMap([...remainingExisting, ...(eventsByMonth.get(month) || [])]);
                 const nextTombstones = mergeTombstonesList([...(existing?.eventTombstones || []), ...pendingTs]);
@@ -1028,7 +1128,7 @@ export class CheckinEventShardManager {
                 skippedForeignKeys.push(key);
                 continue;
             }
-            const shard = await this.readShard(key);
+            const shard = this.requireReadableShard(await this.readShard(key), key);
             if (!shard) continue;
             const liveEvents = mergeEventsMap(
                 shard.events.filter((ev) => activeItemIds.has(ev.itemId) && !tombstoneEventIds.has(ev.id)),
