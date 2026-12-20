@@ -1,7 +1,7 @@
 "use strict";
 /* 移动 390 今日页折叠条触控回归（P2）：三处可点 <summary> 命中高度 ≥44px 且可折叠点击，桌面 1440 保持原紧凑高度。
    覆盖：今日行动轨迹 / 小驴全家桶·今日活动流（rich 今日页）与 先了解这几个入口（空态 onboard 今日页）。
-   生产 renderTodayView + 真实编译 UI SCSS + Playwright 自带 headless shell（默认 chromium.launch({headless:true})）。 */
+   生产 renderTodayView + 真实编译 UI SCSS + 系统 Chrome（无则回退 Playwright 默认浏览器）headless 实测。 */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -72,6 +72,17 @@ function compiledUiCss() {
         sass.compile(path.join(dir, `${file}.scss`), { style: "expanded", loadPaths: [dir, path.join(dir, "components")], quietDeps: true }).css,
     ).join("\n");
 }
+function systemChrome() {
+    return [
+        process.env.CHROME_PATH,
+        "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+        "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+        process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe") : "",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+    ].filter(Boolean).find((candidate) => fs.existsSync(candidate));
+}
 function layoutFixture(html, mobile) {
     const opening = /^<div([^>]*)>/.exec(html);
     const surfaceOpen = opening[0];
@@ -89,11 +100,12 @@ const test = require("node:test");
 test("移动 390 今日页 3 处折叠 summary 命中高度 ≥44px 且可折叠，1440 保持紧凑（P2）", { timeout: 120000 }, async () => {
     const css = compiledUiCss();
     const { chromium } = require("playwright");
+    const chrome = systemChrome();
     let browser;
     try {
-        browser = await chromium.launch({ headless: true });
+        browser = await chromium.launch({ headless: true, ...(chrome ? { executablePath: chrome } : {}) });
     } catch (error) {
-        if (/Executable doesn't exist|browserType\.launch/.test(String(error && error.message))) return;
+        if (!chrome && /Executable doesn't exist|browserType\.launch/.test(String(error && error.message))) return;
         throw error;
     }
     try {

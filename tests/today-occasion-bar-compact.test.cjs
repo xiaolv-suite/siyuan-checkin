@@ -99,6 +99,17 @@ function compiledUiCss() {
         sass.compile(path.join(dir, `${file}.scss`), { style: "expanded", loadPaths: [dir, path.join(dir, "components")], quietDeps: true }).css,
     ).join("\n");
 }
+function systemChrome() {
+    return [
+        process.env.CHROME_PATH,
+        "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+        "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+        process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe") : "",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+    ].filter(Boolean).find((candidate) => fs.existsSync(candidate));
+}
 function layoutFixture(html, mobile, theme = "light") {
     const opening = /^<div([^>]*)>/.exec(html);
     const surfaceOpen = opening[0];
@@ -116,11 +127,12 @@ const test = require("node:test");
 test("打卡 P3 真实计算：390 重要日子条单行压缩（banner ≤58px、首卡上移）、44px 胶囊/管理可横向滑动；1440 回归", { timeout: 120000 }, async () => {
     const css = compiledUiCss();
     const { chromium } = require("playwright");
+    const chrome = systemChrome();
     let browser;
     try {
-        browser = await chromium.launch({ headless: true });
+        browser = await chromium.launch({ headless: true, ...(chrome ? { executablePath: chrome } : {}) });
     } catch (error) {
-        if (/Executable doesn't exist|browserType\.launch/.test(String(error && error.message))) return;
+        if (!chrome && /Executable doesn't exist|browserType\.launch/.test(String(error && error.message))) return;
         throw error;
     }
     try {

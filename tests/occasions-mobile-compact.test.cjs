@@ -158,7 +158,7 @@ function fixture(css, { formOpen = false, keyboardOpen = false } = {}) {
     }
     const { chromium } = require("playwright");
     const css = compileCss();
-    const browser = await chromium.launch({ headless: true });
+    const browser = await chromium.launch({ headless: true, executablePath: chrome });
     try {
         const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
         const page = await context.newPage();
