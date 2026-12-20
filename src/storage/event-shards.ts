@@ -608,8 +608,8 @@ export class CheckinEventShardManager {
             /* 读失败≠没有 manifest：否则随后写回会用只含本机 key 的空 manifest 覆盖全局清单。 */
             throw new Error(`[SHARD-MANIFEST-READ-FAILED] ${error instanceof Error ? error.message : String(error)}`);
         }
-        /* 只有真正缺失（null/undefined）才允许创建空清单；存在但结构/版本/类型非法一律隔离阻断。 */
-        if (raw === null || raw === undefined) {
+        /* 只有真正缺失（null/undefined/空字符串，宿主流 loadData 对不存在文件返回 ""）才允许创建空清单；存在但结构/版本/类型非法一律隔离阻断。 */
+        if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) {
             const manifest = emptyManifest();
             this.manifestCache = manifest;
             return manifest;
@@ -652,7 +652,7 @@ export class CheckinEventShardManager {
     private async readShardFromJson(shardKey: string, fallbackDev: string, fallbackMonth: string): Promise<ShardReadResult> {
         try {
             const rawObj = await this.transport.loadJson(shardKey);
-            if (rawObj === null || rawObj === undefined) return {status: "missing"};
+            if (rawObj === null || rawObj === undefined || (typeof rawObj === "string" && rawObj.trim() === "")) return {status: "missing"};
             if (!isShardJsonShape(rawObj)) return {status: "corrupt", reason: "invalid-shard-shape"};
             const shard = normalizeShardFile(rawObj, fallbackDev, fallbackMonth);
             if (!shard) return {status: "corrupt", reason: "invalid-shard-shape"};

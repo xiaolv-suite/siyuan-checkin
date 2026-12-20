@@ -150,6 +150,17 @@ function makeHarness() {
         assert.deepEqual(JSON.parse(rawFiles.get(key)).events.map((ev) => ev.id), ["ev-new"]);
         assert.ok(jsonStore.get(shards.SHARD_MANIFEST_STORAGE_NAME).shardKeys.includes(key));
 
+        /* 宿主流 loadData 对不存在文件返回 ""：同样按缺失处理，不得判成损坏分片/清单。 */
+        const emptyStringHost = makeHarness();
+        emptyStringHost.transport.readRawFile = undefined;
+        emptyStringHost.transport.loadJson = async (key) => emptyStringHost.jsonStore.has(key)
+            ? structuredClone(emptyStringHost.jsonStore.get(key))
+            : "";
+        const emptyStringManager = new shards.CheckinEventShardManager("dev-local", emptyStringHost.transport);
+        await emptyStringManager.syncStoreEvents(store, {immediate: true});
+        assert.ok(emptyStringHost.rawFiles.has(key), 'loadData "" for missing files must behave as missing and create shard');
+        assert.ok(emptyStringHost.jsonStore.get(shards.SHARD_MANIFEST_STORAGE_NAME).shardKeys.includes(key), 'loadData "" missing manifest must create empty manifest');
+
         const legacy = makeHarness();
         legacy.transport.readRawFile = async (relPath) => legacy.rawFiles.get(relPath) ?? null;
         const legacyManager = new shards.CheckinEventShardManager("dev-local", legacy.transport);
