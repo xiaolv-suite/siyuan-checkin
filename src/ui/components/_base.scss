@@ -946,12 +946,13 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     filter: none !important;
 }
 
-:is(.tomato-progress-bar, .tomato-progress-indicator, .tomato-preview-bar, .tomato-preview-indicator, #tomato-timeline-bar .timeline-visual, #tomato-timeline-bar .timeline-viewport).breathing {
+/* CI-B-01：仅作用于本插件自身 DOM，禁止越界覆盖宿主编辑器与 DockTomato。 */
+.lc-checkin :is(.tomato-progress-bar, .tomato-progress-indicator, .tomato-preview-bar, .tomato-preview-indicator, #tomato-timeline-bar .timeline-visual, #tomato-timeline-bar .timeline-viewport).breathing {
     animation: none !important;
 }
 
-.protyle-wysiwyg.tomato-focus-mode > [data-node-id],
-.protyle-content.tomato-focus-mode > [data-node-id] {
+.lc-checkin .protyle-wysiwyg.tomato-focus-mode > [data-node-id],
+.lc-checkin .protyle-content.tomato-focus-mode > [data-node-id] {
     opacity: 1 !important;
     transition: none !important;
 }

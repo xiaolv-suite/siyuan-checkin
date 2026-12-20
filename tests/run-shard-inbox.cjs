@@ -7,6 +7,7 @@ const files = [
     "event-shard-conflict-heal.test.cjs",
     "docktomato-tier2-inbox-merge.test.cjs",
     "p1-minute-unit.test.cjs",
+    "p1-style-scope.test.cjs",
 ];
 for (const file of files) {
     const result = spawnSync(process.execPath, [path.join(__dirname, file)], {stdio: "inherit"});
