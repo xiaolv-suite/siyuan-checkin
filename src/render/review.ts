@@ -253,7 +253,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 key === today ? "is-today" : "",
             ].filter(Boolean).join(" ");
             const label = t("review.calendarDayAria", {date: formatHistoryDate(key), done: completed, total: scheduled.length, events: eventCount}) + (holding ? ` · ${t("insights.atMostHolding")}` : "") + (skipCount ? ` · ${t("review.calendarSkipAria", {n: skipCount})}` : "") + (inFreeze ? ` · 🧊 ${t("set.streakFreezeTitle")}` : "") + (future ? ` · ${t("review.futureDayUnavailable")}` : "");
-            return `<button class="${classes}" type="button" data-history-date="${key}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" ${future ? "disabled" : ""}><span>${index + 1}</span>${holding ? `<span class="is-holding-mark" aria-hidden="true"></span>` : ""}${inFreeze && !eventCount ? `<b class="is-freeze-mark" style="font-size:9px;">🧊</b>` : skipCount && !eventCount ? `<b class="is-skip-mark">✕</b>` : eventCount ? `<b>${eventCount > 999 ? "999+" : eventCount}</b>` : ""}</button>`;
+            return `<button class="${classes}" type="button" data-history-date="${key}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" ${future ? "disabled" : ""}><span>${index + 1}</span>${holding ? `<span class="is-holding-mark" aria-hidden="true"></span>` : ""}${inFreeze && !eventCount ? `<b class="is-freeze-mark" style="font-size:12px;">🧊</b>` : skipCount && !eventCount ? `<b class="is-skip-mark">✕</b>` : eventCount ? `<b>${eventCount > 999 ? "999+" : eventCount}</b>` : ""}</button>`;
         }),
     ].join("") : "";
     const rangeEnd = calendarDateFromKey(summary.endDate);
