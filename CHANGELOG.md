@@ -10,7 +10,7 @@
 - **小字号抬升**：周负荷空态说明 `lc-checkin__week-load-empty-skeleton` 11→12px（`src/render/fragments.ts`）、回顾月历冻结标记 `is-freeze-mark` 9→12px（`src/render/review.ts`），消除残余 12px 以下文字；`tests/a11y-keyboard-focus.test.cjs` 同步更新断言。
 - **普通文本改用对比度文本变体**：`--lc-checkin-accent` / `--lc-checkin-success` / `--lc-checkin-danger` 直接作文本色的多处（`src/ui/components/_archived.scss`、`_base.scss`、`_review.scss`、`_today.scss`、`src/ui/polish.scss`）切换到 `--lc-checkin-accent-text` / `--lc-checkin-success-text` / `--lc-checkin-danger-text`；背景/边框等非文本用途不变。
 - **四皮肤级联/矩阵断言**：`tests/ui-theme.test.cjs` 显式解析四套主题皮肤级联并锁定 palette 块 4 皮肤互异矩阵（2/2 通过，防退化）；不改共享 kit、JS/gzip 预算、CSS 上限（840 KiB / 860,160 B 未改）与本地存储格式（`bundle-budget.json`/`chunk-budget.json` 未改）。
-- **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`（主包 gzip 679,025 B ≤ 679,057 B，余 32 B，warning 阈值提示）、`tests/ui-theme.test.cjs`、`tests/release-assets.test.cjs`（`pnpm run check:release`）结果见 `docs/CURRENT-STATUS.md`、`docs/v2026.12.34-change-log.md` 与 `docs/releases/release-notes-2026.12.34.md`。
+- **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`（主包 gzip 679,024 B ≤ 679,057 B，余 33 B，warning 阈值提示）、`tests/ui-theme.test.cjs`、`tests/release-assets.test.cjs`（`pnpm run check:release`）结果见 `docs/CURRENT-STATUS.md`、`docs/v2026.12.34-change-log.md` 与 `docs/releases/release-notes-2026.12.34.md`。
 - 不改思源原文 Markdown。
 
 ## [v2026.12.33] - 2026-12-20
