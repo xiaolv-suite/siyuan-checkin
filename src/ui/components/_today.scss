@@ -1568,7 +1568,7 @@
   .lc-checkin--today .lc-checkin__item { gap: 0 8px; }
   .lc-checkin--today .lc-checkin__item-icon { font-size: 16px; }
   .lc-checkin--today .lc-checkin__item-tag { padding: 1px 6px; font-size: 12px; }
-  .lc-checkin--today .lc-checkin__item.is-complete .lc-checkin__item-meta { color: color-mix(in srgb, var(--lc-checkin-success) 78%, var(--lc-checkin-text)); }
+  .lc-checkin--today .lc-checkin__item.is-complete .lc-checkin__item-meta { color: var(--lc-checkin-success-text); }
   .lc-checkin--today .lc-checkin__item.is-missed .lc-checkin__item-meta { color: color-mix(in srgb, var(--lc-checkin-danger) 78%, var(--lc-checkin-text)); }
   .lc-checkin--today .lc-checkin__item-action {
         display: flex;

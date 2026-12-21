@@ -351,7 +351,7 @@
     background: color-mix(in srgb, var(--lc-checkin-accent) 8%, transparent);
 }
 
-.lc-checkin__history-holding strong { color: var(--lc-checkin-accent); font-size: 12px; }
+.lc-checkin__history-holding strong { color: var(--lc-checkin-accent-text); font-size: 12px; }
 
 .lc-checkin__history-holding > span { color: var(--lc-checkin-muted); font-size: 12px; }
 

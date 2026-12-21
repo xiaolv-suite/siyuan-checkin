@@ -351,7 +351,7 @@ assert.match(editorSrc, /id="editor-hint-recordStep"/, "editor.ts must define id
 assert.match(editorSrc, /id="editor-hint-quickSteps"/, "editor.ts must define id for quickSteps hint");
 assert.match(editorSrc, /id="editor-hint-quota"/, "editor.ts must define id for quota hint");
 
-assert.match(polishScssSrc, /\.lc-checkin__field-error[\s\S]*?color:\s*var\(--lc-checkin-danger\)/, "polish.scss must style inline field errors with danger tone");
+assert.match(polishScssSrc, /\.lc-checkin__field-error\s*\{[^}]*color:\s*var\(--lc-checkin-danger-text\)/, "polish.scss must style inline field errors with danger text tone");
 
 // 校验失败时内联错误 role="alert" 与 aria-describedby 关联断言
 const inlineErrorForm = (() => {

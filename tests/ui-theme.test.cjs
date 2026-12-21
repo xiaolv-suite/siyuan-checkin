@@ -89,18 +89,76 @@ const luminance = (hex) => {
         .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
         .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
 };
+const contrastRatio = (foreground, background) => {
+    const a = luminance(foreground), b = luminance(background);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+};
+const mixHex = (foreground, background, weight) => {
+    const fg = foreground.slice(1).match(/../g).map((part) => parseInt(part, 16));
+    const bg = background.slice(1).match(/../g).map((part) => parseInt(part, 16));
+    return "#" + fg.map((value, index) => Math.round(value * weight + bg[index] * (1 - weight)).toString(16).padStart(2, "0")).join("");
+};
+const resolveThemeTokens = (appearance, palette) => {
+    const resolved = {...tokenBlock(".lc-checkin"), ...tokenBlock(`.lc-checkin[data-appearance="${appearance}"]`)};
+    if (palette !== "lavender") {
+        Object.assign(resolved, tokenBlock(`.lc-checkin[data-palette="${palette}"]`));
+        if (appearance === "dark") Object.assign(resolved, tokenBlock(`.lc-checkin[data-appearance="dark"][data-palette="${palette}"]`));
+    }
+    return resolved;
+};
+const paletteList = ["lavender", "ocean", "forest", "sunset"];
 for (const appearance of ["light", "dark"]) {
-    for (const palette of ["lavender", "ocean", "forest", "sunset"]) {
-        const resolved = {...tokenBlock(".lc-checkin"), ...tokenBlock(`.lc-checkin[data-appearance="${appearance}"]`)};
-        if (palette !== "lavender") {
-            Object.assign(resolved, tokenBlock(`.lc-checkin[data-palette="${palette}"]`));
-            if (appearance === "dark") Object.assign(resolved, tokenBlock(`.lc-checkin[data-appearance="dark"][data-palette="${palette}"]`));
+    const resolvedMatrix = {};
+    for (const palette of paletteList) {
+        const resolved = resolvedMatrix[palette] = resolveThemeTokens(appearance, palette);
+        const paletteBlock = palette === "lavender"
+            ? (appearance === "light" ? tokenBlock(".lc-checkin") : tokenBlock(`.lc-checkin[data-appearance="dark"]`))
+            : (appearance === "light" ? tokenBlock(`.lc-checkin[data-palette="${palette}"]`) : tokenBlock(`.lc-checkin[data-appearance="dark"][data-palette="${palette}"]`));
+        for (const key of ["--lc-checkin-bg", "--lc-checkin-accent", "--lc-checkin-accent-text"]) {
+            assert.equal(resolved[key], paletteBlock[key], `${appearance}/${palette} ${key} must come from its actual cascade block (${paletteBlock[key]}), resolved ${resolved[key]}`);
         }
         const foreground = resolved["--lc-checkin-accent-contrast"];
         const background = resolved["--lc-checkin-accent-fill"];
-        const a = luminance(foreground), b = luminance(background);
-        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-        assert.ok(ratio >= 4.5, `${appearance}/${palette} primary button contrast ${ratio.toFixed(2)}:1 (${foreground} on ${background}) must be >=4.5:1`);
+        assert.ok(contrastRatio(foreground, background) >= 4.5, `${appearance}/${palette} primary button contrast ${contrastRatio(foreground, background).toFixed(2)}:1 (${foreground} on ${background}) must be >=4.5:1`);
+
+        const canvas = resolved["--lc-checkin-bg"];
+        const surface = resolved["--lc-checkin-surface"];
+        const accentText = resolved["--lc-checkin-accent-text"];
+        for (const [label, bg] of [["canvas", canvas], ["surface", surface]]) {
+            const ratio = contrastRatio(accentText, bg);
+            assert.ok(ratio >= 4.5, `${appearance}/${palette} accent text ${accentText} on ${label} ${bg} = ${ratio.toFixed(2)}:1 must be >=4.5:1`);
+        }
+        const successText = resolved["--lc-checkin-success-text"];
+        const completeBg = mixHex(resolved["--lc-checkin-success"], surface, appearance === "light" ? 0.08 : 0.14);
+        for (const [label, bg] of [["canvas", canvas], ["surface", surface], ["complete item", completeBg]]) {
+            const ratio = contrastRatio(successText, bg);
+            assert.ok(ratio >= 4.5, `${appearance}/${palette} success text ${successText} on ${label} ${bg} = ${ratio.toFixed(2)}:1 must be >=4.5:1`);
+        }
+        const dangerText = resolved["--lc-checkin-danger-text"];
+        for (const [label, bg] of [["canvas", canvas], ["surface", surface], ["danger soft", resolved["--lc-checkin-danger-soft"]]]) {
+            const ratio = contrastRatio(dangerText, bg);
+            assert.ok(ratio >= 4.5, `${appearance}/${palette} danger text ${dangerText} on ${label} ${bg} = ${ratio.toFixed(2)}:1 must be >=4.5:1`);
+        }
+    }
+    for (const key of ["--lc-checkin-bg", "--lc-checkin-accent", "--lc-checkin-accent-text"]) {
+        const values = paletteList.map((palette) => resolvedMatrix[palette][key]);
+        assert.equal(new Set(values).size, paletteList.length, `${appearance} palette matrix must resolve 4 distinct ${key} values, got ${values.join(", ")}`);
     }
 }
+
+/* WCAG WP2：普通文本必须使用 *-text 变体（主 token 保留给填充/边框/图标），锁定选择器不回归 */
+const baseScss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components", "_base.scss"), "utf8");
+const reviewScss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components", "_review.scss"), "utf8");
+const todayScss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components", "_today.scss"), "utf8");
+const archivedScss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components", "_archived.scss"), "utf8");
+const polishScss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "polish.scss"), "utf8");
+assert.match(baseScss, /\.lc-checkin__rule-timeline-head em \{[^}]*color:\s*var\(--lc-checkin-accent-text\)/, "rule timeline header must use accent text token");
+assert.match(reviewScss, /\.lc-checkin__history-holding strong \{[^}]*color:\s*var\(--lc-checkin-accent-text\)/, "history holding strong must use accent text token");
+assert.match(archivedScss, /\.lc-checkin__history-filter-disclosure > summary:hover \{[^}]*color:\s*var\(--lc-checkin-accent-text\)/, "disclosure hover text must use accent text token");
+assert.match(baseScss, /\.lc-checkin__renderblock-today-done \{[^}]*color:\s*var\(--lc-checkin-success-text\)/, "renderblock done text must use success text token");
+assert.match(baseScss, /&\[data-record-error\] \{ border-color: var\(--lc-checkin-danger\); color: var\(--lc-checkin-danger-text\); \}/, "renderblock error text must use danger text token while border keeps danger");
+assert.match(todayScss, /\.lc-checkin--today \.lc-checkin__item\.is-complete \.lc-checkin__item-meta \{ color: var\(--lc-checkin-success-text\); \}/, "complete item meta must use success text token");
+assert.match(polishScss, /\.lc-checkin__field-error \{[^}]*color:\s*var\(--lc-checkin-danger-text\)/, "field error text must use danger text token");
+assert.doesNotMatch(baseScss, /\.lc-checkin__rule-timeline-head em \{[^}]*color:\s*var\(--lc-checkin-accent\)(?:\s|;)/, "rule timeline header must not use accent fill token as text");
+assert.doesNotMatch(todayScss, /\.lc-checkin__item\.is-complete \.lc-checkin__item-meta \{ color: color-mix\(in srgb, var\(--lc-checkin-success\)/, "complete item meta must not use success fill token as text");
 console.log("Modern responsive UI theme checks passed.");

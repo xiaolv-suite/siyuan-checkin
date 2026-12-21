@@ -678,7 +678,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__rule-timeline-head { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; }
 
-.lc-checkin__rule-timeline-head em { font-style:normal; color:var(--lc-checkin-accent); font-size:12px; }
+.lc-checkin__rule-timeline-head em { font-style:normal; color:var(--lc-checkin-accent-text); font-size:12px; }
 
 .lc-checkin__rule-timeline-changes { display:flex; flex-direction:column; gap:4px; margin-top:6px; }
 
@@ -5456,12 +5456,12 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 .lc-checkin__renderblock-today-streak,
 .lc-checkin__renderblock-today-missed { flex: none; color: var(--lc-checkin-muted); font-size: 12px; }
 
-.lc-checkin__renderblock-today-done { flex: none; color: var(--lc-checkin-success); font-weight: 600; }
+.lc-checkin__renderblock-today-done { flex: none; color: var(--lc-checkin-success-text); font-weight: 600; }
 
 .lc-checkin__renderblock-today-record {
     flex: none; min-height: 24px; padding: 2px 8px;
     &[data-record-pending] { opacity: 0.6; pointer-events: none; cursor: wait; }
-    &[data-record-error] { border-color: var(--lc-checkin-danger); color: var(--lc-checkin-danger); }
+    &[data-record-error] { border-color: var(--lc-checkin-danger); color: var(--lc-checkin-danger-text); }
 }
 
 /* T-1462：数值项目 chips 组——块内紧凑增量按钮（移动宿主 44px 由触控基线统一抬升）。 */
