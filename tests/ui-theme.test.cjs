@@ -98,12 +98,24 @@ const mixHex = (foreground, background, weight) => {
     const bg = background.slice(1).match(/../g).map((part) => parseInt(part, 16));
     return "#" + fg.map((value, index) => Math.round(value * weight + bg[index] * (1 - weight)).toString(16).padStart(2, "0")).join("");
 };
+const resolveThemeTokens = (appearance, palette) => {
+    const resolved = {...tokenBlock(".lc-checkin"), ...tokenBlock(`.lc-checkin[data-appearance="${appearance}"]`)};
+    if (palette !== "lavender") {
+        Object.assign(resolved, tokenBlock(`.lc-checkin[data-palette="${palette}"]`));
+        if (appearance === "dark") Object.assign(resolved, tokenBlock(`.lc-checkin[data-appearance="dark"][data-palette="${palette}"]`));
+    }
+    return resolved;
+};
+const paletteList = ["lavender", "ocean", "forest", "sunset"];
 for (const appearance of ["light", "dark"]) {
-    for (const palette of ["lavender", "ocean", "forest", "sunset"]) {
-        const resolved = {...tokenBlock(".lc-checkin"), ...tokenBlock(`.lc-checkin[data-appearance="${appearance}"]`)};
-        if (palette !== "lavender") {
-            Object.assign(resolved, tokenBlock(`.lc-checkin[data-palette="${palette}"]`));
-            if (appearance === "dark") Object.assign(resolved, tokenBlock(`.lc-checkin[data-appearance="dark"][data-palette="${palette}"]`));
+    const resolvedMatrix = {};
+    for (const palette of paletteList) {
+        const resolved = resolvedMatrix[palette] = resolveThemeTokens(appearance, palette);
+        const paletteBlock = palette === "lavender"
+            ? (appearance === "light" ? tokenBlock(".lc-checkin") : tokenBlock(`.lc-checkin[data-appearance="dark"]`))
+            : (appearance === "light" ? tokenBlock(`.lc-checkin[data-palette="${palette}"]`) : tokenBlock(`.lc-checkin[data-appearance="dark"][data-palette="${palette}"]`));
+        for (const key of ["--lc-checkin-bg", "--lc-checkin-accent", "--lc-checkin-accent-text"]) {
+            assert.equal(resolved[key], paletteBlock[key], `${appearance}/${palette} ${key} must come from its actual cascade block (${paletteBlock[key]}), resolved ${resolved[key]}`);
         }
         const foreground = resolved["--lc-checkin-accent-contrast"];
         const background = resolved["--lc-checkin-accent-fill"];
@@ -127,6 +139,10 @@ for (const appearance of ["light", "dark"]) {
             const ratio = contrastRatio(dangerText, bg);
             assert.ok(ratio >= 4.5, `${appearance}/${palette} danger text ${dangerText} on ${label} ${bg} = ${ratio.toFixed(2)}:1 must be >=4.5:1`);
         }
+    }
+    for (const key of ["--lc-checkin-bg", "--lc-checkin-accent", "--lc-checkin-accent-text"]) {
+        const values = paletteList.map((palette) => resolvedMatrix[palette][key]);
+        assert.equal(new Set(values).size, paletteList.length, `${appearance} palette matrix must resolve 4 distinct ${key} values, got ${values.join(", ")}`);
     }
 }
 
