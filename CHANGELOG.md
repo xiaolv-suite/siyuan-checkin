@@ -11,6 +11,7 @@
 - **普通文本改用对比度文本变体**：`--lc-checkin-accent` / `--lc-checkin-success` / `--lc-checkin-danger` 直接作文本色的多处（`src/ui/components/_archived.scss`、`_base.scss`、`_review.scss`、`_today.scss`、`src/ui/polish.scss`）切换到 `--lc-checkin-accent-text` / `--lc-checkin-success-text` / `--lc-checkin-danger-text`；背景/边框等非文本用途不变。
 - **四皮肤级联/矩阵断言**：`tests/ui-theme.test.cjs` 显式解析四套主题皮肤级联并锁定 palette 块 4 皮肤互异矩阵（2/2 通过，防退化）；不改共享 kit、JS/gzip 预算、CSS 上限（840 KiB / 860,160 B 未改）与本地存储格式（`bundle-budget.json`/`chunk-budget.json` 未改）。
 - **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`（主包 gzip 679,024 B ≤ 679,057 B，余 33 B，warning 阈值提示）、`tests/ui-theme.test.cjs`、`tests/release-assets.test.cjs`（`pnpm run check:release`）结果见 `docs/CURRENT-STATUS.md`、`docs/v2026.12.34-change-log.md` 与 `docs/releases/release-notes-2026.12.34.md`。
+- **发版资产**：v2026.12.34 tag CI Linux Release（Release id 491277143）`package.zip` 1748609 B / SHA-256 `04c9ea617fb1f62c4f2c384ba8db6c1ee1704dfdd0530db849897523e665ed4c`；本地 Windows 快照同字节数（SHA-256 `cad9b08cd8686fd875528d475cd18c3f322c73ae015897ef8803c4a63c745d64`），`package.zip.sha256` 已按 Release 实际资产回写。
 - 不改思源原文 Markdown。
 
 ## [v2026.12.33] - 2026-12-20

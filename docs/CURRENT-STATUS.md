@@ -1,14 +1,15 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-21（已发布 `v2026.12.33`；本地候选已升版 `2026.12.34` 进入发版准备：构建、门禁进行中，未 push、未打 tag）。
-- 本地候选构建（2026-12-21，v2026.12.34 本地 Windows 构建）：`dist/index.js` 2280051 B（gzip 679024 B）、`dist/index.css` 851860 B、`package.zip` 1748609 B / SHA-256 `cad9b08cd8686fd875528d475cd18c3f322c73ae015897ef8803c4a63c745d64`（`package.zip.sha256` 已按本地构建回填）。
+更新：2026-12-21（已发布 `v2026.12.33`、`v2026.12.34`；v2026.12.34 Release 实际资产已回写 sidecar，本机 live 待同步）。
+- 本地候选构建（2026-12-21，v2026.12.34 本地 Windows 构建）：`dist/index.js` 2280051 B（gzip 679024 B）、`dist/index.css` 851860 B、`package.zip` 1748609 B / SHA-256 `cad9b08cd8686fd875528d475cd18c3f322c73ae015897ef8803c4a63c745d64`（本地快照留档）。
+- Release 实际构建（2026-12-21，v2026.12.34 tag CI Linux，Release id 491277143）：`package.zip` 1748609 B / SHA-256 `04c9ea617fb1f62c4f2c384ba8db6c1ee1704dfdd0530db849897523e665ed4c`；`package.zip.sha256` 已按 Release 实际资产回写，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照字节数相同、哈希不同、内容等价）。
 
-> **发布状态口径（2026-12-21）**：已发布的是 `v2026.12.33`（GitHub Release，Release id 490177588）。当前本地 HEAD（含 12.34 小字号与对比度文本变体集成）领先 `v2026.12.33` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` / `src/version.ts` 已统一升版为 `2026.12.34`（发版准备中）。本地候选增量单列见下节。
+> **发布状态口径（2026-12-21）**：已发布的是 `v2026.12.34`（GitHub Release，Release id 491277143）。本地提交与 tag `v2026.12.34` 对齐，`package.zip.sha256` 已按 Release 实际资产回写；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
 
-## 下一版本候选（已升版 2026.12.34，发版准备中：未 push、未打 tag）
+## v2026.12.34 发布记录（已发布，live 待同步）
 
 - tag `v2026.12.33` 之后的本地提交：周负荷空态说明与回顾月历冻结标记字号 11px/9px→12px（`src/render/fragments.ts`、`src/render/review.ts`）；普通文本改用 `--lc-checkin-accent-text` / `--lc-checkin-success-text` / `--lc-checkin-danger-text` 对比度文本变体（`src/ui/components/_archived.scss`、`_base.scss`、`_review.scss`、`_today.scss`、`src/ui/polish.scss`）；`tests/ui-theme.test.cjs` 显式解析四套皮肤级联并锁定 4 皮肤互异矩阵断言（2/2）；不改共享 kit、预算 JSON、CSS 上限与本地存储格式。
-- 以上均为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。
+- 以上为 v2026.12.34 已发布内容记录；本机 live 同步与发布后复核由后续发布流程执行。
 
 ## v2026.12.33 发布记录（已发布，live 待同步）
 
