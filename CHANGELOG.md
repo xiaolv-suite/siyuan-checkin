@@ -4,6 +4,18 @@
 
 ---
 
+## [v2026.12.36] - 2026-12-22
+
+### 2026.12.36 · 共享底座批次 0 安全热修、通知中心收口与危险确认初始焦点（打卡）
+> 承接 `v2026.12.34`。八仓统一 CalVer `2026.12.36` 发版：同步共享底座批次 0 安全热修（vault / reconcile / 块助手 / 罗盘 / AI / 通知中心与发布门禁），并落地打卡 H-04 危险确认框初始焦点改取消按钮；不改用户 Markdown、预算 JSON 与本地存储格式。
+
+- **危险确认框键盘安全（H-04）**：`src/render/notice.ts` 中危险确认弹窗初始焦点改为 `[data-confirm-cancel]`（普通确认仍为 `[data-confirm-ok]`），焦点在取消时按 Enter 不再误确认；`tests/mobile-dialog.test.cjs` 新增危险/普通确认初始焦点分派断言。
+- **共享底座批次 0 安全热修**：同步 vault（2026↔2027 跨年联合备份、分片读错 fail-closed 不清空整月、坏行 quarantine、备份/恢复文案诚实与确认框 fail-closed）、reconcile（去 300 篇截断、≤250 分批核验、删除前逐篇严格空壳复验、SQL 异常 fail-closed）、块助手（3.9 加密本写入 fail-closed/只读/保留属性/排版回滚）、罗盘（确认/输入框 z-index fallback 1350、Enter 仅输入/确认提交）与 AI（官方 ID 精确白名单、缓存源隔离、secret 写入 fail-closed、Tier2 Key allowedHosts 绑定、URL/私网/重定向/路径穿越校验、ai-hub 外链仅 http(s)、公共池 `expectedOrigin` 外发绑定）。
+- **通知中心**：思源官方/第三方 `#message` 右上角 snackbar 保留原样显示，小驴通知中心静默归档（不隐藏原生、不替代胶囊）；error/升级未读，思源筛选纳入官方/升级/错误；第三方提醒弹窗仅在回执可见时收拢。
+- **门禁与验证**：根仓 CI 夹具修复 + 负向反证；`release-gate` 常用预算口径修复；i18n 基线纯向下刷新；共享 kit 全量回归 629 pass / 0 fail / 1 skip（既有 skip）；本仓同步 `lv-kit-*` 与 `src/render/lv-*` 后重建，预算 JSON 未改；README 更新日志只显最新、历史合并单 details。
+- **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 与 `tests/mobile-dialog.test.cjs` 结果见 `docs/CURRENT-STATUS.md`、`docs/v2026.12.36-change-log.md` 与 `docs/releases/release-notes-2026.12.36.md`。
+- 不改思源原文 Markdown 与本地存储格式。
+
 ## [v2026.12.34] - 2026-12-21
 
 ### 2026.12.34 · 可访问性与字号对比度收口（打卡）

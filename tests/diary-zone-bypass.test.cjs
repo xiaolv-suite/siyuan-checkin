@@ -9,6 +9,17 @@ const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "lc-diary-zone-bypass-"));
 
 try {
     globalThis.require = globalThis.require || require;
+    globalThis.siyuan = {
+        ...(globalThis.siyuan || {}),
+        config: { ...((globalThis.siyuan || {}).config || {}), system: { ...(((globalThis.siyuan || {}).config || {}).system || {}), kernelVersion: "3.9.0" } },
+    };
+    globalThis.fetchSyncPost = async (url, payload) => {
+        if (url === "/api/notebook/lsNotebooks") return {code: 0, data: {notebooks: []}};
+        if (url === "/api/query/sql" && String(payload?.stmt || "").includes("SELECT box FROM blocks")) {
+            return {code: 0, data: [{box: "nb-plain"}]};
+        }
+        return {code: 0, data: []};
+    };
     globalThis.__LV_KIT_CHUNKS__ = globalThis.__LV_KIT_CHUNKS__ || {};
     const publicDir = path.join(root, "public");
     if (fs.existsSync(publicDir)) {
@@ -55,6 +66,8 @@ try {
     const executeSummarySrc = extractMethod("    private async executeSummaryResidentWrite(", "    /* T-1548");
     const writeJournalSrc = extractMethod("    private async writeJournalEntry(", "    private async openJournalEntry(");
     const appendSectionSrc = extractMethod("    private async appendUnderMarkdownSection(", "    /* T-1884");
+    const journalFailureReasonSrc = extractMethod("    private journalFailureReasonText(reason?: string): string {", "    private showJournalTargetFailure(");
+    const appendToDailyDiaryZoneSrc = extractMethod("    private async appendToDailyDiaryZone(", "    /** DK1：待写 LifeLog 统一入队");
 
     const hostClassTs = `
 class DiaryBypassTestHost {
@@ -62,6 +75,8 @@ ${writeDiaryReportSrc}
 ${executeSummarySrc}
 ${writeJournalSrc}
 ${appendSectionSrc}
+${journalFailureReasonSrc}
+${appendToDailyDiaryZoneSrc}
 }
 module.exports = { DiaryBypassTestHost };
 `;
@@ -83,6 +98,7 @@ module.exports = { DiaryBypassTestHost };
         "withBoundedRetry",
         "showMessage",
         "t",
+        "isEncryptedNotebookBlockedText",
         "dateKey",
         "currentCalendarDate",
         "appendStoreAudit",
@@ -105,6 +121,7 @@ module.exports = { DiaryBypassTestHost };
         withBoundedRetry,
         (m) => messages.push(m),
         (k) => k,
+        (text) => String(text ?? "").includes("加密笔记本"),
         () => "2026-11-26",
         () => new Date(2026, 10, 26),
         (list, item) => [...list, item],
@@ -112,7 +129,19 @@ module.exports = { DiaryBypassTestHost };
         () => "SELECT 1 FROM blocks WHERE 1=0",
         () => [],
         () => "",
-        {setTimeout: (cb) => { cb(); return 0; }},
+        {
+            setTimeout: (cb) => { cb(); return 0; },
+            siyuan: {config: {system: {kernelVersion: "3.9.0"}}},
+            __LV_HOST_API__: {
+                fetchSyncPost: async (url, payload) => {
+                    if (url === "/api/notebook/lsNotebooks") return {code: 0, data: {notebooks: []}};
+                    if (url === "/api/query/sql" && String(payload?.stmt || "").includes("SELECT box FROM blocks")) {
+                        return {code: 0, data: [{box: "nb-plain"}]};
+                    }
+                    return {code: 0, data: []};
+                },
+            },
+        },
     );
     const {DiaryBypassTestHost} = mod.exports;
 
@@ -160,7 +189,13 @@ module.exports = { DiaryBypassTestHost };
                         })),
                 };
             }
+            if (url === "/api/notebook/lsNotebooks") {
+                return {code: 0, data: {notebooks: []}};
+            }
             if (url === "/api/query/sql") {
+                if (String(payload.stmt || "").includes("SELECT box FROM blocks")) {
+                    return {code: 0, data: [{box: "nb-plain"}]};
+                }
                 return {code: 0, data: []};
             }
             if (url === "/api/block/appendBlock") {

@@ -8,11 +8,15 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.34** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.36** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
-[![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) [![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) [![License](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
+[![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
+[![SiYuan](https://img.shields.io/badge/SiYuan-%3E%3D%203.8.4-brightgreen)](https://b3log.org/siyuan)
+[![Docs](https://img.shields.io/badge/Docs-docs.68298100.xyz-5e59cb)](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇)
+[![License: MIT](https://img.shields.io/github/license/xiaolv-suite/siyuan-checkin)](LICENSE)
 
-[📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) · [Latest Release](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest) · [Release Notes](CHANGELOG.md)
+[📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) · [⬇️ Install](#-installation) · [🚀 Quick Start](#-3-step-quick-start) · [🖥️ Panels](#-panels--navigation) · [⚙️ Settings](#-settings-reference-defaults--impacts) · [⌨️ Shortcuts](#-keyboard-shortcuts) · [🔒 Privacy](#-storage--privacy)
 
 <br/>
 
@@ -22,66 +26,45 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.28 (Shared Base K-01/K-02 Chunk Sync)
+## 🚀 What's New in v2026.12.36 (Shared-Base Batch 0 Security Hotfixes & Danger-Confirm Focus Fix)
 
-> Follows v2026.12.22. No new features: syncs the shared lv-kit K-01 notice-kit zero-behavior slimming and the K-02 Compass `lv-kit-capture.js` lazy chunk (backup/restore moved into `lv-kit-vault.js`); user Markdown, local storage formats and budget baselines are unchanged, and Stage 1 items are deferred by the cut line.
+> Follows the previous release. Unified eight-plugin CalVer `2026.12.36` release: syncs shared-base batch 0 security hotfixes (vault / reconcile / block assistant / Compass / AI / notice center and release gates) and lands Check-in H-04 (danger-confirm dialogs focus Cancel first); user Markdown, budget JSON and local storage formats stay unchanged.
 
-### Highlights in v2026.12.28
+- **Keyboard-safe danger confirms (H-04)**: danger confirmation dialogs put initial focus on Cancel, so pressing Enter while focused there no longer confirms by mistake; ordinary confirmations and existing Cancel/Esc behavior stay unchanged, covered by regression tests.
+- **Shared base (lv-kit)**: syncs `lv-kit-*` / `src/render/lv-*` batch 0 security hotfixes — vault cross-year joint backup, shard fail-closed/quarantine and fail-closed confirmation; reconcile removes the 300-entry cap, verifies batches of ≤250 with SQL fail-closed; Block Assistant 3.9 encrypted-notebook fail-closed, Compass z-index fallback 1350 / Enter convergence, AI official-ID allowlist/cache-source isolation/secret write fail-closed/Tier2 allowedHosts/public-pool `expectedOrigin` outbound binding and link validation.
+- **Notice center**: native SiYuan / third-party `#message` snackbars keep displaying at the top-right while the XiaoLv notice center archives quietly (no longer hides native notices or replaces capsules); errors/upgrades stay unread; SiYuan filters include official/upgrade/error; third-party reminder popups collapse only when their receipt is visible.
+- **Gates & verification**: root CI fixture fix with negative counter-proofs; `release-gate` Common budget semantics fixed to files-schema `hardBytes`/ratchet; i18n baseline refreshed downward only; full shared-kit regression 629 pass / 0 fail / 1 skip (pre-existing); this repo rebuilds after sync with budget JSON unchanged; README release notes show only the latest version with history merged into a single `<details>`.
 
-- **Shared base (K-01/K-02)**: zero-behavior slimming of `lv-notice-kit`; Compass splits out `lv-kit-capture.js` with backup/restore in `lv-kit-vault.js`; `publish.resources` updated and K-01 type predicates synced.
-- **Checks**: `pnpm check`, `pnpm test`, `pnpm build`, `pnpm run check:bundle`, `pnpm run check:release` results per release record.
+<details>
+<summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
-## 🚀 Previous Release (v2026.12.22 · Today Page Close-out: Hero/First-Card CTA Dedupe, 12px Secondary Copy & Empty-Digest Reminder Slot)
+- **v2026.12.34 (2026-12-21)**: Accessibility & contrast close-out: weekly-load empty-state note and review-calendar freeze mark raised to 12px, ordinary text switched to contrast text variants, and the four-skin cascade matrix locked (2/2).
+- **v2026.12.28 (2026-12-18)**: Synced shared K-01/K-02: notice-kit zero-behavior slimming, Compass lazy chunk `lv-kit-capture.js`, backup/restore moved into `lv-kit-vault.js`, `publish.resources` and K-01 type predicates updated.
+- **v2026.12.22 (2026-12-17)**: Today A-CK-01 hero/first-card CTA dedupe, A-CK-02 secondary copy ≥12px, A-CK-05 empty-digest reminder slot persisted; gzip 663,308 B (net -113 B).
+- **v2026.12.21 (2026-12-17)**: Shared safe confirm keyboard (P0), honest "complete all today's tasks" copy, notice center, AI/block-assistant and governance gates; check-in sync churn fixes and mobile home UI fixes.
+- **v2026.12.19 (2026-12-16)**: Occasions mobile Compact 2.0, storage lock timeout race (M-10), async entry tabs (M-19), ICS/templates/streak, Today first-screen and wording alignment, Compass D4.
+- **v2026.12.18 (2026-12-15)**: DK1 undo/LifeLog consistency, DK2 reconcile backfill, DK3 LifeLog queue split, GH7 preference merge pilot, GH6 3.8 notice, release/test gates.
+- **v2026.12.17 (2026-12-14)**: EN-wire hooks, mobile `dvh` and 44px targets (OPT-11a), i18n aliases/language keys (OPT-11b), OPT-02 data consistency close-out, context-menu Esc fix.
+- **v2026.12.14 (2026-12-11)**: At-most habits distinguish holding/settled, v5 undo bridge, 3.9 encrypted-notebook fail-closed writes, shared encrypted-notebook adapter and shared AI router fallback.
+- **v2026.12.13 (2026-12-11)**: Unified 8-plugin version; no feature changes, carries over the previous release and syncs docs/release materials.
+- **v2026.12.4 (2026-12-02)**: Ecosystem Wave 2 upgrade, UI audit P0 fixes (privacy notice/buttons/micro-reflection dialog), and `lv-kit` AV primary-key/diagnostic separation.
+- **v2026.12.3 (2026-12-02)**: Cross-version `lv-kit` style isolation and Compass self-healing.
+- **v2026.12.2 (2026-12-02)**: Wave 1B monthly event sharding, `occasions` single-channel sync, `lifelogJournal` governance, minimal `doc#59` notifications.
+- **v2026.12.1 (2026-12-02)**: Wave 1A hardening: unforgeable ecosystem bridge credentials, re-entrant cross-window mutex, empty-diary cleanup wizard.
+- **v2026.12.0 (2026-12-01)**: Safety hemostasis and base consistency; stricter occasion/entry guards and fail-closed notebook probing.
+- **v2026.11.1 (2026-11-30)**: v4.1 unified calendar milestone; task-block toggle concurrency lock, i18n skip-label semantics, freeze cap, unit conversion and outbound URL allowlist.
+- **v18.46.12 (2026-11-30)**: v4.0.1 base toggles persisted to SiYuan disk, block-assistant `make-superblock-card`, and single-line Today skip/resume button adaptation.
+- **v18.46.11 (2026-11-30)**: v4.0 main bundle -1.04 MB, removed sync `window.confirm`, fail-closed incremental sync, kit upgrade.
+- **v18.46.10 (2026-11-30)**: v3.1 cross-plugin birthday/streak checks, block-assistant Plan B, real-device and narrow-desktop fixes.
+- **v18.46.9 (2026-11-29)**: Occasion purification and 4-tab navigation, freeze-badge isolation, cross-day LifeLog idempotency, v210 kit and third-round UI/block-assistant cleanup.
+- **v18.46.8 (2026-11-28)**: v200 kit slimming, native Compass icon, cross-device snapshot vault, AI privacy gate.
+- **v18.46.7 (2026-11-27)**: Light flat single-palette yearly heatmap (WCAG L4 ≥5:1), multi-round walkthrough fixes, zero Protyle DOM residue.
+- **v18.46.6 (2026-11-26)**: Ecosystem refactor milestone: shared hubs, four-level folded daily-note zone, AI waiting and duplicate-diary tri-state mutex, 60fps performance.
+- **v18.46.5 ~ v18.46.2 (2026-11-26 ~ 11-13)**: Micro-reflection and review matrix, AI wait-card lifecycle, startup storage slimming, settings form normalization, Compass topbar anti-jump, notification dedupe/mute, mobile adaptation.
 
-> Follows v2026.12.21. This release focuses on the Today page experience and stability: when the hero points to the first visible card on the first screen the duplicate primary check-in CTA becomes a locate-to-task scroll anchor, secondary copy on the Today page is raised to at least 12px, and empty-digest reminder slots stop reading storage/locking every minute; user Markdown and local storage formats are unchanged.
+> 📌 Full history: [CHANGELOG.md](./CHANGELOG.md).
 
-### Highlights in v2026.12.22
-
-- **A-CK-01 hero/first-card dedupe**: when the hero next step points to the first visible card, the card keeps its own check-in action and the hero primary button becomes a locate-to-task scroll anchor; different-task, collapsed-first-card and mobile paths stay operable; adds bilingual `today.heroLocate`.
-- **A-CK-02 legibility ≥12px**: secondary copy across the Today page (eyebrow, overview, reminders, weekly load, day cells, groups, recent records, empty states, mobile filters and LifeLog rows) is raised to 12px.
-- **A-CK-05 empty-digest reminder slot**: empty digests also record the day's slot delivery marker once; once in-memory state shows the slot delivered, the per-minute poll skips storage locks and disk reads; later slots and cross-day reset semantics are unchanged.
-- **Budget net decrease**: three unused historical i18n keys were removed to offset JS growth without touching budget baselines; gzip 663,308 B (net -113 B) stays within the 669,061 B ratchet (above-warn 660,000 B policy unchanged).
-
-### Highlights in v2026.12.21
-
-- **Safe confirm keyboard (P0)**: danger confirmations focus Cancel first; Enter on Cancel/Close/outside the dialog does not confirm and Esc cancels; protects clearing notice history, completing all today's tasks and new daily note confirmations.
-- **Honest "complete all today's tasks" copy/receipt**: the badge count (which may include make-up chances) is no longer presented as the number to complete; zero pending skips the continue confirmation; success offers a real "open check-in" action, failures give an error receipt and no batch undo is promised.
-- **Notice center**: dynamic source filters and clear-read (keeping unread, including muted-category items), corrected source name and error filter, action buttons meeting font/touch-size requirements.
-- **Search/quick actions/settings/recovery**: clickable search relay with query restore; renamed and routed quick actions keeping legacy aliases; 9 settings sections with deduped mobile entry; M-23 restore checksum fail-open fix, export failure list entry and restore result panel.
-- **AI honest copy & block assistant**: honest copy for key storage/clear-key, public-pool four-PII masking scope and custom-channel masking limits; contacts multi-candidate/conflict status dispatch, de-gleaned read-only AI companion and Alt+B rebind yielding to native backlinks.
-- **Governance gates**: release-gate kit drift and recursive `:has(` scanning truth fixes; real dist-chunk smoke in check-kit; down-only artifact baselines and artifact-meta version checks.
-
-- **Check-in sync churn fixes**: `checkin-store-backup` skips identical history, throttles routine changes to 10 minutes while destructive delete/import/restore operations still force a rollback point, and keeps only the latest restore point (old 3 snapshots converge to ~66 KB on the next real change); `checkin-bypass-pending` skips `saveData` for empty/duplicate payloads and only writes when pending data exists.
-- **Check-in mobile home UI fixes**: the mobile top-bar progress capsule uses a non-overflowing 3-column grid; the redemption backfill card keeps its vertical mobile layout with visible hints; the bottom bar enforces a 16px safe-area floor with 44px buttons and the FAB is raised to 70px.
-
-### Highlights in v2026.12.19
-
-- **Occasions mobile Compact 2.0**: card height drops from 266px to 164px and the floating action button no longer covers forms; closing Occasions clears leftover global classes.
-- **Storage lock race (M-10/CK-03)**: the lock timeout now only bounds waiting for the lock; once granted, long operations are no longer aborted and unlocked early; wait-timeout and no-lock fallback behavior are unchanged.
-- **Async entry tabs (M-19/CK-01/02)**: Occasions, quick record and settings entries wait for the tab to open before switching pages or showing settings across all roots, so slow tabs no longer land on the wrong page.
-- **ICS / templates / streak**: single-pass ICS unescaping and a fuller dedupe key; template schedule whitelist and length bounds, with replace-import keeping note/createdAt; monthly streak repair counts use the event index.
-- **Today first screen & wording**: tighter stats card, backfill bar and reminder spacing, a single-line mobile backfill bar with 44px buttons; consistent "done X / due Y" wording where held/skipped items are not due; mobile labels and ring progress are at least 12px.
-- **Shared base (Compass D4)**: syncs lv-kit Compass quick-bar rename/confirm, notification count and clear-all confirmation, and search-scope/truncation notes.
-
-### Highlights in v2026.12.18 (Undo/LifeLog Consistency, Reconcile Backfill & 3.8 Notice)
-
-- **Undo & LifeLog consistency (DK1)**: when undo save fails, the pending LifeLog write is restored and its pending state persisted for restart replay; a fast second undo falls back to the in-memory block map and serializes write with attrs/delete so no orphan LifeLog row is left; a successful queue write cleans leftover `checkin-bypass-pending` data.
-- **Reconcile backfill (DK2)**: `onDataChanged` merges local completion/greeting skips instead of letting a stale remote snapshot overwrite them; across-midnight backfill keeps the noon anchor and rejects future dates; contacts linkage writes an explicit `ref` and stays idempotent across multiple occasions on the same day, repeated triggers/undo and restarts.
-- **LifeLog queue split (DK3)**: the serial write-queue gate is extracted unchanged to `features/lifelog-queue.ts` (cancel/undo/unload decided when a turn runs, failure isolation, FIFO); new unit and replay tests cover replay-once after reload.
-- **Preference merge pilot (GH7)**: three-way set merges become deletion-aware; device-layout fields do not participate in cross-device merge; remote `wereadIntegration` credentials are excluded; unknown non-sensitive preference keys pass through.
-- **3.8 compatibility notice (GH6)**: 3.8 shows "encrypted-notebook write blocked / read-only check unavailable", 3.9 stays unchanged, copy goes through i18n; two encrypted-notebook regressions join the default test chain.
-- **Shared base & gates**: syncs lv-kit 2026-12-14 (with the `./lv-safe-mode` test stub and LP3 fixes); GH2 release provenance, the GH4 T-1650 benchmark fixture fix and the GH3 retired-surface capability negotiation.
-- **Checks**: `check` / `test` / `build` / `check:bundle` / `check:release` are green.
-
-### Highlights in v2026.12.17 (Stability & Compatibility)
-
-> Follows v2026.12.14. Adds EN-wire hooks, mobile/i18n compatibility and OPT-02 data consistency, plus the context-menu Esc fix and aligned CI checks.
-
-- **EN-wire**: a Doctor probe on the diary write target, a pre-import snapshot, an encrypted-notebook library banner, and a `getMockScores` read-only allowlist entry; no new write paths.
-- **Mobile (OPT-11a)**: popovers and drawers gain `dvh` fallbacks and ≥44px primary touch targets; form controls use an explicit 16px scope so mobile focus does not zoom.
-- **i18n (OPT-11b)**: build aliases plus `plugin.json` language keys let SiYuan locales resolve directly, with Chinese/English keys aligned.
-- **Data consistency (OPT-02)**: L0 residue closed out (local deviceId, shard month, guarded JSON, occasion unload cleanup); LifeLog reconcile, holding split, diary default-off and the undo window share one stance, with the CSS baseline at 3,250.
-- **Fixes & gates**: the context menu registers `lvSurfaceStack` so the error capsule no longer swallows Esc (a11y T-1606); CI reads `package.zip` entries in-process and aligns test isolation with stale gates.
+</details>
 
 ![Live Demo](assets/demo-siyuan-checkin.webp)
 
@@ -89,256 +72,154 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## What Problem Does It Solve?
+## 🐴 XiaoLv Plugin Ecosystem
 
-In personal knowledge and habit management, check-in records are often isolated from the note-taking environment. Using external cloud apps risks vendor lock-in and privacy leaks, while manual tables in notes lack automated streaks, stats, and periodic reminders.
+Lv Check-in is one of the 8 official marketplace plugins in the XiaoLv ecosystem. All plugins share Lv Compass (persistent topbar hub), workspace-wide penetration search, and unified backup/restore:
 
-**Lv Check-in** brings the complete growth and action loop inside SiYuan:
-- **Action Recording**: 5 flexible habit types to fit any tracking need;
-- **AI Natural Language Draft**: Describe a habit in one sentence; configuration is inferred 100% locally with zero external network leakage;
-- **Visual Motivation**: NextHero guidance, 38px tabular metrics, floating card architecture, and strict two-tone operational vs achievement semantic coloring;
-- **Periodic Review**: Multi-level yearly heatmaps, cross-item trend comparisons, and guided weekly reviews;
-- **Local-First Privacy**: 100% stored on your local disk with zero telemetry, zero cloud accounts, and zero tracking.
+| Plugin | Core Purpose | Marketplace / Repository |
+| :--- | :--- | :--- |
+| **Lv Check-in** | Local-first habit tracking, schedule reminders, and multi-dimensional yearly heatmaps | [`siyuan-checkin`](https://github.com/xiaolv-suite/siyuan-checkin) |
+| **Lv Home** | 1-to-1 household archives, expiry alerts for licenses/policies, and LifeLog sync | [`siyuan-home`](https://github.com/xiaolv-suite/siyuan-home) |
+| **Lv Contacts** | One-person-one-doc PRM, offline map, and pre-meeting briefs | [`siyuan-contacts`](https://github.com/xiaolv-suite/siyuan-contacts) |
+| **Lv Glean** | Deep reading of clippings, grounded library Q&A, and four academic citation styles | [`siyuan-glean`](https://github.com/xiaolv-suite/siyuan-glean) |
+| **Lv Cards** | Native FSRS scheduling, SiYuan 3.9 V2 compatibility, and fast card authoring | [`siyuan-lv-cards`](https://github.com/xiaolv-suite/siyuan-lv-cards) |
+| **Lv Exam** | Full mock exam rooms, targeted wrong-answer drills, and A4 two-column printing | [`siyuan-exam`](https://github.com/xiaolv-suite/siyuan-exam) |
+| **Lv Common** | Native block snippets, dynamic variable templates, snippet nesting, and safe clipboard history | [`xiaolv-common`](https://github.com/xiaolv-suite/xiaolv-common) |
+| **Lv Speed Switch** | Instant tab switching, snippet stack, Snippet Studio, and smart Floating Ball | [`siyuan-speed-switch`](https://github.com/xiaolv-suite/siyuan-speed-switch) |
 
----
-
-## Key Features
-
-- **Five Habit Types**:
-  - **Binary**: Yes/No completion (morning stretch, drink water, tidy desk);
-  - **Duration**: Focus timer and minute recording (deep work, reading, workout);
-  - **Count**: Cumulative tally (water glasses, pushup sets, breaks taken);
-  - **Quantity**: Custom metric units (running km, vocabulary words, ml water);
-  - **At-Most (Abstinence)**: Set an upper limit; 0 records means success, celebrating streak milestones without pressure.
-- **AI Natural Language Draft (Local-First)**:
-  - Enter natural phrases like "Morning run 30 minutes every day" or "Read 20 pages before bed"; rules are parsed into form fields in seconds;
-  - Automatic boundary discrimination between habits (Checkin Item) and one-time dates (Occasion);
-  - Capped at maximum 2 structured candidates for multi-modal habits to eliminate conversational fatigue;
-  - Dual fallback for privacy: one-click self-contained prompt copying and deterministic offline rule inference.
-- **Modern Today Action Console**:
-  - **NextHero Card**: Highlights the single most important next action at the top;
-  - **Two-Tone Color Semantics**: Operational controls use the theme Accent color; positive streaks and achievements exclusively use warm amber gold (+30° hue shift);
-  - **Floating Micro-Surfaces**: Tinted canvas with 20px rounded floating white cards and multi-diffuse ambient shadows;
-  - **Time Slots & Groups**: Morning, afternoon, and evening grouping with collapsible sections.
-- **Review & Analytics Hub**:
-  - **Yearly Heatmap**: Adaptive 4-level color gradients visualizing consistency throughout the year;
-  - **Cross-Item Trends**: Compare trajectories of multiple habits sharing the same unit;
-  - **Guided Weekly Review**: 3-step structured review (fact checking -> friction note -> next week's micro-adjustment) with Markdown export.
-- **Occasions & Countdowns**:
-  - Track birthdays, anniversaries, exams, medical checkups, and deadlines with solar and lunar calendar support;
-  - Automatic countdown calculations, milestone badges ("100 days milestone"), and cycle progress bars;
-  - In-place completion, single-instance rescheduling, and one-click conversion to ongoing check-in habits.
-- **Integrations & Note Automation**:
-  - **Automated Ingestion**: Seamlessly connect WeChat Read (reading duration, finishes, notes), Apple Health / Shortcuts (steps, weight), SiReader, SiPlayer, and YeGui LifeLog;
-  - **Document Output**: Append check-ins to daily notes or maintain resident summary blocks in specified documents;
-  - **Questionnaire Journal**: Built-in 3-minute prompts (gratitude, daily reflection) that save answers into journal blocks.
-- **Ecosystem Federation & Omnisearch**:
-  - **Omnisearch Bus**: Fast federated search across habits, daily log entries, and occasions with direct block linking;
-  - **Automation Rules Engine**: IFTTT-style cross-plugin trigger and action execution (e.g. butler expiring items to check-in todos);
-  - **AI Habit Resilience Coach**: In-depth 30-day analytics identifying weakest days with compassionate behavioral design guidance;
-  - **Ecosystem Activity Stream**: Unified timeline consolidating activities across the series with one-click bedtime journal export.
+💬 **Official community & feedback QQ group**: **871707735** (developers online; bug reports, usage feedback, and feature ideas welcome).
 
 ---
 
-## Installation
+## 🎯 What Problem Does It Solve?
+
+In personal knowledge and growth management, habit streaks and schedule reminders are often cut off from notes—either locked into an external app that may shut down or leak private habits, or kept in manual tables that cannot compute streaks or send periodic reminders.
+
+| Pain Point | External Apps / Manual Tables | Lv Check-in Solution |
+| :--- | :--- | :--- |
+| **Data ownership & privacy** | External habit apps can shut down, change pricing, or expose private lifestyle data. | **100% local-first**: all data stays in the SiYuan workspace, with no external cloud dependency; export and back up anytime. |
+| **Streak stats & motivation** | Manual tables are tedious and cannot compute streaks, causing drop-off. | **Automatic stats & positive feedback**: NextHero card, 38px streak counter, multi-dimensional yearly heatmap, and weekly trend line. |
+| **Habits separated from occasions** | Habits live in one app and anniversaries/deadlines in another, easy to forget. | **Unified habits & occasions**: solar/lunar conversion, countdowns, recurring expense reminders, in-place completion, and one-click conversion to habits. |
+| **Multi-source manual entry** | WeChat Read, workouts, etc. require copying data into notes by hand. | **Ecosystem automation**: ingest WeChat Read, iOS Health/Shortcuts steps and weight, SiReader, SiPlayer, and LifeLog into daily notes. |
+
+---
+
+## 🌟 Key Features
+
+- **🎯 Five habit types**: binary (done/not done), duration (minutes/Pomodoro), count (water glasses/squats), quantity (weight/spending), and at-most / quitting limits (sugar/screen time).
+- **🤖 AI natural-language draft (local-first)**: type "drink 2000 ml water daily" or "read English 3 times a week" in the create box; the system infers type, frequency, and numeric target locally with zero network leakage.
+- **☀️ Modern Today console**: NextHero guide card, two-tone semantic color roles, light canvas with floating white cards, and morning/afternoon/evening grouping.
+- **📊 Deep weekly review & analytics**: yearly heatmap, cross-habit trend comparison, guided weekly review, and structured Markdown export to daily notes.
+- **📅 Occasions & countdowns (Occasions 2.0)**: solar/lunar conversion, birthday and anniversary countdowns, one-off reschedule, and alignment with Task Horizon `v3.3.6` monthly calendar.
+- **🐴 Shared ecosystem hub**: Lv Compass and Quick Action Dock (20 actions / 3 scenes / short aliases / custom workshop), minimalist notice center, `Alt+B` Block Assistant, cross-plugin IFTTT automation, `lvAiGate` privacy gate, and Today ecosystem activity stream.
+
+---
+
+## 🖥️ Panels & Navigation
+
+| Panel | Icon | How to Open | Core Role & Scenario |
+| :--- | :---: | :---: | :--- |
+| **Today** | ☀️ | Default home / `Alt+Shift+C` | Main action console: NextHero card, progress rings, pending items, completed list, focus floating bar, and occasion banner. |
+| **Review** | 📊 | Topbar Review entry | Reflection and stats hub: Overview (trends/weekly review/denominators), Records (history filters, backfill, undo), Analysis (comparisons/heatmap/LifeLog timeline). |
+| **Insights** | 🔍 | Click a single card / navigation | Per-habit checkup: 84-day status grid, weekly trend changes, habit maturity scale, and tailored coaching advice. |
+| **Occasions** | 📅 | Topbar navigation | Date and countdown management: anniversaries, lunar birthdays, one-off deadlines, in-place completion, reschedule, and conversion to long-term habits. |
+| **Archived** | 📦 | More menu | Disabled and archived item library: inspect historical rules, preview restoration schedules, permanently delete, or restore. |
+| **Settings** | ⚙️ | Topbar gear | System preferences and integration hub: appearance, reminder times, external sources, document output, and multi-bucket backup isolation. |
+
+---
+
+## 🚀 3-Step Quick Start
+
+1. **Create your first habit**: click the topbar icon or press `Alt + Shift + C`, click **+ New Item**, type `drink 2000 ml water daily`, click **Smart infer**, then **Save Item**.
+2. **Check in on Today**: on the Today panel, click the quick increment chip `+250ml` or the primary check-in button to light up the progress bar.
+3. **Review streaks and heatmaps**: switch to **Review**, check the consecutive streak in **Overview**, and view the yearly heatmap in **Analysis**.
+
+---
+
+## 📦 Installation
 
 ### Method 1: SiYuan Marketplace (Recommended)
-1. Open SiYuan, navigate to **Settings** -> **Marketplace** -> **Plugins**;
-2. Search for **小驴打卡** or **siyuan-checkin**;
-3. Click **Install** and **Enable**.
+1. Open SiYuan `Settings → Marketplace → Plugins`;
+2. Search for **Lv Check-in** (`小驴打卡` or `siyuan-checkin`);
+3. Click **Download** and **Enable**; the plugin icon appears in the topbar.
 
-### Method 2: Manual Offline Installation
-1. Download `package.zip` from the [Releases](https://github.com/xiaolv-suite/siyuan-checkin/releases) page;
-2. Extract the archive and rename the folder to `siyuan-checkin`;
-3. Copy the folder to your SiYuan plugin directory:
-   - Windows: `C:\Users\<username>\Documents\SiYuan\data\plugins\siyuan-checkin`
-   - macOS: `~/Documents/SiYuan/data/plugins/siyuan-checkin`
-   - Linux: `~/.config/siyuan/data/plugins/siyuan-checkin`
-4. Restart SiYuan and enable the plugin in **Settings** -> **Plugins**.
+### Method 2: Manual Offline Install
+1. Download the latest `package.zip` from [Releases](https://github.com/xiaolv-suite/siyuan-checkin/releases);
+2. Extract it to `<workspace>/data/plugins/siyuan-checkin`;
+3. Restart SiYuan and enable the plugin in `Settings → Plugins`.
 
 ---
 
-## 3-Step Quick Start
+## ⚙️ Settings Reference (Defaults & Impacts)
 
-### 1. Create your first habit
-1. Click the Lv Check-in icon in the top bar or press `Alt + Shift + C`;
-2. Click **+ New Item**, and type `Drink 2000 ml water daily` in the draft box;
-3. Click **Generate Draft**; the system automatically fills in "Drink Water", Quantity type, 2000 target, and ml unit;
-4. Click **Save Item** at the bottom.
+All configuration is stored in local plugin files and takes effect in real time:
 
-### 2. Check in on the Today console
-1. Return to the **Today** view;
-2. Click the quick chip `+250ml` or click the primary record button to log your intake;
-3. Reach the 2000ml goal, and the card instantly celebrates completion!
-
-### 3. Review consistency and heatmaps
-1. Switch to the **Review** panel;
-2. Check your active streak in the **Overview** section;
-3. Navigate to **Analysis** and watch your daily green square light up on the yearly heatmap!
+| Section | Setting | Key / Options | Default | Recommendation & Impact |
+| :--- | :--- | :--- | :---: | :--- |
+| **Appearance & Operation** | Theme style | Follow system / Light / Dark | `Follow system` | Integrates with the SiYuan theme; dark mode aligns with softer night tones. |
+| **Appearance & Operation** | Opening form | Dialog size / Dedicated tab | `Quick dialog` | Adjust dialog size or keep it in a dedicated SiYuan tab; palette options include Lavender/Ocean/Forest/Sunset. |
+| **Motion & Performance** | Reduced motion | `reducedMotion` | `Off` | For low-end devices or e-ink screens, removes card flip and fluid zoom transitions. |
+| **Preference governance** | UI state reset | Reset display preferences | `One-click reset` | Restore default column widths and expanded/collapsed states if UI state gets abnormal. |
+| **Reminder scheduling** | Daily check-in reminder | `dailyReminderEnabled` | `On` | Checks today's pending tasks and occasions at startup; quiet hours default to `22:00–07:00`. |
+| **External automation** | WeChat Read ingestion | `weread.enabled` | `Off` | When enabled, counts daily WeChat Read minutes (default threshold 30 minutes) toward matching habits. |
+| **External automation** | Health data inbox | No in-plugin config key | — | iOS Shortcuts or Quartz/Quicker write steps and weight into a designated inbox document; the plugin never accesses HealthKit directly and has no `healthKit.enabled` key. |
+| **Document linkage** | Diary report write-back | `diaryReport.enabled` | `Off` | Writes today's completed check-ins and notes into a SiYuan daily-note block before bed. |
+| **Backup & security** | Multi-bucket versioned backup | `dataBackupEnvelope` | `Manual / Auto` | Generates a standard JSON master backup and an Envelope restore archive containing full configuration. |
 
 ---
 
-## Panel Structure & Navigation
-
-| Panel | Icon | Purpose |
-| :--- | :---: | :--- |
-| **Today** | ☀️ | Primary action console: NextHero card, progress rings, todo items, completed list, focus strip, and occasion banners. |
-| **Review** | 📊 | Analytics and reflection: Overview (trends/weekly review/denominators), Records (historical logs, backfill, undo), and Analysis (heatmaps/comparisons). |
-| **Insights** | 🔍 | Single-habit deep dive: 84-day status grid, weekly trends, habit maturity timeline, and actionable coaching tips. |
-| **Occasions** | 📅 | Date countdowns and reminders: Manage anniversaries, solar/lunar events, reschedule, and convert to recurring habits. |
-| **Archived** | 📦 | Inactive habit archive: Inspect historical rules, preview reactivation schedules, restore or permanently delete. |
-| **Settings** | ⚙️ | Central configuration: Appearance, reminder slots, external sources, document outputs, and multi-bucket backup isolation. |
-
----
-
-## Settings Reference (Defaults & Impacts)
-
-Accessible via **More** -> **Settings**, organized into four clear sections:
-
-### 1. Appearance & Operations
-- **Theme (`appearance`)**: Follow system (`system`), light (`light`), or dark (`dark`). Default: `system`.
-- **Color Palette (`themePalette`)**: Lavender (`lavender`), Ocean (`ocean`), Forest (`forest`), Sunset (`sunset`). Default: `lavender`.
-- **Opening Mode (`defaultOpenMode`)**: Quick Dialog (`quick`) or Dedicated Tab (`tab`). Default: `quick`.
-- **Reduced Motion (`reducedMotion`)**: Minimizes UI animation durations. Default: detects system preference.
-
-### 2. Reminder Scheduling
-- **Daily Reminders (`dailyReminderEnabled`)**: Master reminder switch. Default: enabled.
-- **Reminder Slots (`reminderSlots`)**: Default is empty (one summary notification upon SiYuan startup). Can specify clock times like `09:00` or `21:00`.
-- **Quiet Hours (`quietHours`)**: Default: `22:00 ~ 07:00`. Mutes notification popups during resting hours.
-
-### 3. External Automatic Sources
-- **WeChat Read (`weread`)**: Default: disabled. Ingests daily reading minutes (requires minute-unit item), finish marks, and notes. Default threshold: 30 minutes.
-- **iOS Health Shortcuts (`health`)**: Default: disabled. Ingests steps (requires step-unit item) and weight (requires kg-unit item).
-- **YeGui LifeLog (`yeguif`)**: Default: disabled. Reads paragraph notes and maps them to habits, supporting up to 200 mappings.
-
-### 4. Document Output & Data Protection
-- **Daily Note Report (`diaryReport`)**: Default: disabled. Appends summary of completed items to today's daily note on demand.
-- **Resident Summary Block (`summaryResident`)**: Default: disabled. Keeps an updated check-in summary in a specific block.
-- **Master JSON Backup (`backup`)**: Exports the core master store (items, events, tombstones) for portable migration.
-- **Multi-bucket Backup Envelope (`backupEnvelope`)**: Exports full versioned snapshot including occasions, preferences, templates, and history.
-
----
-
-## Keyboard Shortcuts
+## ⌨️ Keyboard Shortcuts
 
 | Shortcut | Action | Context |
 | :--- | :--- | :--- |
-| `Alt + Shift + C` | Toggle quick check-in dialog (or dedicated tab if configured on desktop) | Global |
-| `Alt + B` | Open the Little Donkey block assistant for the selected block (enable it in Compass / Block Assistant settings first) | Selected block in SiYuan (desktop) |
-| `Alt + 1` ~ `Alt + 9` | Quick record items #1 to #9 (starts focus for duration/tomato items) | Today view (desktop) |
-| `J` / `K` (or `↓` / `↑`) | Move focus down / up across habit cards | Today view (desktop) |
-| `E` | Open editor for the currently focused habit card | Today view (desktop) |
-| `Alt + ↑` / `↓` | Reorder focused Today card (manual sort mode) | Today view (desktop) |
-| `Enter` | Trigger NLP quick entry or focus single match in Today search; submit inside exact-entry / note inputs (IME-safe) | Search & exact-entry inputs |
-| `Esc` | Clear search, dismiss dropdown, or close dialog | Inputs & Modals |
+| `Alt + Shift + C` | Open/close the quick check-in dialog (desktop can use a dedicated tab) | Global |
+| `Alt + B` | Open the Lv Block Assistant for the selected block (enable first in Compass/Block Assistant settings) | Selected editor block (desktop) |
+| `Alt + 1` ~ `Alt + 9` | Quick-record item #1 to #9 (duration/Pomodoro items start focus) | Today view (desktop) |
+| `J` / `K` (or `↓` / `↑`) | Move focus down/up in the Today card list | Today view (desktop) |
+| `E` | Open the editor page for the currently focused item | Today view (desktop) |
+| `Alt + ↑` / `↓` | Reorder focused items in manual sort mode | Today view (desktop) |
+| `Enter` | Trigger smart draft or focus the sole match in the Today search box; submit exact-entry/note inputs (IME-safe) | Search box / exact-entry box |
+| `Esc` | Exit search, dismiss dropdown candidates, or close the active overlay | All dialogs and inputs |
 
 ---
 
-## Frequently Asked Questions (FAQ)
+## 🔒 Storage & Privacy
 
-### Q: Can I undo an accidental check-in?
-**A: Yes, anytime.**
-Immediately after recording on a Today card, an **Undo** button appears. You can also visit **Review** -> **Records**, find the log entry, and click the delete button. A tombstone is automatically written to ensure streaks and metrics roll back accurately.
-
-### Q: How do I migrate my data to a new computer?
-**A: Use the built-in backup exporter.**
-All plugin data resides in SiYuan's `data/storage/petal/siyuan-checkin/` folder.
-- For core habits and check-in logs: go to **Settings** -> **Data & export** -> **JSON Backup**, and import on your new computer.
-- For complete restoration (including custom templates, occasions, and settings): export a **Multi-bucket Backup Envelope** and import it on the new machine.
-
-### Q: Does AI natural language drafting send my notes to the cloud?
-**A: Absolutely not.**
-Lv Check-in adheres strictly to local-first privacy:
-- The default AI draft generator runs entirely offline using deterministic rule inference with **zero network requests and zero fees**;
-- Even when using **Copy Prompt** for external LLMs, the plugin only bundles the one sentence typed in the input box—**never sending note bodies, historical check-ins, or API keys**.
+- **Local storage location**: `data/storage/petal/siyuan-checkin/`
+  - `store.json`: core habit library, configuration, and `events[]` monthly shard index (`event-shards.ts`);
+  - `occasions.json`: important dates and countdown items;
+  - `view-preferences.json`: panel column widths, sorting, and display preferences;
+  - `reminders.json`: reminder slots and quiet-hour state;
+  - `ai-draft-history.json`: local AI draft rule history.
+- **Cross-device recovery & AI privacy gate**:
+  - `lvSnapshotVault` writes per-device shards to `/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/` (`manifest.json` + `siyuan-checkin.lvsnap.gz`), automatically stripping credentials and preventing empty-library overwrites;
+  - `lvAiGate` supports a one-click "SiYuan Built-in AI Only" policy in Lv Compass to prevent unauthorized outbound AI requests.
+- **Zero telemetry**: 100% open source, with no analytics SDK or external tracking. Outbound network calls happen only for an explicitly configured integration.
+- **Export & migration**: standard formats are always inspectable; see [Export Formats](docs/export-formats.md) and [Data Identity & Merge Contract](docs/identity-and-merge.md).
 
 ---
 
-## 📝 Historical Release Highlights
+## ❓ FAQ & Troubleshooting
 
-<details>
-<summary>View Historical Release Highlights (v2026.12.3 and earlier · Full history in CHANGELOG.md)</summary>
-
-- **v2026.12.3**: Ecosystem 2026.12.3 hotfix — cross-version `lv-kit` style isolation and Compass self-healing.
-- **v2026.12.2**: Ecosystem Wave 1B `event-shards.ts` monthly sharding, `occasions` single-channel sync, `lifelogJournal` governance, and `doc#59` minimalist notifications.
-- **v2026.12.1**: Ecosystem Wave 1A hardening & kit closure — unforgeable `callerProof` bridge credentials, re-entrant cross-window mutexes, and `12-01` empty-diary cleanup wizard.
-- **v2026.12.0**: Ecosystem 2026.12.0 safety hemostasis & `listOpenNotebooksStrict` fail-closed notebook probe.
-- **v2026.11.1**: Ecosystem v4.1 CalVer milestone — task block toggle concurrency lock, i18n skip keys, freeze cap, and safe outbound URL allowlist.
-- **v18.46.9**: Purified occasions & 4-tab nav, fixed habit streak/freeze/cross-day lifelog/12-bucket backup/ICS, and synced `lv-kit` v210.
-
-### v18.46.8
-
-- **V2 Release & Marketplace Sync**: Bumped version to `v18.46.8` with synchronized bilingual READMEs, release digest, and SHA-256 verification.
-- **Ecosystem `lv-kit` v200 & Litheness Icon**: Deterministic 5-chunk split, unified Block Assistant governance, restored SiYuan `litheness` 24×24 outline compass icon, `lvSnapshotVault` disaster recovery with WeRead redaction, and `lvAiGate` privacy guard.
-
-### v18.46.7
-
-- **Patch Release & Marketplace Sync**: Bumped version to `v18.46.7` with synchronized bilingual READMEs, release digest, and SHA-256 verification.
-- **Life Heatmap & UI Polish**: Single-palette airy flat heatmap with WCAG `>=5:1` L4 contrast, `editor-columns` stretch fix, focus-trap/Esc/await-dedup guards, and `390×844` mobile/dark polish.
-- **Shared `lv-kit` Sync**: Zero Protyle DOM residue cleanup and Batch 1 A1–A4 alignment.
-
-### v18.46.6
-
-- **Milestone Release & Marketplace Sync**: Bumped release version to `v18.46.6` with synchronized bilingual READMEs, release digest, and SHA-256 verification.
-- **Shared Ecosystem Hubs & Block Assistant**: Integrated Launchpad, unified AI router, Block Assistant 1–8 native base + custom double-click, Activity Stream, and Backup/Restore.
-- **Micro-Reflection & Review Matrix**: Receipt bar micro-reflection modal writing back to Daily Notes; monthly review matrix backfill and one-click draft reset.
-- **Unified `.lv-ai-thinking` AI Waiting & Lifecycle Cleanup**: Today Journal AI Polish, AI Habit Resilience Coach, and Review Extended Summary support `AbortSignal` cancellation, stable host reuse, and Dock/Tab teardown cleanup.
-- **Duplicate Daily Note Fix**: Fixed silent background daily-note creation in `ingestHealthInbox` when disabled (`create=false` for background/preview), prioritized `local-dailynoteid`, removed parameterless `createDailyNote({})` fallback, and added SQL + `getIDsByHPath` tri-state fail-closed verification with single-flight mutex.
-- **4-Level Diary Zone & 60fps Performance**: Enforced `#### 🐴 小驴记录` zone-only writes and eliminated CSS `:has()` and heavy `blur(>=15px)` overhead.
-
-### v18.46.5
-
-- Micro-reflection modal, review matrix backfill, unified `.lv-ai-thinking` cards, duplicate daily-note tri-state fail-closed guard, and startup slot compaction.
-
-### v18.46.1
-
-- **SiYuan 3.8.10+ Native Adaptations**: Right-click embedded habit and anchor rows to invoke SiYuan's native document tree context menu (`showDocTreeNativeMenu`), automatically resolving notebook lineage.
-- **Accessibility & Keyboard Parity**: Block anchor reload button supports Enter/Space keyboard activation; launchpad popover navigation yields during IME composition (ECO-015 contract); desktop hover affordances added for summary rows and energy options.
-- **Mobile & Motion Polish**: Mobile bottom navigation labels truncate cleanly on narrow viewports; editor actions bar clears iOS safe area inset; programmatic scrolling respects OS `prefers-reduced-motion` settings; viewport scroll listeners converted to passive.
-- **Engineering Reliability**: Comprehensive clipboard write failure handling; dialog header z-index self-healing.
-
-### v18.46.0
-
-Occasions 2.0/2.1 revamp with 60% card height reduction to 126px, 7 semantic categories with top capsule filters, automated native `- [ ]` task block maintenance with Task Horizon v3.3.6 bi-directional reconciliation, ecosystem-wide Omnisearch, cross-plugin IFTTT automation, and habit resilience coaching.
-
-</details>
+- **Q1: I checked in by mistake—can I undo?**
+  **A: Yes, anytime.** After recording, the card immediately shows **Undo**; you can also open **Review → Records**, click the delete icon on the log row, and a tombstone is written so streaks and reports roll back immediately.
+- **Q2: How do I restore data on a new computer or after reinstalling?**
+  **A: Restore from backup files.** Data lives in `data/storage/petal/siyuan-checkin/`. Use **JSON Master Backup** for core data migration, or **Multi-bucket Backup Envelope** for full templates, occasions, and settings.
+- **Q3: Why do external integrations (WeChat Read/Health/YeGui) show no records?**
+  **A: Check three things:** 1) the item unit matches (reading time in minutes, steps in steps, weight in kg); 2) the source switch is enabled and credentials are valid; 3) click **Fetch now** / **Read now** to see the specific error code.
+- **Q4: Does AI smart drafting send my personal notes or private data to the cloud?**
+  **A: Never.** Drafting defaults to local deterministic rule inference with zero network requests and no fees; even "Copy Prompt" only packages the current input box text, never note bodies, check-in history, or API keys.
 
 ---
 
-## Storage & Privacy Guarantee
+## 🔌 Compatibility & Development
 
-- **Storage Location**:
-  All files are kept strictly on your local filesystem under `data/storage/petal/siyuan-checkin/`:
-  - `store.json`: Core master store (habits, monthly sharded event logs `event-shards`, deletion tombstones);
-  - `occasions.json`: Countdowns, anniversaries, and reminders;
-  - `view-preferences.json`: UI and display preferences;
-  - `reminders.json`: Reminder actions and state ledger;
-  - `ai-draft-history.json`: Sanitized AI draft envelopes (capped at 20 entries with 7-day TTL).
-- **Cross-Device Snapshot Vault & AI Gate**:
-  - Cross-device disaster recovery (`lvSnapshotVault`) saves per-device isolated shards under `/data/storage/petal/xiaolv-suite/vault/devices/<deviceId>/` (`manifest.json` + `siyuan-checkin.lvsnap.gz`), automatically stripping secrets and preventing empty-store overwrites;
-  - `lvAiGate` enforces "SiYuan Built-in AI Only" (`aiSiyuanOnly`) when enabled in Lv Compass.
-- **Zero Telemetry**:
-  100% open-source with zero analytics SDKs, trackers, or telemetry. Outbound network communication only occurs when you explicitly enable an official integration (such as WeChat Read).
+- **Minimum SiYuan version**: `SiYuan v3.8.4` (desktop, mobile, and sidebar Dock supported).
+- **Automated test chain**: run locally with `pnpm test`, `pnpm run test:ui`, `pnpm run test:v18`, and the full test suite.
+- **Docs & guides**: tutorials and videos at [Lv Check-in Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇); version history in [CHANGELOG.md](CHANGELOG.md); contracts in [Export Formats](docs/export-formats.md), [Identity & Merge](docs/identity-and-merge.md), [v2.0 Migration Notes](docs/v2.0-migration-notes.md), historical [v2.0 Change Log](docs/v2.0-change-log.md), and [UI Roadmap Archive](docs/archive/ui-redesign-roadmap.md).
 
 ---
 
-## 🐴 XiaoLv Plugin Ecosystem
+## 📄 License
 
-| Plugin | Core Purpose | Repository |
-| :--- | :--- | :--- |
-| **Lv Check-in** | Local-first habit tracking, countdowns, and yearly heatmaps | [`siyuan-checkin`](https://github.com/xiaolv-suite/siyuan-checkin) |
-| **Lv Home** | 1-to-1 `.sy` household archive, expiry alerts, and LifeLog sync | [`siyuan-home`](https://github.com/xiaolv-suite/siyuan-home) |
-| **Lv Contacts** | One-person-one-doc PRM, offline China map, and pre-meeting briefs | [`siyuan-contacts`](https://github.com/xiaolv-suite/siyuan-contacts) |
-| **Lv Glean** | Deep reading library, grounded library Q&A, and 4 academic citations | [`siyuan-glean`](https://github.com/xiaolv-suite/siyuan-glean) |
-| **Lv Cards** | Native FSRS flashcards, SiYuan 3.9 V2 compatibility, and authoring studio | [`siyuan-lv-cards`](https://github.com/xiaolv-suite/siyuan-lv-cards) |
-| **Lv Exam** | Timed mock exams, targeted wrongbook drills, and A4 dual-column printing | [`siyuan-exam`](https://github.com/xiaolv-suite/siyuan-exam) |
-| **Lv Common** | Native block snippets, dynamic variable forms, and safe clipboard history | [`xiaolv-common`](https://github.com/xiaolv-suite/xiaolv-common) |
-| **Lv Speed Switch** | Instant tab switcher, sequential snippet stack, snippet lab, and FAB | [`siyuan-speed-switch`](https://github.com/xiaolv-suite/siyuan-speed-switch) |
-
----
-
-## Compatibility & License
-
-- **Minimum SiYuan Version**: `>= 3.8.4`
-- **Supported Platforms**: Windows, macOS, Linux desktop, plus Android and iOS WebViews.
-- **License**: [MIT License](LICENSE) · Free to use, adapt, and share. Your data belongs entirely to you.
+[MIT License](LICENSE) · Free to use, adapt, and share; your data always belongs 100% to you.
