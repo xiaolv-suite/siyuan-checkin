@@ -236,7 +236,7 @@ export function openConfirmDialog(options: ConfirmDialogOptions): Promise<boolea
                 closeWith(false);
             }
         }, true);
-        trap = createFocusTrap(el, { initialFocus: "[data-confirm-ok]", restoreFocus: true, fallbackToContainer: true });
+        trap = createFocusTrap(el, { initialFocus: options.danger ? "[data-confirm-cancel]" : "[data-confirm-ok]", restoreFocus: true, fallbackToContainer: true });
         trap.activate();
     });
 }

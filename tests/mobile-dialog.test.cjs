@@ -98,5 +98,64 @@ assert.match(source, /private showSyncNotice\(\)/,
 assert.match(v5Components, /\.lc-checkin--editor \.lc-checkin__editor-actions[\s\S]*env\(safe-area-inset-bottom\)/,
     "mobile editor actions must clear the device safe area");
 
+/* topic#165 批次0 H-04：危险确认弹窗初始焦点必须落在取消按钮；普通确认仍落在确认按钮。 */
+{
+    const vm = require("node:vm");
+    const ts = require("typescript");
+    const noticeSource = fs.readFileSync(path.join(root, "src", "render", "notice.ts"), "utf8");
+    const noticeJs = ts.transpileModule(noticeSource, {
+        compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS},
+    }).outputText;
+    const initialFocusCalls = [];
+    const container = {classList: {add() {}, contains: () => false}};
+    let dialogEl = null;
+    class MockDialog {
+        constructor(opts) {
+            this.opts = opts;
+            dialogEl = {
+                classList: {add() {}, contains: () => false},
+                setAttribute() {},
+                addEventListener() {},
+                querySelector: (sel) => sel === ".b3-dialog__container" ? container : null,
+            };
+            this.element = dialogEl;
+        }
+        destroy() {}
+    }
+    const noticeMod = {exports: {}};
+    vm.runInContext(noticeJs, vm.createContext({
+        module: noticeMod,
+        exports: noticeMod.exports,
+        require: (spec) => {
+            if (spec === "siyuan") return {Dialog: MockDialog};
+            if (spec === "../i18n") return {t: (key) => key};
+            if (spec === "../shared") return {escapeHtml: (value) => String(value)};
+            if (spec === "./lv-focus-trap") return {
+                createFocusTrap: (_el, opts) => {
+                    initialFocusCalls.push(opts.initialFocus);
+                    return {activate() {}, release() {}};
+                },
+            };
+            if (spec === "./lv-notice-kit") return {
+                bindVisualViewportInset: () => null,
+                createScopedShowMessage: () => () => {},
+                lvNotify: {},
+                lvSurfaceStack: {push: () => () => {}, top: () => null},
+            };
+            throw new Error(`unexpected require: ${spec}`);
+        },
+        document: {querySelector: () => null, documentElement: {getAttribute: () => "light"}},
+        window: {innerWidth: 1024},
+        setTimeout,
+        clearTimeout,
+        console,
+    }));
+    noticeMod.exports.openConfirmDialog({title: "删除打卡项", message: "确认删除？", danger: true});
+    noticeMod.exports.openConfirmDialog({title: "确认操作", message: "继续？"});
+    assert.deepEqual(initialFocusCalls, ["[data-confirm-cancel]", "[data-confirm-ok]"],
+        "danger confirm must focus cancel first, normal confirm keeps confirm-button initial focus");
+    assert.ok(dialogEl, "confirm dialog DOM was created");
+}
+
 console.log("mobile dialog lifecycle checks passed");
 
