@@ -1,15 +1,16 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-22（已发布 `v2026.12.34`；本地候选已升版 `2026.12.36` 进入发版准备：构建、门禁进行中，未 push、未打 tag）。
-- 本地候选构建（2026-12-22，v2026.12.36 本地 Windows 构建）：`dist/index.js` 2277899 B（gzip 678921 B）、`dist/index.css` 851860 B、`package.zip` 1746844 B / SHA-256 `75331d4d5b9b6fd86b8a1d94c3dfdd06aeea3e417c37995cb3f9d03b16b7e1ea`（`package.zip.sha256` 已按本地构建回填）。
+更新：2026-12-22（已发布 `v2026.12.34`、`v2026.12.36`；v2026.12.36 Release 实际资产已回写 sidecar，本机 live 待同步）。
+- 本地候选构建（2026-12-22，v2026.12.36 本地 Windows 构建）：`dist/index.js` 2277899 B（gzip 678921 B）、`dist/index.css` 851860 B、`package.zip` 1746844 B / SHA-256 `75331d4d5b9b6fd86b8a1d94c3dfdd06aeea3e417c37995cb3f9d03b16b7e1ea`（本地快照留档）。
+- Release 实际构建（2026-12-22，v2026.12.36 tag CI Linux，Release id 493095347）：`package.zip` 1746844 B / SHA-256 `b0ab03832d21f037f8396657812a7585bee5f9618cf82c911a49bde6642c661e`；`package.zip.sha256` 已按 Release 实际资产回写，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照字节数相同、哈希不同、内容等价）。
 
-> **发布状态口径（2026-12-22）**：已发布的是 `v2026.12.34`（GitHub Release，Release id 491277143）。当前本地 HEAD（含共享底座批次 0 安全热修、H-04 危险确认初始焦点与发布前集市硬门禁）领先 `v2026.12.34` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` / `src/version.ts` 已统一升版为 `2026.12.36`（发版准备中）。本地候选增量单列见下节。
+> **发布状态口径（2026-12-22）**：已发布的是 `v2026.12.36`（GitHub Release，Release id 493095347）。本地提交与 tag `v2026.12.36` 对齐，`package.zip.sha256` 已按 Release 实际资产回写；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
 
-## 下一版本候选（已升版 2026.12.36，发版准备中：未 push、未打 tag）
+## v2026.12.36 发布记录（已发布，live 待同步）
 
 - 危险确认弹窗初始焦点改到「取消」按钮（`src/render/notice.ts`），`tests/mobile-dialog.test.cjs` 新增危险/普通确认焦点分派测试；普通确认保持确认按钮。
 - 同步共享底座批次 0：vault 跨年联合备份/分片 fail-closed/quarantine、reconcile 去 300 篇截断/≤250 分批核验/SQL fail-closed、块助手 3.9 加密本 fail-closed、罗盘 z-index fallback 1350/Enter 收敛、AI 白名单/缓存隔离/secret 写入 fail-closed/Tier2 allowedHosts/`expectedOrigin` 绑定、通知中心保留原生 snackbar 静默归档；不改用户 Markdown、预算 JSON 与本地存储格式。
-- 以上均为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。
+- 以上为 v2026.12.36 已发布内容记录；本机 live 同步与发布后复核由后续发布流程执行。
 
 ## v2026.12.34 发布记录（已发布，live 待同步）
 

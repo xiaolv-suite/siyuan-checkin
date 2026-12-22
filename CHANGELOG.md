@@ -14,6 +14,7 @@
 - **通知中心**：思源官方/第三方 `#message` 右上角 snackbar 保留原样显示，小驴通知中心静默归档（不隐藏原生、不替代胶囊）；error/升级未读，思源筛选纳入官方/升级/错误；第三方提醒弹窗仅在回执可见时收拢。
 - **门禁与验证**：根仓 CI 夹具修复 + 负向反证；`release-gate` 常用预算口径修复；i18n 基线纯向下刷新；共享 kit 全量回归 629 pass / 0 fail / 1 skip（既有 skip）；本仓同步 `lv-kit-*` 与 `src/render/lv-*` 后重建，预算 JSON 未改；README 更新日志只显最新、历史合并单 details。
 - **验证**：`pnpm check`、全量 `pnpm test`、`pnpm build`、`pnpm check:bundle`、`pnpm check:release` 与 `tests/mobile-dialog.test.cjs` 结果见 `docs/CURRENT-STATUS.md`、`docs/v2026.12.36-change-log.md` 与 `docs/releases/release-notes-2026.12.36.md`。
+- **发版资产**：v2026.12.36 tag CI Linux Release（Release id 493095347）`package.zip` 1746844 B / SHA-256 `b0ab03832d21f037f8396657812a7585bee5f9618cf82c911a49bde6642c661e`；本地 Windows 快照同字节数（SHA-256 `75331d4d5b9b6fd86b8a1d94c3dfdd06aeea3e417c37995cb3f9d03b16b7e1ea`），`package.zip.sha256` 已按 Release 实际资产回写。
 - 不改思源原文 Markdown 与本地存储格式。
 
 ## [v2026.12.34] - 2026-12-21
