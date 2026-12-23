@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.36** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.37** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,17 +26,21 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.36 (Shared-Base Batch 0 Security Hotfixes & Danger-Confirm Focus Fix)
+## 🚀 What's New in v2026.12.37 (Shared AI Security Fixes, WP-11 Legacy Zero & Unified Release Workflow)
 
-> Follows the previous release. Unified eight-plugin CalVer `2026.12.36` release: syncs shared-base batch 0 security hotfixes (vault / reconcile / block assistant / Compass / AI / notice center and release gates) and lands Check-in H-04 (danger-confirm dialogs focus Cancel first); user Markdown, budget JSON and local storage formats stay unchanged.
+> Follows the previous release. Unified eight-plugin CalVer `2026.12.37` release: syncs 4 AI security fixes, clears all WP-11 legacy chunks (ai-hub / compass-settings / compass-dock / Compass main rebuilt deterministically from TS), ships the B-01 capture security fix and focus-trap fix, and switches `release.yml` to the organization's reusable-plugin-release template; user Markdown, budget JSON and local storage formats stay unchanged.
 
-- **Keyboard-safe danger confirms (H-04)**: danger confirmation dialogs put initial focus on Cancel, so pressing Enter while focused there no longer confirms by mistake; ordinary confirmations and existing Cancel/Esc behavior stay unchanged, covered by regression tests.
-- **Shared base (lv-kit)**: syncs `lv-kit-*` / `src/render/lv-*` batch 0 security hotfixes — vault cross-year joint backup, shard fail-closed/quarantine and fail-closed confirmation; reconcile removes the 300-entry cap, verifies batches of ≤250 with SQL fail-closed; Block Assistant 3.9 encrypted-notebook fail-closed, Compass z-index fallback 1350 / Enter convergence, AI official-ID allowlist/cache-source isolation/secret write fail-closed/Tier2 allowedHosts/public-pool `expectedOrigin` outbound binding and link validation.
-- **Notice center**: native SiYuan / third-party `#message` snackbars keep displaying at the top-right while the XiaoLv notice center archives quietly (no longer hides native notices or replaces capsules); errors/upgrades stay unread; SiYuan filters include official/upgrade/error; third-party reminder popups collapse only when their receipt is visible.
-- **Gates & verification**: root CI fixture fix with negative counter-proofs; `release-gate` Common budget semantics fixed to files-schema `hardBytes`/ratchet; i18n baseline refreshed downward only; full shared-kit regression 629 pass / 0 fail / 1 skip (pre-existing); this repo rebuilds after sync with budget JSON unchanged; README release notes show only the latest version with history merged into a single `<details>`.
+- **AI security fixes (4 items)**: P2-4 all explicit/shared API keys must pass the authorized source allowlist (private-key bypass removed); P2-5 raw model responses never enter error copy, with Bearer/sk-/phone/email/ID/URL-query redaction; P2-6 each AI wait overlay gets a unique id and only clears its own stack layer; P2-7 overlays record the trigger → initial focus → Tab focus trap → restore focus on close (`lv-kit-ai-hub` rebuild).
+- **WP-11 legacy cleared**: `lv-kit-ai-hub`, `lv-kit-compass-settings`, `lv-kit-compass-dock` and the `lv-kit-compass` main chunk are rebuilt from TS and synced across all 8 repos (`public/lv-kit-*.js`, `.lv-kit.lock.json`, `legacyPatches: []`); the Compass main chunk aligns B-02 (hide-only toast collapse, no auto-click) and fixes 51 stray closing parentheses in C-08, restoring borders/backgrounds/shadows; vault was already rebuilt in batch 0.
+- **Capture & shared runtime**: B-01 `lv-kit-capture` escapes title/data-doc-id HTML and sanitizes upload extensions; focus-trap `mountPortalOverlay` now deduplicates via `parentNode`, with ai-hub rebuilt accordingly.
+- **Release engineering**: `release.yml` now uses the `xiaolv-suite/.github` reusable-plugin-release template with Node 24 aligned in preflight and caller; this repo syncs shared projections/chunks and lock; README keeps only the latest release shown directly with history merged into a single `<details>`, with budget JSON and local storage formats unchanged.
+
+<details>`.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
+
+- **v2026.12.36 (2026-12-22)**: Shared-base batch 0 security hotfix and danger-confirm focus fix: danger confirm dialogs focus Cancel first; syncs vault / reconcile / Block Assistant / Compass / AI / notice center and release gates; user Markdown, budget JSON and local storage formats unchanged.
 
 - **v2026.12.34 (2026-12-21)**: Accessibility & contrast close-out: weekly-load empty-state note and review-calendar freeze mark raised to 12px, ordinary text switched to contrast text variants, and the four-skin cascade matrix locked (2/2).
 - **v2026.12.28 (2026-12-18)**: Synced shared K-01/K-02: notice-kit zero-behavior slimming, Compass lazy chunk `lv-kit-capture.js`, backup/restore moved into `lv-kit-vault.js`, `publish.resources` and K-01 type predicates updated.
