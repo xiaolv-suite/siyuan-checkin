@@ -4020,6 +4020,7 @@ private reviewCompatibilitySnapshot?: {
         reviewFoldSections: ReviewRootContext["reviewFoldSections"];
         reviewFoldTouched: ReviewRootContext["reviewFoldTouched"];
         editingHistoryNoteId: ReviewRootContext["editingHistoryNoteId"];
+        historyNoteDrafts: ReviewRootContext["historyNoteDrafts"];
         recordDetailsExpanded: ReviewRootContext["recordDetailsExpanded"];
         reminderFilter: ReviewRootContext["reminderFilter"];
     };
@@ -4262,6 +4263,8 @@ private reviewCompatibilitySnapshot?: {
     private historyPage = 0;
     private archivedQuery = "";
     private editingHistoryNoteId?: string;
+    /** 回顾记录备注未保存草稿（按 eventId，会话态；不落盘）。 */
+    private historyNoteDrafts: Record<string, string> = {};
     /** T-1510 展开中的记录事实详情（事件 id，会话态，有界 50）。 */
     private recordDetailsExpanded = new Set<string>();
     private summaryRequestId = 0;
@@ -7668,7 +7671,7 @@ private reviewCompatibilitySnapshot?: {
             heatmapGranularity: "year", heatmapSelectedMonth: now.getMonth() + 1, heatmapFilterIntensity: "all", heatmapInsightDate: "",
             analysisFilterGroupId: "", analysisFilterItemId: "",
             reviewFoldSections: new Set(this.initialSurfacePreferences.reviewFold), reviewFoldTouched: this.initialSurfacePreferences.reviewFoldTouched,
-            editingHistoryNoteId: undefined, recordDetailsExpanded: new Set(), reminderFilter: "all",
+            editingHistoryNoteId: undefined, historyNoteDrafts: {}, recordDetailsExpanded: new Set(), reminderFilter: "all",
         };
     }
 
@@ -7723,6 +7726,7 @@ private createReviewRootContext(): ReviewRootContext {
             reviewFoldSections: new Set(this.reviewFoldSections),
             reviewFoldTouched: this.reviewFoldTouched,
             editingHistoryNoteId: this.editingHistoryNoteId,
+            historyNoteDrafts: {...this.historyNoteDrafts},
             recordDetailsExpanded: new Set(this.recordDetailsExpanded),
             reminderFilter: this.reminderFilter,
         };
@@ -7756,6 +7760,7 @@ private reviewCompatibilityState(): ReviewRootContext {
             reviewFoldSections: this.reviewFoldSections,
             reviewFoldTouched: this.reviewFoldTouched,
             editingHistoryNoteId: this.editingHistoryNoteId,
+            historyNoteDrafts: this.historyNoteDrafts,
             recordDetailsExpanded: this.recordDetailsExpanded,
             reminderFilter: this.reminderFilter,
         };
@@ -7799,6 +7804,7 @@ private reviewCompatibilitySnapshotOf(review: ReviewRootContext) {
             reviewFoldSections: review.reviewFoldSections,
             reviewFoldTouched: review.reviewFoldTouched,
             editingHistoryNoteId: review.editingHistoryNoteId,
+            historyNoteDrafts: review.historyNoteDrafts,
             recordDetailsExpanded: review.recordDetailsExpanded,
             reminderFilter: review.reminderFilter,
         };
@@ -7838,6 +7844,7 @@ private reviewCompatibilityMatchesSnapshot(): boolean {
             && snapshot.reviewFoldSections === this.reviewFoldSections
             && snapshot.reviewFoldTouched === this.reviewFoldTouched
             && snapshot.editingHistoryNoteId === this.editingHistoryNoteId
+            && snapshot.historyNoteDrafts === this.historyNoteDrafts
             && snapshot.recordDetailsExpanded === this.recordDetailsExpanded
             && snapshot.reminderFilter === this.reminderFilter;
     }
@@ -7887,6 +7894,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         this.reviewFoldSections = review.reviewFoldSections;
         this.reviewFoldTouched = review.reviewFoldTouched;
         this.editingHistoryNoteId = review.editingHistoryNoteId;
+        this.historyNoteDrafts = review.historyNoteDrafts ?? {};
         this.recordDetailsExpanded = review.recordDetailsExpanded;
         this.reminderFilter = review.reminderFilter;
         this.updateReviewCompatibilitySnapshot(review);
@@ -11988,6 +11996,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 reviewFoldSections: this.reviewFoldSections,
                 reviewFoldTouched: this.reviewFoldTouched,
                 editingHistoryNoteId: this.editingHistoryNoteId,
+                historyNoteDrafts: this.historyNoteDrafts,
                 recordDetailsExpanded: this.recordDetailsExpanded,
                 reminderFilter: this.reminderFilter,
                 summarySession: undefined,
@@ -12065,6 +12074,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             analysisHistoryCount: this.analysisHistory.length,
             summaryProvidersCount: this.summaryProviders.size,
             editingHistoryNoteId: review.editingHistoryNoteId,
+            historyNoteDrafts: review.historyNoteDrafts,
             recordDetailsExpanded: review.recordDetailsExpanded,
             reminderFilter: review.reminderFilter,
             reminderUserActions: this.reminderUserActions,

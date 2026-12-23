@@ -113,6 +113,8 @@ export interface ReviewViewContext {
     analysisLastGeneratedAt?: string;
     analysisHistoryCount?: number;
     editingHistoryNoteId?: string;
+    /** 回顾记录备注未保存草稿（按 eventId，会话态；可选：旧桩按无草稿处理）。 */
+    historyNoteDrafts?: Readonly<Record<string, string>>;
     reminderFilter: ReminderFilter;
     reminderUserActions: ReminderUserAction[];
     /** T-1495 事项提前提醒「仅一次」（可选：旧桩缺省按关闭处理）。 */
@@ -349,7 +351,11 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         const recordedDate = calendarDateFromKey(getEventDateKey(event)).toLocaleDateString(getPluginLocale(), {year: "numeric", month: "2-digit", day: "2-digit"});
         const time = ctx.historyScope === "day" ? clock : `${recordedDate} ${clock}`;
         const note = event.note ? `<small class="lc-checkin__history-event-note">${renderRecordNote(event.note)}</small>` : "";
-        const noteEditor = ctx.editingHistoryNoteId === event.id ? `<textarea class="lc-checkin__history-note-editor" data-history-note-input="${escapeHtml(event.id)}" rows="2">${escapeHtml(event.note || "")}</textarea><button class="lc-checkin__text-button" type="button" data-save-history-note-id="${escapeHtml(event.id)}">${t("review.saveNote")}</button>` : "";
+        const draftNote = ctx.historyNoteDrafts && Object.prototype.hasOwnProperty.call(ctx.historyNoteDrafts, event.id)
+            ? ctx.historyNoteDrafts[event.id]
+            : undefined;
+        const noteEditorValue = draftNote !== undefined ? draftNote : (event.note || "");
+        const noteEditor = ctx.editingHistoryNoteId === event.id ? `<textarea class="lc-checkin__history-note-editor" data-history-note-input="${escapeHtml(event.id)}" rows="2">${escapeHtml(noteEditorValue)}</textarea><button class="lc-checkin__text-button" type="button" data-save-history-note-id="${escapeHtml(event.id)}">${t("review.saveNote")}</button>` : "";
         const attachmentUrl = safeAttachmentUrl(event.attachment);
         const photoThumb = attachmentUrl ? `<img class="lc-checkin__history-thumb" src="${attachmentUrl}" alt="${t("review.logPhotoAlt")}" width="46" height="46" loading="lazy" decoding="async" />` : "";
         const sourceLabel = t(`source.${event.source}`) || event.source;

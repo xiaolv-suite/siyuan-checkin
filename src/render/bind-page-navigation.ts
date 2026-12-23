@@ -74,6 +74,8 @@ export interface BindPageNavigationHost {
     analysisHistory: import("../agent-suggestions").AgentAnalysisSnapshot[];
     summaryRequestId: number;
     editingHistoryNoteId?: string;
+    /** 回顾记录备注未保存草稿（按 eventId，会话态；不落盘）。 */
+    historyNoteDrafts?: Record<string, string>;
     /** T-1510 展开中的记录事实详情（事件 id，会话态）。 */
     recordDetailsExpanded?: Set<string>;
     /** T-1511 批量补记预览状态与逐项实际值草稿（会话态）。 */
@@ -221,6 +223,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
     if (!reviewState) {
         host.historyBatchValues ??= {};
         host.itemCompareSelection ??= new Set<string>();
+        host.historyNoteDrafts ??= {};
         host.recordDetailsExpanded ??= new Set<string>();
         host.itemCompareQuery ??= "";
     }
@@ -229,6 +232,16 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         if (host.setReviewStateForRoot) host.setReviewStateForRoot(root, {[key]: value} as Partial<ReviewRootContext>);
         else (host as unknown as Record<string, unknown>)[key] = value;
         return value;
+    };
+    const readHistoryNoteDrafts = (): Record<string, string> => {
+        const raw = reviewValue("historyNoteDrafts", host.historyNoteDrafts) ?? {};
+        return {...raw};
+    };
+    const clearHistoryNoteDraft = (eventId: string): void => {
+        const drafts = readHistoryNoteDrafts();
+        if (!(eventId in drafts)) return;
+        delete drafts[eventId];
+        writeReviewValue("historyNoteDrafts", drafts);
     };
     const applyPersistentMutation = (mutate: () => void, rollback: () => void = () => undefined): void => {
         if (host.applyPreferenceMutation) {
@@ -1451,7 +1464,10 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                 if (isCurrentSurface()) showMessage(t("msg.undoFail"));
                 return;
             }
-            if (reviewValue("editingHistoryNoteId", host.editingHistoryNoteId) === event.id) writeReviewValue("editingHistoryNoteId", undefined);
+            if (reviewValue("editingHistoryNoteId", host.editingHistoryNoteId) === event.id) {
+                writeReviewValue("editingHistoryNoteId", undefined);
+                clearHistoryNoteDraft(event.id);
+            }
             void host.reconcileLifelogOnEventsRemoved?.([event]);
             host.invalidateSummary();
             host.broadcast({type: "event-deleted", item: getItemById(host.store, event.itemId), deletedEvents: [event]});
@@ -1466,6 +1482,19 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         if (!extra) return;
         extra.hidden = false;
         button.remove();
+    });
+    /* CI-UX-03：备注草稿按 eventId 存在回顾会话态（输入即记、不落盘）；切换筛选/日期/工作区后
+       回来仍可继续编辑，保存成功或删除记录才清草稿。 */
+    root.querySelectorAll<HTMLTextAreaElement>("[data-history-note-input]").forEach((input) => {
+        input.addEventListener("input", () => {
+            const eventId = input.dataset.historyNoteInput || "";
+            if (!eventId) return;
+            const drafts = readHistoryNoteDrafts();
+            const event = getEventById(host.store, eventId);
+            if (event && input.value === (event.note || "")) delete drafts[eventId];
+            else drafts[eventId] = input.value;
+            writeReviewValue("historyNoteDrafts", drafts);
+        });
     });
     root.querySelectorAll<HTMLElement>("[data-edit-history-event-id]").forEach((button) => button.addEventListener("click", () => {
         const event = getEventById(host.store, button.dataset.editHistoryEventId);
@@ -1512,6 +1541,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                 // write or summary invalidation. Do not clear a newer editor.
                 if (reviewValue("editingHistoryNoteId", host.editingHistoryNoteId) !== event.id) return;
                 writeReviewValue("editingHistoryNoteId", undefined);
+                clearHistoryNoteDraft(event.id);
                 const restoreFocus = recordActionStillFocused(surface, button, input);
                 host.renderBackgroundUpdate();
                 if (restoreFocus) restoreRecordActionFocus(event.id);
@@ -1525,6 +1555,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             }
             host.invalidateSummary();
             if (reviewValue("editingHistoryNoteId", host.editingHistoryNoteId) === event.id) writeReviewValue("editingHistoryNoteId", undefined);
+            clearHistoryNoteDraft(event.id);
             const restoreFocus = isCurrentSurface() && recordActionStillFocused(surface, button, input);
             host.renderBackgroundUpdate();
             if (restoreFocus) restoreRecordActionFocus(event.id);

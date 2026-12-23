@@ -59,6 +59,8 @@ export interface ReviewRootContext {
     reviewFoldSections: Set<string>;
     reviewFoldTouched: boolean;
     editingHistoryNoteId: string | undefined;
+    /** 回顾记录备注未保存草稿（按 eventId，会话态；不落盘，保存/删除后清除）。 */
+    historyNoteDrafts?: Record<string, string>;
     recordDetailsExpanded: Set<string>;
     reminderFilter: import("../reminders").ReminderFilter;
     /** T-1875：矩阵补卡点选草稿 Map<localDate, MatrixTriState> */
