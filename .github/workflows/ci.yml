@@ -1,3 +1,4 @@
+# CI：PR 与 main/dev push 的质量门禁（WP-08 阶段 2C：复用 xiaolv-suite/.github 两级模板）
 name: CI
 
 on:
@@ -15,78 +16,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Install Playwright Chromium (headless shell for mobile structure tests)
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Release provenance verifier self-test
-        run: node scripts/release-provenance.mjs selftest
-
-      - name: Type check
-        run: pnpm run check
-
-      - name: Build
-        run: pnpm run build
-
-      - name: Bundle size gate (index.js gzip budget + 2% ratchet)
-        run: pnpm run check:bundle
-
-      - name: Unit and structure tests
-        run: pnpm test
-
-      - name: Mobile structure tests
-        run: pnpm run test:mobile
-
-      - name: Release assets check
-        run: pnpm run check:release
-
-      # GH2 dry run：用本次 CI 真实构建产物跑一遍 record + verify（分支无 tag，只核对提交/记录/包哈希/分包）。
-      - name: Release provenance record + verify (workflow dry run)
-        run: |
-          node scripts/release-provenance.mjs record --commit "${GITHUB_SHA}"
-          node scripts/release-provenance.mjs verify --commit "${GITHUB_SHA}"
-
-  browser-audit:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build
-        run: pnpm run build
-
-      - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Accessibility and contrast audit (light + dark)
-        run: node tests/accessibility-audit.test.cjs
-
-      - name: Visual walkthrough (all pages x widths)
-        run: node tests/visual-qa.cjs
+  ci:
+    uses: xiaolv-suite/.github/.github/workflows/reusable-plugin-ci.yml@main
+    with:
+      plugin-name: siyuan-checkin
+      node-version: "24"
+      install-args: --frozen-lockfile
+      fetch-depth: 0
+      browser-mode: playwright
+      check-command: pnpm run check
+      build-command: pnpm run build
+      bundle-budget-command: pnpm run check:bundle
+      test-command: pnpm test
+      post-test-commands: |-
+        pnpm run test:mobile
+        pnpm run check:release
+      run-provenance-check: true
+      ui-regression-commands: |-
+        node tests/accessibility-audit.test.cjs
+        node tests/visual-qa.cjs
