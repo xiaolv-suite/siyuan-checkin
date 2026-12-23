@@ -10,14 +10,15 @@ const docs = read("docs/toolchain-compatibility.md");
 const environment = read("scripts/environment-check.cjs");
 const ci = read(".github/workflows/ci.yml");
 
-assert.equal(pkg.packageManager, "pnpm@12.5.1", "package manager must stay pinned");
+assert.equal(pkg.packageManager, "pnpm@12.14.0", "package manager must stay pinned");
 assert.equal(pkg.engines.node, ">=20.19.0", "Node floor must cover the current direct dependency engines");
 assert.match(docs, /Node\.js \| \*\*20\.19\.0 或更高\*\*/);
 assert.match(docs, /Playwright 1\.63 要求 Node ≥20/);
 assert.match(environment, /dependencyNodeEngines/);
 assert.match(environment, /requiredNodeFloor/);
 assert.match(environment, /process\.exitCode = 1/);
-assert.match(ci, /node-version: 22/);
+assert.match(ci, /uses:\s*xiaolv-suite\/\.github\/\.github\/workflows\/reusable-plugin-ci\.yml@main/);
+assert.match(ci, /node-version:\s*["']?24["']?/);
 
 const probe = spawnSync(process.execPath, [path.join(root, "scripts", "environment-check.cjs")], {
     cwd: root,
@@ -25,7 +26,7 @@ const probe = spawnSync(process.execPath, [path.join(root, "scripts", "environme
 });
 assert.equal(probe.status, 0, `environment probe failed:\n${probe.stdout}\n${probe.stderr}`);
 const report = JSON.parse(probe.stdout);
-assert.equal(report.toolchain.packageManager, "pnpm@12.5.1");
+assert.equal(report.toolchain.packageManager, "pnpm@12.14.0");
 assert.equal(report.toolchain.packageManagerSatisfied, true);
 assert.equal(report.toolchain.requiredNodeFloor, "20.19.0");
 assert.equal(report.toolchain.nodeSatisfied, true);

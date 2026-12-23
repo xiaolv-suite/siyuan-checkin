@@ -78,14 +78,17 @@ check("CI verifies pushes to release and development branches", () => {
     assert.match(ci, /- ['"]?dev\/\*\*['"]?/);
 });
 check("CI verifies pull requests", () => assert.match(ci, /pull_request:/));
-check("CI pins Node 22", () => assert.equal((ci.match(/node-version: 22/g) || []).length, 2));
-check("CI installs from the frozen lockfile", () => assert.equal((ci.match(/pnpm install --frozen-lockfile/g) || []).length, 2));
-check("CI runs type checking", () => assert.match(ci, /run: pnpm run check\s/));
-check("CI runs the production build", () => assert.equal((ci.match(/run: pnpm run build/g) || []).length, 2));
-check("CI runs unit and structure tests", () => assert.match(ci, /run: pnpm test\s/));
-check("CI runs mobile structure tests", () => assert.match(ci, /run: pnpm run test:mobile/));
-check("CI runs release asset validation", () => assert.match(ci, /run: pnpm run check:release/));
-check("CI installs Chromium for browser audits", () => assert.match(ci, /playwright install --with-deps chromium/));
+check("CI pins Node 24 via reusable workflow", () => {
+    assert.match(ci, /uses:\s*xiaolv-suite\/\.github\/\.github\/workflows\/reusable-plugin-ci\.yml@main/);
+    assert.match(ci, /node-version:\s*["']?24["']?/);
+});
+check("CI installs from the frozen lockfile", () => assert.match(ci, /install-args:\s*--frozen-lockfile/));
+check("CI runs type checking", () => assert.match(ci, /check-command:\s*pnpm run check\s*$/m));
+check("CI runs the production build", () => assert.match(ci, /build-command:\s*pnpm run build\s*$/m));
+check("CI runs unit and structure tests", () => assert.match(ci, /test-command:\s*pnpm test\s*$/m));
+check("CI runs mobile structure tests", () => assert.match(ci, /pnpm run test:mobile/));
+check("CI runs release asset validation", () => assert.match(ci, /pnpm run check:release/));
+check("CI installs Chromium for browser audits", () => assert.match(ci, /browser-mode:\s*playwright/));
 check("CI runs accessibility audits", () => assert.match(ci, /node tests\/accessibility-audit\.test\.cjs/));
 check("CI runs the visual walkthrough", () => assert.match(ci, /node tests\/visual-qa\.cjs/));
 check("environment probe enumerates browser candidates", () => assert.match(environmentCheck, /browsers:\s*\[|for \(const browser of/));
