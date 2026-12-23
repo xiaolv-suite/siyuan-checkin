@@ -135,7 +135,67 @@ const DOCK_TOMATO_MESSAGE_KEYS: Record<DockTomatoProviderState, string> = {
     error: "msg.focusDockError",
 };
 
+export interface BackfillHost {
+    store: CheckinStore;
+    revisionFingerprint(item: CheckinItem, date: Date): string;
+    recordEvent(item: CheckinItem, value: number, moment: {occurredAt: string; localDate: string}, expectedRevisionFingerprint?: string): Promise<unknown>;
+    enqueueMutation<T>(operation: () => Promise<T>): Promise<T>;
+    render(root?: HTMLElement): void;
+}
+
+/** CI-UX-06：左滑补卡与卡片 ⋯ 菜单共用同一条选日期 + 校验 + 写入路径。 */
+export async function runBackfillFlow(host: BackfillHost, item: CheckinItem, trigger: HTMLElement, root: HTMLElement): Promise<void> {
+    lvLaunchpad.haptic(10);
+    const todayKey = dateKey(currentCalendarDate());
+    const yesterdayKey = addDays(todayKey, -1) || todayKey;
+    const entered = await openPromptDialog({
+        title: item.name,
+        message: t("today.backfillPrompt", {name: item.name}),
+        defaultValue: yesterdayKey,
+        placeholder: "YYYY-MM-DD",
+    });
+    if (!entered) return;
+    const cleanDate = entered.trim();
+    if (!isValidDateKey(cleanDate)) {
+        showMessage(t("today.invalidDateFormat"));
+        return;
+    }
+    if (cleanDate > todayKey) {
+        showMessage(t("today.futureDateBlocked"));
+        return;
+    }
+    const targetDate = calendarDateFromKey(cleanDate);
+    const revision = getItemRevisionForDate(item, targetDate);
+    const val = revision.kind === "binary" ? 1 : getRecordStep(revision.kind, revision.unit, revision.recordStep);
+    const moment = {localDate: cleanDate, occurredAt: `${cleanDate}T12:00:00.000Z`};
+    const fingerprint = host.revisionFingerprint(item, targetDate);
+    runExclusiveAction(trigger, async () => {
+        const recorded = await host.enqueueMutation(() => host.recordEvent(item, val, moment, fingerprint));
+        if (!recorded) {
+            showMessage(t("msg.saveFailedShort"));
+            return false;
+        }
+        lvLaunchpad.haptic(10);
+        lvNotify.capsule({source: t("dock.title"), message: t("today.backfilledCapsule", {name: item.name, date: cleanDate}), level: "success"});
+        host.render(root);
+        return true;
+    }, trigger, "button[data-action='record'], button[data-action='quick-record'], button[data-action='toggle']");
+}
+
+export function bindSwipeTipFor(root: HTMLElement): void {
+    const swipeTip = root.querySelector<HTMLElement>("[data-swipe-tip]");
+    if (!swipeTip) return;
+    let tipSeen = false;
+    try { tipSeen = localStorage.getItem("xlc-sp-tip") === "1"; } catch {}
+    if (!tipSeen) swipeTip.hidden = false;
+    swipeTip.querySelector<HTMLElement>("[data-swipe-tip-close]")?.addEventListener("click", () => {
+        swipeTip.hidden = true;
+        try { localStorage.setItem("xlc-sp-tip", "1"); } catch {}
+    });
+}
+
 export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void {
+    bindSwipeTipFor(root);
     const persistPreferenceMutation = (mutate: () => void): void => {
         if (host.applyPreferenceMutation) host.applyPreferenceMutation(mutate);
         else {
@@ -691,44 +751,9 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                 if (!targetItem) return;
 
                 if (dx <= -48) {
-                    // 左滑 = 补打卡（弹日期选择），排除 atMost 戒除项
+                    // 左滑 = 补打卡（弹日期选择），排除 atMost 戒除项；与 ⋯ 菜单共用 runBackfillFlow
                     if (targetItem.direction === "atMost") return;
-                    lvLaunchpad.haptic(10);
-                    const todayKey = dateKey(currentCalendarDate());
-                    const yesterdayKey = addDays(todayKey, -1) || todayKey;
-                    const entered = await openPromptDialog({
-                        title: targetItem.name,
-                        message: t("today.backfillPrompt", {name: targetItem.name}),
-                        defaultValue: yesterdayKey,
-                        placeholder: "YYYY-MM-DD",
-                    });
-                    if (!entered) return;
-                    const cleanDate = entered.trim();
-                    if (!isValidDateKey(cleanDate)) {
-                        showMessage(t("today.invalidDateFormat"));
-                        return;
-                    }
-                    if (cleanDate > todayKey) {
-                        showMessage(t("today.futureDateBlocked"));
-                        return;
-                    }
-                    const targetDate = calendarDateFromKey(cleanDate);
-                    const revision = getItemRevisionForDate(targetItem, targetDate);
-                    const val = revision.kind === "binary" ? 1 : getRecordStep(revision.kind, revision.unit, revision.recordStep);
-                    const moment = {
-                        localDate: cleanDate,
-                        occurredAt: `${cleanDate}T12:00:00.000Z`,
-                    };
-                    const fingerprint = host.revisionFingerprint(targetItem, targetDate);
-                    runExclusiveAction(element, async () => {
-                        const recorded = await host.enqueueMutation(() => host.recordEvent(targetItem, val, moment, fingerprint));
-                        if (!recorded) showMessage(t("msg.saveFailedShort"));
-                        if (!recorded) return;
-                        lvLaunchpad.haptic(10);
-                        lvNotify.capsule({ source: t("dock.title"), message: t("today.backfilledCapsule", {name: targetItem.name, date: cleanDate}), level: "success" });
-                        host.render(root);
-                        return true;
-                    }, element, "button[data-action='record'], button[data-action='quick-record'], button[data-action='toggle']");
+                    void runBackfillFlow(host, targetItem, element, root);
                 } else if (dx >= 60) {
                     // 右滑 = 跳过今日（免断签），增加 60px 防误触保护 + 并发防重 + 撤销胶囊
                     lvLaunchpad.haptic(10);

@@ -580,6 +580,8 @@ interface CheckinApi {
 
 interface RecentRecord {
     eventId: string;
+    /** CI-UX-08：批量操作回执携带全部事件，撤销时一次恢复整批。 */
+    eventIds?: string[];
     itemId: string;
     message: string;
     progress: number;
@@ -12516,10 +12518,14 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const last = recorded[recorded.length - 1];
             if (last) {
                 const target = last.revision.schedule.type === "quota" ? last.revision.schedule.quota?.amount || last.revision.target : last.revision.target;
+                const batchSingle = recorded.length === 1;
                 this.setRecentRecord({
                     eventId: last.event.id,
+                    eventIds: recorded.map((entry) => entry.event.id),
                     itemId: last.item.id,
-                    message: t("msg.recordedToast", {name: last.item.name, value: formatNumber(last.value), unit: last.revision.unit || "次"}),
+                    message: batchSingle
+                        ? t("msg.recordedToast", {name: last.item.name, value: formatNumber(last.value), unit: last.revision.unit || "次"})
+                        : t("msg.itemsCompleted", {n: recorded.length}),
                     progress: getProgress(this.store, last.item, actionDate),
                     target,
                     unit: last.revision.unit || "次",
@@ -14044,7 +14050,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 duration: RECENT_RECORD_UNDO_MS,
                 actions: [
                     {
-                        label: t("today.undoCheckin"),
+                        label: (record.eventIds?.length ?? 0) > 1 ? `${t("today.undoRecord")} ×${record.eventIds!.length}` : t("today.undoRecord"),
                         primary: true,
                         onClick: async () => {
                             await this.undoRecentRecord();
@@ -14071,24 +14077,29 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.recentRecordTimer = undefined;
         }
         this.syncRecentRecordToast();
-        const event = getEventById(this.store, recent.eventId);
-    if (!event) {
-        this.renderBackgroundUpdate();
-        return false;
-    }
-    /* OPT-02（doc#161 v3）：取消待写，事件删除成功后交给统一 LifeLog 对账；
-       折叠块只重算剩余行，归零才删块，避免撤销一条却清掉同日其他记录。 */
-    const pendingLifelog = this.pendingLifelogEvents.get(event.id);
-    if (pendingLifelog) {
-        pendingLifelog.cancelled = true;
-        this.pendingLifelogEvents.delete(event.id);
-    }
-    this.undoneLifelogEventIds.add(event.id);
-    const moment = captureActionMoment();
+        const events = (recent.eventIds?.length ? recent.eventIds : [recent.eventId])
+            .map((id) => getEventById(this.store, id))
+            .filter((entry): entry is CheckinEvent => Boolean(entry));
+        if (!events.length) {
+            this.renderBackgroundUpdate();
+            return false;
+        }
+        /* OPT-02（doc#161 v3）：取消待写，事件删除成功后交给统一 LifeLog 对账；
+           折叠块只重算剩余行，归零才删块，避免撤销一条却清掉同日其他记录。 */
+        const pendingLifelogs = events.flatMap((event) => {
+            const pending = this.pendingLifelogEvents.get(event.id);
+            return pending ? [{event, pending, pendingLifelog: pending}] : [];
+        });
+        for (const {event, pendingLifelog} of pendingLifelogs) {
+            pendingLifelog.cancelled = true;
+            this.pendingLifelogEvents.delete(event.id);
+        }
+        for (const event of events) this.undoneLifelogEventIds.add(event.id);
+        const moment = captureActionMoment();
         let undone = false;
         await this.enqueueMutation(async () => {
             const previous = this.store;
-            const next = removeEvents(this.store, [event], moment.occurredAt);
+            const next = removeEvents(this.store, events, moment.occurredAt);
             if (next === this.store) return;
             this.store = next;
             try {
@@ -14100,26 +14111,29 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                    store 已回滚，回执内的进度/目标值仍然准确）。 */
                 /* DK1：撤销失败时事件仍在，先取消的待写 LifeLog 必须重新入队，否则界面有
                    打卡、日记缺行；同时持久化 pending，重启 replay 也能补写。 */
-                this.undoneLifelogEventIds.delete(event.id);
-                if (pendingLifelog) {
+                let restoredPending = false;
+                for (const event of events) this.undoneLifelogEventIds.delete(event.id);
+                for (const {event, pending} of pendingLifelogs) {
                     const liveItem = getItemById(this.store, event.itemId);
                     if (liveItem) {
-                        pendingLifelog.cancelled = false;
-                        this.pendingLifelogEvents.set(event.id, pendingLifelog);
-                        this.queuePendingLifelogWrite(liveItem, event, pendingLifelog);
-                        void this.persistBypassPendingState();
+                        pending.cancelled = false;
+                        this.pendingLifelogEvents.set(event.id, pending);
+                        this.queuePendingLifelogWrite(liveItem, event, pending);
+                        restoredPending = true;
                     }
                 }
+                if (restoredPending) void this.persistBypassPendingState();
                 this.setRecentRecord(recent);
                 showMessage(t("msg.undoFail"));
                 return;
             }
             undone = true;
             this.invalidateSummary();
-            this.broadcast({type: "event-deleted", item: getItemById(this.store, event.itemId), deletedEvents: [event]});
-            this.pendingLocalItemId = event.itemId;
-            this.pendingLocalItemDate = event.localDate;
-            void this.reconcileLifelogOnEventsRemoved([event]);
+            const first = events[0];
+            this.broadcast({type: "event-deleted", item: getItemById(this.store, first.itemId), deletedEvents: events});
+            this.pendingLocalItemId = first.itemId;
+            this.pendingLocalItemDate = first.localDate;
+            void this.reconcileLifelogOnEventsRemoved(events);
             lvNotify.capsule({
                 source: t("dock.title"),
                 message: t("today.undoneCheckin"),

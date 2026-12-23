@@ -112,6 +112,8 @@ export interface RecentRecordView {
     /** T-1776（D-345）：回执直达所写事实——事件 id 驱动"查看此记录"行内展开；
         来源非 manual 时标注徽章；撤销/详情都只作用于本回执对应事件。 */
     eventId?: string;
+    /** CI-UX-08：批量回执包含的全部事件 id；一次撤销整批。 */
+    eventIds?: string[];
     source?: CheckinEvent["source"];
     localDate?: string;
     lifelogSynced?: boolean;
@@ -136,12 +138,13 @@ export function renderRecentRecordView(record: RecentRecordView | undefined, eve
         detailsToggle = `<button type="button" class="lc-checkin__text-button" data-action="toggle-record-details" data-record-details-toggle="${escapeHtml(record.eventId)}" aria-expanded="false" aria-controls="lc-record-details-${escapeHtml(record.eventId)}">${t("today.viewRecord")}</button>`;
     }
     const targetItemId = record.itemId || event?.itemId || "";
+    const undoLabel = (record.eventIds?.length ?? 0) > 1 ? `${t("today.undoRecord")} ×${record.eventIds!.length}` : t("today.undoRecord");
     const reflectionBtn = record.eventId
         ? `<button type="button" class="lc-checkin__text-button lc-checkin__reflection-btn" data-action="open-micro-reflection" data-event-id="${escapeHtml(record.eventId)}" data-reflection-item-id="${escapeHtml(targetItemId)}" title="${escapeHtml(t("today.microReflectionTitle"))}">💭 ${t("today.microReflectionBtn")}</button>`
         : "";
     return `<div class="lc-checkin__recent-record${record.milestone ? " is-milestone" : ""}" data-reduced-motion="${reducedMotion}" role="status" aria-live="polite" aria-atomic="true">
             <span><i>✓</i><strong>${escapeHtml(record.message)}</strong>${record.milestone ? `<em class="lc-checkin__milestone-tag">🎉 ${t("today.streakMilestone", {n: record.milestone})}</em>` : ""}${sourceLabel}${lifelogLabel}<small>${t("today.progressNow", {value: escapeHtml(formatNumber(record.progress)), target: escapeHtml(formatNumber(record.target)), unit: escapeHtml(record.unit)})}</small></span>
-            <span class="lc-checkin__recent-record-actions">${detailsToggle}${reflectionBtn}<button type="button" data-action="undo-record">${t("today.undoRecord")}</button></span>
+            <span class="lc-checkin__recent-record-actions">${detailsToggle}${reflectionBtn}<button type="button" data-action="undo-record">${undoLabel}</button></span>
             ${detailsPanel}
         </div>`;
 }
@@ -890,6 +893,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
     const freezeBanner = activeFreeze
         ? `<div class="lc-checkin__freeze-banner" role="status"><span class="lc-checkin__freeze-icon" aria-hidden="true">🧊</span><div class="lc-checkin__freeze-text"><strong>${t("today.freezeBannerTitle")}</strong><span>${t("today.freezeBannerDesc", {start: activeFreeze.startDate, end: activeFreeze.endDate, reason: activeFreeze.reason ? ` · ${escapeHtml(activeFreeze.reason)}` : ""})}</span></div></div>`
         : "";
+    const swipeTip = `<div class="lc-checkin__swipe-tip" data-swipe-tip hidden><span>${t("today.swipeBackfillHint")} · ${t("today.swipeSkipHint")} · ⋯ ${t("today.menuBackfill")}</span><button type="button" class="lc-checkin__text-button" data-swipe-tip-close aria-label="${t("common.close")}">${t("common.close")}</button></div>`;
     const hasOverviewStreak = ctx.bestStreakValue > 1 && Boolean(ctx.bestStreakItem);
     const hasOverviewFocus = Boolean(overviewFocusItem);
     const overviewClasses = [
@@ -932,6 +936,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
             </section>
             ${streakRepairCards}
             ${freezeBanner}
+            ${swipeTip}
             ${todayFocus}
             ${saveStatus}
             ${scheduledItems.length ? `<div class="lc-checkin__organize${!ctx.todayQuery ? " is-query-empty" : ""}">

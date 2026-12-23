@@ -9,8 +9,9 @@ import type {ActionMoment} from "../shared";
 import type {CheckinItem, CheckinItemSortMode, CheckinStore, TodayRootContext} from "../types";
 import {getActiveItemById, getItemById} from "../model";
 import {runExclusiveAction} from "./action-busy";
-import { showMessage, openPromptDialog } from "./notice";
+import { openConfirmDialog, showMessage, openPromptDialog } from "./notice";
 import { lvSurfaceStack } from "./lv-notice-kit";
+import {runBackfillFlow} from "./bind-today";
 
 /* Alt+数字仍然可在筛选后触发隐藏项目；没有 DOM 卡片可借用时，按项目 ID
    做跨表面单飞，避免连续快捷键把同一写入排队多次。 */
@@ -50,6 +51,16 @@ export interface TodayBindingsHost {
 function visiblePrimaryAction(card: HTMLElement, bulkMode = false): HTMLElement | undefined {
     const selector = bulkMode ? "[data-bulk-check]" : ".lc-checkin__item-action > .lc-checkin__focus-primary[data-action='focus'], .lc-checkin__item-action > [data-action='record'], .lc-checkin__item-action > [data-action='quick-record']";
     return [...card.querySelectorAll<HTMLElement>(selector)].find((button) => button.offsetParent !== null && !button.matches(":disabled"));
+}
+
+/** CI-UX-08：批量写操作前轻确认（批次数量、动作、前 3 项名称）；取消不得写入事件。 */
+async function confirmBulk(host: TodayBindingsHost, ids: string[], actionKey: string): Promise<boolean> {
+    const action = t(actionKey);
+    const names = ids.slice(0, 3).map((id) => getItemById(host.store, id)?.name || id).join(", ");
+    return openConfirmDialog({
+        title: action,
+        message: `${t("review.batchConfirm", {n: ids.length, action})}${names ? ` (${names}${ids.length > 3 ? "…" : ""})` : ""}`,
+    });
 }
 
 function todayBulkStateFor(host: TodayBindingsHost, root: HTMLElement) {
@@ -210,6 +221,7 @@ export function bindBulkModeFor(host: TodayBindingsHost, root: HTMLElement): voi
         if (!ids.length) return;
         const actionKey = `bulk:${ids.sort().join(",")}`;
         runExclusiveAction(button, async () => {
+            if (!await confirmBulk(host, ids, "today.bulkComplete")) return;
             if (!await host.completeItems(ids)) return;
             today.bulkMode = false;
             today.bulkSelected.clear();
@@ -222,6 +234,7 @@ export function bindBulkModeFor(host: TodayBindingsHost, root: HTMLElement): voi
         if (!ids.length) return;
         const actionKey = `bulk:${ids.sort().join(",")}`;
         runExclusiveAction(button, async () => {
+            if (!await confirmBulk(host, ids, "today.bulkSkip")) return;
             if (!await host.skipItems(ids)) return;
             today.bulkMode = false;
             today.bulkSelected.clear();
@@ -234,6 +247,7 @@ export function bindBulkModeFor(host: TodayBindingsHost, root: HTMLElement): voi
         if (!ids.length) return;
         const actionKey = `bulk:${ids.sort().join(",")}`;
         runExclusiveAction(button, async () => {
+            if (!await confirmBulk(host, ids, "today.bulkArchive")) return;
             if (!await host.archiveItems(ids)) return;
             today.bulkMode = false;
             today.bulkSelected.clear();
@@ -309,6 +323,7 @@ export function bindItemContextMenuFor(host: TodayBindingsHost, root: HTMLElemen
             /* T-1625：item.name 是用户内容，经 t() 拼进 HTML 前必须转义（t() 只做纯文本替换）。 */
             `<button type="button" role="menuitem" data-menu-action="toggle-exact">✍️ ${escapeHtml(t("item.exactAction"))}</button>`,
             `<button type="button" role="menuitem" data-menu-action="micro-reflection">💭 ${escapeHtml(t("today.microReflectionBtn"))}</button>`,
+            ...(item.archived || item.direction === "atMost" ? [] : [`<button type="button" role="menuitem" data-menu-action="backfill">📅 ${escapeHtml(t("today.menuBackfill"))}</button>`]),
             ...(hasPrevItem ? [`<button type="button" role="menuitem" data-menu-action="move-up">${escapeHtml(t("item.moveUp"))}</button>`] : []),
             ...(hasNextItem ? [`<button type="button" role="menuitem" data-menu-action="move-down">${escapeHtml(t("item.moveDown"))}</button>`] : []),
             `<button type="button" role="menuitem" data-menu-action="edit">${escapeHtml(t("item.editAria", {name: item.name}))}</button>`,
@@ -437,6 +452,11 @@ export function bindItemContextMenuFor(host: TodayBindingsHost, root: HTMLElemen
                 if (typeof host.openMicroReflection === "function") {
                     host.openMicroReflection(item.id, latestTodayEvent?.id, root);
                 }
+                return;
+            }
+            if (action === "backfill") {
+                closeMenus(false);
+                void runBackfillFlow(host, item, card, root);
                 return;
             }
             if (action === "freeze") {
