@@ -48,6 +48,7 @@ interface ReminderRuntime {
     noticeCardId?: string;
     noticeCardDate?: string;
     inlineDigest?: {date: string; title: string; body: string; overdue: boolean};
+    inlineDigestElement?: HTMLElement;
 }
 
 const runtimes = new WeakMap<object, ReminderRuntime>();
@@ -61,14 +62,20 @@ function runtimeFor(host: object): ReminderRuntime {
     return runtime;
 }
 
+function clearInlineDigest(host: object): void {
+    const runtime = runtimeFor(host);
+    runtime.inlineDigest = undefined;
+    runtime.inlineDigestElement?.remove();
+    runtime.inlineDigestElement = undefined;
+}
+
 function closeReminderNotice(host: object): void {
     const runtime = runtimeFor(host);
-    if (runtime.noticeCardId) {
-        const id = runtime.noticeCardId;
-        runtime.noticeCardId = undefined;
-        runtime.noticeCardDate = undefined;
-        lvNotify.dismiss(id);
-    }
+    clearInlineDigest(host);
+    const id = runtime.noticeCardId;
+    runtime.noticeCardId = undefined;
+    runtime.noticeCardDate = undefined;
+    if (id) lvNotify.dismiss(id);
 }
 
 export function stopReminderDeliveryFor(host: object): void {
@@ -96,9 +103,18 @@ export function syncInlineDailyDigestFor(host: ReminderDeliveryHost, root?: HTML
     const digest = runtime.inlineDigest;
     if (!digest) {
         existing?.remove();
+        runtime.inlineDigestElement = undefined;
+        return;
+    }
+    if (digest.date !== dateKey(new Date())) {
+        clearInlineDigest(host);
+        existing?.remove();
         return;
     }
     existing?.remove();
+    const previousDigestElement = runtime.inlineDigestElement;
+    if (previousDigestElement && previousDigestElement !== existing) previousDigestElement.remove?.();
+    runtime.inlineDigestElement = undefined;
     if (typeof document === "undefined" || !document.createElement) return;
     const section = document.createElement("section");
     section.className = `lc-checkin__digest-inline${digest.overdue ? " is-overdue" : ""}`;
@@ -116,10 +132,7 @@ export function syncInlineDailyDigestFor(host: ReminderDeliveryHost, root?: HTML
     close.dataset.digestDismiss = "1";
     close.setAttribute("aria-label", t("common.close"));
     close.textContent = "×";
-    close.addEventListener("click", () => {
-        runtime.inlineDigest = undefined;
-        section.remove();
-    });
+    close.addEventListener("click", () => clearInlineDigest(host));
     head.append(title, close);
     const body = document.createElement("p");
     body.className = "lc-checkin__digest-inline-body";
@@ -131,11 +144,12 @@ export function syncInlineDailyDigestFor(host: ReminderDeliveryHost, root?: HTML
     open.className = "lc-checkin__digest-inline-open";
     open.dataset.digestOpen = "1";
     open.textContent = t("today.priorityViewAll");
-    open.addEventListener("click", () => openReminderCenterFor(host, container));
+    open.addEventListener("click", () => openReminderCenterFor(host, target));
     actions.appendChild(open);
     section.append(head, body, actions);
     if (typeof container.insertBefore === "function") container.insertBefore(section, container.firstChild);
     else container.appendChild(section);
+    runtime.inlineDigestElement = section;
 }
 
 export function syncPriorityReminderAnnouncementFor(host: ReminderDeliveryHost, root?: HTMLElement, now = new Date()): void {
@@ -294,7 +308,7 @@ export async function maybeSendDailyReminderFor(host: ReminderDeliveryHost, trig
     const runtime = runtimeFor(host);
     const today = dateKey(now);
     if (runtime.failureDate !== today) runtime.retryAt = 0;
-    if (runtime.noticeCardId && runtime.noticeCardDate && runtime.noticeCardDate !== today) closeReminderNotice(host);
+    if (runtime.noticeCardDate && runtime.noticeCardDate !== today) closeReminderNotice(host);
     if (now.getTime() < runtime.retryAt) return;
     /* A-CK-05：已知今日所有到期槽位均已投递（含空摘要）时不再每分钟进锁读盘。 */
     if (runtime.state && !dueReminderDeliverySlots(runtime.state, today, nowMinutes, host.dailyReminder).length) return;
@@ -335,7 +349,6 @@ export async function maybeSendDailyReminderFor(host: ReminderDeliveryHost, trig
                 const isOverdue = Boolean(digest.overdue && digest.overdue.count > 0);
                 const titleText = isOverdue ? t("today.overdueReminderTitle") : t("today.priorityTitle");
                 const messageText = t("msg.dailyReminder", {body});
-                runtime.inlineDigest = undefined;
                 if (isNarrowReminderViewport()) {
                     runtime.inlineDigest = {date: today, title: titleText, body: messageText, overdue: isOverdue};
                     runtime.noticeCardId = undefined;

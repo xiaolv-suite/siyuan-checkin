@@ -185,6 +185,35 @@ async function check(name, run) {
     console.log(`ok ${checks} - ${name}`);
 }
 
+function findDescendant(root, predicate) {
+    if (!root) return null;
+    if (predicate(root)) return root;
+    for (const child of root.children || []) {
+        const found = findDescendant(child, predicate);
+        if (found) return found;
+    }
+    return null;
+}
+
+function clickElement(element) {
+    for (const listener of element.listeners.get("click") || []) listener({preventDefault() {}, stopPropagation() {}});
+}
+
+function setupNarrowReminder() {
+    const fixture = harness(undefined, {narrow: true});
+    const host = fixture.makeHost();
+    const surface = new fixture.Element("div");
+    const layout = new fixture.Element("div");
+    surface.controls.set(".lc-checkin__layout", layout);
+    fixture.document.body.appendChild(surface);
+    host.activeRoot = surface;
+    return {...fixture, host, surface, layout};
+}
+
+function inlineBanner(layout) {
+    return layout.children.find((child) => child.dataset?.dailyDigestInline === "1") || null;
+}
+
 (async () => {
     await check("durable launch identity survives host unload, plugin reload and a separate window", async () => {
         const first = harness();
@@ -527,6 +556,59 @@ async function check(name, run) {
         assert.ok(String(banner.className).includes("lc-checkin__digest-inline"));
         assert.ok(!String(banner.className).includes("lc-checkin__daily-reminder-notice"));
         assert.equal(fixture.persisted().delivered.length, 1);
+    });
+    await check("narrow inline digest opens the reminder center on the originating surface root, not its inner layout", async () => {
+        const narrow = setupNarrowReminder();
+        const {host, surface, layout} = narrow;
+        const center = new narrow.Element();
+        const heading = new narrow.Element("h2");
+        surface.controls.set(".lc-checkin__reminder-center", center);
+        center.controls.set("h2", heading);
+        host.showReminderCenter = (root) => { host.reminderCenterRoot = root; };
+        await narrow.delivery.maybeSendDailyReminderFor(host, "launch", narrow.now());
+        const banner = inlineBanner(layout);
+        assert.ok(banner, "narrow digest must be mounted before clicking its primary action");
+        const open = findDescendant(banner, (element) => element.dataset?.digestOpen === "1");
+        assert.ok(open, "inline digest must expose its open reminder center action");
+        clickElement(open);
+        assert.equal(host.reminderCenterRoot, surface, "open action must pass the registered surface root");
+        assert.notEqual(host.reminderCenterRoot, layout, "open action must never pass the inner .lc-checkin__layout as root");
+        assert.equal(narrow.document.activeElement, heading, "reminder center heading should receive focus");
+    });
+    await check("narrow inline digest clears on mute, disabled, quiet hours and stop without being reinserted", async () => {
+        for (const mode of ["muted", "disabled", "quiet", "stop"]) {
+            const narrow = setupNarrowReminder();
+            const {host, surface, layout, delivery} = narrow;
+            await delivery.maybeSendDailyReminderFor(host, "launch", narrow.now());
+            assert.ok(inlineBanner(layout), `${mode}: inline digest should start mounted`);
+            if (mode === "muted") {
+                assert.equal(await delivery.muteDailyReminderTodayFor(host, narrow.now()), true);
+            } else if (mode === "disabled") {
+                host.dailyReminder.enabled = false;
+                await delivery.maybeSendDailyReminderFor(host, "slot", narrow.now());
+            } else if (mode === "quiet") {
+                host.reminderQuietHours = {enabled: true, start: "11:00", end: "13:00"};
+                await delivery.maybeSendDailyReminderFor(host, "slot", narrow.now());
+            } else {
+                delivery.stopReminderDeliveryFor(host);
+            }
+            assert.equal(inlineBanner(layout), null, `${mode}: inline digest DOM must be removed`);
+            delivery.syncInlineDailyDigestFor(host, surface);
+            assert.equal(inlineBanner(layout), null, `${mode}: inline digest must not be reinserted from stale runtime state`);
+            assert.equal(narrow.notices().length, 0, `${mode}: no lvNotify overlay should remain`);
+        }
+    });
+    await check("narrow inline digest clears across the day boundary even when the next day delivers no new digest", async () => {
+        const narrow = setupNarrowReminder();
+        const {host, surface, layout, delivery} = narrow;
+        await delivery.maybeSendDailyReminderFor(host, "launch", narrow.now());
+        assert.ok(inlineBanner(layout), "day one inline digest should be mounted");
+        host.store.items = [];
+        narrow.advance(86400000);
+        await delivery.maybeSendDailyReminderFor(host, "slot", narrow.now());
+        assert.equal(inlineBanner(layout), null, "stale day-one inline digest must be removed on the next day");
+        delivery.syncInlineDailyDigestFor(host, surface);
+        assert.equal(inlineBanner(layout), null, "day-one inline digest must not be reinserted on redraw");
     });
     console.log(`Reminder delivery: ${checks} behavior checks passed.`);
 })().catch((error) => { console.error(error); process.exitCode = 1; });
