@@ -159,7 +159,7 @@ export class Plugin {}
     const outfile = path.join(tmp, "bundle.js");
     esbuild.buildSync({
         stdin: {
-            contents: 'import {bindBulkModeFor, bindItemContextMenuFor} from "../src/render/today-bindings"; import {bindSwipeTipFor} from "../src/render/bind-today"; import * as model from "../src/model"; import * as shared from "../src/shared"; import {renderRecentRecordView} from "../src/render/fragments"; window.__x = {bindBulkModeFor, bindItemContextMenuFor, bindSwipeTipFor, model, shared, renderRecentRecordView};',
+            contents: 'import {bindBulkModeFor, bindItemContextMenuFor} from "../src/render/today-bindings"; import {bindSwipeTipFor, runBackfillFlow} from "../src/render/bind-today"; import * as model from "../src/model"; import * as shared from "../src/shared"; import {renderRecentRecordView} from "../src/render/fragments"; window.__x = {bindBulkModeFor, bindItemContextMenuFor, bindSwipeTipFor, runBackfillFlow, model, shared, renderRecentRecordView};',
             resolveDir: path.join(root, "tests"),
             sourcefile: "ux1238-u-entry.ts",
             loader: "ts",
@@ -199,6 +199,7 @@ export class Plugin {}
                 recordEvent: async (item, value, moment, fp) => { recorded.push({itemId: item.id, value, moment}); return {id: "ev1"}; },
                 enqueueMutation: async (op) => op(), render: () => { renders += 1; },
                 showEditor() {}, showInsights() {}, openMicroReflection() {}, openStreakFreezeDialog() {}, freezeTodayDirect() {},
+                backfillItem(item, card, root) { void X.runBackfillFlow(host, item, card, root); },
                 skipItemToday: async () => true, unskipItemToday: async () => true, archiveItems: async () => true,
                 setItemArchived: async () => true, deleteItemWithRecords: async () => true, deleteItemsWithRecords: async () => true,
                 reorderItems: async () => true, bulkMode: false, bulkSelected: new Set(), todaySortMode: "manual",

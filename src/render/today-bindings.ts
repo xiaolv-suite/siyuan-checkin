@@ -11,7 +11,6 @@ import {getActiveItemById, getItemById} from "../model";
 import {runExclusiveAction} from "./action-busy";
 import { openConfirmDialog, showMessage, openPromptDialog } from "./notice";
 import { lvSurfaceStack } from "./lv-notice-kit";
-import {runBackfillFlow} from "./backfill-flow";
 
 /* Alt+数字仍然可在筛选后触发隐藏项目；没有 DOM 卡片可借用时，按项目 ID
    做跨表面单飞，避免连续快捷键把同一写入排队多次。 */
@@ -42,6 +41,8 @@ export interface TodayBindingsHost {
     showEditor(item?: CheckinItem, returnTo?: "today" | "review" | "insights" | "more", root?: HTMLElement): void;
     showInsights(item?: CheckinItem, root?: HTMLElement): void;
     openMicroReflection?(itemId?: string, eventId?: string, root?: HTMLElement): void;
+    /** CI-UX-06：卡片 ⋯ 菜单补卡，由宿主转发到 bind-today 的 runBackfillFlow。 */
+    backfillItem?(item: CheckinItem, card: HTMLElement, root: HTMLElement): void;
     openStreakFreezeDialog?(): void;
     freezeTodayDirect?(): void;
 }
@@ -456,7 +457,7 @@ export function bindItemContextMenuFor(host: TodayBindingsHost, root: HTMLElemen
             }
             if (action === "backfill") {
                 closeMenus(false);
-                void runBackfillFlow(host, item, card, root);
+                host.backfillItem?.(item, card, root);
                 return;
             }
             if (action === "freeze") {

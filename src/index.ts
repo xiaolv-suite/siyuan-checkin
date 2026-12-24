@@ -153,7 +153,7 @@ import {reconcileLifelogOnEventsRemoved as reconcileLifelogBlocks, type LifelogR
 
 const OVERVIEW_CHANNELS = new Set(Object.keys(OVERVIEW_CHANNEL_FEATURE));
 import {renderCheckinLogView, renderItemView, renderOccasionBannerView, renderRecentRecordView, renderSaveStatusView, renderSyncNoticeView, renderTodayView, renderUpcomingOccasionsView} from "./render/fragments";
-import {bindTodayHandlers, type BindTodayHost} from "./render/bind-today";
+import {bindTodayHandlers, runBackfillFlow, type BindTodayHost} from "./render/bind-today";
 import type {BindOccasionsHost} from "./render/bind-occasions";
 import type {BindEditorHost} from "./render/bind-editor";
 import {bindPageNavigationHandlers, type BindPageNavigationHost} from "./render/bind-page-navigation";
@@ -14912,6 +14912,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
        方法体外置于 render/today-bindings.ts（T-022 可选收尾）。 */
     private bindBulkMode(root: HTMLElement) {
         bindBulkModeFor(this as unknown as TodayBindingsHost, root);
+    }
+
+    /* CI-UX-06：卡片 ⋯ 菜单补卡复用 bind-today 的选日期 + 校验 + 写入路径。 */
+    private backfillItem(item: CheckinItem, card: HTMLElement, root: HTMLElement): void {
+        void runBackfillFlow(this as unknown as BindTodayHost, item, card, root);
     }
 
     /* 7.0 P3 CSV import: group rows by name, create missing items (binary when
