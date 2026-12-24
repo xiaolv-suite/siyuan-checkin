@@ -1,11 +1,12 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-24（已发布 `v2026.12.38`；本地候选已升版 `2026.12.39` 进入发版准备：构建、门禁进行中，未 push、未打 tag）。
+更新：2026-12-24（已发布 `v2026.12.39`，Release id 495803946；`package.zip.sha256` 已按 Release 实际资产回写）。
 
-> **发布状态口径（2026-12-24）**：已发布的是 `v2026.12.38`（GitHub Release，Release id 495469046）。当前本地 HEAD（含 2026.12.39 体验二包：窄屏每日提醒改为页内卡片与逾期不常驻、默认关闭提示改可关闭内嵌条、移动顶栏日期+星期、运行反馈中英 i18n 补齐与两处静态契约对齐，以及发版准备）领先 `v2026.12.38` tag 的提交属于**下一版本本地候选**：未 push、未打新 tag、未同步 live；`package.json` / `plugin.json` / `src/version.ts` 已统一升版为 `2026.12.39`（发版准备中）。本地候选增量单列见下节。
+> **发布状态口径（2026-12-24）**：最新已发布的是 `v2026.12.39`（GitHub Release，Release id 495803946；本机 live 同步状态以实际为准）。当前本地 HEAD（本轮回写提交前为 `705308a5`）与 `v2026.12.39` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.39`；`package.zip.sha256` 已按 Release 实际资产回写。
 
-## 下一版本候选（已升版 2026.12.39，发版准备中：未 push、未打 tag）
+## v2026.12.39 发布记录（已发布，live 待同步）
 
+- Release 实际构建（2026-12-24，v2026.12.39 tag CI Linux，Release id 495803946）：`package.zip` 1746334 B / SHA-256 `f3f181494d20e00da8a65d0b1ff154001525f77a690e73d938cd0565af485137`；`package.zip.sha256` 已按 Release 实际资产回写，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照字节数相同、哈希不同、内容等价）。
 - 本地候选构建（2026-12-24，v2026.12.39 本地 Windows 构建）：`dist/index.js` 2276709 B（gzip 678157 B，ratchet 上限 679,057 B、余 900 B）、`dist/index.css` 854367 B、`package.zip` 1746334 B / SHA-256 `12bd882961dd8622d2cbb3922b8ede60631856b209e187af45a744eae25d9fb5`（本地快照留档）。
 
 - 窄屏每日提醒摘要改为页内卡片（不再压住今日概览与编辑器），逾期提醒不常驻；摘要传入根节点并清跨日/静音残留。
