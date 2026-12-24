@@ -5,6 +5,7 @@
 > **发布状态口径（2026-12-25）**：最新已发布的是 `v2026.12.40`（GitHub Release，Release id 496085429；本机 live 同步状态以实际为准）。当前本地 HEAD（12.41 发版准备前为 `7ab10c51`）领先 `v2026.12.40` tag，属于**下一版本本地候选**：2026.12.41 Wave1 预算瘦身之打卡（`page-nav` 按需分包与加载失败提示/重试；尚未 push、未打新 tag、未同步 live）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 已统一升版 `2026.12.41`（发版准备中）。
 
 ## 下一版本候选（已升版 2026.12.41，发版准备中：未 push、未打 tag）
+- 本地候选构建（2026-12-25，v2026.12.41 本地 Windows 构建）：`dist/index.js` 2210776 B（gzip 663110 B，ratchet 上限 679,057 B、余 15,947 B）、`dist/index.css` 857096 B、`package.zip` 1749815 B / SHA-256 `db2994ea17a71a43bc2507af269301d659902a588543a1765a5873f76c7c98a3`（本地快照留档）。
 - 主入口按需分包：非今日页使用的页面导航绑定拆为 `page-nav.chunk.js`（webpackChunkName:"page-nav"），首次进入 review/insights/archived/more 时加载并重渲染绑定；gzip 663,110 B（raw 2,210,776 B，ratchet 679,057 余 15,947 B）。
 - 加载失败 fallback + 重试：复用 `chunk.failed/failedHint/init.retry` 与 `data-action="retry-chunk"`；错误态不自动重试，点击重试重新加载并恢复绑定。
 - 以上均为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。

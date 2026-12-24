@@ -12,8 +12,8 @@
 ## 产物
 
 - `package.zip`（dist 根目录）
-- 大小：__BUILD_ZIP_BYTES__ bytes（本地 Windows 构建 2026-12-25 实测）
-- SHA-256: `__BUILD_ZIP_SHA256__`（`package.zip.sha256` 与本文件均按本地构建回填）
+- 大小：1749815 bytes（本地 Windows 构建 2026-12-25 实测）
+- SHA-256: `db2994ea17a71a43bc2507af269301d659902a588543a1765a5873f76c7c98a3`（`package.zip.sha256` 与本文件均按本地构建回填）
 
 > 口径说明：以上为本地 Windows 构建实测值；正式发布后以 GitHub Release 实际资产回填 `package.zip.sha256` 与本文件（Linux CI 资产因平台差异哈希可能不同，见 `tests/release-assets.test.cjs`）。
 
