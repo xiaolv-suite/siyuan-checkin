@@ -171,10 +171,8 @@ export async function runBackfillFlow(host: BackfillHost, item: CheckinItem, tri
     const fingerprint = host.revisionFingerprint(item, targetDate);
     runExclusiveAction(trigger, async () => {
         const recorded = await host.enqueueMutation(() => host.recordEvent(item, val, moment, fingerprint));
-        if (!recorded) {
-            showMessage(t("msg.saveFailedShort"));
-            return false;
-        }
+        if (!recorded) showMessage(t("msg.saveFailedShort"));
+        if (!recorded) return;
         lvLaunchpad.haptic(10);
         lvNotify.capsule({source: t("dock.title"), message: t("today.backfilledCapsule", {name: item.name, date: cleanDate}), level: "success"});
         host.render(root);
