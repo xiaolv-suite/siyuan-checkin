@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.40** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.41** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,20 +26,19 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.40 (UI Detail Polish: Editor Digest Guard, Heatmap Roving, Dock Search, Freeze Dialog Touch & Live Digest)
+## 🚀 What's New in v2026.12.41 (Budget Slimming: Lazy page-nav Chunk & Failure Retry)
 
-> Follows the previous release. The 2026.12.40 release focuses on P0/P1 UI detail polish for Lv Check-in: narrow editor pages no longer mount the inline reminder digest (avoiding overlap with quiz radios); yearly/monthly/weekly heatmaps use a single roving tab stop (365→1 Tab stop) with arrow/Home/End keys and Enter/Space drill-down; the narrow dock today search box gets a 112px minimum width; mobile yearly heatmaps keep full horizontal scrolling with edge fade and swipe hint; the streak-freeze dialog moves inline sizing to classes with ≥44px touch targets and 16px mobile inputs; inline digest uses role=status + aria-live; user Markdown, budget JSON, test gates and local storage formats remain unchanged.
+> Follows the previous release. The 2026.12.41 Wave1 budget-slimming release for Lv Check-in moves the page-navigation binding used only on non-Today pages into a lazy `page-nav.chunk.js` loaded on demand when entering review/insights/archived/more, then re-renders to bind; main entry gzip 678,698→663,110 B (raw 2,277,180→2,210,776 B, ratchet 679,057 with 15,947 B headroom); chunk load failures now show a clear fallback with a retry button; behavior, budget JSON, test gates and local storage formats are unchanged.
 
-- **Narrow editor guard**: editor surfaces skip mounting the inline reminder digest and clear stale nodes while Today keeps its normal inline digest display.
-- **Heatmap roving keyboard**: yearly/quantitative/monthly/weekly heatmap grids expose exactly one Tab stop, navigate with arrow keys/Home/End and keep Enter/Space drill-down; the yearly SVG root becomes role=group; collapsed folds remain summary-only.
-- **Dock & mobile yearly heatmap**: narrow dock today search min width 112px; mobile yearly/quantitative heatmaps get left/right fade masks and a swipe hint pill while preserving full 53-week horizontal scroll.
-- **Streak-freeze dialog**: mobile date/text inputs 44px/16px, delete/preset/add controls ≥44px, heatmap year navigation 44×44; inline sizing styles moved into classes.
-- **Digest live region**: inline digest section uses role=status + aria-live=polite + aria-atomic=true.
-- **Docs & verification**: `src/version.ts` and release materials move to 2026.12.40; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON and local storage formats are unchanged.
+- **Main entry slimming**: `src/index.ts` uses `import type` plus `loadPageNavModule()` dynamic import (`page-nav.chunk.js`), reusing the existing chunk loader state, in-flight dedupe and caching; `render()` re-renders and binds after the first load on non-Today pages; `plugin.json.publish.resources` registers the chunk.
+- **Failure notice & retry**: `renderChunkFallbackView` gains a `page-nav` error/retry view reusing `chunk.failed/failedHint/init.retry` and `data-action="retry-chunk"`; error state does not auto-retry infinitely, and clicking retry reloads and restores page-navigation binding.
+- **Tests**: `dynamic-chunks-release.test.cjs` covers first-failure state, single concurrent request, retry module reuse, cache hits and fake-root safe binding.
+- **Docs & verification**: `src/version.ts` and release materials move to 2026.12.41; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON and local storage formats are unchanged.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.40 (2026-12-24)**: UI detail polish P0/P1: narrow editor pages skip the inline reminder digest, yearly/monthly/weekly heatmap roving keyboard, 112px narrow dock today search, mobile yearly heatmap fade and swipe hint, streak-freeze dialog 44px/16px classes, inline digest role=status + aria-live; version and release materials synced, budget JSON and local storage formats unchanged.
 - **v2026.12.39 (2026-12-24)**: Experience second batch: narrow reminder digest as an in-page card, dismissible inline default-off notice, mobile topbar date/weekday, complete Chinese/English runtime feedback i18n and two static contract alignments; version and release materials synced, budget JSON and local storage formats unchanged.
 - **v2026.12.38 (2026-12-24)**: Experience first batch: session drafts for inline review notes per eventId, the Today card ⋯ menu Backfill (pick date) and one-time gesture tip, and light confirmation before batch complete/skip/archive with whole-batch undo; synced `src/version.ts` and release materials; budget JSON and local storage formats unchanged.
 - **v2026.12.37 (2026-12-23)**: Shared AI security fixes and WP-11 legacy zero: 4 AI security fixes, all 8 legacy chunks rebuilt deterministically from TS, B-01 capture security fix and focus-trap fix, and `release.yml` switched to the organization's reusable-plugin-release template.

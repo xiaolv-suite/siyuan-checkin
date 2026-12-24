@@ -4,6 +4,16 @@
 
 ---
 
+## [v2026.12.41] - 2026-12-25
+
+### 2026.12.41 · Wave1 预算瘦身：page-nav 按需分包与加载失败重试（打卡）
+> 承接 v2026.12.40。本版为 2026.12.41 Wave1 预算瘦身之打卡仓：将仅非今日页使用的页面导航绑定 `render/bind-page-navigation.ts` 拆为 `page-nav.chunk.js` 动态分包，首次进入 review/insights/archived/more 时按需加载并重渲染绑定；主入口 gzip 678,698→663,110 B（raw 2,277,180→2,210,776 B，ratchet 679,057 余 15,947 B）；为分包加载失败补齐错误 fallback 提示与点击重试恢复；不改行为逻辑、预算 JSON、测试门禁与本地存储格式。
+
+- **主入口瘦身**：`src/index.ts` 改 `import type {BindPageNavigationHost}` + 新增 `loadPageNavModule()` 动态 import（`webpackChunkName:"page-nav"`），沿用既有 archived/review/editor/occasions/settings loader 状态、并发单飞与缓存；`render()` 对非 today/editor/occasions/settings 页面首次加载后自动重渲染绑定；`plugin.json.publish.resources` 登记 `page-nav.chunk.js`。
+- **失败提示与重试**：`renderChunkFallbackView` 增加 `page-nav` kind（复用 `chunk.failed/failedHint/init.retry` 文案与 `data-action="retry-chunk"` 按钮）；page-nav error 时 render 展示 fallback，点击重试重新加载并重渲染绑定；错误态不自动无限重试，loading 期间并发只发起一次 chunk 请求。
+- **测试补齐**：扩展 `tests/dynamic-chunks-release.test.cjs` 覆盖 page-nav 首次失败→error→重试成功→ready、并发去重、缓存复用、fallback/重试接线与 fake-root 安全绑定。
+- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md` 与发布材料同步 2026.12.41；README 仅最新 v2026.12.41 直显、v2026.12.40 移入唯一历史折叠区，中英对齐；预算 JSON、测试门禁与本地存储格式未改。
+
 ## [v2026.12.40] - 2026-12-24
 
 ### 2026.12.40 · 全插件 UI 细节优化专项：打卡 P0/P1（窄屏编辑器防遮挡、热力格 roving、Dock 搜索、免死金牌触控、摘要播报）

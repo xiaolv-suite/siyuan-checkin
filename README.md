@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.40** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.41** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,20 +26,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.40 · UI 细节优化：窄屏编辑器防遮挡、热力格 roving、Dock 搜索、免死金牌触控、摘要播报）
+## 🚀 本次更新要点（v2026.12.41 · 预算瘦身：page-nav 按需分包与加载失败重试）
 
-> 承接上一版。本版为 2026.12.40 全插件 UI 细节优化专项之打卡 P0/P1：窄屏编辑器页不再挂载内嵌提醒摘要，避免遮挡题型单选；年度/月/周热力图改单停靠点 roving 键盘（365→1 个 Tab 停靠点），保留方向键/Home/End 与 Enter/Space；Dock 窄态今日搜索框最小宽 112px；移动年度热力保留完整横滚并加边缘渐隐与滑动提示；免死金牌弹窗移动端控件 ≥44px/输入 16px 并移除内联样式；内嵌摘要改 role=status + aria-live 播报；不改用户 Markdown、预算 JSON、测试门禁与本地存储格式。
+> 承接上一版。本版为 2026.12.41 Wave1 预算瘦身之打卡仓：将仅非今日页使用的页面导航绑定拆为 `page-nav.chunk.js` 动态分包，首次进入 review/insights/archived/more 时按需加载并重渲染绑定；主入口 gzip 678,698→663,110 B（raw 2,277,180→2,210,776 B，ratchet 679,057 余 15,947 B）；为分包加载失败补齐错误提示 fallback 与点击重试恢复；不改行为逻辑、预算 JSON、测试门禁与本地存储格式。
 
-- **窄屏编辑器防遮挡**：编辑器页识别表面并跳过内嵌摘要挂载、清理旧节点；今日页仍保留摘要展示。
-- **热力格 roving 键盘**：年度/定量/月/周热力网格各只有 1 个 Tab 停靠点，方向键/Home/End 移动，Enter/Space 钻取，年度 SVG 根改 role=group；折叠态只保留摘要。
-- **Dock 与移动年度热力**：窄 Dock 今日搜索框最小宽 112px；移动年度/定量热力带左右渐隐 mask 与滑动提示 pill，保留完整 53 周横滚。
-- **免死金牌弹窗**：移动端日期/文本输入 44px/16px、删除/预设/添加 ≥44px；热力年份导航按钮 44×44；内联尺寸样式移入类。
-- **摘要读屏**：内嵌摘要 section 使用 role=status + aria-live=polite + aria-atomic=true。
-- **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.40；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON 与本地存储格式未改。
+- **主入口瘦身**：`src/index.ts` 以 `import type` + `loadPageNavModule()` 动态导入 `page-nav.chunk.js`，沿用既有 chunk loader 状态/并发去重/缓存；`render()` 首次进入非今日页自动在加载后重渲染绑定；`plugin.json.publish.resources` 登记该分包。
+- **失败提示与重试**：`renderChunkFallbackView` 新增 `page-nav` 错误/重试视图，复用 `chunk.failed/failedHint/init.retry` 与 `data-action="retry-chunk"`；错误态不无限自动重试，点击重试重新加载成功后恢复页导航绑定。
+- **测试补齐**：`dynamic-chunks-release.test.cjs` 覆盖首次失败状态、并发仅 1 次请求、重试复用模块、缓存命中和 fake-root 安全绑定。
+- **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.41；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON 与本地存储格式未改。
 
 <details>
 <summary>展开查看历史版本更新记录（📜 历史版本更新日志摘要 · 点击展开 / 收起）</summary>
 
+- **v2026.12.40（2026-12-24）**：全插件 UI 细节优化专项·打卡 P0/P1：窄屏编辑器不挂内嵌提醒摘要、年度/月/周热力格 roving 键盘、Dock 窄态今日搜索框 112px、移动年度热力渐隐与滑动提示、免死金牌弹窗 44px/16px 类化、内嵌摘要 role=status + aria-live；`src/version.ts` 与发布材料同步，预算 JSON 与本地存储格式未改。
 - **v2026.12.39（2026-12-24）**：体验二包：窄屏每日提醒摘要改页内卡片、默认关闭提示改可关闭内嵌条、移动顶栏日期与星期、运行反馈中英 i18n 补齐与两处静态契约对齐；`src/version.ts` 与发布材料同步，预算 JSON 与本地存储格式未改。
 - **v2026.12.38（2026-12-24）**：体验首包：回顾备注按 eventId 保存会话草稿、卡片「⋯」菜单补卡与首次手势提示、批量完成/跳过/归档轻确认与整批撤销；同步 `src/version.ts` 与发布材料，预算 JSON 与本地存储格式未改。
 - **v2026.12.37（2026-12-23）**：共享 AI 安全修复与 WP-11 legacy 清零：AI 安全修复 4 条、8 个 legacy 分包由 TS 确定性重建、B-01 capture 安全修复与 focus-trap 修复、`release.yml` 切到组织 reusable-plugin-release 模板。
