@@ -8510,7 +8510,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 if (root.isConnected && this.pageOfRoot(root) === "settings") this.render(root);
             });
         }
-        const needsPageNav = page !== "editor" && page !== "occasions" && page !== "today" && page !== "settings";
+        const needsPageNav = page !== "editor" && page !== "occasions" && page !== "today" && page !== "settings" && page !== "more";
         if (needsPageNav && !_pageNavModule && getPageNavModuleState() !== "error" && !this.pendingPageNavRenderRoots.has(root)) {
             this.pendingPageNavRenderRoots.add(root);
             void loadPageNavModule().then(() => {
@@ -8664,9 +8664,12 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             this.bindToday(root);
         } else if (page === "settings") {
             this.bindSettings(root);
+        } else if (page === "more") {
+            /* 更多页只依赖 render/more 的静态入口与 host 导航，不依赖 page-nav 分包；
+               避免离线或 chunk 加载失败时被 fallback 覆盖掉更多菜单。 */
+            bindMoreNavigationFor(this as unknown as MoreNavigationHost, root);
         } else {
             this.bindPageNavigation(root);
-            if (page === "more") bindMoreNavigationFor(this as unknown as MoreNavigationHost, root);
         }
         this.bindDialogClose(root);
         this.bindMobileNav(root);

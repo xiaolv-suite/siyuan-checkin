@@ -195,6 +195,53 @@ const PluginModule = require(path.join(distDir, "index.js"));
     assert.match(indexSrc, /pageNavFailed \? renderChunkFallbackView\("page-nav", "error"\)/, "page-nav 失败时 render 必须展示错误 fallback 而非静默缺绑定");
     assert.match(indexSrc, /chunk === "page-nav"[\s\S]*?void loadPageNavModule\(\)\.then\(\(\) => \{[\s\S]*?this\.render\(root\);[\s\S]*?\}\);\s*\n\s*if \(root\.isConnected && this\.pageOfRoot\(root\) === retryPage\) this\.render\(root\);/, "retry-chunk 点击必须清错误态发起重试并重渲染，成功后绑定页导航");
 
+    // 2.1c-2 更多页不依赖 page-nav 分包：离线/chunk 失败/延迟时仍直接渲染 More 菜单，appearance/archived 可点并进入设置/归档
+    assert.match(indexSrc, /const needsPageNav = page !== "editor" && page !== "occasions" && page !== "today" && page !== "settings" && page !== "more";/, "更多页不得触发 page-nav 分包加载，避免 chunk 失败 fallback 覆盖更多菜单");
+    assert.match(indexSrc, /else if \(page === "more"\) \{[\s\S]*?bindMoreNavigationFor\(this as unknown as MoreNavigationHost, root\);[\s\S]*?\} else \{[\s\S]*?this\.bindPageNavigation\(root\);/, "更多页必须直接绑定 render/more 的静态导航，而不是依赖 page-nav 绑定");
+    {
+        const ts = require("typescript");
+        const transpile = (file) => ts.transpileModule(fs.readFileSync(file, "utf8"), {
+            compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS},
+        }).outputText;
+        const moreFile = path.join(root, "src", "render", "more.ts");
+        const moreLoaded = {exports: {}};
+        const loadMoreDep = (name) => {
+            if (!name.startsWith(".")) return require(name);
+            const depPath = path.resolve(path.dirname(moreFile), name.endsWith(".ts") ? name : `${name}.ts`);
+            if (path.relative(root, depPath) === path.join("src", "i18n.ts")) {
+                const dep = {exports: {}};
+                new Function("require", "module", "exports", transpile(depPath))(require, dep, dep.exports);
+                return dep.exports;
+            }
+            throw new Error(`Unexpected more.ts import: ${name}`);
+        };
+        new Function("require", "module", "exports", transpile(moreFile))(loadMoreDep, moreLoaded, moreLoaded.exports);
+        const {renderMoreView, bindMoreNavigationFor} = moreLoaded.exports;
+        const moreHtml = renderMoreView();
+        assert.match(moreHtml, /data-more-action="appearance"/, "更多页必须包含 appearance 入口（page-nav 不可用时仍可见）");
+        assert.match(moreHtml, /data-more-action="archived"/, "更多页必须包含 archived 入口（page-nav 不可用时仍可见）");
+        const makeButton = (action) => ({
+            dataset: {moreAction: action},
+            addEventListener(type, listener) { if (type === "click") this.clickListener = listener; },
+            click() { this.clickListener?.(); },
+        });
+        const appearanceButton = makeButton("appearance");
+        const archivedButton = makeButton("archived");
+        const moreRoot = {
+            querySelectorAll(selector) { return selector === "[data-more-action]" ? [appearanceButton, archivedButton] : []; },
+        };
+        const hostCalls = [];
+        bindMoreNavigationFor({
+            showToday() {},
+            showArchived() { hostCalls.push("archived"); },
+            showSettings() { hostCalls.push("settings"); },
+            showEditor() {},
+        }, moreRoot);
+        appearanceButton.click();
+        archivedButton.click();
+        assert.deepEqual(hostCalls, ["settings", "archived"], "更多页 appearance/archived 按钮必须可点击并分别进入设置与归档");
+    }
+
     // 2.1d 加载成功后的真实绑定路径：用最小 fake root 走 bindPageNavigation，确认已加载模块被调用且不抛错
     const CheckinPluginForBind = PluginModule.default || PluginModule;
     const bindPlugin = new CheckinPluginForBind();
