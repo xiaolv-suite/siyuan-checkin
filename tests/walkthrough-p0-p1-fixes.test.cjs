@@ -107,7 +107,8 @@ function transpile(relPath) {
         assert.match(indexSrc, /openStreakRepairConfirm[\s\S]*?data-appearance="\$\{escapeHtml\(appearance\)\}" data-palette="\$\{escapeHtml\(palette\)\}"/);
         assert.match(indexSrc, /openStreakFreezeDialog[\s\S]*?event\.key === "Escape"/);
         assert.match(indexSrc, /openStreakRepairConfirm[\s\S]*?event\.key === "Escape"/);
-        assert.match(indexSrc, /flex-wrap:wrap[^>]*>\s*<input[^>]*data-freeze-reason/);
+        assert.match(indexSrc, /class="lc-checkin__freeze-row"[^>]*>\s*<input[^>]*data-freeze-reason/, "免死金牌原因行使用类布局而非内联样式");
+        assert.match(read("src", "ui", "components", "_base.scss"), /\.lc-checkin__freeze-row\s*\{[\s\S]*?flex-wrap:\s*wrap;/, "免死金牌行允许窄屏换行");
     }
 
     /* 4. Bind-today swipe & optimistic rollback + no false success */

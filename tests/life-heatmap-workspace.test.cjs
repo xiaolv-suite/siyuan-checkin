@@ -169,6 +169,30 @@ assert.match(quantWeekEn, /data-heatmap-date="2026-09-19"[^>]*title="2026-09-19:
     "英文界面周视图纯跳过日格 title 应使用 en-US i18n 文案");
 setPluginLanguage("zh-CN");
 
+// 2.2b 年度/月/周热力图 roving tabindex：整网格仅 1 个 Tab 停靠点，其余 -1
+const rovingStats = (html) => {
+    const cells = [...html.matchAll(/<[^>]*data-heatmap-date="[^"]+"[^>]*>/g)].map((m) => m[0]);
+    return {
+        cells: cells.length,
+        tab0: cells.filter((tag) => /tabindex="0"/.test(tag)).length,
+        neg1: cells.filter((tag) => /tabindex="-1"/.test(tag)).length,
+    };
+};
+const yearRoving = rovingStats(renderReviewView({...baseCtx, heatmapGranularity: "year"}));
+assert.ok(yearRoving.cells > 300, "year grid should render full year cells");
+assert.equal(yearRoving.tab0, 1, "year grid should expose exactly one Tab stop");
+assert.equal(yearRoving.neg1, yearRoving.cells - 1, "year grid remaining cells use tabindex=-1");
+const monthRoving = rovingStats(renderReviewView({...baseCtx, heatmapGranularity: "month"}));
+assert.ok(monthRoving.cells >= 28, "month grid should render month cells");
+assert.equal(monthRoving.tab0, 1, "month grid should expose exactly one Tab stop");
+assert.equal(monthRoving.neg1, monthRoving.cells - 1, "month grid remaining cells use tabindex=-1");
+const weekRoving = rovingStats(renderReviewView({...baseCtx, heatmapGranularity: "week"}));
+assert.ok(weekRoving.cells > 300, "week grid should render the year of week pills");
+assert.equal(weekRoving.tab0, 1, "week grid should expose exactly one Tab stop");
+assert.equal(weekRoving.neg1, weekRoving.cells - 1, "week grid remaining pills use tabindex=-1");
+assert.match(renderReviewView({...baseCtx, heatmapGranularity: "year"}), /lc-checkin__yearheatmap-mobile-hint/, "analysis heatmap keeps its mobile scroll hint");
+assert.match(renderReviewView({...baseCtx, heatmapGranularity: "year"}), /role="group" aria-label="[^"]+"/, "interactive year SVG exposes group role instead of role=img");
+
 // 2.3 年份药丸点击基准年严格对齐 asOf 口径（而非系统当前年）
 const asOf2024 = new Date(2024, 5, 15, 12);
 const snapshot2024 = charts.buildAnalyticsSnapshot(store, asOf2024);

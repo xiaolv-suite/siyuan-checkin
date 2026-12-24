@@ -1105,8 +1105,56 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         writeReviewValue("historyPage", 0);
         renderReviewPreservingView();
     }));
-    /* 年度热力图日格键盘/点击快速钻取 */
+    /* 年度/月/周热力图日格：整网格 roving tabindex + 方向键/Home/End + Enter/Space 钻取 */
+    const heatmapGridSelector = ".lc-yearheatmap, .lc-checkin__month-grid, .lc-checkin__week-cards-grid";
+    const heatmapGridForCell = (cell: SVGElement): Element => {
+        try {
+            return (cell.closest?.(heatmapGridSelector) as Element | null) || root;
+        } catch {
+            return root;
+        }
+    };
+    const heatmapGrids = new Map<Element, SVGElement[]>();
     root.querySelectorAll<SVGElement>("[data-heatmap-date]").forEach((cell) => {
+        const grid = heatmapGridForCell(cell);
+        const group = heatmapGrids.get(grid);
+        if (group) group.push(cell);
+        else heatmapGrids.set(grid, [cell]);
+    });
+    const setHeatmapTabStop = (cells: SVGElement[], active: SVGElement) => {
+        cells.forEach((item) => item.setAttribute("tabindex", item === active ? "0" : "-1"));
+    };
+    const shiftHeatmapDate = (date: string, days: number): string => {
+        const [year, month, day] = date.split("-").map(Number);
+        if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return "";
+        return dateKey(new Date(year, month - 1, day + days));
+    };
+    const focusHeatmapRelative = (cells: SVGElement[], current: SVGElement, key: string) => {
+        let target: SVGElement | undefined;
+        if (key === "Home") target = cells[0];
+        else if (key === "End") target = cells[cells.length - 1];
+        else {
+            const grid = heatmapGridForCell(current);
+            let isYearSvg = false;
+            try {
+                isYearSvg = typeof (grid as Element).matches === "function" && (grid as Element).matches(".lc-yearheatmap");
+            } catch { /* soft */ }
+            const delta = key === "ArrowLeft" ? (isYearSvg ? -7 : -1)
+                : key === "ArrowRight" ? (isYearSvg ? 7 : 1)
+                : key === "ArrowUp" ? (isYearSvg ? -1 : -7)
+                : key === "ArrowDown" ? (isYearSvg ? 1 : 7)
+                : 0;
+            if (delta !== 0) {
+                const targetDate = shiftHeatmapDate(current.getAttribute("data-heatmap-date") || "", delta);
+                target = targetDate ? cells.find((item) => item.getAttribute("data-heatmap-date") === targetDate) : undefined;
+            }
+        }
+        if (!target) return;
+        setHeatmapTabStop(cells, target);
+        target.focus?.();
+    };
+    root.querySelectorAll<SVGElement>("[data-heatmap-date]").forEach((cell) => {
+        const cells = heatmapGrids.get(heatmapGridForCell(cell)) || [cell];
         const handleDateSelect = () => {
             const date = cell.getAttribute("data-heatmap-date");
             if (!date) return;
@@ -1145,11 +1193,18 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             }
         };
         cell.addEventListener("click", handleDateSelect);
+        cell.addEventListener("focus", () => setHeatmapTabStop(cells, cell));
         cell.addEventListener("keydown", (event: Event) => {
             const ke = event as KeyboardEvent;
             if (ke.key === "Enter" || ke.key === " ") {
                 ke.preventDefault();
                 handleDateSelect();
+                return;
+            }
+            if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(ke.key)) {
+                ke.preventDefault();
+                ke.stopPropagation?.();
+                focusHeatmapRelative(cells, cell, ke.key);
             }
         });
     });

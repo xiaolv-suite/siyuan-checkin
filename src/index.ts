@@ -14485,16 +14485,16 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const renderListHtml = () => {
             const periods = this.streakFreezePeriods || [];
             if (periods.length === 0) {
-                return `<p style="margin:8px 0;font-size:12px;color:var(--lc-checkin-muted);">${t("set.streakFreezeEmpty")}</p>`;
+                return `<p class="lc-checkin__freeze-empty">${t("set.streakFreezeEmpty")}</p>`;
             }
-            return `<ul style="list-style:none;padding:0;margin:0 0 12px;display:grid;gap:6px;">${periods.map((p, idx) => {
+            return `<ul class="lc-checkin__freeze-list">${periods.map((p, idx) => {
                 const scopeTag = p.itemIds?.length
                     ? ` <small class="lc-checkin__item-tag">🛡️ 仅限: ${escapeHtml(p.itemIds.map((id) => itemNameById.get(id) || id).join("、"))}</small>`
                     : ` <small class="lc-checkin__item-tag">🧊 全局</small>`;
                 return `
-                <li style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;background:var(--lc-checkin-muted-surface);border-radius:var(--lc-checkin-radius-sm,6px);font-size:12px;">
-                    <span><strong>${escapeHtml(p.startDate)} ~ ${escapeHtml(p.endDate)}</strong>${scopeTag}${p.reason ? ` <small style="color:var(--lc-checkin-muted);">(${escapeHtml(p.reason)})</small>` : ""}</span>
-                    <button type="button" class="lc-checkin__text-button lc-checkin__freeze-del" data-freeze-del="${idx}" style="min-height:28px;padding:2px 8px;color:var(--lc-checkin-danger-text);font-size:12px;">${t("common.delete")}</button>
+                <li class="lc-checkin__freeze-item">
+                    <span><strong>${escapeHtml(p.startDate)} ~ ${escapeHtml(p.endDate)}</strong>${scopeTag}${p.reason ? ` <small class="lc-checkin__freeze-note">(${escapeHtml(p.reason)})</small>` : ""}</span>
+                    <button type="button" class="lc-checkin__text-button lc-checkin__freeze-del" data-freeze-del="${idx}">${t("common.delete")}</button>
                 </li>
             `;
             }).join("")}</ul>`;
@@ -14507,24 +14507,24 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         let trap: ReturnType<typeof createFocusTrap> | null = null;
         const dialog = new Dialog({
             title: t("set.streakFreezeTitle"),
-            content: `<div class="${freezeHostClass}" data-appearance="${escapeHtml(appearance)}" data-palette="${escapeHtml(palette)}" style="min-height:0;height:auto;padding:16px;">
+            content: `<div class="${freezeHostClass} lc-checkin__freeze-body" data-appearance="${escapeHtml(appearance)}" data-palette="${escapeHtml(palette)}">
                 ${this.isMobileFrontend ? `<div class="lc-checkin__mobile-modal-header"><strong class="lc-checkin__mobile-modal-title">${escapeHtml(t("set.streakFreezeDialogTitle"))}</strong><button type="button" class="lc-checkin__mobile-modal-close" data-freeze-close aria-label="${t("common.close")}">✕</button></div>` : `<h3 style="margin:0 0 8px;font-size:14px;font-weight:700;">${t("set.streakFreezeDialogTitle")}</h3>`}
-                <p style="margin:0 0 12px;font-size:12px;color:var(--lc-checkin-muted);line-height:1.4;">${t("set.streakFreezeHint")}</p>
+                <p class="lc-checkin__freeze-hint">${t("set.streakFreezeHint")}</p>
                 <div data-freeze-list>${renderListHtml()}</div>
-                <div style="display:grid;gap:8px;padding-top:8px;border-top:1px solid var(--lc-checkin-border);">
-                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                        <input type="date" data-freeze-start style="padding:6px 8px;font-size:13px;border:1px solid var(--lc-checkin-border);border-radius:6px;background:var(--lc-checkin-surface);" />
-                        <span style="font-size:12px;">~</span>
-                        <input type="date" data-freeze-end style="padding:6px 8px;font-size:13px;border:1px solid var(--lc-checkin-border);border-radius:6px;background:var(--lc-checkin-surface);" />
-                        <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;">
-                            <button type="button" class="lc-checkin__text-button lc-checkin__freeze-preset" data-freeze-preset="today" style="min-height:28px;padding:2px 8px;font-size:12px;">${t("streak.freezeTodayBtn")}</button>
-                            <button type="button" class="lc-checkin__text-button lc-checkin__freeze-preset" data-freeze-preset="3days" style="min-height:28px;padding:2px 8px;font-size:12px;">${t("streak.freeze3DaysBtn")}</button>
-                            <button type="button" class="lc-checkin__text-button lc-checkin__freeze-preset" data-freeze-preset="week" style="min-height:28px;padding:2px 8px;font-size:12px;">${t("streak.freezeWeekBtn")}</button>
+                <div class="lc-checkin__freeze-form">
+                    <div class="lc-checkin__freeze-row">
+                        <input type="date" class="lc-checkin__freeze-input" data-freeze-start />
+                        <span class="lc-checkin__freeze-sep">~</span>
+                        <input type="date" class="lc-checkin__freeze-input" data-freeze-end />
+                        <div class="lc-checkin__freeze-add-row">
+                            <button type="button" class="lc-checkin__text-button lc-checkin__freeze-preset" data-freeze-preset="today">${t("streak.freezeTodayBtn")}</button>
+                            <button type="button" class="lc-checkin__text-button lc-checkin__freeze-preset" data-freeze-preset="3days">${t("streak.freeze3DaysBtn")}</button>
+                            <button type="button" class="lc-checkin__text-button lc-checkin__freeze-preset" data-freeze-preset="week">${t("streak.freezeWeekBtn")}</button>
                         </div>
                     </div>
-                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                        <input type="text" data-freeze-reason placeholder="${t("streak.freezeReasonPlaceholder")}" maxlength="40" style="flex:1 1 160px;min-width:140px;padding:6px 8px;font-size:13px;border:1px solid var(--lc-checkin-border);border-radius:6px;background:var(--lc-checkin-surface);" />
-                        <button type="button" class="lc-checkin__primary-button lc-checkin__freeze-add" data-freeze-add style="min-height:32px;padding:0 14px;font-size:13px;">${t("set.streakFreezeAdd")}</button>
+                    <div class="lc-checkin__freeze-row">
+                        <input type="text" class="lc-checkin__freeze-reason" data-freeze-reason placeholder="${t("streak.freezeReasonPlaceholder")}" maxlength="40" />
+                        <button type="button" class="lc-checkin__primary-button lc-checkin__freeze-add" data-freeze-add>${t("set.streakFreezeAdd")}</button>
                     </div>
                 </div>
             </div>`,

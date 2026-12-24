@@ -145,7 +145,9 @@ export function syncInlineDailyDigestFor(host: ReminderDeliveryHost, root?: HTML
     const section = document.createElement("section");
     section.className = `lc-checkin__digest-inline${digest.overdue ? " is-overdue" : ""}`;
     section.dataset.dailyDigestInline = "1";
-    section.setAttribute("role", "region");
+    section.setAttribute("role", "status");
+    section.setAttribute("aria-live", "polite");
+    section.setAttribute("aria-atomic", "true");
     section.setAttribute("aria-label", t("today.priorityTitle"));
     const head = document.createElement("div");
     head.className = "lc-checkin__digest-inline-head";

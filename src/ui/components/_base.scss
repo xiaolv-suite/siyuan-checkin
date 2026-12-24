@@ -411,8 +411,8 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   .lc-checkin-dock-host .lc-checkin__mobile-nav { min-height: 50px; }
   .lc-checkin-dock-host .lc-checkin__mobile-nav button { min-height: 44px; }
   .lc-checkin-dock-host .lc-checkin__mobile-nav button span { font-size: 14px; }
-  .lc-checkin-dock-host .lc-checkin__today-search { min-width: 0; }
-  .lc-checkin-dock-host .lc-checkin__today-search input { width: 64px; }
+  .lc-checkin-dock-host .lc-checkin__today-search { min-width: 112px; flex: 1 1 112px; }
+  .lc-checkin-dock-host .lc-checkin__today-search input { width: 100%; min-width: 0; }
   .lc-checkin-dock-host .lc-checkin__group-header { min-height: 24px; }
   .lc-checkin-dock-host .lc-checkin__empty { padding: 12px 8px; }
   .lc-checkin-dock-host .lc-checkin__empty-title { font-size: 15px; }
@@ -3249,14 +3249,17 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 .lc-checkin__heatmap-nav button {
     display: grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     border: 1px solid var(--lc-checkin-border);
-    border-radius: 6px;
+    border-radius: 10px;
     color: var(--lc-checkin-muted);
     background: var(--lc-checkin-surface);
-    font-size: 13px;
+    font-size: 15px;
     cursor: pointer;
+    touch-action: manipulation;
 }
 
 .lc-checkin__heatmap-nav button:hover:not(:disabled) { color: var(--lc-checkin-accent-text); border-color: var(--lc-checkin-accent-text); }
@@ -6125,16 +6128,114 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     .b3-dialog__body { flex: 1 1 auto; min-height: 0; max-height: min(88dvh, 680px) !important; overflow-y: auto !important; padding: 0 !important; }
 }
 
+.lc-checkin__freeze-body {
+    min-height: 0;
+    height: auto;
+    padding: 16px;
+}
+
+.lc-checkin__freeze-hint {
+    margin: 0 0 12px;
+    color: var(--lc-checkin-muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.lc-checkin__freeze-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 12px;
+    display: grid;
+    gap: 6px;
+}
+
+.lc-checkin__freeze-empty {
+    margin: 8px 0;
+    color: var(--lc-checkin-muted);
+    font-size: 12px;
+}
+
+.lc-checkin__freeze-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    border-radius: var(--lc-checkin-radius-sm, 6px);
+    background: var(--lc-checkin-muted-surface);
+    font-size: 12px;
+}
+
+.lc-checkin__freeze-form {
+    display: grid;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--lc-checkin-border);
+}
+
+.lc-checkin__freeze-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.lc-checkin input.lc-checkin__freeze-input,
+.lc-checkin input.lc-checkin__freeze-reason {
+    padding: 6px 8px;
+    border: 1px solid var(--lc-checkin-border);
+    border-radius: 6px;
+    background: var(--lc-checkin-surface);
+    font-size: 13px;
+}
+
+.lc-checkin__freeze-reason {
+    flex: 1 1 160px;
+    min-width: 140px;
+}
+
+.lc-checkin__freeze-sep { font-size: 12px; }
+
+.lc-checkin__freeze-preset {
+    min-height: 28px;
+    padding: 2px 8px;
+    font-size: 12px;
+}
+
+.lc-checkin__freeze-del {
+    min-height: 28px;
+    padding: 2px 8px;
+    color: var(--lc-checkin-danger-text);
+    font-size: 12px;
+}
+
+.lc-checkin__freeze-note { color: var(--lc-checkin-muted); }
+
+.lc-checkin__freeze-add-row { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+
+.lc-checkin__freeze-add {
+    min-height: 32px;
+    padding: 0 14px;
+    font-size: 13px;
+}
+
 .lc-checkin-modal-host--mobile {
     width: 100%; height: auto !important; min-height: 0 !important; max-height: min(88dvh, 680px);
     overflow-y: auto !important; box-sizing: border-box; padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
     color: var(--lc-checkin-text, #2A2B35); background: var(--lc-checkin-bg, #EEF0FB);
 
+    &.lc-checkin__freeze-body { padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px)); }
+
+    .lc-checkin__freeze-input,
+    .lc-checkin__freeze-reason { min-width: 0; }
+
     [data-freeze-preset] {
-        min-height: 38px !important;
-        padding: 6px 12px !important;
+        min-height: 44px !important;
+        padding: 8px 12px !important;
         font-size: 13px !important;
         border-radius: 8px !important;
+        touch-action: manipulation;
     }
 
     [data-freeze-del] {

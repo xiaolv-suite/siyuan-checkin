@@ -21,6 +21,13 @@ const clampRange = (value: number, fallback: number, max: number): number => Num
 const ANALYTICS_SERIES_LIMITS = {weekly: 52, monthly: 24, daily: 366, yearly: 10} as const;
 const ANALYTICS_PAYLOAD_LIMIT = 512 * 1024;
 const ANALYTICS_VALUE_LIMIT = 1_000_000_000;
+
+/** Roving heatmap tab stop: prefer the selected day, then today, then the latest rendered day. */
+const resolveRovingHeatmapDate = (dates: string[], selectedDate?: string): string => {
+    if (selectedDate && dates.includes(selectedDate)) return selectedDate;
+    const today = dateKey(new Date());
+    return dates.includes(today) ? today : (dates[dates.length - 1] || "");
+};
 type AnalyticsDateError = TypeError & {code: "invalid-as-of"};
 
 /** Reject invalid or non-Date cutoffs before dateKey() can emit NaN labels.
@@ -447,6 +454,8 @@ export function renderYearHeatmap(heatmap: YearHeatmap, options: YearHeatmapRend
     const width = labelLeft + weeks.length * (cell + gap) + gap;
     const height = labelTop + 7 * (cell + gap) + gap;
     const levelClass = (level: number, skip?: boolean): string => skip ? "is-skip" : level <= 0 ? "is-empty" : `is-level-${level}`;
+    const rovingDates = heatmap.days.filter((day) => day.count >= 0).map((day) => day.date);
+    const rovingDate = resolveRovingHeatmapDate(rovingDates, options.selectedDate);
     const cells = weeks.map((week, weekIndex) => week.map((day, dayIndex) => {
         if (day.count < 0) return "";
         const x = labelLeft + gap + weekIndex * (cell + gap);
@@ -460,7 +469,7 @@ export function renderYearHeatmap(heatmap: YearHeatmap, options: YearHeatmapRend
             (options.intensityFilter === "skip" && !day.skip)
         );
         const cellClass = `${levelClass(day.level, day.skip)}${isSelected ? " is-selected" : ""}${isDimmed ? " is-dimmed" : ""}`;
-        return `<rect class="${cellClass}" data-heatmap-date="${escapeChartText(day.date)}" role="button" tabindex="0" x="${x}" y="${y}" width="${cell}" height="${cell}" rx="3.5" aria-label="${labelText}"><title>${labelText}</title></rect>`;
+        return `<rect class="${cellClass}" data-heatmap-date="${escapeChartText(day.date)}" role="button" tabindex="${day.date === rovingDate ? "0" : "-1"}" x="${x}" y="${y}" width="${cell}" height="${cell}" rx="3.5" aria-label="${labelText}"><title>${labelText}</title></rect>`;
     }).join("")).join("");
     const monthLabels = Array.from({length: 12}, (_, month) => {
         const first = new Date(heatmap.year, month, 1);
@@ -473,7 +482,7 @@ export function renderYearHeatmap(heatmap: YearHeatmap, options: YearHeatmapRend
         return `<text class="lc-yearheatmap__label lc-yearheatmap__label--weekday" x="2" y="${labelTop + gap + index * (cell + gap) + cell - 1}">${escapeChartText(label || "")}</text>`;
     }).join("");
     const ariaLabel = options.ariaLabel || `${heatmap.year} 年每日打卡分布：每格一天，颜色越深表示记录越多，共 ${heatmap.total} 条记录`;
-    return `<svg class="lc-yearheatmap" viewBox="0 0 ${width.toFixed(0)} ${height.toFixed(0)}" role="img" aria-label="${escapeChartText(ariaLabel)}">${monthLabels}${weekdayLabels}${cells}</svg>`;
+    return `<svg class="lc-yearheatmap" viewBox="0 0 ${width.toFixed(0)} ${height.toFixed(0)}" role="group" aria-label="${escapeChartText(ariaLabel)}">${monthLabels}${weekdayLabels}${cells}</svg>`;
 }
 
 /**
@@ -745,6 +754,8 @@ export function renderQuantitativeHeatmap(
     const width = labelLeft + Math.max(1, weeks.length) * (cell + gap) + gap;
     const height = labelTop + 7 * (cell + gap) + gap;
     const levelClass = (level: number, skip?: boolean): string => skip ? "is-skip" : level <= 0 ? "is-empty" : `is-level-${level}`;
+    const rovingDates = heatmap.days.filter((day) => day.value >= 0).map((day) => day.date);
+    const rovingDate = resolveRovingHeatmapDate(rovingDates, options.selectedDate);
 
     const cells = weeks.map((week, weekIndex) => week.map((day, dayIndex) => {
         if (day.value < 0) return "";
@@ -764,7 +775,7 @@ export function renderQuantitativeHeatmap(
             (options.intensityFilter === "skip" && !day.skip)
         );
         const cellClass = `${levelClass(day.level, day.skip)}${isSelected ? " is-selected" : ""}${isDimmed ? " is-dimmed" : ""}`;
-        return `<rect class="${cellClass}" data-heatmap-date="${escapeChartText(day.date)}" role="button" tabindex="0" x="${x}" y="${y}" width="${cell}" height="${cell}" rx="3.5" aria-label="${labelText}"><title>${labelText}</title></rect>`;
+        return `<rect class="${cellClass}" data-heatmap-date="${escapeChartText(day.date)}" role="button" tabindex="${day.date === rovingDate ? "0" : "-1"}" x="${x}" y="${y}" width="${cell}" height="${cell}" rx="3.5" aria-label="${labelText}"><title>${labelText}</title></rect>`;
     }).join("")).join("");
 
     const monthLabels = Array.from({length: 12}, (_, month) => {
@@ -781,7 +792,7 @@ export function renderQuantitativeHeatmap(
 
     const ariaLabel = options.ariaLabel || `${heatmap.year} 年定量打卡完成度分布：4 档色阶表示完成度百分比，达标 ${heatmap.completedDays} 天`;
 
-    return `<svg class="lc-yearheatmap lc-yearheatmap--quantitative" viewBox="0 0 ${width.toFixed(0)} ${height.toFixed(0)}" role="img" aria-label="${escapeChartText(ariaLabel)}">${monthLabels}${weekdayLabels}${cells}</svg>`;
+    return `<svg class="lc-yearheatmap lc-yearheatmap--quantitative" viewBox="0 0 ${width.toFixed(0)} ${height.toFixed(0)}" role="group" aria-label="${escapeChartText(ariaLabel)}">${monthLabels}${weekdayLabels}${cells}</svg>`;
 }
 
 /* R-A16 今日完成度环已于 T-1577 随今日行动台收束退役：

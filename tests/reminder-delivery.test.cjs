@@ -555,6 +555,9 @@ function inlineBanner(layout) {
         assert.ok(banner, "narrow viewport must render the digest inline inside the page layout");
         assert.ok(String(banner.className).includes("lc-checkin__digest-inline"));
         assert.ok(!String(banner.className).includes("lc-checkin__daily-reminder-notice"));
+        assert.equal(banner.getAttribute("role"), "status", "inline digest must expose a status live region");
+        assert.equal(banner.getAttribute("aria-live"), "polite", "inline digest must announce politely");
+        assert.equal(banner.getAttribute("aria-atomic"), "true", "inline digest must announce as one atomic status");
         assert.equal(fixture.persisted().delivered.length, 1);
     });
     await check("narrow editor page does not mount inline digest above its form (sticky action bar overlap guard)", async () => {

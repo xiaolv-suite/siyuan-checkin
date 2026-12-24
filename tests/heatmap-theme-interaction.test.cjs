@@ -43,7 +43,7 @@ assert.match(srcViewPrefs, /heatmapTheme = HEATMAP_THEMES\.has\(source\.heatmapT
 
 // 2. charts.ts 支持交互属性并移除失效的 data-heatmap-theme
 assert.match(srcCharts, /data-heatmap-date="\$\{escapeChartText\(day\.date\)\}"/, "每个日格必须携带 data-heatmap-date 属性");
-assert.match(srcCharts, /role="button"\s+tabindex="0"/, "每个日格必须具备无障碍按钮与键盘导航语义");
+assert.match(srcCharts, /role="button"\s+tabindex="\$\{day\.date === rovingDate \? "0" : "-1"\}"/, "每个日格必须具备无障碍按钮与 roving tabindex 语义");
 assert.doesNotMatch(srcCharts, /data-heatmap-theme=/, "SVG 根节点不再输出失效的 data-heatmap-theme 属性");
 
 // 3. review.ts 已移除多色板切换器
@@ -54,6 +54,8 @@ assert.doesNotMatch(srcReview, /data-heatmap-theme=/, "回顾页不再输出失�
 assert.match(srcBindNav, /root\.querySelectorAll<SVGElement>\("\[data-heatmap-date\]"\)/, "必须监听所有 data-heatmap-date 日格");
 assert.match(srcBindNav, /writeReviewValue\("reviewWorkspace", "records"\);/, "点击热力图日格必须钻取切换到 records 记录面板");
 assert.match(srcBindNav, /ke\.key === "Enter" \|\| ke\.key === " "/, "热力图日格必须支持 Enter 与空格键键盘可达激活");
+assert.match(srcBindNav, /ArrowLeft.*ArrowRight.*ArrowUp.*ArrowDown|\["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"\]/, "热力图日格必须支持方向键与 Home/End roving 导航");
+assert.match(srcBindNav, /setHeatmapTabStop/, "热力图必须维护整网格单一 roving 停靠点");
 assert.doesNotMatch(srcBindNav, /change-heatmap-theme/, "不再绑定已废弃的热力图主题下拉事件");
 
 // 5. tokens.scss 已清理割裂覆盖块且 components.scss 保留焦点轮廓
@@ -96,8 +98,12 @@ const defaultSvg = charts.renderYearHeatmap(yearHeatmap);
 assert.match(defaultSvg, /class="lc-yearheatmap"/);
 assert.match(defaultSvg, /data-heatmap-date="2026-05-20"/);
 assert.match(defaultSvg, /role="button"/);
-assert.match(defaultSvg, /tabindex="0"/);
+assert.match(defaultSvg, /role="group"/);
+assert.equal((defaultSvg.match(/tabindex="0"/g) || []).length, 1, "整年热力图只保留一个 Tab 停靠点");
+assert.equal((defaultSvg.match(/tabindex="-1"/g) || []).length, (defaultSvg.match(/data-heatmap-date=/g) || []).length - 1, "其余日格走 roving tabindex=-1");
 assert.match(defaultSvg, /aria-label="2026-05-20：1 条记录"/);
+const selectedSvg = charts.renderYearHeatmap(yearHeatmap, {selectedDate: "2026-05-20"});
+assert.match(selectedSvg, /data-heatmap-date="2026-05-20" role="button" tabindex="0"/, "选中日期成为网格唯一停靠点");
 
 // 即使传入历史 theme 选项，仍统一输出扁平轻盈单一色阶 SVG（不附带 data-heatmap-theme）
 const unifiedSvg = charts.renderYearHeatmap(yearHeatmap, {theme: "classic-green"});

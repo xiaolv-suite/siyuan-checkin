@@ -683,11 +683,11 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 weekdayLabel: offset => t(`date.wd${(offset + 1) % 7}`),
                 dayLabel: day => day.skip ? t("review.heatmapDaySkip", {date: day.date}) : `${t("review.quantHeatmapDay", {date: day.date, value: formatNumber(day.value), target: formatNumber(day.target), unit: unitLabel, pct: Math.round(day.ratio * 100)})}${day.note ? ` · ${day.note}` : ""}`,
             });
-            return `<section class="lc-checkin__year-heatmap"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button></div><div class="lc-checkin__yearheatmap-scroll">${quantSvg}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${escapeHtml(t("review.quantHeatmapTotal", {year: heatmapYear, completed: quant.completedDays, total: formatNumber(quant.totalValue), unit: unitLabel}))}</small></div></section>`;
+            return `<section class="lc-checkin__year-heatmap"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button></div><div class="lc-checkin__yearheatmap-scroll"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">${escapeHtml(t("heat.mobileSwipeHint"))}</span></div>${quantSvg}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${escapeHtml(t("review.quantHeatmapTotal", {year: heatmapYear, completed: quant.completedDays, total: formatNumber(quant.totalValue), unit: unitLabel}))}</small></div></section>`;
         }
         const scoped = getScopedStore();
         const heatmap = getCachedYearHeatmap(scoped.scopeKey, scoped.store, heatmapYear);
-        return `<section class="lc-checkin__year-heatmap"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button></div><div class="lc-checkin__yearheatmap-scroll">${renderYearHeatmap(heatmap, {ariaLabel: t("review.heatmapAria", {year: heatmapYear, n: heatmap.total}), monthLabel: month => t("review.heatmapMonth", {n: month}), weekdayLabel: offset => t(`date.wd${(offset + 1) % 7}`), dayLabel: day => day.skip ? t("review.heatmapDaySkip", {date: day.date}) : t("review.heatmapDayRecords", {date: day.date, n: day.count})})}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${t("review.heatmapTotal", {year: heatmapYear, n: heatmap.total})}</small></div><details class="lc-checkin__heatmap-weekly"><summary>${t("review.heatmapWeeklyTitle")}</summary><div class="lc-checkin__yearheatmap-scroll">${renderWeeklyHeatmap(heatmap, {ariaLabel: t("review.heatmapWeeklyLabel"), weekLabel: week => t("review.heatmapWeekAria", {start: week.start, end: week.end, records: week.records, days: week.active})})}</div><small>${t("review.heatmapWeeklyHint")}</small></details></section>`;
+        return `<section class="lc-checkin__year-heatmap"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button></div><div class="lc-checkin__yearheatmap-scroll"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">${escapeHtml(t("heat.mobileSwipeHint"))}</span></div>${renderYearHeatmap(heatmap, {ariaLabel: t("review.heatmapAria", {year: heatmapYear, n: heatmap.total}), monthLabel: month => t("review.heatmapMonth", {n: month}), weekdayLabel: offset => t(`date.wd${(offset + 1) % 7}`), dayLabel: day => day.skip ? t("review.heatmapDaySkip", {date: day.date}) : t("review.heatmapDayRecords", {date: day.date, n: day.count})})}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${t("review.heatmapTotal", {year: heatmapYear, n: heatmap.total})}</small></div><details class="lc-checkin__heatmap-weekly"><summary>${t("review.heatmapWeeklyTitle")}</summary><div class="lc-checkin__yearheatmap-scroll">${renderWeeklyHeatmap(heatmap, {ariaLabel: t("review.heatmapWeeklyLabel"), weekLabel: week => t("review.heatmapWeekAria", {start: week.start, end: week.end, records: week.records, days: week.active})})}</div><small>${t("review.heatmapWeeklyHint")}</small></details></section>`;
     };
     const renderTrends = (): string => {
     /* T-1623：趋势标题/单位是持久化快照数据（写入时的语言），呈现层按系列键本地化；
@@ -1122,6 +1122,12 @@ export function renderReviewView(ctx: ReviewViewContext): string {
 
         // 3. Day Insight Drill-Down Card（仅当用户主动点击色块展开时渲染，避免「今天」初始态误判为已展开）
         const selectedDate = ctx.heatmapInsightDate || "";
+        const resolveActiveHeatmapDate = (dates: string[]): string => {
+            if (selectedDate && dates.includes(selectedDate)) return selectedDate;
+            const asOfDate = ctx.analyticsSnapshot.asOf;
+            if (asOfDate && dates.includes(asOfDate)) return asOfDate;
+            return dates[dates.length - 1] || "";
+        };
         let dayInsightHtml = "";
         if (selectedDate && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
             const scopedEvents = focusedItem
@@ -1202,6 +1208,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 .join("");
 
             const emptyCells = Array.from({length: leadingEmpty}, () => `<div class="lc-checkin__month-cell is-empty" aria-hidden="true"></div>`).join("");
+            const monthActiveDate = resolveActiveHeatmapDate(currentMonthDays.map((d) => d.date));
 
             const dayCells = currentMonthDays.map((d) => {
                 const dayNum = Number(d.date.slice(8));
@@ -1232,7 +1239,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 return `<div class="lc-checkin__month-cell ${levelClass}${isSelected ? " is-selected" : ""}${isDimmed ? " is-dimmed" : ""}${isToday ? " is-today" : ""}"
                     data-heatmap-date="${escapeHtml(d.date)}"
                     role="button"
-                    tabindex="0"
+                    tabindex="${d.date === monthActiveDate ? "0" : "-1"}"
                     title="${escapeHtml(title)}"
                     aria-label="${escapeHtml(title)}">
                     <div class="lc-checkin__month-cell-top">
@@ -1353,6 +1360,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 }
             }
 
+            const weekActiveDate = resolveActiveHeatmapDate(allDaysList.map((d) => d.date));
             const weekCardsHtml = weekBuckets.map((wb) => {
                 const dayPills = wb.days.map((d, dIdx) => {
                     if (!d.date) return `<div class="lc-checkin__week-day-pill is-empty" aria-hidden="true"></div>`;
@@ -1373,7 +1381,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                     return `<div class="lc-checkin__week-day-pill ${levelClass}${isSelected ? " is-selected" : ""}${isDimmed ? " is-dimmed" : ""}"
                         data-heatmap-date="${escapeHtml(d.date)}"
                         role="button"
-                        tabindex="0"
+                        tabindex="${d.date === weekActiveDate ? "0" : "-1"}"
                         title="${escapeHtml(title)}"
                         aria-label="${escapeHtml(title)}">
                         <span class="lc-checkin__week-day-name">${/^周/.test(weekdayNames[dIdx]) ? weekdayNames[dIdx].slice(1) : weekdayNames[dIdx]}</span>
