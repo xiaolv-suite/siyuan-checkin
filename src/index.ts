@@ -402,11 +402,12 @@ export async function loadSettingsModule(): Promise<typeof import("./render/sett
     return await _settingsModulePromise;
 }
 
-const renderChunkFallbackView = (kind: "review" | "archived" | "editor" | "occasions" | "settings", state: DynamicChunkLoadState): string => {
+const renderChunkFallbackView = (kind: "review" | "archived" | "editor" | "occasions" | "settings" | "page-nav", state: DynamicChunkLoadState): string => {
     const rootClass = kind === "review" ? "lc-checkin lc-checkin--review"
         : kind === "editor" ? "lc-checkin lc-checkin--editor"
         : kind === "occasions" ? "lc-checkin lc-checkin--occasions"
         : kind === "settings" ? "lc-checkin lc-checkin--settings"
+        : kind === "page-nav" ? "lc-checkin lc-checkin--review"
         : "lc-checkin lc-checkin--history lc-checkin--archived";
     if (state === "error") {
         return `<div class="${rootClass}" data-chunk-state="error"><div class="lc-checkin__empty" role="alert"><div class="lc-checkin__empty-mark">▱</div><div class="lc-checkin__empty-title">${t("chunk.failed")}</div><div class="lc-checkin__empty-description">${t("chunk.failedHint")}</div><div class="lc-checkin__empty-actions"><button class="lc-checkin__text-button" type="button" data-action="retry-chunk" data-chunk="${kind}">${t("init.retry")}</button></div></div></div>`;
@@ -8517,7 +8518,9 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 if (root.isConnected && this.pageOfRoot(root) === page) this.render(root);
             });
         }
-        root.innerHTML = page === "editor" ? this.renderEditor(root)
+        const pageNavFailed = needsPageNav && !_pageNavModule && getPageNavModuleState() === "error";
+        root.innerHTML = pageNavFailed ? renderChunkFallbackView("page-nav", "error")
+            : page === "editor" ? this.renderEditor(root)
             : page === "review" ? this.renderReview(root, reviewAnalyticsSnapshot ?? buildAnalyticsSnapshot(this.store, currentCalendarDate()))
                 : page === "insights" ? this.renderInsights(root)
             : page === "archived" ? this.renderArchived(root)
@@ -8699,6 +8702,12 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                         if (root.isConnected && this.pageOfRoot(root) === "settings") this.render(root);
                     });
                     if (root.isConnected && this.pageOfRoot(root) === "settings") this.render(root);
+                } else if (chunk === "page-nav") {
+                    const retryPage = this.pageOfRoot(root);
+                    void loadPageNavModule().then(() => {
+                        if (root.isConnected && this.pageOfRoot(root) === retryPage) this.render(root);
+                    });
+                    if (root.isConnected && this.pageOfRoot(root) === retryPage) this.render(root);
                 }
             });
         });

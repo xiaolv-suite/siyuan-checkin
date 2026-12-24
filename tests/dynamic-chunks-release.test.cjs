@@ -23,6 +23,7 @@ const expectedChunks = [
     "review-view.chunk.js",
     "settings-view.chunk.js",
     "source-sandbox.chunk.js",
+    "page-nav.chunk.js",
 ];
 
 for (const chunk of expectedChunks) {
@@ -105,6 +106,12 @@ global.document = {
                 assert.ok(zipListing.includes(relativePath), `script.src 对应的 chunk 相对路径 (${relativePath}) 必须存在于 package.zip 条目中`);
                 const chunkFile = path.resolve(distDir, relativePath);
                 assert.ok(fs.existsSync(chunkFile), `script.src 解析物理文件 (${chunkFile}) 必须存在于 dist 根目录`);
+                scriptLoadCounts[relativePath] = (scriptLoadCounts[relativePath] || 0) + 1;
+                if (failNextPageNavScript && relativePath === "page-nav.chunk.js") {
+                    failNextPageNavScript = false;
+                    setTimeout(() => { if (script.onerror) script.onerror(new Error("simulated page-nav chunk load failure")); }, 0);
+                    return;
+                }
                 try {
                     require(chunkFile);
                     if (script.onload) setTimeout(script.onload, 0);
@@ -118,6 +125,8 @@ global.document = {
     documentElement: { classList: { contains: () => false }, dataset: {}, style: { setProperty() {}, removeProperty() {} } },
 };
 
+const scriptLoadCounts = {};
+let failNextPageNavScript = false;
 const originalRequire = Module.prototype.require;
 Module.prototype.require = function (id) {
     if (id === "siyuan") {
@@ -162,6 +171,71 @@ const PluginModule = require(path.join(distDir, "index.js"));
 
     const reviewMod = await PluginModule.loadReviewModule();
     assert.ok(reviewMod && typeof reviewMod.renderReviewView === "function", "review-view 动态 chunk 必须成功载入并提供 API");
+
+    // 2.1b page-nav 分包：首次失败提示/状态 + 重试成功 + 并发去重 + 缓存后不再请求
+    assert.equal(typeof PluginModule.loadPageNavModule, "function", "必须导出 loadPageNavModule 动态加载函数");
+    assert.equal(typeof PluginModule.getPageNavModuleState, "function", "必须导出 getPageNavModuleState 状态读取");
+    assert.equal(PluginModule.getPageNavModuleState(), "idle", "page-nav 初始状态必须为 idle");
+    failNextPageNavScript = true;
+    const failedResults = await Promise.all([PluginModule.loadPageNavModule(), PluginModule.loadPageNavModule()]);
+    assert.deepEqual(failedResults, [null, null], "page-nav 加载失败必须返回 null 且不抛错");
+    assert.equal(PluginModule.getPageNavModuleState(), "error", "page-nav 失败后状态必须为 error");
+    assert.equal(scriptLoadCounts["page-nav.chunk.js"], 1, "并发重复调用只发起一次 page-nav chunk 请求");
+    const retried = await Promise.all([PluginModule.loadPageNavModule(), PluginModule.loadPageNavModule()]);
+    assert.ok(retried[0] && typeof retried[0].bindPageNavigationHandlers === "function", "page-nav 重试成功必须提供绑定 API");
+    assert.strictEqual(retried[0], retried[1], "并发重试必须复用同一模块");
+    assert.equal(PluginModule.getPageNavModuleState(), "ready", "page-nav 重试成功后状态必须为 ready");
+    assert.equal(scriptLoadCounts["page-nav.chunk.js"], 2, "失败一次后重试仅新增一次 page-nav chunk 请求");
+    await PluginModule.loadPageNavModule();
+    assert.equal(scriptLoadCounts["page-nav.chunk.js"], 2, "page-nav 已缓存后重复调用不得再次加载脚本");
+
+    // 2.1c page-nav 失败时有清晰错误提示+重试按钮（复用既有 fallback/retry-chunk 模式），且错误不会自动无限重试
+    const indexSrc = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+    assert.match(indexSrc, /kind === "page-nav" \? "lc-checkin lc-checkin--review"/, "page-nav fallback 必须映射可渲染根类");
+    assert.match(indexSrc, /pageNavFailed \? renderChunkFallbackView\("page-nav", "error"\)/, "page-nav 失败时 render 必须展示错误 fallback 而非静默缺绑定");
+    assert.match(indexSrc, /chunk === "page-nav"[\s\S]*?void loadPageNavModule\(\)\.then\(\(\) => \{[\s\S]*?this\.render\(root\);[\s\S]*?\}\);\s*\n\s*if \(root\.isConnected && this\.pageOfRoot\(root\) === retryPage\) this\.render\(root\);/, "retry-chunk 点击必须清错误态发起重试并重渲染，成功后绑定页导航");
+
+    // 2.1d 加载成功后的真实绑定路径：用最小 fake root 走 bindPageNavigation，确认已加载模块被调用且不抛错
+    const CheckinPluginForBind = PluginModule.default || PluginModule;
+    const bindPlugin = new CheckinPluginForBind();
+    bindPlugin.currentPage = "insights";
+    bindPlugin.store = {version: 3, items: [], events: []};
+    bindPlugin.insightsReturnPage = "today";
+    bindPlugin.insightsItemId = "";
+    bindPlugin.historyQuery = "";
+    bindPlugin.historySource = "all";
+    bindPlugin.historyOrder = "newest";
+    bindPlugin.historyScope = "day";
+    bindPlugin.historyItemId = "";
+    bindPlugin.historyPage = 0;
+    bindPlugin.reviewWorkspace = "overview";
+    bindPlugin.reviewProjectPage = 0;
+    bindPlugin.reviewProjectOrder = "attention";
+    bindPlugin.reviewTrend = "weekly";
+    bindPlugin.reviewStrengthItemId = "";
+    bindPlugin.reviewAssistantGoal = "overview";
+    bindPlugin.heatmapYearOffset = 0;
+    bindPlugin.selectedHistoryDate = "";
+    bindPlugin.historyBatchSelected = new Set();
+    bindPlugin.archivedQuery = "";
+    bindPlugin.summaryRange = "week";
+    bindPlugin.summaryRefreshing = false;
+    bindPlugin.analysisHistory = [];
+    bindPlugin.summaryRequestId = 0;
+    bindPlugin.pageOfRoot = () => "insights";
+    bindPlugin.bindDialogClose = () => {};
+    bindPlugin.bindMobileNav = () => {};
+    bindPlugin.resolvedAppearance = () => "light";
+    const fakeRoot = {
+        isConnected: true,
+        innerHTML: "",
+        addEventListener() {},
+        removeEventListener() {},
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        closest() { return null; },
+    };
+    assert.doesNotThrow(() => bindPlugin.bindPageNavigation(fakeRoot), "page-nav 加载成功后 bindPageNavigation 必须安全绑定且不抛错");
 
     // 2.2 缺块离线容错断言：在 chunk 尚未加载或加载失败时，视图安全返回骨架屏，绝不抛出未捕获崩溃
     const CheckinPlugin = PluginModule.default || PluginModule;
