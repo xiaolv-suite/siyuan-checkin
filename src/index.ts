@@ -156,7 +156,7 @@ import {renderCheckinLogView, renderItemView, renderOccasionBannerView, renderRe
 import {bindTodayHandlers, runBackfillFlow, type BindTodayHost} from "./render/bind-today";
 import type {BindOccasionsHost} from "./render/bind-occasions";
 import type {BindEditorHost} from "./render/bind-editor";
-import {bindPageNavigationHandlers, type BindPageNavigationHost} from "./render/bind-page-navigation";
+import type {BindPageNavigationHost} from "./render/bind-page-navigation";
 import {bindMoreNavigationFor, renderMoreView, type MoreNavigationHost} from "./render/more";
 import type {SaveFormHost} from "./render/save-form";
 import {cloneItemForDateValue, cloneItemValue, cloneStoreValue, computeStreaksValue, getSummaryEventsValue, itemFingerprintValue, makeEventValue, revisionFingerprintValue} from "./model-helpers";
@@ -346,6 +346,33 @@ export async function loadOccasionsModule(): Promise<typeof import("./render/occ
         });
     }
     return await _occasionsModulePromise;
+}
+
+let _pageNavModulePromise: Promise<typeof import("./render/bind-page-navigation") | null> | null = null;
+let _pageNavModule: typeof import("./render/bind-page-navigation") | null = null;
+let _pageNavModuleState: DynamicChunkLoadState = "idle";
+export function getPageNavModuleState(): DynamicChunkLoadState {
+    return _pageNavModule ? "ready" : _pageNavModuleState;
+}
+export async function loadPageNavModule(): Promise<typeof import("./render/bind-page-navigation") | null> {
+    if (_pageNavModule) {
+        _pageNavModuleState = "ready";
+        return _pageNavModule;
+    }
+    if (!_pageNavModulePromise) {
+        _pageNavModuleState = "loading";
+        _pageNavModulePromise = import(/* webpackChunkName: "page-nav" */ "./render/bind-page-navigation").then((m) => {
+            _pageNavModule = m;
+            _pageNavModuleState = "ready";
+            return m;
+        }).catch((err) => {
+            console.error("[Checkin] Failed to load page-nav chunk (offline fallback):", err);
+            _pageNavModulePromise = null;
+            _pageNavModuleState = "error";
+            return null;
+        });
+    }
+    return await _pageNavModulePromise;
 }
 
 let _settingsModulePromise: Promise<typeof import("./render/settings-chunk") | null> | null = null;
@@ -855,6 +882,7 @@ export default class CheckinPlugin extends Plugin {
     private pendingEditorRenderRoots = new WeakSet<HTMLElement>();
     private pendingOccasionsRenderRoots = new WeakSet<HTMLElement>();
     private pendingSettingsRenderRoots = new WeakSet<HTMLElement>();
+    private pendingPageNavRenderRoots = new WeakSet<HTMLElement>();
     private dirtyLeaveConfirmRoots = new WeakSet<HTMLElement>();
     private readonly wereadAbortControllers = new Set<AbortController>();
     private pendingLocalItemId?: string;
@@ -8481,6 +8509,14 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 if (root.isConnected && this.pageOfRoot(root) === "settings") this.render(root);
             });
         }
+        const needsPageNav = page !== "editor" && page !== "occasions" && page !== "today" && page !== "settings";
+        if (needsPageNav && !_pageNavModule && getPageNavModuleState() !== "error" && !this.pendingPageNavRenderRoots.has(root)) {
+            this.pendingPageNavRenderRoots.add(root);
+            void loadPageNavModule().then(() => {
+                this.pendingPageNavRenderRoots.delete(root);
+                if (root.isConnected && this.pageOfRoot(root) === page) this.render(root);
+            });
+        }
         root.innerHTML = page === "editor" ? this.renderEditor(root)
             : page === "review" ? this.renderReview(root, reviewAnalyticsSnapshot ?? buildAnalyticsSnapshot(this.store, currentCalendarDate()))
                 : page === "insights" ? this.renderInsights(root)
@@ -12262,9 +12298,11 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         hint.hidden = !lunar;
     }
 
-    /* 方法体外置于 render/bind-page-navigation.ts（T-022）。 */
+    /* 方法体外置于 render/bind-page-navigation.ts（T-022）；P0 预算瘦身：按需分包，首次进入非今日页时加载并自动重渲染绑定。 */
     private bindPageNavigation(root: HTMLElement) {
-        bindPageNavigationHandlers(root, this as unknown as BindPageNavigationHost);
+        const pageNav = _pageNavModule;
+        if (!pageNav) return;
+        pageNav.bindPageNavigationHandlers(root, this as unknown as BindPageNavigationHost);
     }
 
     private bindDialogClose(root: HTMLElement) {
