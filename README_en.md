@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.38** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.39** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,18 +26,19 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.38 (Experience First Batch: Draft-Safe Review Notes, Card Menu Backfill & Batch Confirmation)
+## 🚀 What's New in v2026.12.39 (Experience Second Batch: Inline Narrow Reminder Digest, Mobile Date Header & Runtime Feedback i18n)
 
-> Follows the previous release. The 2026.12.38 experience first batch keeps unsaved inline review-note drafts per eventId across filters, dates and workspaces; adds Backfill (pick date) to the Today card ⋯ menu using the same date/prompt and write flow as swipe-backfill, plus a one-time dismissible gesture tip; and adds light confirmation before batch complete/skip/archive with whole-batch undo on the completion receipt; user Markdown, budget JSON and local storage formats stay unchanged.
+> Follows the previous release. The 2026.12.39 experience second batch turns the narrow-screen daily reminder digest into an in-page card (no longer covering Today overview or the editor) and keeps overdue reminders from staying pinned; changes the default-off notice into a dismissible inline bar; shows date and weekday in the mobile topbar; completes Chinese/English runtime feedback copy for check-in, undo, AI wait and coach flows; and aligns two existing static contract tests with the real guards; user Markdown, budget JSON and local storage formats stay unchanged.
 
-- **Draft-safe review notes**: inline review note input is stored as a session draft per eventId, so switching search/channel/date/workspace keeps unsaved text; saving or deleting the record clears the draft, and typing/saving adds no extra persistence writes.
-- **Card menu backfill & gesture tip**: the card ⋯ menu now offers "Backfill (pick date)" sharing the swipe-backfill date validation and recording flow (hidden for atMost items); the first Today visit shows a dismissible tip explaining swipe left/right and menu backfill.
-- **Batch safety & whole-batch undo**: batch complete/skip/archive ask for light confirmation (count, action, first 3 item names; cancel writes nothing); the batch completion receipt shows "Undo ×N" and restores the whole batch at once, while single-item undo keeps its existing semantics.
-- **Docs & verification**: `src/version.ts` and release materials move to 2026.12.38; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON and local storage formats are unchanged.
+- **Narrow-screen inline reminder digest**: the daily reminder digest becomes an in-page card on narrow screens instead of covering Today overview and the editor; overdue reminders no longer stay pinned; the digest receives the root node and clears cross-day/mute residue.
+- **Inline notice and mobile topbar**: the default-off notice becomes a dismissible inline bar; the mobile topbar shows date and weekday.
+- **Runtime feedback i18n**: check-in, undo, AI wait, coach and related runtime feedback copy now has complete Chinese/English keys.
+- **Docs & verification**: `src/version.ts` and release materials move to 2026.12.39; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON and local storage formats are unchanged.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.38 (2026-12-24)**: Experience first batch: session drafts for inline review notes per eventId, the Today card ⋯ menu Backfill (pick date) and one-time gesture tip, and light confirmation before batch complete/skip/archive with whole-batch undo; synced `src/version.ts` and release materials; budget JSON and local storage formats unchanged.
 - **v2026.12.37 (2026-12-23)**: Shared AI security fixes and WP-11 legacy zero: 4 AI security fixes, all 8 legacy chunks rebuilt deterministically from TS, B-01 capture security fix and focus-trap fix, and `release.yml` switched to the organization's reusable-plugin-release template.
 - **v2026.12.36 (2026-12-22)**: Shared-base batch 0 security hotfix and danger-confirm focus fix: danger confirm dialogs focus Cancel first; syncs vault / reconcile / Block Assistant / Compass / AI / notice center and release gates; user Markdown, budget JSON and local storage formats unchanged.
 

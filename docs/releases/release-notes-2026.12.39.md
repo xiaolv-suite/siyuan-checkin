@@ -1,0 +1,23 @@
+# 小驴打卡 v2026.12.39 发布说明
+
+- 版本：`v2026.12.39`
+- 日期：2026-12-24
+- 承接小驴生态统一 CalVer（2026.12.x）
+- 变更说明：[docs/v2026.12.39-change-log.md](../v2026.12.39-change-log.md)
+
+## 本版说明
+
+体验二包（小驴打卡）：窄屏每日提醒摘要改为页内卡片，不再压住今日概览与编辑器，逾期提醒不常驻；默认关闭提示改为可关闭的内嵌条；移动顶栏显示日期与星期；打卡/撤销/AI 等待/教练等运行反馈补齐中英 i18n；两处既有静态契约测试对齐真实守卫；不改预算 JSON、本地存储格式与思源原文 Markdown。
+
+## 产物
+
+- `package.zip`（dist 根目录）
+- 大小：__BUILD_ZIP_BYTES__ bytes（本地 Windows 构建 2026-12-24 实测）
+- SHA-256: `__BUILD_ZIP_SHA256__`（`package.zip.sha256` 与本文件均按本地构建回填）
+
+> 口径说明：以上为本地 Windows 构建实测值；正式发布后以 GitHub Release 实际资产回填 `package.zip.sha256` 与本文件（Linux CI 资产因平台差异哈希可能不同，见 `tests/release-assets.test.cjs`）。
+
+## 验证
+
+- 版本文字门禁：`package.json`、`plugin.json`、`src/version.ts`、中英文 README、CHANGELOG 顶部条目与变更说明统一 `2026.12.39`。
+- 构建与检查：`tsc --noEmit`（等价 check）、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release`、全量测试结果见发版记录。
