@@ -281,7 +281,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                         return;
                     }
                     void host.startFocus(targetId, DOCK_TOMATO_ADAPTER_ID).then((started) => {
-                        if (started) lvNotify.inline(button, "🍅 专注已开启");
+                        if (started) lvNotify.inline(button, t("today.focusStarted"));
                     }).catch(() => undefined);
                     return;
                 }
@@ -442,7 +442,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
         target.dataset.actionBusy = "true";
         target.setAttribute("aria-busy", "true");
         Promise.resolve(host.undoRecentRecord()).then((ok) => {
-            if (ok !== false) lvNotify.inline(target, "已撤销");
+            if (ok !== false) lvNotify.inline(target, t("today.undoneShort"));
             else showMessage(t("msg.saveFailedShort"));
         }).catch(() => {
             showMessage(t("msg.saveFailedShort"));
@@ -500,7 +500,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
             try {
                 const ok = await Promise.resolve(host.archiveItems?.([id]));
                 if (ok) {
-                    lvNotify.capsule({ source: "打卡", message: `已将「${item.name}」移入归档`, level: "info", duration: 2500 });
+                    lvNotify.capsule({ source: t("dock.title"), message: t("today.archivedCapsule", {name: item.name}), level: "info", duration: 2500 });
                 } else if (ok === false) {
                     showMessage(t("msg.saveFailedShort"));
                 }
@@ -622,12 +622,12 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                 const content = (res && res.code === 0 && res.data && typeof res.data.content === "string") ? res.data.content.trim() : "";
                 if (content) {
                     const snippet = content.length > 100 ? content.slice(0, 97) + "…" : content;
-                    showMessage(`[小驴打卡] 🔗 关联笔记引文：\n${snippet}`, 5000);
+                    showMessage(t("today.anchorPeekQuote", {snippet}), 5000);
                 } else {
-                    showMessage(`[小驴打卡] ${t("today.anchorPeekEmpty")}`);
+                    showMessage(t("today.anchorPeekEmptyNotice", {msg: t("today.anchorPeekEmpty")}));
                 }
             } catch {
-                showMessage(`[小驴打卡] ${t("today.anchorPeekEmpty")}`);
+                showMessage(t("today.anchorPeekEmptyNotice", {msg: t("today.anchorPeekEmpty")}));
             }
         });
         // 手机端大磁贴手势增强：左滑=补打卡(弹日期)，右滑=跳过今日(免断签)，全程触感
@@ -864,7 +864,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                         rollbackToggleDom();
                         return false;
                     }
-                    lvNotify.inline(button, desiredComplete ? "已完成" : "已撤销");
+                    lvNotify.inline(button, desiredComplete ? t("today.doneShort") : t("today.undoneShort"));
                     return ok;
                 } catch (err) {
                     rollbackToggleDom();
@@ -898,7 +898,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
                         return false;
                     });
                     if (started) {
-                        lvNotify.inline(button, "🍅 专注已开启");
+                        lvNotify.inline(button, t("today.focusStarted"));
                     }
                     return;
                 }
@@ -1181,7 +1181,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
             const nextCompleted = !isOccasionCompleted(item, occurrenceDate);
             runExclusiveAction(button, () => host.enqueueMutation(() => host.setOccasionCompleted(id, occurrenceDate, nextCompleted, root)).then((ok) => {
                 if (ok === false) return false;
-                lvNotify.inline(button, nextCompleted ? "已完成" : "已撤销");
+                lvNotify.inline(button, nextCompleted ? t("today.doneShort") : t("today.undoneShort"));
                 return ok;
             }), row, "button[data-action='toggle-occasion']");
         }
@@ -1194,7 +1194,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
         runExclusiveAction(button, async () => {
             const ok = await host.completeTaskHorizonTodayTask!(blockId, title, root);
             if (ok === false) return false;
-            lvNotify.inline(button, "已完成");
+            lvNotify.inline(button, t("today.doneShort"));
             return ok;
         }, chip, "button", `th:${blockId}`);
     }));

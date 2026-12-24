@@ -3173,7 +3173,9 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 /* 顶栏标题和右侧占位 */
 
-.lc-checkin__topbar-title { min-width: 0; color: var(--lc-checkin-text); font-size: 14px; font-weight: 680; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-checkin__topbar-title { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; max-width: 100%; color: var(--lc-checkin-text); font-size: 14px; font-weight: 680; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-checkin__topbar-title-main { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-checkin__topbar-date { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lc-checkin-muted); font-size: 12px; font-weight: 500; line-height: 1.15; }
 
 .lc-checkin__mobile-topbar .lc-checkin__topbar-utility svg { display: block; width: 18px; height: 18px; }
 

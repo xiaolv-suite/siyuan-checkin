@@ -43,8 +43,8 @@ assert.match(
 );
 assert.match(
     todaySource,
-    /if \(!\(event\.target as HTMLElement\)\.closest\("\.lc-checkin__item-context-menu"\)\) closeMenus\(true\);/,
-    "T-1806: outside click restores trigger button focus",
+    /if \(!target\.closest\("\.lc-checkin__item-context-menu"\)\) \{\s*closeMenus\(!target\.closest\("button, a, input, select, textarea, \[tabindex\]"\)\);/,
+    "T-1806: outside click restores trigger button focus unless another interactive control was clicked",
 );
 
 console.log("today-context-menu-geometry: all assertions passed");

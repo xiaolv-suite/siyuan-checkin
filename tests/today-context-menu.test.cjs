@@ -33,7 +33,7 @@ assert.match(source, /target\.closest\("\.lc-checkin__item-context-menu"\)[\s\S]
 assert.match(source, /menu\.setAttribute\("aria-busy", "true"\)/, "context menu exposes its pending state");
 assert.match(source, /querySelectorAll<HTMLButtonElement>\("\[data-menu-action\]"\)[\s\S]*?button\.disabled = true/, "one menu mutation disables every competing action");
 assert.match(source, /import \{runExclusiveAction\} from "\.\/action-busy"/, "bulk actions share the common exclusive execution guard");
-assert.match(busySource, /button\.closest<HTMLElement>\("\[data-bulk-toolbar\]"\)/, "bulk action guard coordinates the whole toolbar");
+assert.match(busySource, /button\?\.closest<HTMLElement>\("\[data-bulk-toolbar\]"\)/, "bulk action guard coordinates the whole toolbar");
 assert.match(busySource, /try \{[\s\S]*?result = operation\(\);[\s\S]*?catch \{[\s\S]*?showMessage\(t\("msg\.saveFailedShort"\)\)[\s\S]*?Promise\.resolve\(result\)\.catch\(\(\) => \{[\s\S]*?showMessage\(t\("msg\.saveFailedShort"\)\)/,
     "sync and async failures expose fallback feedback before releasing the busy guard");
 assert.match(busySource, /button\.dataset\.actionBusy === "true"/, "repeated action clicks are ignored while a mutation is pending");
@@ -95,6 +95,8 @@ const host = {
 };
 const dependencies = {
     "./action-busy": {runExclusiveAction(_button, operation) { return operation(); }},
+    "./notice": {openConfirmDialog: async () => false, openPromptDialog: async () => null, showMessage: value => messages.push(value)},
+    "./lv-notice-kit": {lvSurfaceStack: {push() { return {dismiss() {}}; }}},
     "siyuan": {showMessage: value => messages.push(value)},
     "../i18n": {t: key => key},
     "../plugin-ops": {getQuickTodayItems: store => store.items},
@@ -149,7 +151,7 @@ const cards = items.map(item => {
     card.querySelectorAll = selector => selector === "[data-bulk-check]" ? [selection]
         : selector.includes(".lc-checkin__item-action >") ? [primary]
         : [exact, primary];
-    card.querySelector = () => exact;
+    card.querySelector = selector => selector === "[data-card-menu-trigger]" ? null : exact;
     return card;
 });
 cards[0].primary.clicked = () => { focusStarts += 1; };

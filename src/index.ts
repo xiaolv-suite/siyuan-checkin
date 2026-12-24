@@ -392,7 +392,7 @@ const renderArchivedView = (opts: any) => _archivedModule ? _archivedModule.rend
 const buildArchivedItemSummaries = (items: any, events: any, countFn?: any) => _archivedModule ? _archivedModule.buildArchivedItemSummaries(items, events, countFn) : new Map();
 const buildArchivedItemDetails = (items: any, occasionNames: any, events: any, today: any) => _archivedModule ? _archivedModule.buildArchivedItemDetails(items, occasionNames, events, today) : new Map();
 import {deserializeReminderUserActions, mergeReminderUserActions, normalizeReminderUserActions, projectReminderCenter, serializeReminderUserActions, type ReminderFilter, type ReminderUserAction} from "./reminders";
-import {REMINDER_DELIVERY_STORAGE_NAME, maybeSendDailyReminderFor, refreshReminderDeliveryStateFor, stopReminderDeliveryFor, syncPriorityReminderAnnouncementFor, isDailyReminderMutedTodayFor, getDailyReminderPlanPreviewFor, unmuteDailyReminderTodayFor, type ReminderDeliveryHost} from "./render/reminder-delivery";
+import {REMINDER_DELIVERY_STORAGE_NAME, maybeSendDailyReminderFor, refreshReminderDeliveryStateFor, stopReminderDeliveryFor, syncPriorityReminderAnnouncementFor, syncInlineDailyDigestFor, isDailyReminderMutedTodayFor, getDailyReminderPlanPreviewFor, unmuteDailyReminderTodayFor, type ReminderDeliveryHost} from "./render/reminder-delivery";
 import "./ui/reminder-delivery.scss";
 import "./ui/polish.scss";
 import {captureOccasionDraftFor, createOccasionsRootContext, isOccasionsRootOpen, restoreOccasionDraftFor, type OccasionsRootContext} from "./render/occasion-session";
@@ -884,6 +884,7 @@ export default class CheckinPlugin extends Plugin {
     diaryReport = {...DEFAULT_VIEW_PREFERENCES.diaryReport};
     /* T-1884 打卡实时追加至日记 LifeLog（opt-in 默认关）。 */
     lifelogJournal = {...DEFAULT_VIEW_PREFERENCES.lifelogJournal};
+    private lifelogDefaultNoticeVisible = false;
     lifelogPolicy: LifelogWritePolicy = {...DEFAULT_LIFELOG_POLICY};
     private recentLifelogBlocks = new Map<string, string>();
     private recentItemLifelogBlocks = new Map<string, string>();
@@ -7142,7 +7143,37 @@ private reviewCompatibilitySnapshot?: {
         } catch {
             return;
         }
-        showMessage(t("set.lifelogDefaultOffNotice"), 8000);
+        this.lifelogDefaultNoticeVisible = true;
+    }
+
+    private mountLifelogDefaultNotice(root: HTMLElement): void {
+        const layout = root.querySelector<HTMLElement>(".lc-checkin__layout") || root.querySelector<HTMLElement>(".lc-checkin") || root;
+        const existing = typeof layout.querySelector === "function" ? layout.querySelector<HTMLElement>("[data-lifelog-default-notice]") : null;
+        if (!this.lifelogDefaultNoticeVisible) {
+            existing?.remove();
+            return;
+        }
+        if (existing) return;
+        if (typeof document === "undefined" || !document.createElement) return;
+        const notice = document.createElement("section");
+        notice.className = "lc-checkin__lifelog-notice-inline";
+        notice.dataset.lifelogDefaultNotice = "1";
+        notice.setAttribute("role", "note");
+        const text = document.createElement("p");
+        text.className = "lc-checkin__lifelog-notice-text";
+        text.textContent = t("set.lifelogDefaultOffNotice");
+        const close = document.createElement("button");
+        close.type = "button";
+        close.className = "lc-checkin__lifelog-notice-close";
+        close.setAttribute("aria-label", t("common.close"));
+        close.textContent = "×";
+        close.addEventListener("click", () => {
+            this.lifelogDefaultNoticeVisible = false;
+            notice.remove();
+        });
+        notice.append(text, close);
+        if (typeof layout.insertBefore === "function") layout.insertBefore(notice, layout.firstChild);
+        else layout.appendChild(notice);
     }
 
     /** 覆盖 Plugin 基类 openSetting：让思源官方设置面板齿轮按钮直接定位打卡设置视图 */
@@ -8506,6 +8537,10 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                的生命周期由思源宿主管理，不在内容区伪造第二枚关闭按钮。 */
             if (!this.isMobileFrontend) root.insertAdjacentHTML("afterbegin", this.renderTopNav(root, page, context.moreActive));
         }
+        if (page === "today" || page === "editor") {
+            this.mountLifelogDefaultNotice(root);
+            syncInlineDailyDigestFor(this as unknown as ReminderDeliveryHost, root);
+        }
         const hasMobileTopbar = Boolean(root.querySelector(".lc-checkin__mobile-topbar"));
         const hasTopnav = Boolean(root.querySelector(".lc-checkin__topnav"));
         const appearanceNow = this.resolvedAppearance();
@@ -8811,15 +8846,15 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 requestId: this.todayAiPolishRequestId,
             }, {
                 scenario: "transform",
-                title: "AI 润色今日打卡日记",
+                title: t("ai.polishTitle"),
                 stages: [
-                    { afterSec: 0, text: "正在梳理今日打卡项目与脱敏备注…", icon: "✨" },
-                    { afterSec: 3, text: "正在润色成长感悟与生活叙事…", icon: "✍️" },
-                    { afterSec: 8, text: "正在打磨文字节奏与日记排版…", icon: "📝" },
-                    { afterSec: 16, text: "响应较慢，可取消后稍候再试…", icon: "⏳" },
+                    { afterSec: 0, text: t("ai.polishStage0"), icon: "✨" },
+                    { afterSec: 3, text: t("ai.polishStage1"), icon: "✍️" },
+                    { afterSec: 8, text: t("ai.polishStage2"), icon: "📝" },
+                    { afterSec: 16, text: t("ai.polishStage3"), icon: "⏳" },
                 ],
                 compact: true,
-                cancelLabel: "⏹ 取消润色",
+                cancelLabel: t("ai.polishCancel"),
                 signal: this.todayAiPolishAbortController?.signal,
                 onCancel: () => this.cancelTodayAiPolish(root),
             });
@@ -8834,15 +8869,15 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 requestId: this.aiCoachRequestId,
             }, {
                 scenario: "general",
-                title: "AI 习惯韧性教练",
+                title: t("ai.coachTitle"),
                 stages: [
-                    { afterSec: 0, text: "正在汇总近 30 天打卡频率与薄弱星期…", icon: "🤖" },
-                    { afterSec: 3, text: "正在分析习惯韧性波动与中断诱因…", icon: "📊" },
-                    { afterSec: 8, text: "正在制定轻量防中断微习惯策略…", icon: "💡" },
-                    { afterSec: 16, text: "仍在深度分析中，可随时取消…", icon: "⏳" },
+                    { afterSec: 0, text: t("ai.coachStage0"), icon: "🤖" },
+                    { afterSec: 3, text: t("ai.coachStage1"), icon: "📊" },
+                    { afterSec: 8, text: t("ai.coachStage2"), icon: "💡" },
+                    { afterSec: 16, text: t("ai.coachStage3"), icon: "⏳" },
                 ],
                 compact: true,
-                cancelLabel: "⏹ 取消分析",
+                cancelLabel: t("ai.coachCancel"),
                 signal: this.aiCoachAbortController?.signal,
                 onCancel: () => this.cancelAiCoachAdvice(root),
             });
@@ -11632,7 +11667,10 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         // topic#67：重要日子页手机顶栏只保留 返回 + 标题 + 更多 + 关闭；
         // 搜索由列表内紧凑工具条承担，新建入口由底栏「新建打卡」承担，避免 6 个动作挤在一行。
         const trailingTools = page === "occasions" ? moreTool : `${searchTool}${moreTool}`;
-        return `<div class="lc-checkin__mobile-topbar" data-appearance="${this.resolvedAppearance()}" data-palette="${this.palette}" data-page="${page}"><div class="lc-checkin__topbar-leading">${leadingAction}</div><strong class="lc-checkin__topbar-title">${this.getPageTitle(page)}</strong><div class="lc-checkin__topbar-trailing">${progress ? `<span class="lc-checkin__topbar-meta" role="status" aria-label="${t("today.progressAria")}">${progress}</span>` : ""}${trailingTools}${trailingAction}</div></div>`;
+        const titleHtml = page === "today"
+            ? `<span class="lc-checkin__topbar-title-main">${escapeHtml(t("today.title"))}</span><span class="lc-checkin__topbar-date">${escapeHtml(t("today.mobileDateLine", {month: currentCalendarDate().getMonth() + 1, day: currentCalendarDate().getDate(), weekday: t(`date.wd${currentCalendarDate().getDay()}`)}))}</span>`
+            : escapeHtml(this.getPageTitle(page));
+        return `<div class="lc-checkin__mobile-topbar" data-appearance="${this.resolvedAppearance()}" data-palette="${this.palette}" data-page="${page}"><div class="lc-checkin__topbar-leading">${leadingAction}</div><strong class="lc-checkin__topbar-title">${titleHtml}</strong><div class="lc-checkin__topbar-trailing">${progress ? `<span class="lc-checkin__topbar-meta" role="status" aria-label="${t("today.progressAria")}">${progress}</span>` : ""}${trailingTools}${trailingAction}</div></div>`;
     }
 
     private renderMobileNav(page: CheckinPageId, moreActive = false): string {
@@ -15856,9 +15894,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             if (writebackToDailyNote) {
                 const synced = await this.writeMicroReflectionToDailyNote(item, updatedEvent);
                 if (synced) {
-                    showMessage("✨ 微反思已保存并成功回写今日 Daily Note！");
+                    showMessage(t("today.microReflectionSaved"));
                 } else {
-                    showMessage("⚠️ 微反思已保存，但回写 Daily Note 失败，请检查日记配置", 5000);
+                    showMessage(t("today.microReflectionWriteFailed"), 5000);
                 }
             } else {
                 showMessage(t("msg.savedToast"));
@@ -15924,9 +15962,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     if (recorded && writebackToDailyNote) {
                         const synced = await this.writeMicroReflectionToDailyNote(item, recorded);
                         if (synced) {
-                            showMessage("✨ 打卡成功并已回写微反思至今日 Daily Note！");
+                            showMessage(t("today.checkinMicroReflectionSaved"));
                         } else {
-                            showMessage("⚠️ 打卡已保存，但回写 Daily Note 失败，请检查日记配置", 5000);
+                            showMessage(t("today.checkinMicroReflectionWriteFailed"), 5000);
                         }
                     } else if (recorded) {
                         showMessage(t("msg.savedToast"));
@@ -16315,17 +16353,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.todayAiPolishedSummary = response.content;
                 this.todayAiPolishDraft = undefined;
                 this.todayAiPolishGuide = undefined;
-                if (button) lvNotify.inline(button, "AI 润色完成");
-                else lvNotify.capsule({ source: "打卡", message: "今日打卡日记已润色完成！", level: "success" });
+                if (button) lvNotify.inline(button, t("ai.polishDoneInline"));
+                else lvNotify.capsule({ source: t("dock.title"), message: t("ai.polishDoneCapsule"), level: "success" });
             } else if (response.offlineDraft && response.content) {
                 /* 第 5 级离线草稿：只展示并标记，不写回日记/成就卡（避免规则摘录冒充 AI 润色）。 */
                 this.todayAiPolishedSummary = undefined;
                 this.todayAiPolishDraft = response.content;
                 this.todayAiPolishGuide = undefined;
-                if (button) lvNotify.inline(button, "已生成离线草稿（非 AI）");
-                else lvNotify.capsule({ source: "打卡", message: "在线 AI 暂不可用，已生成离线草稿（非 AI 生成）", level: "info" });
+                if (button) lvNotify.inline(button, t("ai.offlineDraftInline"));
+                else lvNotify.capsule({ source: t("dock.title"), message: t("ai.offlineDraftCapsule"), level: "info" });
             } else {
-                this.todayAiPolishGuide = response.guideMessage || "尚未配置可用的 AI 服务，请前往「小驴罗盘 → AI 调度中枢」完成配置。";
+                this.todayAiPolishGuide = response.guideMessage || t("ai.serviceUnconfigured");
                 showMessage(this.todayAiPolishGuide);
             }
         } catch (err) {
@@ -16333,7 +16371,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 return;
             }
             console.error("[siyuan-checkin] AI polish error:", err);
-            this.todayAiPolishGuide = "AI 润色调用失败，请检查网络或前往「小驴罗盘 → AI 调度中枢」核对配置。";
+            this.todayAiPolishGuide = t("ai.polishFailedGuide");
             showMessage(this.todayAiPolishGuide);
         } finally {
             if (this.todayAiPolishAbortController === ctrl) {
@@ -16364,7 +16402,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const activeItems = (this.store?.items || []).filter((i) => !i.archived);
 
         if (activeItems.length === 0 || events.length === 0) {
-            showMessage("暂无近 30 天打卡记录，坚持打卡几天后再来生成专属指南吧！");
+            showMessage(t("ai.coachNoData"));
             return;
         }
 
@@ -16423,17 +16461,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.aiCoachAdvice = response.content;
                 this.aiCoachDraft = undefined;
                 this.aiCoachGuide = undefined;
-                if (button) lvNotify.inline(button, "AI 教练指南已生成");
-                else lvNotify.capsule({ source: "打卡", message: "AI 习惯教练指南生成成功！", level: "success" });
+                if (button) lvNotify.inline(button, t("ai.coachDoneInline"));
+                else lvNotify.capsule({ source: t("dock.title"), message: t("ai.coachDoneCapsule"), level: "success" });
             } else if (response.offlineDraft && response.content) {
                 /* 第 5 级离线草稿：只展示并标记，不冒充 AI 教练分析。 */
                 this.aiCoachAdvice = undefined;
                 this.aiCoachDraft = response.content;
                 this.aiCoachGuide = undefined;
-                if (button) lvNotify.inline(button, "已生成离线草稿（非 AI）");
-                else lvNotify.capsule({ source: "打卡", message: "在线 AI 暂不可用，已生成离线草稿（非 AI 生成）", level: "info" });
+                if (button) lvNotify.inline(button, t("ai.offlineDraftInline"));
+                else lvNotify.capsule({ source: t("dock.title"), message: t("ai.offlineDraftCapsule"), level: "info" });
             } else {
-                this.aiCoachGuide = response.guideMessage || "尚未配置可用的 AI 服务，请前往「小驴罗盘 → AI 调度中枢」完成配置。";
+                this.aiCoachGuide = response.guideMessage || t("ai.serviceUnconfigured");
                 showMessage(this.aiCoachGuide);
             }
         } catch (err) {
@@ -16441,7 +16479,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 return;
             }
             console.error("[siyuan-checkin] AI Coach generation error:", err);
-            this.aiCoachGuide = "生成 AI 习惯指南失败，请检查网络或前往「小驴罗盘 → AI 调度中枢」核对配置。";
+            this.aiCoachGuide = t("ai.coachFailedGuide");
             showMessage(this.aiCoachGuide);
         } finally {
             if (this.aiCoachAbortController === ctrl) {

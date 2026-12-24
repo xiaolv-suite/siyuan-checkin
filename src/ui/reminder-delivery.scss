@@ -6,3 +6,97 @@
     clip-path: inset(50%);
     white-space: nowrap;
 }
+
+.lc-checkin__digest-inline,
+.lc-checkin__lifelog-notice-inline {
+    margin: 8px 12px 0;
+    padding: 10px 12px;
+    border: 1px solid var(--lc-checkin-border);
+    border-radius: 12px;
+    background: var(--lc-checkin-surface);
+    color: var(--lc-checkin-text);
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.lc-checkin__digest-inline.is-overdue {
+    border-color: color-mix(in srgb, var(--lc-checkin-warning, #b45309) 45%, var(--lc-checkin-border));
+    background: color-mix(in srgb, var(--lc-checkin-warning, #b45309) 7%, var(--lc-checkin-surface));
+}
+
+.lc-checkin__digest-inline-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.lc-checkin__digest-inline-title {
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.lc-checkin__digest-inline-body,
+.lc-checkin__lifelog-notice-text {
+    margin: 4px 0 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.lc-checkin__digest-inline-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
+}
+
+.lc-checkin__digest-inline-open {
+    min-height: 34px;
+    padding: 0 12px;
+    border: 1px solid color-mix(in srgb, var(--lc-checkin-accent) 30%, var(--lc-checkin-border));
+    border-radius: 9px;
+    background: var(--lc-checkin-accent-soft);
+    color: var(--lc-checkin-accent-text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lc-checkin__digest-inline-close,
+.lc-checkin__lifelog-notice-close {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--lc-checkin-muted);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.lc-checkin__lifelog-notice-inline {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.lc-checkin__lifelog-notice-text {
+    flex: 1;
+    margin-top: 0;
+}
+
+@media (pointer: coarse) {
+    .lc-checkin__digest-inline-close,
+    .lc-checkin__lifelog-notice-close {
+        min-width: 44px;
+        min-height: 44px;
+    }
+    .lc-checkin__digest-inline-open {
+        min-height: 44px;
+    }
+}

@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, "..");
 const compiledModules = new Map();
 let checks = 0;
 
-function harness(shared = {stored: undefined, queue: Promise.resolve(), writes: [], mutedCategories: new Set()}) {
+function harness(shared = {stored: undefined, queue: Promise.resolve(), writes: [], mutedCategories: new Set()}, options = {}) {
     let nowMs = new Date(2026, 9, 4, 12).getTime();
     const messages = [];
     const cards = [];
@@ -38,6 +38,20 @@ function harness(shared = {stored: undefined, queue: Promise.resolve(), writes: 
             };
         }
         get isConnected() { return this === document.body || Boolean(this.parent?.isConnected); }
+        get firstChild() { return this.children[0] ?? null; }
+        insertBefore(child, ref) {
+            const idx = this.children.indexOf(ref);
+            if (idx >= 0) this.children.splice(idx, 0, child);
+            else this.children.push(child);
+            child.parent = this;
+            return child;
+        }
+        append(...nodes) {
+            for (const node of nodes) {
+                if (typeof node === "string" || typeof node === "number") this.text = (this.text ?? "") + String(node);
+                else this.appendChild(node);
+            }
+        }
         set innerHTML(value) { this.markup = value; }
         get innerHTML() { return this.markup; }
         set textContent(value) { this.text = value; this.textWrites += 1; }
@@ -115,6 +129,8 @@ function harness(shared = {stored: undefined, queue: Promise.resolve(), writes: 
             removeEventListener() {},
             setTimeout: global.setTimeout,
             clearTimeout: global.clearTimeout,
+            innerWidth: options.narrow ? 390 : 1280,
+            matchMedia: () => ({matches: Boolean(options.narrow)}),
         };
         global.window = windowMock;
         global.document = document;
@@ -495,6 +511,22 @@ async function check(name, run) {
         assert.deepEqual(fixture.persisted().delivered, []);
         assert.equal(fixture.notices().length, 0);
         assert.equal(fixture.messages.length, 0);
+    });
+    await check("narrow viewport renders daily digest inline in page flow without lvNotify.card overlay", async () => {
+        const fixture = harness(undefined, {narrow: true});
+        const host = fixture.makeHost();
+        const surface = new fixture.Element("div");
+        const layout = new fixture.Element("div");
+        surface.controls.set(".lc-checkin__layout", layout);
+        fixture.document.body.appendChild(surface);
+        host.activeRoot = surface;
+        await fixture.delivery.maybeSendDailyReminderFor(host, "launch", fixture.now());
+        assert.equal(fixture.notices().length, 0, "narrow viewport must not mount the fixed lvNotify.card overlay");
+        const banner = layout.children.find((child) => child.dataset?.dailyDigestInline === "1");
+        assert.ok(banner, "narrow viewport must render the digest inline inside the page layout");
+        assert.ok(String(banner.className).includes("lc-checkin__digest-inline"));
+        assert.ok(!String(banner.className).includes("lc-checkin__daily-reminder-notice"));
+        assert.equal(fixture.persisted().delivered.length, 1);
     });
     console.log(`Reminder delivery: ${checks} behavior checks passed.`);
 })().catch((error) => { console.error(error); process.exitCode = 1; });

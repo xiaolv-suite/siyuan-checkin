@@ -47,6 +47,7 @@ interface ReminderRuntime {
     priorityDigest?: string;
     noticeCardId?: string;
     noticeCardDate?: string;
+    inlineDigest?: {date: string; title: string; body: string; overdue: boolean};
 }
 
 const runtimes = new WeakMap<object, ReminderRuntime>();
@@ -75,6 +76,66 @@ export function stopReminderDeliveryFor(host: object): void {
     const runtime = runtimeFor(host);
     runtime.announcer?.remove();
     runtimes.delete(host);
+}
+
+function isNarrowReminderViewport(): boolean {
+    if (typeof window === "undefined") return false;
+    try {
+        if (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches) return true;
+    } catch { /* ignore */ }
+    return Number(window.innerWidth) > 0 && Number(window.innerWidth) <= 640;
+}
+
+/** 窄屏会话内嵌摘要：置于当前页面布局流顶部，不压住顶栏/概览/编辑器输入。 */
+export function syncInlineDailyDigestFor(host: ReminderDeliveryHost, root?: HTMLElement | null): void {
+    const runtime = runtimeFor(host);
+    const target = root || host.activeRoot;
+    if (!target || target.isConnected === false) return;
+    const container = (typeof target.querySelector === "function" ? target.querySelector<HTMLElement>(".lc-checkin__layout") : null) || target;
+    const existing = typeof container.querySelector === "function" ? container.querySelector<HTMLElement>("[data-daily-digest-inline]") : null;
+    const digest = runtime.inlineDigest;
+    if (!digest) {
+        existing?.remove();
+        return;
+    }
+    existing?.remove();
+    if (typeof document === "undefined" || !document.createElement) return;
+    const section = document.createElement("section");
+    section.className = `lc-checkin__digest-inline${digest.overdue ? " is-overdue" : ""}`;
+    section.dataset.dailyDigestInline = "1";
+    section.setAttribute("role", "region");
+    section.setAttribute("aria-label", t("today.priorityTitle"));
+    const head = document.createElement("div");
+    head.className = "lc-checkin__digest-inline-head";
+    const title = document.createElement("strong");
+    title.className = "lc-checkin__digest-inline-title";
+    title.textContent = digest.title;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "lc-checkin__digest-inline-close";
+    close.dataset.digestDismiss = "1";
+    close.setAttribute("aria-label", t("common.close"));
+    close.textContent = "×";
+    close.addEventListener("click", () => {
+        runtime.inlineDigest = undefined;
+        section.remove();
+    });
+    head.append(title, close);
+    const body = document.createElement("p");
+    body.className = "lc-checkin__digest-inline-body";
+    body.textContent = digest.body;
+    const actions = document.createElement("div");
+    actions.className = "lc-checkin__digest-inline-actions";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "lc-checkin__digest-inline-open";
+    open.dataset.digestOpen = "1";
+    open.textContent = t("today.priorityViewAll");
+    open.addEventListener("click", () => openReminderCenterFor(host, container));
+    actions.appendChild(open);
+    section.append(head, body, actions);
+    if (typeof container.insertBefore === "function") container.insertBefore(section, container.firstChild);
+    else container.appendChild(section);
 }
 
 export function syncPriorityReminderAnnouncementFor(host: ReminderDeliveryHost, root?: HTMLElement, now = new Date()): void {
@@ -272,13 +333,23 @@ export async function maybeSendDailyReminderFor(host: ReminderDeliveryHost, trig
                 if (host.disposed || host.disposing) throw new Error("Reminder host closed");
                 closeReminderNotice(host);
                 const isOverdue = Boolean(digest.overdue && digest.overdue.count > 0);
+                const titleText = isOverdue ? t("today.overdueReminderTitle") : t("today.priorityTitle");
+                const messageText = t("msg.dailyReminder", {body});
+                runtime.inlineDigest = undefined;
+                if (isNarrowReminderViewport()) {
+                    runtime.inlineDigest = {date: today, title: titleText, body: messageText, overdue: isOverdue};
+                    runtime.noticeCardId = undefined;
+                    runtime.noticeCardDate = today;
+                    syncInlineDailyDigestFor(host);
+                    return;
+                }
                 const cardOptions: CardNoticeOptions & {allowMute?: boolean; startupDigest?: boolean} = {
-                    source: "小驴打卡",
+                    source: t("dock.title"),
                     category: "daily-reminder",
-                    title: isOverdue ? "⚠️ 逾期习惯与打卡提醒" : t("today.priorityTitle"),
-                    message: t("msg.dailyReminder", {body}),
+                    title: titleText,
+                    message: messageText,
                     level: isOverdue ? "warn" : "info",
-                    duration: isOverdue ? 0 : 10000,
+                    duration: isOverdue ? 15000 : 10000,
                     firstRun: true,
                     allowMute: true,
                     startupDigest: true,

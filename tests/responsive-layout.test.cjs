@@ -177,4 +177,50 @@ assert.match(narrowRule, /\.lc-checkin__streak-repair-actions\s*\{[^}]*flex-wrap
 assert.ok(narrowRuleStart > baseScss.indexOf(".lc-checkin__streak-repair-card { display: flex; align-items: center;"),
     "窄容器修正必须位于基础横向卡片声明之后，才能覆盖基础层");
 
+/* 12.39 CI-UX-10：移动 Today 顶栏日期+星期（i18n 两行、不换行溢出） */
+assert.match(source, /lc-checkin__topbar-title-main[\s\S]*lc-checkin__topbar-date[\s\S]*t\("today\.mobileDateLine"/,
+    "mobile Today topbar must render title plus localized date/weekday line");
+assert.match(baseScss, /\.lc-checkin__topbar-title\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/,
+    "mobile topbar title stacks title and date without wrapping");
+assert.match(baseScss, /\.lc-checkin__topbar-title-main\s*\{[^}]*white-space:\s*nowrap;/,
+    "mobile topbar title main stays single-line");
+assert.match(baseScss, /\.lc-checkin__topbar-date\s*\{[^}]*font-size:\s*12px;/,
+    "mobile topbar date stays 12px");
+assert.match(baseScss, /\.lc-checkin__topbar-date\s*\{[^}]*white-space:\s*nowrap;/,
+    "mobile topbar date stays single-line");
+assert.match(baseScss, /\.lc-checkin__topbar-date\s*\{[^}]*text-overflow:\s*ellipsis;/,
+    "mobile topbar date ellipsizes instead of overflowing on narrow widths");
+const ux1239I18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+assert.equal((ux1239I18nSource.match(/"today\.mobileDateLine":/g) || []).length, 2,
+    "today.mobileDateLine must be registered in both zh-CN and en-US dictionaries");
+
+/* 12.39 CI-UX-01：窄屏每日摘要走内嵌流式卡片，不再用常驻/压顶 lvNotify.card；日记默认关闭提示内嵌可关 */
+const deliverySource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "reminder-delivery.ts"), "utf8");
+const deliveryScss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "reminder-delivery.scss"), "utf8");
+assert.match(deliverySource, /function isNarrowReminderViewport\(\)[\s\S]*max-width:\s*640px/,
+    "daily reminder must detect the ≤640px narrow viewport for inline rendering");
+assert.match(deliverySource, /runtime\.inlineDigest\s*=\s*\{date:\s*today,\s*title:\s*titleText,\s*body:\s*messageText,\s*overdue:\s*isOverdue\}/,
+    "narrow daily reminder must be stored as an inline page-flow digest instead of an overlay card");
+assert.match(deliverySource, /duration:\s*isOverdue\s*\?\s*15000\s*:\s*10000/,
+    "desktop overdue card must not persist forever with duration 0");
+assert.match(deliverySource, /today\.overdueReminderTitle/, "overdue reminder title must be localized");
+assert.ok(!deliverySource.includes("lc-checkin__daily-reminder-notice"), "retired legacy banner class must not return");
+assert.match(deliveryScss, /\.lc-checkin__digest-inline,[\s\S]*?\.lc-checkin__lifelog-notice-inline\s*\{[\s\S]*?border-radius:\s*12px;/,
+    "inline digest and lifelog notice must be styled as in-flow cards");
+assert.match(deliveryScss, /@media\s*\(pointer:\s*coarse\)[\s\S]*?min-width:\s*44px;[\s\S]*?min-height:\s*44px;/,
+    "inline digest close controls keep 44px coarse-pointer targets");
+assert.match(source, /private mountLifelogDefaultNotice\(root: HTMLElement\)[\s\S]*?lc-checkin__lifelog-notice-inline[\s\S]*?notice\.remove\(\)/,
+    "lifelog default-off notice must render as a dismissible inline card");
+
+/* 12.39 CI-UX-02：运行反馈/AI 等待卡/提醒文案走 i18n，不再中文裸串 */
+const bindTodaySource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "bind-today.ts"), "utf8");
+assert.ok(!bindTodaySource.includes('lvNotify.inline(button, "🍅 专注已开启")'), "focus toast must use i18n");
+assert.ok(!bindTodaySource.includes('"已完成" : "已撤销"'), "completion/undo receipts must use i18n");
+assert.match(bindTodaySource, /t\("today\.doneShort"\)[\s\S]*?t\("today\.undoneShort"\)/, "receipts reuse shared i18n keys");
+assert.match(source, /title:\s*t\("ai\.polishTitle"\)[\s\S]*?cancelLabel:\s*t\("ai\.polishCancel"\)/,
+    "AI polish waiting card title/stages/cancel must use i18n");
+assert.match(source, /title:\s*t\("ai\.coachTitle"\)[\s\S]*?cancelLabel:\s*t\("ai\.coachCancel"\)/,
+    "AI coach waiting card title/stages/cancel must use i18n");
+assert.ok(!bindTodaySource.includes('source: "打卡"'), "notification source must be localized");
+
 console.log("Responsive surface layout checks passed.");
