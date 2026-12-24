@@ -5,6 +5,7 @@
 > **发布状态口径（2026-12-24）**：最新已发布的是 `v2026.12.39`（GitHub Release，Release id 495803946；本机 live 同步状态以实际为准）。当前本地 HEAD（12.40 发版准备前为 `091eec8a`）领先 `v2026.12.39` tag，属于**下一版本本地候选**：2026.12.40 全插件 UI 细节优化专项之打卡 P0/P1（窄屏编辑器不挂内嵌摘要、热力格 roving、Dock 窄态搜索、移动年度热力渐隐提示、免死金牌弹窗类化与触控 44/16、内嵌摘要 aria-live；尚未 push、未打新 tag、未同步 live）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 已统一升版 `2026.12.40`（发版准备中）。
 
 ## 下一版本候选（已升版 2026.12.40，发版准备中：未 push、未打 tag）
+- 本地候选构建（2026-12-24，v2026.12.40 本地 Windows 构建）：`dist/index.js` 2277180 B（gzip 678698 B，ratchet 上限 679,057 B、余 359 B）、`dist/index.css` 857096 B、`package.zip` 1748162 B / SHA-256 `1fc46c35dc6226f02df5cc6dd13c02ec8a146559ab4b9cb829a3f8afc2562414`（本地快照留档）。
 - 窄屏编辑器页不再挂载内嵌提醒摘要（避免遮挡题型单选），今日页仍保留原有摘要展示与清理逻辑。
 - 年度/月/周热力格改整网格单停靠点 roving tabindex（方向键/Home/End，Enter/Space 保留钻取；365→1 个 Tab 停靠点），年度 SVG 根改 role=group。
 - Dock 窄态今日搜索框最小宽 112px；移动年度/定量热力均带横滚提示与左右渐隐 mask（保留完整横滚）；免死金牌弹窗移动端控件 ≥44px/输入 16px 并移除外联内联尺寸样式；热力年份导航按钮 44×44。
