@@ -34,6 +34,7 @@
 - **失败提示与重试**：`renderChunkFallbackView` 新增 `page-nav` 错误/重试视图，复用 `chunk.failed/failedHint/init.retry` 与 `data-action="retry-chunk"`；错误态不无限自动重试，点击重试重新加载成功后恢复页导航绑定。
 - **测试补齐**：`dynamic-chunks-release.test.cjs` 覆盖首次失败状态、并发仅 1 次请求、重试复用模块、缓存命中和 fake-root 安全绑定。
 - **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.41；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON 与本地存储格式未改。
+- **发布**：v2026.12.41 已发布 GitHub Release（release id 496459173，published 2026-12-24T18:11:58Z，tag CI Linux 实测 `package.zip` 1749815 B / SHA-256 `e934aab70833046a4d48644de615bb12a09c035d9778c918afd9fc137952e2bd`；本地 Windows 快照 1749815 B / `db2994ea…` 字节数相同、哈希不同）。
 
 <details>
 <summary>展开查看历史版本更新记录（📜 历史版本更新日志摘要 · 点击展开 / 收起）</summary>

@@ -13,6 +13,7 @@
 - **失败提示与重试**：`renderChunkFallbackView` 增加 `page-nav` kind（复用 `chunk.failed/failedHint/init.retry` 文案与 `data-action="retry-chunk"` 按钮）；page-nav error 时 render 展示 fallback，点击重试重新加载并重渲染绑定；错误态不自动无限重试，loading 期间并发只发起一次 chunk 请求。
 - **测试补齐**：扩展 `tests/dynamic-chunks-release.test.cjs` 覆盖 page-nav 首次失败→error→重试成功→ready、并发去重、缓存复用、fallback/重试接线与 fake-root 安全绑定。
 - **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md` 与发布材料同步 2026.12.41；README 仅最新 v2026.12.41 直显、v2026.12.40 移入唯一历史折叠区，中英对齐；预算 JSON、测试门禁与本地存储格式未改。
+- **发布回执**：v2026.12.41 已由 tag CI 发布 GitHub Release（release id 496459173，published 2026-12-24T18:11:58Z）；Linux CI 构建 `package.zip` 1749815 B / SHA-256 `e934aab70833046a4d48644de615bb12a09c035d9778c918afd9fc137952e2bd`（本地 Windows 快照 1749815 B / SHA-256 `db2994ea…` 字节数相同、哈希不同，以 Release 实际资产为准）；`package.zip.sha256` 78 B asset digest `ade3d195…`。
 
 ## [v2026.12.40] - 2026-12-24
 

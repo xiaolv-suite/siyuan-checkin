@@ -1,11 +1,13 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-25（已发布 `v2026.12.40`；本地候选已升版 `2026.12.41` 进入发版准备：构建、门禁进行中，未 push、未打 tag）。
+更新：2026-12-25（已发布 `v2026.12.41`，Release id 496459173；`package.zip.sha256` 已按 Release 实际资产回写）。
 
-> **发布状态口径（2026-12-25）**：最新已发布的是 `v2026.12.40`（GitHub Release，Release id 496085429；本机 live 同步状态以实际为准）。当前本地 HEAD（12.41 发版准备前为 `7ab10c51`）领先 `v2026.12.40` tag，属于**下一版本本地候选**：2026.12.41 Wave1 预算瘦身之打卡（`page-nav` 按需分包与加载失败提示/重试；尚未 push、未打新 tag、未同步 live）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 已统一升版 `2026.12.41`（发版准备中）。
+> **发布状态口径（2026-12-25）**：最新已发布的是 `v2026.12.41`（GitHub Release，Release id 496459173；本机 live 同步状态以实际为准）。当前本地 HEAD（本轮回写提交前为 `59b4673d`）与 `v2026.12.41` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.41`；`package.zip.sha256` 已按 Release 实际资产回写。
 
-## 下一版本候选（已升版 2026.12.41，发版准备中：未 push、未打 tag）
-- 本地候选构建（2026-12-25，v2026.12.41 本地 Windows 构建）：`dist/index.js` 2210776 B（gzip 663110 B，ratchet 上限 679,057 B、余 15,947 B）、`dist/index.css` 857096 B、`package.zip` 1749815 B / SHA-256 `db2994ea17a71a43bc2507af269301d659902a588543a1765a5873f76c7c98a3`（本地快照留档）。
+## v2026.12.41 发布记录（已发布，live 待同步）
+
+- Release 实际构建（2026-12-24，v2026.12.41 tag CI Linux，Release id 496459173，published 2026-12-24T18:11:58Z）：`package.zip` 1749815 B / SHA-256 `e934aab70833046a4d48644de615bb12a09c035d9778c918afd9fc137952e2bd`；`package.zip.sha256` 已按 Release 实际资产回写（asset 78 B / digest `ade3d195f0497cadaf1651f38fa653c22272bb6b9bc9a0437ef6c41e3c3d6b88`），Release 另附 `release-provenance.json` asset digest `d3c29996ae668c0c3e7b598a0a9a58aa7b0d43ef92c9eb38e8615332d03aefa4`，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照 1749815 B / SHA-256 `db2994ea17a71a43bc2507af269301d659902a588543a1765a5873f76c7c98a3` 字节数相同、哈希不同、内容等价）。
+- 本地候选构建（2026-12-25，v2026.12.41 本地 Windows 构建）：`dist/index.js` 2210776 B（gzip 663110 B，ratchet 上限 679,057 B、余 15,947 B）、`dist/index.css` 857096 B、`package.zip` 1749815 B / SHA-256 `db2994ea17a71a43bc2507af269301d659902a588543a1765a5873f76c7c98a3`（本地快照留档；Release 实际资产见上行，字节数相同、哈希不同、内容等价）。
 - 主入口按需分包：非今日页使用的页面导航绑定拆为 `page-nav.chunk.js`（webpackChunkName:"page-nav"），首次进入 review/insights/archived/more 时加载并重渲染绑定；gzip 663,110 B（raw 2,210,776 B，ratchet 679,057 余 15,947 B）。
 - 加载失败 fallback + 重试：复用 `chunk.failed/failedHint/init.retry` 与 `data-action="retry-chunk"`；错误态不自动重试，点击重试重新加载并恢复绑定。
 - 以上均为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。

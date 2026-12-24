@@ -34,6 +34,7 @@ Record your actions once, then track, review, and correlate them with your notes
 - **Failure notice & retry**: `renderChunkFallbackView` gains a `page-nav` error/retry view reusing `chunk.failed/failedHint/init.retry` and `data-action="retry-chunk"`; error state does not auto-retry infinitely, and clicking retry reloads and restores page-navigation binding.
 - **Tests**: `dynamic-chunks-release.test.cjs` covers first-failure state, single concurrent request, retry module reuse, cache hits and fake-root safe binding.
 - **Docs & verification**: `src/version.ts` and release materials move to 2026.12.41; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON and local storage formats are unchanged.
+- **Release**: v2026.12.41 published as GitHub Release (release id 496459173, published 2026-12-24T18:11:58Z; tag CI Linux `package.zip` 1749815 B / SHA-256 `e934aab70833046a4d48644de615bb12a09c035d9778c918afd9fc137952e2bd`; local Windows snapshot 1749815 B / `db2994ea…` same size, different digest).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
