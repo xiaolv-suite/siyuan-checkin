@@ -1,0 +1,23 @@
+# 小驴打卡 v2026.12.40 发布说明
+
+- 版本：`v2026.12.40`
+- 日期：2026-12-24
+- 承接小驴生态统一 CalVer（2026.12.x）
+- 变更说明：[docs/v2026.12.40-change-log.md](../v2026.12.40-change-log.md)
+
+## 本版说明
+
+全插件 UI 细节优化专项之打卡 P0/P1：窄屏编辑器页不再挂载内嵌提醒摘要，避免遮挡题型单选；年度/月/周热力图改单停靠点 roving 键盘（365→1 个 Tab 停靠点，方向键/Home/End，Enter/Space 钻取）；Dock 窄态今日搜索框最小宽 112px；移动年度/定量热力保留完整横滚并加左右渐隐与滑动提示；免死金牌弹窗移动端控件 ≥44px/输入 16px 并移除内联尺寸样式；热力年份导航 44×44；内嵌摘要改 role=status + aria-live 播报；不改预算 JSON、本地存储格式与思源原文 Markdown。
+
+## 产物
+
+- `package.zip`（dist 根目录）
+- 大小：__BUILD_ZIP_BYTES__ bytes（本地 Windows 构建 2026-12-24 实测）
+- SHA-256: `__BUILD_ZIP_SHA256__`（`package.zip.sha256` 与本文件均按本地构建回填）
+
+> 口径说明：以上为本地 Windows 构建实测值；正式发布后以 GitHub Release 实际资产回填 `package.zip.sha256` 与本文件（Linux CI 资产因平台差异哈希可能不同，见 `tests/release-assets.test.cjs`）。
+
+## 验证
+
+- 版本文字门禁：`package.json`、`plugin.json`、`src/version.ts`、中英文 README、CHANGELOG 顶部条目与变更说明统一 `2026.12.40`。
+- 构建与检查：`tsc --noEmit`（等价 check）、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release`、全量测试结果见发版记录。

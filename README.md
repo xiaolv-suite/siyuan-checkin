@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.39** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.40** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,18 +26,21 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.39 · 体验二包：窄屏内嵌提醒、移动顶栏日期与运行反馈 i18n）
+## 🚀 本次更新要点（v2026.12.40 · UI 细节优化：窄屏编辑器防遮挡、热力格 roving、Dock 搜索、免死金牌触控、摘要播报）
 
-> 承接上一版。本版为 2026.12.39 体验二包：窄屏每日提醒摘要改为页内卡片（不再压住今日概览与编辑器），逾期提醒不常驻；默认关闭提示改为可关闭的内嵌条；移动顶栏显示日期与星期；打卡、撤销、AI 等待与教练等运行反馈补齐中英 i18n；两处既有静态契约测试对齐真实守卫；不改用户 Markdown、预算 JSON 与本地存储格式。
+> 承接上一版。本版为 2026.12.40 全插件 UI 细节优化专项之打卡 P0/P1：窄屏编辑器页不再挂载内嵌提醒摘要，避免遮挡题型单选；年度/月/周热力图改单停靠点 roving 键盘（365→1 个 Tab 停靠点），保留方向键/Home/End 与 Enter/Space；Dock 窄态今日搜索框最小宽 112px；移动年度热力保留完整横滚并加边缘渐隐与滑动提示；免死金牌弹窗移动端控件 ≥44px/输入 16px 并移除内联样式；内嵌摘要改 role=status + aria-live 播报；不改用户 Markdown、预算 JSON、测试门禁与本地存储格式。
 
-- **窄屏内嵌提醒摘要**：窄屏每日提醒摘要改为页内卡片，不再遮挡今日概览与编辑器；逾期提醒不常驻；摘要传入根节点并清理跨日/静音残留。
-- **内嵌提示与移动顶栏**：默认关闭提示改为可关闭的内嵌条；移动顶栏显示日期与星期。
-- **运行反馈 i18n 补齐**：打卡、撤销、AI 等待、教练等运行反馈补齐中英 i18n 文案，中英键对齐。
-- **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.39；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON 与本地存储格式未改。
+- **窄屏编辑器防遮挡**：编辑器页识别表面并跳过内嵌摘要挂载、清理旧节点；今日页仍保留摘要展示。
+- **热力格 roving 键盘**：年度/定量/月/周热力网格各只有 1 个 Tab 停靠点，方向键/Home/End 移动，Enter/Space 钻取，年度 SVG 根改 role=group；折叠态只保留摘要。
+- **Dock 与移动年度热力**：窄 Dock 今日搜索框最小宽 112px；移动年度/定量热力带左右渐隐 mask 与滑动提示 pill，保留完整 53 周横滚。
+- **免死金牌弹窗**：移动端日期/文本输入 44px/16px、删除/预设/添加 ≥44px；热力年份导航按钮 44×44；内联尺寸样式移入类。
+- **摘要读屏**：内嵌摘要 section 使用 role=status + aria-live=polite + aria-atomic=true。
+- **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.40；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON 与本地存储格式未改。
 
 <details>
 <summary>展开查看历史版本更新记录（📜 历史版本更新日志摘要 · 点击展开 / 收起）</summary>
 
+- **v2026.12.39（2026-12-24）**：体验二包：窄屏每日提醒摘要改页内卡片、默认关闭提示改可关闭内嵌条、移动顶栏日期与星期、运行反馈中英 i18n 补齐与两处静态契约对齐；`src/version.ts` 与发布材料同步，预算 JSON 与本地存储格式未改。
 - **v2026.12.38（2026-12-24）**：体验首包：回顾备注按 eventId 保存会话草稿、卡片「⋯」菜单补卡与首次手势提示、批量完成/跳过/归档轻确认与整批撤销；同步 `src/version.ts` 与发布材料，预算 JSON 与本地存储格式未改。
 - **v2026.12.37（2026-12-23）**：共享 AI 安全修复与 WP-11 legacy 清零：AI 安全修复 4 条、8 个 legacy 分包由 TS 确定性重建、B-01 capture 安全修复与 focus-trap 修复、`release.yml` 切到组织 reusable-plugin-release 模板。
 - **v2026.12.36（2026-12-22）**：共享底座批次 0 安全热修与危险确认初始焦点：危险确认框聚焦取消按钮；同步 vault/reconcile/块助手/罗盘/AI/通知中心与发布门禁；不改用户 Markdown、预算 JSON 与本地存储格式。

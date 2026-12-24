@@ -1,8 +1,15 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-24（已发布 `v2026.12.39`，Release id 495803946；`package.zip.sha256` 已按 Release 实际资产回写）。
+更新：2026-12-24（已发布 `v2026.12.39`；本地候选已升版 `2026.12.40` 进入发版准备：构建、门禁进行中，未 push、未打 tag）。
 
-> **发布状态口径（2026-12-24）**：最新已发布的是 `v2026.12.39`（GitHub Release，Release id 495803946；本机 live 同步状态以实际为准）。当前本地 HEAD（本轮回写提交前为 `705308a5`）与 `v2026.12.39` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.39`；`package.zip.sha256` 已按 Release 实际资产回写。
+> **发布状态口径（2026-12-24）**：最新已发布的是 `v2026.12.39`（GitHub Release，Release id 495803946；本机 live 同步状态以实际为准）。当前本地 HEAD（12.40 发版准备前为 `091eec8a`）领先 `v2026.12.39` tag，属于**下一版本本地候选**：2026.12.40 全插件 UI 细节优化专项之打卡 P0/P1（窄屏编辑器不挂内嵌摘要、热力格 roving、Dock 窄态搜索、移动年度热力渐隐提示、免死金牌弹窗类化与触控 44/16、内嵌摘要 aria-live；尚未 push、未打新 tag、未同步 live）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 已统一升版 `2026.12.40`（发版准备中）。
+
+## 下一版本候选（已升版 2026.12.40，发版准备中：未 push、未打 tag）
+- 窄屏编辑器页不再挂载内嵌提醒摘要（避免遮挡题型单选），今日页仍保留原有摘要展示与清理逻辑。
+- 年度/月/周热力格改整网格单停靠点 roving tabindex（方向键/Home/End，Enter/Space 保留钻取；365→1 个 Tab 停靠点），年度 SVG 根改 role=group。
+- Dock 窄态今日搜索框最小宽 112px；移动年度/定量热力均带横滚提示与左右渐隐 mask（保留完整横滚）；免死金牌弹窗移动端控件 ≥44px/输入 16px 并移除外联内联尺寸样式；热力年份导航按钮 44×44。
+- 内嵌提醒摘要 section 增加 role=status / aria-live=polite / aria-atomic=true，读屏可播报。
+- 以上均为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。
 
 ## v2026.12.39 发布记录（已发布，live 待同步）
 

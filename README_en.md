@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.39** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.40** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,18 +26,21 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.39 (Experience Second Batch: Inline Narrow Reminder Digest, Mobile Date Header & Runtime Feedback i18n)
+## 🚀 What's New in v2026.12.40 (UI Detail Polish: Editor Digest Guard, Heatmap Roving, Dock Search, Freeze Dialog Touch & Live Digest)
 
-> Follows the previous release. The 2026.12.39 experience second batch turns the narrow-screen daily reminder digest into an in-page card (no longer covering Today overview or the editor) and keeps overdue reminders from staying pinned; changes the default-off notice into a dismissible inline bar; shows date and weekday in the mobile topbar; completes Chinese/English runtime feedback copy for check-in, undo, AI wait and coach flows; and aligns two existing static contract tests with the real guards; user Markdown, budget JSON and local storage formats stay unchanged.
+> Follows the previous release. The 2026.12.40 release focuses on P0/P1 UI detail polish for Lv Check-in: narrow editor pages no longer mount the inline reminder digest (avoiding overlap with quiz radios); yearly/monthly/weekly heatmaps use a single roving tab stop (365→1 Tab stop) with arrow/Home/End keys and Enter/Space drill-down; the narrow dock today search box gets a 112px minimum width; mobile yearly heatmaps keep full horizontal scrolling with edge fade and swipe hint; the streak-freeze dialog moves inline sizing to classes with ≥44px touch targets and 16px mobile inputs; inline digest uses role=status + aria-live; user Markdown, budget JSON, test gates and local storage formats remain unchanged.
 
-- **Narrow-screen inline reminder digest**: the daily reminder digest becomes an in-page card on narrow screens instead of covering Today overview and the editor; overdue reminders no longer stay pinned; the digest receives the root node and clears cross-day/mute residue.
-- **Inline notice and mobile topbar**: the default-off notice becomes a dismissible inline bar; the mobile topbar shows date and weekday.
-- **Runtime feedback i18n**: check-in, undo, AI wait, coach and related runtime feedback copy now has complete Chinese/English keys.
-- **Docs & verification**: `src/version.ts` and release materials move to 2026.12.39; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON and local storage formats are unchanged.
+- **Narrow editor guard**: editor surfaces skip mounting the inline reminder digest and clear stale nodes while Today keeps its normal inline digest display.
+- **Heatmap roving keyboard**: yearly/quantitative/monthly/weekly heatmap grids expose exactly one Tab stop, navigate with arrow keys/Home/End and keep Enter/Space drill-down; the yearly SVG root becomes role=group; collapsed folds remain summary-only.
+- **Dock & mobile yearly heatmap**: narrow dock today search min width 112px; mobile yearly/quantitative heatmaps get left/right fade masks and a swipe hint pill while preserving full 53-week horizontal scroll.
+- **Streak-freeze dialog**: mobile date/text inputs 44px/16px, delete/preset/add controls ≥44px, heatmap year navigation 44×44; inline sizing styles moved into classes.
+- **Digest live region**: inline digest section uses role=status + aria-live=polite + aria-atomic=true.
+- **Docs & verification**: `src/version.ts` and release materials move to 2026.12.40; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON and local storage formats are unchanged.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.39 (2026-12-24)**: Experience second batch: narrow reminder digest as an in-page card, dismissible inline default-off notice, mobile topbar date/weekday, complete Chinese/English runtime feedback i18n and two static contract alignments; version and release materials synced, budget JSON and local storage formats unchanged.
 - **v2026.12.38 (2026-12-24)**: Experience first batch: session drafts for inline review notes per eventId, the Today card ⋯ menu Backfill (pick date) and one-time gesture tip, and light confirmation before batch complete/skip/archive with whole-batch undo; synced `src/version.ts` and release materials; budget JSON and local storage formats unchanged.
 - **v2026.12.37 (2026-12-23)**: Shared AI security fixes and WP-11 legacy zero: 4 AI security fixes, all 8 legacy chunks rebuilt deterministically from TS, B-01 capture security fix and focus-trap fix, and `release.yml` switched to the organization's reusable-plugin-release template.
 - **v2026.12.36 (2026-12-22)**: Shared-base batch 0 security hotfix and danger-confirm focus fix: danger confirm dialogs focus Cancel first; syncs vault / reconcile / Block Assistant / Compass / AI / notice center and release gates; user Markdown, budget JSON and local storage formats unchanged.
