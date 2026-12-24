@@ -14133,7 +14133,12 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.broadcast({type: "event-deleted", item: getItemById(this.store, first.itemId), deletedEvents: events});
             this.pendingLocalItemId = first.itemId;
             this.pendingLocalItemDate = first.localDate;
-            void this.reconcileLifelogOnEventsRemoved(events);
+            if (events.length === 1) {
+                const event = events[0];
+                void this.reconcileLifelogOnEventsRemoved([event]);
+            } else {
+                void this.reconcileLifelogOnEventsRemoved(events);
+            }
             lvNotify.capsule({
                 source: t("dock.title"),
                 message: t("today.undoneCheckin"),
