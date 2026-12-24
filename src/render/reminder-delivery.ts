@@ -93,6 +93,26 @@ function isNarrowReminderViewport(): boolean {
     return Number(window.innerWidth) > 0 && Number(window.innerWidth) <= 640;
 }
 
+/** 编辑器页有独立滚动表单与绝对定位底栏；摘要改在今日页内嵌，避免挤占窄屏编辑区把题型 radio 推到操作栏下。 */
+function isEditorSurfaceForInlineDigest(target: HTMLElement, layout: HTMLElement): boolean {
+    const hasEditorClass = (node: unknown): boolean => {
+        if (!node || typeof node !== "object") return false;
+        const element = node as {className?: unknown; classList?: {contains?: (name: string) => boolean}; closest?: (selector: string) => unknown};
+        try {
+            if (typeof element.closest === "function" && element.closest(".lc-checkin--editor")) return true;
+        } catch { /* ignore non-DOM */ }
+        if (typeof element.classList?.contains === "function" && element.classList.contains("lc-checkin--editor")) return true;
+        return /(?:^|\s)lc-checkin--editor(?:\s|$)/.test(String(element.className ?? ""));
+    };
+    if (hasEditorClass(layout) || hasEditorClass(target)) return true;
+    try {
+        if (typeof target.querySelector === "function" && target.querySelector(".lc-checkin--editor")) return true;
+    } catch { /* ignore */ }
+    const parent = (layout as unknown as {parentElement?: unknown; parent?: unknown}).parentElement
+        ?? (layout as unknown as {parent?: unknown}).parent;
+    return hasEditorClass(parent);
+}
+
 /** 窄屏会话内嵌摘要：置于当前页面布局流顶部，不压住顶栏/概览/编辑器输入。 */
 export function syncInlineDailyDigestFor(host: ReminderDeliveryHost, root?: HTMLElement | null): void {
     const runtime = runtimeFor(host);
@@ -101,6 +121,12 @@ export function syncInlineDailyDigestFor(host: ReminderDeliveryHost, root?: HTML
     const container = (typeof target.querySelector === "function" ? target.querySelector<HTMLElement>(".lc-checkin__layout") : null) || target;
     const existing = typeof container.querySelector === "function" ? container.querySelector<HTMLElement>("[data-daily-digest-inline]") : null;
     const digest = runtime.inlineDigest;
+    if (isEditorSurfaceForInlineDigest(target, container)) {
+        existing?.remove();
+        runtime.inlineDigestElement?.remove?.();
+        runtime.inlineDigestElement = undefined;
+        return;
+    }
     if (!digest) {
         existing?.remove();
         runtime.inlineDigestElement = undefined;

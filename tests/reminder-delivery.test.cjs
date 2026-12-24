@@ -557,6 +557,21 @@ function inlineBanner(layout) {
         assert.ok(!String(banner.className).includes("lc-checkin__daily-reminder-notice"));
         assert.equal(fixture.persisted().delivered.length, 1);
     });
+    await check("narrow editor page does not mount inline digest above its form (sticky action bar overlap guard)", async () => {
+        const fixture = harness(undefined, {narrow: true});
+        const host = fixture.makeHost();
+        const surface = new fixture.Element("div");
+        surface.className = "lc-checkin lc-checkin--editor";
+        const layout = new fixture.Element("div");
+        layout.className = "lc-checkin__layout";
+        layout.parent = surface;
+        surface.controls.set(".lc-checkin__layout", layout);
+        fixture.document.body.appendChild(surface);
+        host.activeRoot = surface;
+        await fixture.delivery.maybeSendDailyReminderFor(host, "launch", fixture.now());
+        assert.equal(fixture.notices().length, 0, "editor page should not fall back to a fixed overlay card on narrow viewport");
+        assert.equal(inlineBanner(layout), null, "editor page must keep digest out of layout flow so narrow radio controls remain clickable above actions");
+    });
     await check("narrow inline digest opens the reminder center on the originating surface root, not its inner layout", async () => {
         const narrow = setupNarrowReminder();
         const {host, surface, layout} = narrow;
