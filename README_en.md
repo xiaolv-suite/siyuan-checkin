@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.37** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.38** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,20 +26,19 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.37 (Shared AI Security Fixes, WP-11 Legacy Zero & Unified Release Workflow)
+## 🚀 What's New in v2026.12.38 (Experience First Batch: Draft-Safe Review Notes, Card Menu Backfill & Batch Confirmation)
 
-> Follows the previous release. Unified eight-plugin CalVer `2026.12.37` release: syncs 4 AI security fixes, clears all WP-11 legacy chunks (ai-hub / compass-settings / compass-dock / Compass main rebuilt deterministically from TS), ships the B-01 capture security fix and focus-trap fix, and switches `release.yml` to the organization's reusable-plugin-release template; user Markdown, budget JSON and local storage formats stay unchanged.
+> Follows the previous release. The 2026.12.38 experience first batch keeps unsaved inline review-note drafts per eventId across filters, dates and workspaces; adds Backfill (pick date) to the Today card ⋯ menu using the same date/prompt and write flow as swipe-backfill, plus a one-time dismissible gesture tip; and adds light confirmation before batch complete/skip/archive with whole-batch undo on the completion receipt; user Markdown, budget JSON and local storage formats stay unchanged.
 
-- **AI security fixes (4 items)**: P2-4 all explicit/shared API keys must pass the authorized source allowlist (private-key bypass removed); P2-5 raw model responses never enter error copy, with Bearer/sk-/phone/email/ID/URL-query redaction; P2-6 each AI wait overlay gets a unique id and only clears its own stack layer; P2-7 overlays record the trigger → initial focus → Tab focus trap → restore focus on close (`lv-kit-ai-hub` rebuild).
-- **WP-11 legacy cleared**: `lv-kit-ai-hub`, `lv-kit-compass-settings`, `lv-kit-compass-dock` and the `lv-kit-compass` main chunk are rebuilt from TS and synced across all 8 repos (`public/lv-kit-*.js`, `.lv-kit.lock.json`, `legacyPatches: []`); the Compass main chunk aligns B-02 (hide-only toast collapse, no auto-click) and fixes 51 stray closing parentheses in C-08, restoring borders/backgrounds/shadows; vault was already rebuilt in batch 0.
-- **Capture & shared runtime**: B-01 `lv-kit-capture` escapes title/data-doc-id HTML and sanitizes upload extensions; focus-trap `mountPortalOverlay` now deduplicates via `parentNode`, with ai-hub rebuilt accordingly.
-- **Release engineering**: `release.yml` now uses the `xiaolv-suite/.github` reusable-plugin-release template with Node 24 aligned in preflight and caller; this repo syncs shared projections/chunks and lock; README keeps only the latest release shown directly with history merged into a single `<details>`, with budget JSON and local storage formats unchanged.
-
-<details>`.
+- **Draft-safe review notes**: inline review note input is stored as a session draft per eventId, so switching search/channel/date/workspace keeps unsaved text; saving or deleting the record clears the draft, and typing/saving adds no extra persistence writes.
+- **Card menu backfill & gesture tip**: the card ⋯ menu now offers "Backfill (pick date)" sharing the swipe-backfill date validation and recording flow (hidden for atMost items); the first Today visit shows a dismissible tip explaining swipe left/right and menu backfill.
+- **Batch safety & whole-batch undo**: batch complete/skip/archive ask for light confirmation (count, action, first 3 item names; cancel writes nothing); the batch completion receipt shows "Undo ×N" and restores the whole batch at once, while single-item undo keeps its existing semantics.
+- **Docs & verification**: `src/version.ts` and release materials move to 2026.12.38; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON and local storage formats are unchanged.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.37 (2026-12-23)**: Shared AI security fixes and WP-11 legacy zero: 4 AI security fixes, all 8 legacy chunks rebuilt deterministically from TS, B-01 capture security fix and focus-trap fix, and `release.yml` switched to the organization's reusable-plugin-release template.
 - **v2026.12.36 (2026-12-22)**: Shared-base batch 0 security hotfix and danger-confirm focus fix: danger confirm dialogs focus Cancel first; syncs vault / reconcile / Block Assistant / Compass / AI / notice center and release gates; user Markdown, budget JSON and local storage formats unchanged.
 
 - **v2026.12.34 (2026-12-21)**: Accessibility & contrast close-out: weekly-load empty-state note and review-calendar freeze mark raised to 12px, ordinary text switched to contrast text variants, and the four-skin cascade matrix locked (2/2).

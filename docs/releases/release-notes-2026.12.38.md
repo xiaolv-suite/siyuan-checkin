@@ -1,0 +1,23 @@
+# 小驴打卡 v2026.12.38 发布说明
+
+- 版本：`v2026.12.38`
+- 日期：2026-12-24
+- 承接小驴生态统一 CalVer（2026.12.x）
+- 变更说明：[docs/v2026.12.38-change-log.md](../v2026.12.38-change-log.md)
+
+## 本版说明
+
+体验首包（小驴打卡）：回顾行内备注按 eventId 保存会话草稿，切筛选/日期/工作区不丢未保存内容；卡片「⋯」菜单新增「补卡（选日期）」并复用左滑补卡路径，首次进入 Today 给一次性可关闭提示；批量完成/跳过/归档前轻确认，批量完成回执可整批撤销；不改预算 JSON、CSS 硬上限（840 KiB）、本地存储格式与思源原文 Markdown。
+
+## 产物
+
+- `package.zip`（dist 根目录）
+- 大小：__BUILD_ZIP_BYTES__ bytes（本地 Windows 构建 2026-12-24 实测）
+- SHA-256: `__BUILD_ZIP_SHA256__`（`package.zip.sha256` 与本文件均按本地构建回填）
+
+> 口径说明：以上为本地 Windows 构建实测值；正式发布后以 GitHub Release 实际资产回填 `package.zip.sha256` 与本文件（Linux CI 资产因平台差异哈希可能不同，见 `tests/release-assets.test.cjs`）。
+
+## 验证
+
+- 版本文字门禁：`package.json`、`plugin.json`、`src/version.ts`、中英文 README、CHANGELOG 顶部条目与变更说明统一 `2026.12.38`。
+- 构建与检查：`tsc --noEmit`（等价 check）、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release`、全量测试结果见发版记录。

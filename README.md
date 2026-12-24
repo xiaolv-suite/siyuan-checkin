@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.37** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.38** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,20 +26,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.37 · 共享 AI 安全修复、WP-11 legacy 清零与发布工作流同构）
+## 🚀 本次更新要点（v2026.12.38 · 体验首包：回顾备注防丢稿、卡片菜单补卡与批量轻确认）
 
-> 承接上一版。本版为八仓统一 CalVer `2026.12.37` 发版：同步 AI 安全修复 4 条、WP-11 legacy 分包全清零（ai-hub / compass-settings / compass-dock / compass 主包由 TS 确定性重建）、B-01 capture 安全修复与 focus-trap 修复，并将 release.yml 切到组织 reusable-plugin-release 模板；不改用户 Markdown、预算 JSON 与本地存储格式。
+> 承接上一版。本版为 2026.12.38 体验首包：回顾备注按 eventId 保存会话草稿，切筛选/日期/工作区不丢未保存内容；今日卡片「⋯」菜单新增「补卡（选日期）」并复用左滑补卡路径，首次进入 Today 给可关闭手势提示；批量完成/跳过/归档前轻确认，批量完成回执支持整批撤销；不改用户 Markdown、预算 JSON 与本地存储格式。
 
-- **AI 安全修复（4 条）**：P2-4 所有显式/共享 API Key 一律必须通过已授权 source 白名单（移除私有 Key 绕过）；P2-5 模型原始响应不进错误文案，错误脱敏 Bearer/sk-/手机号/邮箱/身份证/URL query；P2-6 AI 等待浮层每实例唯一 id、只清自身栈层；P2-7 浮层记录触发元素→初始焦点→Tab 焦点陷阱→关闭恢复焦点（`lv-kit-ai-hub` 重建）。
-- **WP-11 legacy 全清零**：`lv-kit-ai-hub`、`lv-kit-compass-settings`、`lv-kit-compass-dock`、`lv-kit-compass` 主包先后由 TS 重建并同步 8 仓 `public/lv-kit-*.js` 与 `.lv-kit.lock.json`（`legacyPatches: []`）；compass 主包对齐 B-02 toast 只隐藏不代点并修复 C-08 的 51 处多余右括号，恢复边框/背景/阴影声明；vault 已于批次 0 重建。
-- **capture 与共享运行时**：B-01 `lv-kit-capture` 的 title/data-doc-id HTML 转义与上传扩展名白名单清洗；focus-trap `mountPortalOverlay` 改用 `parentNode` 判重，ai-hub 同步重建。
-- **发布工程**：`release.yml` 切到 `xiaolv-suite/.github` 的 reusable-plugin-release 模板，Linux preflight 与 caller Node 24 对齐；本仓同步共享投影/重建产物与 lock，README 仍仅最新直显、历史合并单 `<details>`，预算 JSON 与本地存储格式未改。
-
-<details>`。
+- **回顾备注防丢稿**：回顾记录行内备注输入即记入会话草稿（按 eventId），切换搜索/渠道/日期/工作区后回来仍可继续编辑；保存成功或删除记录才清草稿，输入与保存不产生额外持久化写入。
+- **卡片菜单补卡与手势提示**：卡片「⋯」菜单新增「补卡（选日期）」，与左滑补卡共用选日期校验与写入流程（戒除项不显示）；首次进入 Today 显示一次可关闭提示条（左滑补卡 / 右滑跳过 / 菜单补卡）。
+- **批量操作防误触与整批撤销**：批量完成/跳过/归档前统一轻确认（显示数量、动作、前 3 项名称，取消不写入）；批量完成回执显示「撤销 ×N」并一次恢复整批事件，单条撤销语义不变。
+- **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.38；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON 与本地存储格式未改。
 
 <details>
 <summary>展开查看历史版本更新记录（📜 历史版本更新日志摘要 · 点击展开 / 收起）</summary>
 
+- **v2026.12.37（2026-12-23）**：共享 AI 安全修复与 WP-11 legacy 清零：AI 安全修复 4 条、8 个 legacy 分包由 TS 确定性重建、B-01 capture 安全修复与 focus-trap 修复、`release.yml` 切到组织 reusable-plugin-release 模板。
 - **v2026.12.36（2026-12-22）**：共享底座批次 0 安全热修与危险确认初始焦点：危险确认框聚焦取消按钮；同步 vault/reconcile/块助手/罗盘/AI/通知中心与发布门禁；不改用户 Markdown、预算 JSON 与本地存储格式。
 
 - **v2026.12.34（2026-12-21）**：可访问性与对比度收口：周负荷空态说明与回顾月历冻结标记字号抬升至 12px，普通文本改用对比度文本变体，并锁定四套皮肤级联矩阵（2/2）。
