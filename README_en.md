@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.42** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.43** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,18 +26,20 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.42 (Maintenance Patch: More Page Independent From Lazy page-nav Chunk)
+## 🚀 What's New in v2026.12.43 (Wave 1 Core UX: Pausing Undo, Backfill Presets, Poll-Free Settings and Native Tab History)
 
-> Follows the previous release. The 2026.12.42 maintenance patch (8-repo unified) for Lv Check-in fixes the More page being covered by the page-nav fallback when the lazy `page-nav` chunk fails/offline: the More page no longer depends on the page-nav chunk and keeps its menu/entries usable while other pages keep failure notice and retry; user Markdown, budget JSON, test gates and local storage formats are unchanged.
+> Follows the previous release. The 2026.12.43 Wave 1 core-UX release for Lv Check-in extends the check-in receipt undo window from 2.6s to 6s with hover/focus pause, adds Yesterday/Day-before presets and a native date picker for backfill, removes the 3s polling when navigating from More to Settings, and wires SiYuan 3.9.1 native tab forward/back history to restore page and scroll position; user Markdown, budget JSON, test gates and local storage formats are unchanged.
 
-- **More-page resilience fix**: `src/index.ts` excludes `more` from `needsPageNav` and binds `bindMoreNavigationFor` directly in the `page === "more"` branch; failures/offline no longer replace `renderMoreView()` with the error fallback, so appearance/archived destinations stay available while other pages keep the failure notice and `retry-chunk` retry.
-- **Regression tests**: `tests/dynamic-chunks-release.test.cjs` covers More page independence from the page-nav chunk and verifies appearance/archived remain clickable and enter settings/archived.
-- **Docs & verification**: `src/version.ts` and release materials move to 2026.12.42; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON and local storage formats are unchanged.
-- **Release**: v2026.12.42 published as GitHub Release (release id 496754125, published 2026-12-25T00:19:33Z; tag CI Linux `package.zip` 1749557 B / SHA-256 `ecb394da9003a06971e613698f6d38a831ecb3de09883a24d7d388cf85a13a5b`; local Windows snapshot 1749557 B / `fc30a3ff…` same size, different digest; `package.zip.sha256` 78 B asset digest `54be34d6…`, `release-provenance.json` 8077 B / `68f7d1f5…`).
+- **Undo & backfill**: `src/index.ts` uses the shared 6000ms undo window with remaining-time preservation on hover/keyboard focus; `src/render/bind-today.ts` offers Yesterday/Day-before presets and an `input type=date` picker; `notice.ts` presets only fill the input without submitting; zh/en i18n updated.
+- **More → Settings & navigation**: `src/render/more.ts` removes the 3s polling; host `openSettingsGroup` records the pending group and reveals it once after settings binding; SiYuan 3.9.1 #22202 native history restores page and scroll position, and opening a bound document keeps the check-in tab alive.
+- **Regression tests**: new `tests/w1-1243-checkin-core-ux.test.cjs` covers undo pause, backfill presets, poll-free settings, native history and #22071 no self-collapse; `checkin-toast.test.cjs` updated for the longer window.
+- **Docs & verification**: `src/version.ts` and release materials move to 2026.12.43; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON, test gates and local storage formats are unchanged.
+
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.42 (2026-12-25)**: maintenance patch (8-repo unified): More page no longer depends on the lazy page-nav chunk, keeping entries usable when it fails/offline.
 - **v2026.12.41 (2026-12-25)**: Wave1 budget slimming: lazy `page-nav` chunk (main gzip 678,698→663,110 B) with load-failure fallback and click retry.
 - **v2026.12.40 (2026-12-24)**: UI detail polish P0/P1: narrow editor pages skip the inline reminder digest, yearly/monthly/weekly heatmap roving keyboard, 112px narrow dock today search, mobile yearly heatmap fade and swipe hint, streak-freeze dialog 44px/16px classes, inline digest role=status + aria-live; version and release materials synced, budget JSON and local storage formats unchanged.
 - **v2026.12.39 (2026-12-24)**: Experience second batch: narrow reminder digest as an in-page card, dismissible inline default-off notice, mobile topbar date/weekday, complete Chinese/English runtime feedback i18n and two static contract alignments; version and release materials synced, budget JSON and local storage formats unchanged.
