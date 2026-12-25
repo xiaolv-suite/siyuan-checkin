@@ -33,6 +33,7 @@ Record your actions once, then track, review, and correlate them with your notes
 - **More-page resilience fix**: `src/index.ts` excludes `more` from `needsPageNav` and binds `bindMoreNavigationFor` directly in the `page === "more"` branch; failures/offline no longer replace `renderMoreView()` with the error fallback, so appearance/archived destinations stay available while other pages keep the failure notice and `retry-chunk` retry.
 - **Regression tests**: `tests/dynamic-chunks-release.test.cjs` covers More page independence from the page-nav chunk and verifies appearance/archived remain clickable and enter settings/archived.
 - **Docs & verification**: `src/version.ts` and release materials move to 2026.12.42; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON and local storage formats are unchanged.
+- **Release**: v2026.12.42 published as GitHub Release (release id 496754125, published 2026-12-25T00:19:33Z; tag CI Linux `package.zip` 1749557 B / SHA-256 `ecb394da9003a06971e613698f6d38a831ecb3de09883a24d7d388cf85a13a5b`; local Windows snapshot 1749557 B / `fc30a3ff…` same size, different digest; `package.zip.sha256` 78 B asset digest `54be34d6…`, `release-provenance.json` 8077 B / `68f7d1f5…`).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>

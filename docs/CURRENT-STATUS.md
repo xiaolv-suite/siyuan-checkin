@@ -1,12 +1,13 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-25（已发布 `v2026.12.41`；本地候选已升版 `2026.12.42` 进入维护补丁发版准备：构建、门禁进行中，未 push、未打 tag）。
+更新：2026-12-25（已发布 `v2026.12.42`，Release id 496754125；`package.zip.sha256` 已按 Release 实际资产回写）。
 
-> **发布状态口径（2026-12-25）**：最新已发布的是 `v2026.12.41`（GitHub Release，Release id 496459173；本机 live 同步状态以实际为准）。当前本地 HEAD（12.42 发版准备前为 `4df1a9d0`）领先 `v2026.12.41` tag，属于**下一版本本地候选**：2026.12.42 维护补丁（8 仓统一）之打卡（修复 page-nav 按需分包失败/离线时覆盖更多页的问题：More 页不再依赖 page-nav 分包，菜单/入口在分包不可用时仍可用；保留其它页失败提示与重试；尚未 push、未打新 tag、未同步 live）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 已统一升版 `2026.12.42`（发版准备中）。
+> **发布状态口径（2026-12-25）**：最新已发布的是 `v2026.12.42`（GitHub Release，Release id 496754125；本机 live 同步状态以实际为准）。当前本地 HEAD（本轮回写提交前为 `946d462f`）与 `v2026.12.42` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.42`；`package.zip.sha256` 已按 Release 实际资产回写。
 
-## 下一版本候选（已升版 2026.12.42，发版准备中：未 push、未打 tag）
+## v2026.12.42 发布记录（已发布，live 待同步）
 
-- 本地候选构建（2026-12-25，v2026.12.42 本地 Windows 构建）：`dist/index.js` 2210785 B（gzip 663112 B，ratchet 上限 679,057 B、余 15,945 B）、`dist/index.css` 857096 B、`package.zip` 1749557 B / SHA-256 `fc30a3ffe885f3f3b5144426b491988f27c5fa7af7af1cba9fbe97516097073d`（本地快照留档）。
+- Release 实际构建（2026-12-25，v2026.12.42 tag CI Linux，Release id 496754125，published 2026-12-25T00:19:33Z）：`package.zip` 1749557 B / SHA-256 `ecb394da9003a06971e613698f6d38a831ecb3de09883a24d7d388cf85a13a5b`；`package.zip.sha256` 已按 Release 实际资产回写（asset 78 B / digest `54be34d6ca14883bcecde12e8fda93eb781efb5be157c3207a4c5d178ef874a3`），Release 另附 `release-provenance.json` 8077 B / asset digest `68f7d1f58af26d301fe8313edf0dcbcd86f9486658a9664db4e0a6461155b528`，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照 1749557 B / SHA-256 `fc30a3ffe885f3f3b5144426b491988f27c5fa7af7af1cba9fbe97516097073d` 字节数相同、哈希不同、内容等价）。
+- 本地候选构建（2026-12-25，v2026.12.42 本地 Windows 构建）：`dist/index.js` 2210785 B（gzip 663112 B，ratchet 上限 679,057 B、余 15,945 B）、`dist/index.css` 857096 B、`package.zip` 1749557 B / SHA-256 `fc30a3ffe885f3f3b5144426b491988f27c5fa7af7af1cba9fbe97516097073d`（本地快照留档；Release 实际资产见上行，字节数相同、哈希不同、内容等价）。
 - 更多页韧性修复：`more` 不依赖 `page-nav` 分包，分包失败/离线时仍显示 appearance/archived 等入口并可进入设置/归档；其它页保留失败提示与 `retry-chunk` 重试。
 - 以上均为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。
 

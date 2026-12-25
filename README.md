@@ -33,6 +33,7 @@
 - **更多页韧性修复**：`src/index.ts` 将 `more` 从 `needsPageNav` 排除，并在 `page === "more"` 分支直接绑定 `bindMoreNavigationFor`；page-nav 分包不可用/加载失败时不再用错误 fallback 覆盖 `renderMoreView()`，appearance/archived 等入口仍可用，其它页保留失败提示与 `retry-chunk` 重试。
 - **回归测试**：`tests/dynamic-chunks-release.test.cjs` 覆盖 More 页独立于 page-nav 分包、appearance/archived 可点击并进入设置/归档。
 - **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.42；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON 与本地存储格式未改。
+- **发布**：v2026.12.42 已发布 GitHub Release（release id 496754125，published 2026-12-25T00:19:33Z，tag CI Linux 实测 `package.zip` 1749557 B / SHA-256 `ecb394da9003a06971e613698f6d38a831ecb3de09883a24d7d388cf85a13a5b`；本地 Windows 快照 1749557 B / `fc30a3ff…` 字节数相同、哈希不同；“package.zip.sha256” 78 B asset digest `54be34d6…`、`release-provenance.json` 8077 B / `68f7d1f5…`）。
 
 <details>
 <summary>展开查看历史版本更新记录（📜 历史版本更新日志摘要 · 点击展开 / 收起）</summary>
