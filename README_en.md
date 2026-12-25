@@ -34,6 +34,7 @@ Record your actions once, then track, review, and correlate them with your notes
 - **More → Settings & navigation**: `src/render/more.ts` removes the 3s polling; host `openSettingsGroup` records the pending group and reveals it once after settings binding; SiYuan 3.9.1 #22202 native history restores page and scroll position, and opening a bound document keeps the check-in tab alive.
 - **Regression tests**: new `tests/w1-1243-checkin-core-ux.test.cjs` covers undo pause, backfill presets, poll-free settings, native history and #22071 no self-collapse; `checkin-toast.test.cjs` updated for the longer window.
 - **Docs & verification**: `src/version.ts` and release materials move to 2026.12.43; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON, test gates and local storage formats are unchanged.
+- **Release**: v2026.12.43 published as GitHub Release (release id 496885678, published 2026-12-25T03:25:36Z; tag CI Linux `package.zip` 1756068 B / SHA-256 `91a69cafea490d426db7d839cd150b4e8810fad48620072cd7dc5566c69f5643`; local Windows snapshot 1756068 B / `4c73757b…` same size, different digest; `package.zip.sha256` 78 B asset digest `ca73184d…`, `release-provenance.json` 8077 B / `487ab714…`).
 
 
 <details>

@@ -1,12 +1,13 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-25（已发布 `v2026.12.42`；本地候选已升版 `2026.12.43` 进入第一波核心流程打磨发版准备：构建、门禁进行中，未 push、未打 tag）。
+更新：2026-12-25（已发布 `v2026.12.43`，Release id 496885678；`package.zip.sha256` 已按 Release 实际资产回写）。
 
-> **发布状态口径（2026-12-25）**：最新已发布的是 `v2026.12.42`（GitHub Release，Release id 496754125；本机 live 同步状态以实际为准）。当前本地 HEAD（12.43 发版准备前为 `35085b0c`）领先 `v2026.12.42` tag，属于**下一版本本地候选**：2026.12.43 第一波核心流程打磨之打卡（撤销窗口 6s 悬停/聚焦暂停、补签昨天/前天地板/日期选择器、更多→设置去 3 秒轮询、#22202 原生页签前进/后退；尚未 push、未打新 tag、未同步 live）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 已统一升版 `2026.12.43`（发版准备中）。
+> **发布状态口径（2026-12-25）**：最新已发布的是 `v2026.12.43`（GitHub Release，Release id 496885678；本机 live 同步状态以实际为准）。当前本地 HEAD（本轮回写提交前为 `74bf8176`）与 `v2026.12.43` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.43`；`package.zip.sha256` 已按 Release 实际资产回写。
 
-## v2026.12.43 候选记录（发版准备中，未发布）
+## v2026.12.43 发布记录（已发布，live 待同步）
 
-- 本地候选构建（2026-12-25，v2026.12.43 本地 Windows 构建）：`dist/index.js` 2214754 B（gzip 664442 B，ratchet 上限 679,057 B、余 14615 B）、`dist/index.css` 857096 B、`package.zip` 1756068 B / SHA-256 `4c73757b7b3819981329716ecef0f7d289497779251b033ae8bba9109cedc256`（本地快照留档）。
+- Release 实际构建（2026-12-25，v2026.12.43 tag CI Linux，Release id 496885678，published 2026-12-25T03:25:36Z）：`package.zip` 1756068 B / SHA-256 `91a69cafea490d426db7d839cd150b4e8810fad48620072cd7dc5566c69f5643`；`package.zip.sha256` 已按 Release 实际资产回写（asset 78 B / digest `ca73184d6dff557aec7289c179a29aba9c18a1ff2ba49a9275be8b8e495089d9`），Release 另附 `release-provenance.json` 8077 B / asset digest `487ab714db71f58790b8ea747ed5e3f82229d4cdc67e77f98fa2e31b113f120c`，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照 1756068 B / SHA-256 `4c73757b7b3819981329716ecef0f7d289497779251b033ae8bba9109cedc256` 字节数相同、哈希不同、内容等价）。
+- 本地候选构建（2026-12-25，v2026.12.43 本地 Windows 构建）：`dist/index.js` 2214754 B（gzip 664442 B，ratchet 上限 679,057 B、余 14615 B）、`dist/index.css` 857096 B、`package.zip` 1756068 B / SHA-256 `4c73757b7b3819981329716ecef0f7d289497779251b033ae8bba9109cedc256`（本地快照留档；Release 实际资产见上行，字节数相同、哈希不同、内容等价）。
 - 撤销与补签、更多设置去轮询、自定义页签原生前进/后退与滚动恢复；回归测试见 `tests/w1-1243-checkin-core-ux.test.cjs`。
 - 以上均为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。
 

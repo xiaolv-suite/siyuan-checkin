@@ -34,6 +34,7 @@
 - **更多→设置与导航**：`src/render/more.ts` 删除 3 秒轮询，宿主 `openSettingsGroup` 记录待定位分组并在设置渲染绑定后一次定位；接入思源 3.9.1 #22202 原生导航历史，恢复页面与滚动位置，打开绑定文档时保留打卡页签。
 - **回归测试**：新增 `tests/w1-1243-checkin-core-ux.test.cjs` 覆盖撤销暂停、补签预设、设置去轮询、原生历史与 #22071 仓库侧不自收起；`checkin-toast.test.cjs` 同步窗口断言。
 - **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.43；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON、测试门禁与本地存储格式未改。
+- **发布**：v2026.12.43 已发布 GitHub Release（release id 496885678，published 2026-12-25T03:25:36Z，tag CI Linux 实测 `package.zip` 1756068 B / SHA-256 `91a69cafea490d426db7d839cd150b4e8810fad48620072cd7dc5566c69f5643`；本地 Windows 快照 1756068 B / `4c73757b…` 字节数相同、哈希不同；“package.zip.sha256” 78 B asset digest `ca73184d…`、`release-provenance.json` 8077 B / `487ab714…`）。
 
 
 <details>

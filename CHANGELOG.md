@@ -13,6 +13,7 @@
 - **更多页设置与导航**：`more.ts` / `index.ts` 删除更多→设置 3 秒（60×50ms）轮询，宿主记录待定位分组并在设置绑定后一次切 nav + 聚焦标题；接入 #22202 原生 pushNavigationHistory / onHistoryRestore，恢复页面与滚动位置；打开绑定文档保留打卡页签。
 - **回归与边界**：新增 `tests/w1-1243-checkin-core-ux.test.cjs`，更新撤销窗口断言；核查浮动 dock 无仓库侧移出/失焦收起逻辑（#22071 宿主效果待真机复核）。
 - **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md` 与发布材料同步 2026.12.43；README 仅最新版本直显、旧版摘要并入唯一历史折叠区，中英对齐；预算 JSON、测试门禁与本地存储格式未改。
+- **发布回执**：v2026.12.43 已由 tag CI 发布 GitHub Release（release id 496885678，published 2026-12-25T03:25:36Z）；Linux CI 构建 `package.zip` 1756068 B / SHA-256 `91a69cafea490d426db7d839cd150b4e8810fad48620072cd7dc5566c69f5643`（本地 Windows 快照 1756068 B / SHA-256 `4c73757b7b3819981329716ecef0f7d289497779251b033ae8bba9109cedc256` 字节数相同、哈希不同，以 Release 实际资产为准）；`package.zip.sha256` 78 B asset digest `ca73184d6dff557aec7289c179a29aba9c18a1ff2ba49a9275be8b8e495089d9`，Release 另附 `release-provenance.json` 8077 B / asset digest `487ab714db71f58790b8ea747ed5e3f82229d4cdc67e77f98fa2e31b113f120c`。
 
 ## [v2026.12.42] - 2026-12-25
 
