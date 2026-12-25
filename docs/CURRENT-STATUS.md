@@ -6,6 +6,7 @@
 
 ## 下一版本候选（已升版 2026.12.42，发版准备中：未 push、未打 tag）
 
+- 本地候选构建（2026-12-25，v2026.12.42 本地 Windows 构建）：`dist/index.js` 2210785 B（gzip 663112 B，ratchet 上限 679,057 B、余 15,945 B）、`dist/index.css` 857096 B、`package.zip` 1749557 B / SHA-256 `fc30a3ffe885f3f3b5144426b491988f27c5fa7af7af1cba9fbe97516097073d`（本地快照留档）。
 - 更多页韧性修复：`more` 不依赖 `page-nav` 分包，分包失败/离线时仍显示 appearance/archived 等入口并可进入设置/归档；其它页保留失败提示与 `retry-chunk` 重试。
 - 以上均为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。
 
