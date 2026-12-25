@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.41** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.42** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,19 +26,18 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.41 · 预算瘦身：page-nav 按需分包与加载失败重试）
+## 🚀 本次更新要点（v2026.12.42 · 维护补丁：修复 page-nav 分包不可用时覆盖更多页的问题）
 
-> 承接上一版。本版为 2026.12.41 Wave1 预算瘦身之打卡仓：将仅非今日页使用的页面导航绑定拆为 `page-nav.chunk.js` 动态分包，首次进入 review/insights/archived/more 时按需加载并重渲染绑定；主入口 gzip 678,698→663,110 B（raw 2,277,180→2,210,776 B，ratchet 679,057 余 15,947 B）；为分包加载失败补齐错误提示 fallback 与点击重试恢复；不改行为逻辑、预算 JSON、测试门禁与本地存储格式。
+> 承接上一版。本版为 2026.12.42 维护补丁（8 仓统一）：修复 page-nav 按需分包失败/离线时覆盖更多页的问题（More 页不再依赖 page-nav 分包，菜单/入口在分包不可用时仍可用；保留其它页失败提示与重试）；不改用户 Markdown、预算 JSON、测试门禁与本地存储格式。
 
-- **主入口瘦身**：`src/index.ts` 以 `import type` + `loadPageNavModule()` 动态导入 `page-nav.chunk.js`，沿用既有 chunk loader 状态/并发去重/缓存；`render()` 首次进入非今日页自动在加载后重渲染绑定；`plugin.json.publish.resources` 登记该分包。
-- **失败提示与重试**：`renderChunkFallbackView` 新增 `page-nav` 错误/重试视图，复用 `chunk.failed/failedHint/init.retry` 与 `data-action="retry-chunk"`；错误态不无限自动重试，点击重试重新加载成功后恢复页导航绑定。
-- **测试补齐**：`dynamic-chunks-release.test.cjs` 覆盖首次失败状态、并发仅 1 次请求、重试复用模块、缓存命中和 fake-root 安全绑定。
-- **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.41；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON 与本地存储格式未改。
-- **发布**：v2026.12.41 已发布 GitHub Release（release id 496459173，published 2026-12-24T18:11:58Z，tag CI Linux 实测 `package.zip` 1749815 B / SHA-256 `e934aab70833046a4d48644de615bb12a09c035d9778c918afd9fc137952e2bd`；本地 Windows 快照 1749815 B / `db2994ea…` 字节数相同、哈希不同）。
+- **更多页韧性修复**：`src/index.ts` 将 `more` 从 `needsPageNav` 排除，并在 `page === "more"` 分支直接绑定 `bindMoreNavigationFor`；page-nav 分包不可用/加载失败时不再用错误 fallback 覆盖 `renderMoreView()`，appearance/archived 等入口仍可用，其它页保留失败提示与 `retry-chunk` 重试。
+- **回归测试**：`tests/dynamic-chunks-release.test.cjs` 覆盖 More 页独立于 page-nav 分包、appearance/archived 可点击并进入设置/归档。
+- **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.42；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON 与本地存储格式未改。
 
 <details>
 <summary>展开查看历史版本更新记录（📜 历史版本更新日志摘要 · 点击展开 / 收起）</summary>
 
+- **v2026.12.41（2026-12-25）**：Wave1 预算瘦身：page-nav 按需分包与加载失败重试（主入口 gzip 678,698→663,110 B）；补齐 page-nav 失败 fallback 与点击重试恢复。
 - **v2026.12.40（2026-12-24）**：全插件 UI 细节优化专项·打卡 P0/P1：窄屏编辑器不挂内嵌提醒摘要、年度/月/周热力格 roving 键盘、Dock 窄态今日搜索框 112px、移动年度热力渐隐与滑动提示、免死金牌弹窗 44px/16px 类化、内嵌摘要 role=status + aria-live；`src/version.ts` 与发布材料同步，预算 JSON 与本地存储格式未改。
 - **v2026.12.39（2026-12-24）**：体验二包：窄屏每日提醒摘要改页内卡片、默认关闭提示改可关闭内嵌条、移动顶栏日期与星期、运行反馈中英 i18n 补齐与两处静态契约对齐；`src/version.ts` 与发布材料同步，预算 JSON 与本地存储格式未改。
 - **v2026.12.38（2026-12-24）**：体验首包：回顾备注按 eventId 保存会话草稿、卡片「⋯」菜单补卡与首次手势提示、批量完成/跳过/归档轻确认与整批撤销；同步 `src/version.ts` 与发布材料，预算 JSON 与本地存储格式未改。

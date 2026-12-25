@@ -4,6 +4,15 @@
 
 ---
 
+## [v2026.12.42] - 2026-12-25
+
+### 2026.12.42 · 维护补丁（8 仓统一）：修复 page-nav 按需分包失败/离线时覆盖更多页的问题（打卡）
+> 承接 v2026.12.41。本版为 2026.12.42 维护补丁（8 仓统一）之打卡仓：修复 page-nav 按需分包失败/离线时覆盖更多页的问题（More 页不再依赖 page-nav 分包，菜单/入口在分包不可用时仍可用；保留其它页失败提示与重试）；不改用户 Markdown、预算 JSON、测试门禁与本地存储格式。
+
+- **更多页韧性修复**：`src/index.ts` 将 `more` 从 `needsPageNav` 排除，并在 `page === "more"` 分支直接绑定 `bindMoreNavigationFor`；page-nav 分包不可用/加载失败时不再用错误 fallback 覆盖 `renderMoreView()`，appearance/archived 等入口仍可用，其它页保留失败提示与 `retry-chunk` 重试。
+- **回归测试**：`tests/dynamic-chunks-release.test.cjs` 覆盖 More 页独立于 page-nav 分包、appearance/archived 可点击并进入设置/归档。
+- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md` 与发布材料同步 2026.12.42；README 仅最新 v2026.12.42 直显、v2026.12.41 移入唯一历史折叠区，中英对齐；预算 JSON、测试门禁与本地存储格式未改。
+
 ## [v2026.12.41] - 2026-12-25
 
 ### 2026.12.41 · Wave1 预算瘦身：page-nav 按需分包与加载失败重试（打卡）
