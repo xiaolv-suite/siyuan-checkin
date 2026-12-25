@@ -24,6 +24,8 @@ export interface PromptDialogOptions {
     maxLength?: number;
     appearance?: "light" | "dark";
     palette?: string;
+    /** 快捷日期/预设值按钮：点击只填入输入框，不直接提交。 */
+    presets?: ReadonlyArray<{label: string; value: string}>;
 }
 
 export interface ConfirmDialogOptions {
@@ -80,6 +82,7 @@ export function openPromptDialog(options: PromptDialogOptions): Promise<string |
             title: escapeHtml(options.title),
             content: `<div class="${hostClass}" data-appearance="${escapeHtml(appearance)}" data-palette="${escapeHtml(palette)}" style="min-height:0;height:auto;padding:16px;">
                 ${options.message ? `<p style="margin:0 0 10px;font-size:13px;line-height:1.5;color:var(--lc-checkin-text);">${escapeHtml(options.message)}</p>` : ""}
+                ${options.presets?.length ? `<div class="lc-checkin__prompt-presets" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px;">${options.presets.map((preset) => `<button type="button" class="lc-checkin__text-button" data-prompt-preset="${escapeHtml(preset.value)}">${escapeHtml(preset.label)}</button>`).join("")}</div>` : ""}
                 <input type="${options.inputType === "date" ? "date" : "text"}" data-prompt-input class="b3-text-field fn__block" value="${escapeHtml(options.defaultValue ?? "")}" placeholder="${escapeHtml(options.placeholder ?? "")}"${maxLenAttr} style="width:100%;box-sizing:border-box;min-height:36px;padding:6px 10px;" />
                 <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap;">
                     <button type="button" class="lc-checkin__text-button" data-prompt-cancel>${escapeHtml(options.cancelText || t("common.cancel"))}</button>
@@ -123,6 +126,13 @@ export function openPromptDialog(options: PromptDialogOptions): Promise<string |
             promptScrimDown = false;
             if ((startedOnScrim && upOnScrim) || target?.closest?.("[data-prompt-cancel]")) {
                 closeWith(null);
+            } else if (target?.closest?.("[data-prompt-preset]")) {
+                const preset = target.closest<HTMLElement>("[data-prompt-preset]")?.dataset.promptPreset ?? "";
+                if (input && preset) {
+                    input.value = preset;
+                    input.focus?.();
+                    input.dispatchEvent?.(new Event("input", {bubbles: true}));
+                }
             } else if (target?.closest?.("[data-prompt-confirm]")) {
                 closeWith(input?.value ?? "");
             }

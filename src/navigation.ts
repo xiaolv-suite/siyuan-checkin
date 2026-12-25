@@ -48,6 +48,8 @@ export interface NavigationHost {
     setReturnPageForRoot?(root: HTMLElement | undefined, page: "today" | "review" | "insights" | "more"): void;
     returnPageForRoot?(root: HTMLElement): "today" | "review" | "insights" | "more" | undefined;
     applyNavigation(root: HTMLElement | undefined, page: CheckinPageId): boolean;
+    /** SiYuan 3.9.1 #22202：记录自定义页签内部的页面导航历史。 */
+    recordTabHistory?(page: CheckinPageId, root?: HTMLElement): void;
     pageForRoot?(root: HTMLElement): PageId;
     pageOfRoot(root: HTMLElement): CheckinPageId;
     insightsStateForRoot?(root: HTMLElement): InsightsRootContext;
@@ -73,10 +75,11 @@ function clearEditor(host: NavigationHost, root?: HTMLElement): void {
 
 function setPage(host: NavigationHost, page: PageId, root?: HTMLElement): boolean {
     /* T-1621：主线 per-root 导航含编辑器离开确认；旧宿主回落到 rootContexts 代理。 */
-    if (host.applyNavigation) return host.applyNavigation(root, page);
-    if (host.setPageForRoot) host.setPageForRoot(page, root);
-    else host.currentPage = page;
-    return true;
+    const changed = host.applyNavigation
+        ? host.applyNavigation(root, page)
+        : (host.setPageForRoot ? host.setPageForRoot(page, root) : (host.currentPage = page, true));
+    if (changed !== false && root && host.recordTabHistory) host.recordTabHistory(page as CheckinPageId, root);
+    return changed !== false;
 }
 
 function cancelSummary(host: NavigationHost, root?: HTMLElement): void {

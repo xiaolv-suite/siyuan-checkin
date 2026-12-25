@@ -4305,6 +4305,11 @@ private reviewCompatibilitySnapshot?: {
     private dateCrossUnsubscribe?: () => void;
     private recentRecord?: RecentRecord;
     private recentRecordTimer?: number;
+    private recentRecordExpiresAt?: number;
+    private recentRecordPausedRemainingMs?: number;
+    private pendingSettingsGroup = new WeakMap<HTMLElement, string>();
+    private tabHistoryId?: string;
+    private restoringTabHistory = false;
     private saveState: "idle" | "saving" | "error" = "idle";
     private syncNoticeTimer?: number;
     private disposed = false;
@@ -4484,10 +4489,8 @@ private reviewCompatibilitySnapshot?: {
                 window.clearTimeout(this.speedSwitchRetryTimer);
                 this.speedSwitchRetryTimer = undefined;
             }
-            if (this.recentRecordTimer !== undefined) {
-                window.clearTimeout(this.recentRecordTimer);
-                this.recentRecordTimer = undefined;
-            }
+            this.clearRecentRecordTimer();
+            this.recentRecordPausedRemainingMs = undefined;
             if (this.syncNoticeTimer !== undefined) {
                 window.clearTimeout(this.syncNoticeTimer);
                 this.syncNoticeTimer = undefined;
@@ -4575,7 +4578,24 @@ private reviewCompatibilitySnapshot?: {
 
         if (this.supportsCustomTab) this.addTab({
             type: TAB_TYPE,
-            init: function (this: {element: Element; tab: {close: () => void}}) {
+            /* SiYuan 3.9.1 #22202：原生前进/后退恢复插件页签内部页面。 */
+            onHistoryRestore: async function (this: {element?: HTMLElement}, state: unknown) {
+                const element = this.element;
+                if (!element || !state || typeof state !== "object") return;
+                const page = (state as {page?: unknown}).page;
+                if (typeof page !== "string" || !["today", "review", "archived", "insights", "occasions", "settings", "more"].includes(page)) return;
+                plugin.restoringTabHistory = true;
+                try {
+                    plugin.setPageForRoot(page as CheckinPageId, element);
+                    plugin.render(element);
+                    const scroller = element.querySelector<HTMLElement>(".lc-checkin");
+                    const scrollTop = Number((state as {scrollTop?: unknown}).scrollTop ?? 0);
+                    if (scroller && Number.isFinite(scrollTop)) scroller.scrollTop = Math.max(0, scrollTop);
+                } finally {
+                    plugin.restoringTabHistory = false;
+                }
+            },
+            init: function (this: {element: Element; tab: {id?: string; close: () => void}}) {
                 const element = this.element as HTMLElement;
                 element.classList.add("lc-checkin-tab-host", "tomato-keep-opaque");
                 element.style.height = "100%";
@@ -4584,10 +4604,12 @@ private reviewCompatibilitySnapshot?: {
                 element.style.overflow = "hidden";
                 plugin.tabElement = element;
                 plugin.tabInstance = this.tab;
+                plugin.tabHistoryId = this.tab?.id;
                 plugin.setPageForRoot("today", element);
                 plugin.surfaceViewportCleanups.get(element)?.();
                 plugin.surfaceViewportCleanups.set(element, bindSurfaceViewportFor(element));
                 plugin.render(element);
+                plugin.recordTabHistory("today", element);
                 if (plugin.storageReady) {
                     void plugin.ensureTier2Loaded().catch((err) => {
                         console.warn("[siyuan-checkin] Tab init failed to load Tier 2:", err);
@@ -4609,6 +4631,7 @@ private reviewCompatibilitySnapshot?: {
                     plugin.destroyRootAiThinkingCards(element);
                     plugin.releaseRootContext(plugin.tabElement);
                     plugin.tabElement = undefined;
+                    plugin.tabHistoryId = undefined;
                     plugin.forgetSurfaceRoot(element);
                     if (plugin.tabInstance === this.tab) {
                         plugin.tabInstance = undefined;
@@ -4618,7 +4641,7 @@ private reviewCompatibilitySnapshot?: {
                     }
                 }
             },
-        });
+        } as any);
 
         /* T-1423：快捷入口描述符驱动注册——执行器键与宿主回调分离，surface 交集决定
            注册资格（mobile 前端无 desktop/tab/dock，openCheckinTab 自然不注册）；
@@ -7104,6 +7127,26 @@ private reviewCompatibilitySnapshot?: {
         showSettingsFor(this as unknown as NavigationHost, root);
     }
 
+    /** 更多页 → 设置指定分组：目标分组在设置页渲染绑定时一次定位，不再轮询 3 秒。 */
+    public openSettingsGroup(group?: string, root?: HTMLElement): void {
+        if (group && ["appearance", "data", "external", "about"].includes(group)) {
+            const target = root ?? this.tabElement ?? this.quickDialogElement ?? this.activeRoot;
+            if (target) this.pendingSettingsGroup.set(target, group);
+        }
+        this.showSettings(root);
+    }
+
+    /** SiYuan 3.9.1 #22202：自定义页签内部页面切换写入原生导航历史。 */
+    public recordTabHistory(page: CheckinPageId, root?: HTMLElement): void {
+        if (this.restoringTabHistory || !this.tabHistoryId || !this.tabElement || root !== this.tabElement) return;
+        if (page === "editor") return;
+        const push = (this as any).pushNavigationHistory;
+        if (typeof push !== "function") return;
+        const scroller = root.querySelector?.<HTMLElement>(".lc-checkin");
+        const state = {page, scrollTop: scroller?.scrollTop ?? 0};
+        try { push.call(this, {tabId: this.tabHistoryId, state}); } catch { /* 旧宿主忽略 */ }
+    }
+
     private showMore(root?: HTMLElement) {
         showMoreFor(this as unknown as NavigationHost, root);
     }
@@ -7603,6 +7646,13 @@ private reviewCompatibilitySnapshot?: {
                 const surface = root.querySelector<HTMLElement>(".lc-checkin--today") ?? root;
                 surface.appendChild(next);
             }
+            next.addEventListener("pointerenter", () => this.pauseRecentRecordDismiss());
+            next.addEventListener("pointerleave", () => this.resumeRecentRecordDismiss());
+            next.addEventListener("focusin", () => this.pauseRecentRecordDismiss());
+            next.addEventListener("focusout", (event) => {
+                const related = (event as FocusEvent).relatedTarget as Node | null;
+                if (!related || !next.contains(related)) this.resumeRecentRecordDismiss();
+            });
             next.querySelector<HTMLElement>("[data-action='undo-record']")?.addEventListener("click", (event) => {
                 const undoBtn = event.currentTarget as HTMLButtonElement;
                 if (undoBtn?.disabled || undoBtn?.dataset.actionBusy === "true") return;
@@ -11588,6 +11638,16 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             reducedMotion: this.reducedMotion,
             searchSession: this.settingsStateForRoot(root).searchSession,
         }));
+        const pendingGroup = this.pendingSettingsGroup.get(root);
+        if (pendingGroup) {
+            this.pendingSettingsGroup.delete(root);
+            root.querySelector<HTMLButtonElement>(`[data-settings-nav="${pendingGroup}"]`)?.click?.();
+            const heading = root.querySelector<HTMLElement>(`[data-settings-group="${pendingGroup}"] h2`);
+            if (heading) {
+                heading.setAttribute("tabindex", "-1");
+                heading.focus({preventScroll: true});
+            }
+        }
     }
 
     /* 方法体外置于 render/today-bindings.ts（T-022 可选收尾）。 */
@@ -14148,22 +14208,55 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 ],
             });
         }
-        if (this.recentRecordTimer !== undefined) window.clearTimeout(this.recentRecordTimer);
+        this.scheduleRecentRecordDismiss(RECENT_RECORD_UNDO_MS);
+    }
+
+    private scheduleRecentRecordDismiss(delayMs = RECENT_RECORD_UNDO_MS): void {
+        this.clearRecentRecordTimer();
+        this.recentRecordPausedRemainingMs = undefined;
+        this.recentRecordExpiresAt = Date.now() + delayMs;
         this.recentRecordTimer = window.setTimeout(() => {
             this.recentRecord = undefined;
             this.recentRecordTimer = undefined;
+            this.recentRecordExpiresAt = undefined;
+            this.recentRecordPausedRemainingMs = undefined;
             this.syncRecentRecordToast();
-        }, RECENT_RECORD_UNDO_MS);
+        }, delayMs);
+    }
+
+    private clearRecentRecordTimer(): void {
+        if (this.recentRecordTimer !== undefined) {
+            window.clearTimeout(this.recentRecordTimer);
+            this.recentRecordTimer = undefined;
+        }
+        this.recentRecordExpiresAt = undefined;
+    }
+
+    private pauseRecentRecordDismiss(): void {
+        if (this.recentRecordTimer === undefined || !this.recentRecord) return;
+        const expiresAt = this.recentRecordExpiresAt ?? (Date.now() + RECENT_RECORD_UNDO_MS);
+        this.recentRecordPausedRemainingMs = Math.max(0, expiresAt - Date.now());
+        this.clearRecentRecordTimer();
+    }
+
+    private resumeRecentRecordDismiss(): void {
+        if (!this.recentRecord || this.recentRecordTimer !== undefined) return;
+        const remaining = this.recentRecordPausedRemainingMs;
+        this.recentRecordPausedRemainingMs = undefined;
+        if (remaining !== undefined && remaining <= 0) {
+            this.recentRecord = undefined;
+            this.syncRecentRecordToast();
+            return;
+        }
+        this.scheduleRecentRecordDismiss(remaining ?? RECENT_RECORD_UNDO_MS);
     }
 
     private async undoRecentRecord(): Promise<boolean> {
         const recent = this.recentRecord;
         if (!recent) return false;
         this.recentRecord = undefined;
-        if (this.recentRecordTimer !== undefined) {
-            window.clearTimeout(this.recentRecordTimer);
-            this.recentRecordTimer = undefined;
-        }
+        this.clearRecentRecordTimer();
+        this.recentRecordPausedRemainingMs = undefined;
         this.syncRecentRecordToast();
         const events = (recent.eventIds?.length ? recent.eventIds : [recent.eventId])
             .map((id) => getEventById(this.store, id))
@@ -17429,10 +17522,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (actions) {
             await openTab({
                 app: this.app as never,
-                doc: {id: doc, action: actions} as never,
+                doc: {id: doc, action: actions, removeCurrentTab: false} as never,
             });
         } else {
-            await openTab({app: this.app, doc: {id: doc}});
+            await openTab({app: this.app, doc: {id: doc, removeCurrentTab: false}} as never);
         }
     }
 
@@ -18541,10 +18634,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.summaryRequestId += 1;
             /* T-1916：跨午夜排雷——清理跨日失效的回执、待处理临时项与旧日日记段落映射，防止长驻进程内存泄漏或误撤销隔夜日记 */
             this.recentRecord = undefined;
-            if (this.recentRecordTimer !== undefined) {
-                window.clearTimeout(this.recentRecordTimer);
-                this.recentRecordTimer = undefined;
-            }
+            this.clearRecentRecordTimer();
+            this.recentRecordPausedRemainingMs = undefined;
             this.recentLifelogBlocks.clear();
             this.clearJournalTargetCache();
             this.summaryResidentWritten.clear();

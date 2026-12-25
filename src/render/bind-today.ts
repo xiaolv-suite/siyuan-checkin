@@ -148,11 +148,17 @@ export async function runBackfillFlow(host: BackfillHost, item: CheckinItem, tri
     lvLaunchpad.haptic(10);
     const todayKey = dateKey(currentCalendarDate());
     const yesterdayKey = addDays(todayKey, -1) || todayKey;
+    const dayBeforeKey = addDays(todayKey, -2) || yesterdayKey;
     const entered = await openPromptDialog({
         title: item.name,
         message: t("today.backfillPrompt", {name: item.name}),
         defaultValue: yesterdayKey,
         placeholder: "YYYY-MM-DD",
+        inputType: "date",
+        presets: [
+            {label: t("today.backfillYesterday"), value: yesterdayKey},
+            {label: t("today.backfillDayBefore"), value: dayBeforeKey},
+        ],
     });
     if (!entered) return;
     const cleanDate = entered.trim();

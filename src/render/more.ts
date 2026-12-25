@@ -6,6 +6,8 @@ export interface MoreNavigationHost {
     showOccasions?(root?: HTMLElement): void;
     showArchived(root?: HTMLElement): void;
     showSettings(root?: HTMLElement): void;
+    /** 直接打开设置页并定位到目标分组（由宿主在设置页渲染后一次完成，不再轮询）。 */
+    openSettingsGroup?(group: string, root?: HTMLElement): void;
     showEditor(item?: CheckinItem, returnTo?: "today" | "review" | "insights" | "more", root?: HTMLElement): void;
     /** 手机端今日页头会隐藏页头动作，更多页保留一个明确可点的今日日记入口。 */
     openDailyNote?(root?: HTMLElement): Promise<void> | void;
@@ -61,38 +63,7 @@ export function bindMoreNavigationFor(host: MoreNavigationHost, root: HTMLElemen
         }
         const group = action === "appearance" || action === "data" || action === "external" || action === "about" ? action : undefined;
         if (!group) return;
-        host.showSettings(root);
-        if (host.pageForRoot?.(root) === "settings" || !host.pageForRoot) {
-            /* 设置页的导航绑定在 settings 动态块加载完成后才建立；而且块加载后的
-               二次 render 会恢复保存的 scrollTop。这里不点 nav、也不 scrollIntoView，
-               直接滚动设置页自己的 scroller，并短时重试到 nav 的 active 同步到目标组，
-               避免“首次点击空转 / 即时滚动打断平滑滚动”两类问题。 */
-            const revealGroup = (tries = 0) => {
-                if (!root.isConnected) return;
-                const scroller = root.querySelector<HTMLElement>(".lc-checkin--settings");
-                const targetCard = root.querySelector<HTMLElement>(`[data-settings-group="${group}"]`);
-                if (!scroller || !targetCard) {
-                    if (tries < 60) window.setTimeout(() => revealGroup(tries + 1), 50);
-                    return;
-                }
-                const scrollerRect = scroller.getBoundingClientRect();
-                const cardRect = targetCard.getBoundingClientRect();
-                const nextTop = scroller.scrollTop + cardRect.top - scrollerRect.top - 12;
-                scroller.scrollTo({top: Math.max(0, nextTop), behavior: "auto"});
-                const navBtn = root.querySelector<HTMLButtonElement>(`[data-settings-nav="${group}"]`);
-                const active = Boolean(navBtn?.classList.contains("is-active")
-                    || navBtn?.getAttribute("aria-current") === "true");
-                if (!active && tries < 60) {
-                    window.setTimeout(() => revealGroup(tries + 1), 50);
-                    return;
-                }
-                const heading = targetCard.querySelector<HTMLElement>("h2");
-                if (heading) {
-                    heading.setAttribute("tabindex", "-1");
-                    heading.focus({preventScroll: true});
-                }
-            };
-            revealGroup();
-        }
+        if (host.openSettingsGroup) host.openSettingsGroup(group, root);
+        else host.showSettings(root);
     }));
 }

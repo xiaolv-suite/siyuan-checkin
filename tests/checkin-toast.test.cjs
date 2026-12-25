@@ -37,7 +37,10 @@ assert.doesNotMatch(fragments, /state === "saving"[\s\S]{0,180}lc-checkin__save-
 assert.match(fragments, /state === "error"[\s\S]{0,180}role="alert"/, "save errors remain visible and retryable");
 assert.match(fragments, /lc-checkin__item-secondary-action/, "secondary actions should not truncate the item title");
 
-assert.match(indexSource, /this\.recentRecordTimer = window\.setTimeout\([\s\S]*?\}, 2600\);/, "check-in feedback should dismiss quickly");
+const undoWindowSource = fs.readFileSync(path.join(root, "src", "features", "undo-window.ts"), "utf8");
+assert.match(undoWindowSource, /RECENT_RECORD_UNDO_MS\s*=\s*6000;/, "check-in feedback undo window should be 6 seconds");
+assert.match(indexSource, /this\.recentRecordTimer = window\.setTimeout\([\s\S]*?\}, delayMs\);/, "check-in feedback timer should use the shared undo window");
+assert.match(indexSource, /pauseRecentRecordDismiss\(\)[\s\S]*?resumeRecentRecordDismiss\(\)/, "check-in feedback toast supports hover/focus pause");
 assert.match(fragments, /<main class="lc-checkin__list">[\s\S]*?<\/main>\s*\$\{recentRecord\}/, "check-in feedback must render after the list, not in the mobile header flow");
 assert.equal((fragments.match(/\$\{recentRecord\}/g) || []).length, 1, "check-in feedback must render exactly once");
 assert.match(indexSource, /surface\?\.querySelector<HTMLElement>\("\.lc-checkin__recent-record"\)[\s\S]*?root\.appendChild\(recentRecordToast\)/, "check-in feedback must be hoisted to the plugin window host");
