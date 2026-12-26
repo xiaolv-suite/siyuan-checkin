@@ -601,7 +601,6 @@
         .lc-checkin__priority-reminder { padding-block: 6px; margin-bottom: 8px; }
         .lc-checkin__console.lc-checkin__next-hero {
             padding-block: 10px;
-            margin-bottom: 8px;
             border-left: 4px solid var(--lc-checkin-accent);
         }
         .lc-checkin__overview > div {
@@ -1921,7 +1920,7 @@
     border: 1px solid var(--lc-checkin-border, var(--b3-border-color, rgba(0, 0, 0, 0.08))) !important;
     box-shadow: 0 16px 48px -8px rgba(0, 0, 0, 0.22) !important;
     overflow: visible;
-    animation: lc-dialog-pop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: lc-dialog-pop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 
     :is([data-theme-mode="dark"], body.body--dark, html.dark) &:not([data-appearance="light"]),
     &[data-appearance="dark"],
@@ -1978,7 +1977,7 @@
 
 @keyframes lc-dialog-pop {
     from { opacity: 0; transform: scale(0.96) translateY(-4px); }
-    to { opacity: 1; transform: scale(1) translateY(0); }
+    to { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2490,7 +2489,6 @@
 
         .lc-checkin__overview > div {
             border: 1px solid var(--lc-checkin-border);
-            border-radius: 14px;
             box-shadow: var(--lc-checkin-shadow-sm);
         }
 

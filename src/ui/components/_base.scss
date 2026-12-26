@@ -587,7 +587,6 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__mobile-nav button { user-select:none; -webkit-tap-highlight-color:transparent; }
 
-.lc-checkin__mobile-nav button small { display:block; max-width:100%; overflow:hidden; }
 
 .lc-checkin__empty { min-width:0; overflow-wrap:anywhere; flex-direction: column; }
 
@@ -1170,7 +1169,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   .lc-checkin__search-field > button { min-width: 44px; min-height: 44px; border-radius: 50%; }
   /* Sixth narrow-surface pass: containment, themed surfaces and compact-height controls. */
   [data-appearance="dark"] .lc-checkin__mobile-nav { background: var(--lc-checkin-bg); }
-  .lc-checkin__mobile-nav { padding-bottom: max(5px, calc(5px + env(safe-area-inset-bottom))); background: var(--lc-checkin-bg); }
+  .lc-checkin__mobile-nav { padding-bottom: max(5px, calc(5px + env(safe-area-inset-bottom))); }
   /* 回顾页：日历选中描边、详情回滚锚点（原 index.scss 视口 600px 块迁移；
        该块中的 density/theme options 是已退役组件的死规则，不迁移） */
 }
@@ -6464,8 +6463,6 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 .lc-reflection-dialog-host {
     padding: 18px 22px;
     box-sizing: border-box;
-    min-height: 0;
-    height: auto;
 
     &.is-mobile {
         padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
