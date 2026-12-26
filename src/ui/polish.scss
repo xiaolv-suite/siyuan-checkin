@@ -874,10 +874,10 @@
             }
             svg.lc-chart {
                 .lc-chart-axis, .lc-chart-label {
-                    fill: color-mix(in srgb, var(--lc-checkin-muted) 85%, #FFFFFF) !important;
+                    fill: color-mix(in srgb, var(--lc-checkin-muted) 85%, var(--lc-checkin-text)) !important;
                 }
                 .lc-chart-value {
-                    fill: #FFFFFF !important;
+                    fill: var(--lc-checkin-text) !important;
                 }
             }
         }
@@ -1459,7 +1459,7 @@
                 transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 
                 &.is-strong {
-                    background: linear-gradient(90deg, var(--lc-checkin-accent) 0%, var(--lc-checkin-success, #10b981) 100%);
+                    background: linear-gradient(90deg, var(--lc-checkin-accent) 0%, var(--lc-checkin-success) 100%);
                 }
                 &.is-growing {
                     background: var(--lc-checkin-accent);
@@ -1788,8 +1788,8 @@
         font-size: 12px;
         padding: 2px 8px;
         border-radius: 9999px;
-        background: color-mix(in srgb, var(--lc-checkin-success, #10b981) 12%, var(--lc-checkin-surface));
-        color: var(--lc-checkin-success-text, #059669);
+        background: color-mix(in srgb, var(--lc-checkin-success) 12%, var(--lc-checkin-surface));
+        color: var(--lc-checkin-success-text);
 
         &.is-done {
             font-weight: 600;
@@ -1925,9 +1925,9 @@
     :is([data-theme-mode="dark"], body.body--dark, html.dark) &:not([data-appearance="light"]),
     &[data-appearance="dark"],
     &.lc-checkin-dialog--dark {
-        background: #1B1D27 !important;
-        border-color: #2C2F3F !important;
-        color: #ECEFF4;
+        background: var(--lc-checkin-surface, var(--b3-theme-surface, #1C1F26)) !important;
+        border-color: var(--lc-checkin-border, var(--b3-border-color, #2C2F3F)) !important;
+        color: var(--lc-checkin-text, var(--b3-theme-on-background, #ECEFF4));
     }
 
     &.lc-checkin-dialog--custom-header > .b3-dialog__header {
@@ -2021,8 +2021,8 @@
             &.is-active,
             &[aria-current="true"],
             &[aria-selected="true"] {
-                background: var(--lc-checkin-accent-soft, rgba(59, 130, 246, 0.18)) !important;
-                color: var(--lc-checkin-accent-text, #3b82f6) !important;
+                background: var(--lc-checkin-accent-soft) !important;
+                color: var(--lc-checkin-accent-text) !important;
                 font-weight: 600 !important;
             }
         }
@@ -2119,27 +2119,27 @@
 /* ══════════ 暗黑主题下打卡设置页卡片与文本层次增强 ══════════ */
 :is([data-theme-mode="dark"], [data-appearance="dark"], body.body--dark, body.theme--dark, html.dark, body.dark) .lc-checkin--settings {
     .lc-checkin__settings-card {
-        background: color-mix(in srgb, var(--lc-checkin-surface, #1e222d) 92%, #000 8%) !important;
-        border-color: color-mix(in srgb, var(--lc-checkin-border, #333a4d) 80%, rgba(255, 255, 255, 0.08) 20%) !important;
+        background: color-mix(in srgb, var(--lc-checkin-surface) 92%, #000 8%) !important;
+        border-color: color-mix(in srgb, var(--lc-checkin-border) 80%, var(--lc-checkin-deep-border) 20%) !important;
 
         h2 {
-            color: var(--lc-checkin-text, #f0f3f6) !important;
+            color: var(--lc-checkin-text) !important;
         }
 
         p, small {
-            color: color-mix(in srgb, var(--lc-checkin-text, #f0f3f6) 72%, transparent) !important;
+            color: color-mix(in srgb, var(--lc-checkin-text) 72%, transparent) !important;
         }
     }
 
     .lc-checkin__settings-row {
-        border-bottom-color: color-mix(in srgb, var(--lc-checkin-border, #333a4d) 65%, transparent) !important;
+        border-bottom-color: color-mix(in srgb, var(--lc-checkin-border) 65%, transparent) !important;
 
         .lc-checkin__settings-label > span {
-            color: var(--lc-checkin-text, #f0f3f6) !important;
+            color: var(--lc-checkin-text) !important;
         }
 
         .lc-checkin__settings-label small {
-            color: color-mix(in srgb, var(--lc-checkin-text, #f0f3f6) 65%, transparent) !important;
+            color: color-mix(in srgb, var(--lc-checkin-text) 65%, transparent) !important;
         }
     }
 }
@@ -2673,6 +2673,9 @@
     box-shadow: var(--lc-checkin-shadow-lg, 0 12px 32px rgba(15, 23, 42, 0.12)) !important;
 
     &.lc-checkin-dialog--dark {
+        --lc-checkin-surface: #1C1F26;
+        --lc-checkin-border: #2C2F3F;
+        --lc-checkin-text: #ECEFF4;
         --b3-theme-background: #14161B;
         --b3-theme-surface: #1C1F26;
         --b3-theme-surface-light: #252934;
@@ -2681,7 +2684,7 @@
         --b3-theme-on-surface: #ECEFF4;
         --b3-theme-on-surface-light: #9FA6B5;
         --b3-theme-primary: #9B9EF0;
-        color: #ECEFF4;
+        color: var(--lc-checkin-text);
     }
 }
 
