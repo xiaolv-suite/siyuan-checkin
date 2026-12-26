@@ -587,7 +587,6 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__mobile-nav button { user-select:none; -webkit-tap-highlight-color:transparent; }
 
-.lc-checkin__mobile-nav button small { display:block; max-width:100%; overflow:hidden; }
 
 .lc-checkin__empty { min-width:0; overflow-wrap:anywhere; flex-direction: column; }
 
@@ -962,8 +961,8 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 .lc-checkin__focus-button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 7px; color: var(--lc-checkin-muted); background: transparent; font-size: 14px; cursor: pointer;
     &:hover { border-color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); }
     &.is-focusing {
-        color: #fff !important;
-        background: var(--lc-checkin-accent, #ef4444) !important;
+        color: var(--lc-checkin-accent-contrast) !important;
+        background: var(--lc-checkin-accent) !important;
         border-color: transparent !important;
     }
 }
@@ -1136,7 +1135,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   .lc-checkin__reminder-row .lc-checkin__reminder-actions { grid-column: 3; grid-row: 1 / span 2; }
   .lc-checkin { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transparent; color: var(--lc-checkin-text); }
   .lc-checkin__month-nav button { min-width: 44px; min-height: 44px; }
-  .b3-dialog__container.lc-checkin-dialog--mobile { background: color-mix(in srgb, #000 32%, transparent); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+  .b3-dialog__container.lc-checkin-dialog--mobile { background: color-mix(in srgb, #000 32%, transparent); }
   .b3-dialog__container.lc-checkin-dialog--mobile .b3-dialog__content { overflow: hidden; border-radius: 18px 18px 0 0; }
   .lc-checkin-dialog-host--mobile { isolation: isolate; }
   .lc-checkin-dialog-host--mobile .lc-checkin { position: relative; z-index: 1; box-shadow: 0 -4px 24px color-mix(in srgb, var(--lc-checkin-text) 12%, transparent); }
@@ -1170,7 +1169,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
   .lc-checkin__search-field > button { min-width: 44px; min-height: 44px; border-radius: 50%; }
   /* Sixth narrow-surface pass: containment, themed surfaces and compact-height controls. */
   [data-appearance="dark"] .lc-checkin__mobile-nav { background: var(--lc-checkin-bg); }
-  .lc-checkin__mobile-nav { padding-bottom: max(5px, calc(5px + env(safe-area-inset-bottom))); background: var(--lc-checkin-bg); }
+  .lc-checkin__mobile-nav { padding-bottom: max(5px, calc(5px + env(safe-area-inset-bottom))); }
   /* 回顾页：日历选中描边、详情回滚锚点（原 index.scss 视口 600px 块迁移；
        该块中的 density/theme options 是已退役组件的死规则，不迁移） */
 }
@@ -6464,8 +6463,6 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
 .lc-reflection-dialog-host {
     padding: 18px 22px;
     box-sizing: border-box;
-    min-height: 0;
-    height: auto;
 
     &.is-mobile {
         padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));

@@ -928,8 +928,8 @@
     color: var(--lc-checkin-muted);
     background: color-mix(in srgb, var(--lc-checkin-border) 26%, transparent);
     &:hover {
-        color: var(--lc-checkin-destructive, #EF4444);
-        background: color-mix(in srgb, var(--lc-checkin-destructive, #EF4444) 12%, transparent);
+        color: var(--lc-checkin-danger-text);
+        background: color-mix(in srgb, var(--lc-checkin-danger-text) 12%, transparent);
     }
     &:active {
         transform: scale(0.96);
