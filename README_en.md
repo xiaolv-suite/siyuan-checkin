@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.48** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.50** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,19 +26,19 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.48 (UI Modernization Pilot, Mobile 390 Polish and Shared lv-kit T0 Sync)
+## 🚀 What's New in v2026.12.50 (Bare-Chinese 22→0, Non-First-Card Primary CTA Real-Kernel Verification & Mobile Undo Toast Occlusion Fix)
 
-> Follows the previous release. The v2026.12.48 unified release for Lv Check-in completes the scoped UI modernization pilot (modal motion 0.18s ending at `transform:none` without `forwards`, equivalent duplicate rule cleanup, dark/alt surface fallbacks and misnamed destructive semantic tokens, redundant `blur(2px)` removal) and ships mobile real-shot fixes (new check-in bottom bar layout and light focus-button contrast), plus lv-kit T0 sync (real-time `getDoc()` slimming for document and the kernel MCP wrapper); user Markdown, budget JSON, test gates and local storage formats are unchanged.
+> This v2026.12.50 Track 2 release for Lv Check-in removes the remaining 22 bare-Chinese strings with aligned bilingual keys; verifies the non-first-card primary CTA in an isolated SiYuan 3.9.1 kernel with a 5-card fixture across 4 conditions, closing the 12.22 verification debt (with C-01..C-04 rechecked); and fixes the 390×844 mobile bottom undo toast being covered by the bottom navigation bar. Function logic, user Markdown, budget JSON and local storage formats are unchanged.
 
-- **UI modernization P0/P1**: modal motion is now 0.18s with `transform:none` and no `forwards`; removed equivalent duplicate rules; dark/alt surface fallbacks and misnamed destructive tokens converge on semantic tokens; redundant `blur(2px)` removed.
-- **Mobile 390 real-shot fixes**: the new check-in item bottom bar no longer squeezes or misaligns. The light `.is-focusing` focus button contrast is corrected.
-- **Shared lv-kit T0**: synced the slimmed real-time `getDoc()` `lv-notice-kit.ts` projection and the new `lv-kernel-mcp.ts` wrapper (30 generated lock entries, `sourceCommit` stays `2397956b…`).
-- **Docs & verification**: `src/version.ts` and release materials move to 2026.12.48; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON, test gates and local storage formats are unchanged.
-- **Release**: v2026.12.48 published as GitHub Release (release id 499221019, published 2026-12-27T05:43:04Z; tag CI Linux `package.zip` 1755869 B / SHA-256 `fb73ccb51672e1d4992b979dce8a1a7c4f8b0bdcd9e7ec7ab808036f4121a0e7`; local Windows snapshot 1755904 B / `4b3b356d…` differs in size and digest; `package.zip.sha256` 78 B asset digest `af96bd73…`, `release-provenance.json` 8077 B / `f183638a…`).
+- **Bare-Chinese 22→0**: all remaining 22 bare-Chinese notifications in `src/index.ts` (17), `src/render/bind-editor.ts` (3) and `src/render/save-form.ts` (2) now go through `t()`, with 12 new keys added to both `zhCN` and `enUS` (3,365→3,377, key sets and placeholders aligned); the diagnostic clipboard failure now uses a dedicated `msg.diagnosticsCopyDenied` key, removing the contradictory copied-plus-failed wording.
+- **12.22 non-first-card primary CTA verification debt closed**: in an isolated SiYuan 3.9.1 kernel with a 5-card fixture, the non-first-card primary CTA was really clicked across 4 conditions (desktop 1440×900 light/dark and mobile 390×844 light/dark) — target-card events 0→1 with all other cards unchanged, button 100×44 on desktop / 44×44 on mobile, all hit tests passed, zero overflow/errors, `hostUnchanged=true`; C-01..C-04 were rechecked as already effective on main.
+- **Mobile bottom undo toast occlusion fix**: `src/ui/components/_today.scss` lifts `.lc-checkin__recent-record` inside mobile hosts above the bottom navigation bar (`bottom: calc(max(var(--lc-checkin-nav-height, 58px), 65px) + env(safe-area-inset-bottom) + 10px)`); at 390×844 the measured `toastRect.bottom=769 ≤ navRect.top=779` (zero overlap, 10px gap), the 48×44 Undo button passed all five hit points and a real click reverted the event (1→0); the desktop position is unchanged.
+- **Docs & verification**: `src/version.ts`, both READMEs, `CHANGELOG.md`, `docs/CURRENT-STATUS.md` and the new `docs/v2026.12.50-change-log.md` / `docs/releases/release-notes-2026.12.50.md` are synced to 2026.12.50; the README shows only the latest release directly and folds history into the single collapsible; budget JSON, test gates and local storage formats are unchanged.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.48 (2026-12-27)**: Track 0 stabilization batch for Lv Check-in — UI modernization pilot, mobile 390 polish, shared lv-kit T0 sync (`getDoc()` and `lv-kernel-mcp.ts`) and docs/verification.
 - **v2026.12.43 (2026-12-25)**: Wave 1 core UX for Lv Check-in — check-in receipt undo window extended to 6s with hover/focus pause, Yesterday/Day-before backfill presets with a native date picker, poll-free More → Settings, and native forward/back tab history restoring page and scroll position; budget JSON and local storage formats unchanged.
 - **v2026.12.42 (2026-12-25)**: maintenance patch (8-repo unified): More page no longer depends on the lazy page-nav chunk, keeping entries usable when it fails/offline.
 - **v2026.12.41 (2026-12-25)**: Wave1 budget slimming: lazy `page-nav` chunk (main gzip 678,698→663,110 B) with load-failure fallback and click retry.
