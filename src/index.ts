@@ -18583,7 +18583,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             void navigator.clipboard.writeText(payload).then(() => {
                 showMessage(t("init.diagnosticsCopied"));
             }, () => {
-                showMessage(t("init.diagnosticsCopied") + t("msg.diagnosticsCopyDeniedSuffix"), 5000, "error");
+                showMessage(t("msg.diagnosticsCopyDenied"), 5000, "error");
             });
         } else {
             showMessage(t("msg.clipboardFail"), 5000, "error");

@@ -3383,7 +3383,7 @@ const zhCN: Dict = {
     "msg.openCompassAiSettingsHint": "请点击思源顶栏「小驴罗盘」图标，进入「AI 调度中枢」完成配置。",
     "msg.aiPolishNoTodayRecords": "今日暂无打卡记录，先去完成一项打卡吧！",
     "msg.syncLockOccasionStaged": "思源正在同步云端改动，纪念日打卡项已暂存，稍后自动同步写盘",
-    "msg.diagnosticsCopyDeniedSuffix": "（复制失败：剪贴板权限被拒绝，可改用导出文件）",
+    "msg.diagnosticsCopyDenied": "诊断信息已生成，但复制失败：剪贴板权限被拒绝，可改用导出文件",
     "msg.editorIconApplyFail": "[小驴打卡] {detail}",
     "msg.editorValidationError": "[小驴打卡] {detail}",
 };
@@ -6763,7 +6763,7 @@ const enUS: Dict = {
     "msg.openCompassAiSettingsHint": "Click the \"Xiaolv Compass\" icon in SiYuan's top bar and open \"AI Hub\" to finish setup.",
     "msg.aiPolishNoTodayRecords": "No check-ins yet today — complete one first!",
     "msg.syncLockOccasionStaged": "SiYuan is syncing cloud changes. Occasion check-in items are staged and will be saved automatically shortly.",
-    "msg.diagnosticsCopyDeniedSuffix": " (Copy failed: clipboard permission was denied; export to a file instead.)",
+    "msg.diagnosticsCopyDenied": "Diagnostic details are ready, but copying failed: clipboard permission was denied. Export to a file instead.",
     "msg.editorIconApplyFail": "[Lv Check-in] {detail}",
     "msg.editorValidationError": "[Lv Check-in] {detail}",
 };
