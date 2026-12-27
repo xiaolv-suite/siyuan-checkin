@@ -24,6 +24,7 @@ src/render/lv-ai-router.ts linguist-generated=true
 src/render/lv-en-wire.ts linguist-generated=true
 src/render/lv-encrypted-notebook.ts linguist-generated=true
 src/render/lv-focus-trap.ts linguist-generated=true
+src/render/lv-kernel-mcp.ts linguist-generated=true
 src/render/lv-notice-kit.ts linguist-generated=true
 src/render/lv-safe-mode.ts linguist-generated=true
 src/render/lv-secret-host.ts linguist-generated=true
