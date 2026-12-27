@@ -7664,7 +7664,7 @@ private reviewCompatibilitySnapshot?: {
                 // undoRecentRecord 内部 await enqueueMutation，operation 异常会向上传播；浮空 rejection 静默丢失（2026-11-17 走查）
                 void this.undoRecentRecord().catch((err) => {
                     try { console.warn("[小驴打卡] 撤销打卡失败:", err); } catch { /* ignore */ }
-                    showMessage(t("msg.undoFail") || "撤销失败，请重试", 3500, "error");
+                    showMessage(t("msg.undoFail"), 3500, "error");
                 }).finally(() => {
                     if (undoBtn?.isConnected) {
                         undoBtn.disabled = false;
@@ -11047,7 +11047,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                 await lvBackup.openExportDialog();
             } catch (err) {
                 console.error("[siyuan-checkin] 打开全生态备份确认界面失败:", err);
-                showMessage("无法打开全生态备份确认界面");
+                showMessage(t("msg.ecosystemBackupOpenFail"));
             }
         }));
         root.querySelector<HTMLElement>("[data-action='vault-backup-now']")?.addEventListener("click", (event) => runSettingsAction(event.currentTarget as HTMLElement, async () => {
@@ -13369,7 +13369,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             await this.persist();
         } catch (err) {
             if (isLvSyncLockError(err)) {
-                showMessage("思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘", 4000, "info");
+                showMessage(t("msg.syncLockItemStaged"), 4000, "info");
                 for (const item of created) this.broadcast({type: "item-created", item});
                 this.invalidateSummary();
                 return created.length;
@@ -13426,7 +13426,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             await this.persist();
         } catch (err) {
             if (isLvSyncLockError(err)) {
-                showMessage("思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘", 4000, "info");
+                showMessage(t("msg.syncLockItemStaged"), 4000, "info");
                 for (const item of created) this.broadcast({type: "item-created", item});
                 this.invalidateSummary();
                 return created.length;
@@ -13516,7 +13516,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         item = created;
                     } catch (err) {
                         if (isLvSyncLockError(err)) {
-                            showMessage("思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘", 4000, "info");
+                            showMessage(t("msg.syncLockItemStaged"), 4000, "info");
                             this.broadcast({type: "item-created", item: created});
                             this.invalidateSummary();
                             item = created;
@@ -13583,7 +13583,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     this.advanceFirstSuccess("item-created");
                 } catch (err) {
                     if (isLvSyncLockError(err)) {
-                        showMessage("思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘", 4000, "info");
+                        showMessage(t("msg.syncLockItemStaged"), 4000, "info");
                         for (const item of createdItems) this.broadcast({type: "item-created", item});
                         this.invalidateSummary();
                     } else {
@@ -13645,7 +13645,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     this.advanceFirstSuccess("item-created");
                 } catch (err) {
                     if (isLvSyncLockError(err)) {
-                        showMessage("思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘", 4000, "info");
+                        showMessage(t("msg.syncLockItemStaged"), 4000, "info");
                         for (const item of createdItems) this.broadcast({type: "item-created", item});
                         this.invalidateSummary();
                     } else {
@@ -13700,7 +13700,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     this.advanceFirstSuccess("item-created");
                 } catch (err) {
                     if (isLvSyncLockError(err)) {
-                        showMessage("思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘", 4000, "info");
+                        showMessage(t("msg.syncLockItemStaged"), 4000, "info");
                         targetItem = created;
                         this.broadcast({type: "item-created", item: created});
                         this.invalidateSummary();
@@ -14795,7 +14795,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     const monthPrefix = startDate.slice(0, 7);
                     const used = getMonthlyStreakFreezeCount(livePeriods, monthPrefix);
                     if (used >= MONTHLY_STREAK_FREEZE_LIMIT) {
-                        showMessage(`本月自律免死金牌已达上限 (${used}/${MONTHLY_STREAK_FREEZE_LIMIT})`);
+                        showMessage(t("msg.streakFreezeLimitReached", { used, limit: MONTHLY_STREAK_FREEZE_LIMIT }));
                         return;
                     }
                 }
@@ -16125,9 +16125,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         if (!canApplyStreakFreeze(this.streakFreezePeriods, targetDate, MONTHLY_STREAK_FREEZE_LIMIT, item.id)) {
             const used = getMonthlyStreakFreezeCount(this.streakFreezePeriods, monthPrefix);
             if (used >= MONTHLY_STREAK_FREEZE_LIMIT) {
-                showMessage(`本月自律免死金牌已达上限 (${used}/${MONTHLY_STREAK_FREEZE_LIMIT})`);
+                showMessage(t("msg.streakFreezeLimitReached", { used, limit: MONTHLY_STREAK_FREEZE_LIMIT }));
             } else {
-                showMessage("该习惯在目标日期已在冷冻保护期内");
+                showMessage(t("msg.streakFreezeAlreadyProtected"));
             }
             return false;
         }
@@ -16303,7 +16303,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, `${markdown}\n`);
             if (ok) {
                 if (button) lvNotify.inline(button, t("today.lifelogSyncedBadge"));
-                else showMessage("已成功将今日全生态活动追加至日记");
+                else showMessage(t("msg.ecosystemActivitiesAppended"));
                 if (createdBlockId) {
                     void this.kernelPost("/api/attr/setBlockAttrs", {
                         id: String(createdBlockId),
@@ -16413,7 +16413,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const {createdBlockId, ok} = await this.appendUnderMarkdownSection(target.docId, header, `${markdown}\n`);
             if (ok) {
                 if (button) lvNotify.inline(button, t("today.lifelogSyncedBadge"));
-                else showMessage("🌙 已成功将今日全家桶作战大盘与生活轨迹汇编入日记！");
+                else showMessage(t("msg.bedtimeEcosystemDiaryAppended"));
                 if (createdBlockId) {
                     void this.kernelPost("/api/attr/setBlockAttrs", {
                         id: String(createdBlockId),
@@ -16433,7 +16433,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         try {
             lvLaunchpad.openSettings("ai");
         } catch {
-            showMessage("请点击思源顶栏「小驴罗盘」图标，进入「AI 调度中枢」完成配置。");
+            showMessage(t("msg.openCompassAiSettingsHint"));
         }
     }
 
@@ -16454,7 +16454,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const tomorrowKey = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
         const todayEvents = getEventsInDateRange(this.store, todayKey, tomorrowKey).filter((e) => e.kind !== "skip");
         if (todayEvents.length === 0) {
-            showMessage("今日暂无打卡记录，先去完成一项打卡吧！");
+            showMessage(t("msg.aiPolishNoTodayRecords"));
             return;
         }
         const itemMap = new Map(this.store.items.map((i) => [i.id, i.name]));
@@ -16824,7 +16824,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             await this.persist();
         } catch (err) {
             if (isLvSyncLockError(err)) {
-                if (this.isCurrentOccasionSurface(root)) showMessage("思源正在同步云端改动，纪念日打卡项已暂存，稍后自动同步写盘", 4000, "info");
+                if (this.isCurrentOccasionSurface(root)) showMessage(t("msg.syncLockOccasionStaged"), 4000, "info");
                 return true;
             }
             this.store = previous;
@@ -18583,7 +18583,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             void navigator.clipboard.writeText(payload).then(() => {
                 showMessage(t("init.diagnosticsCopied"));
             }, () => {
-                showMessage(t("init.diagnosticsCopied") + "（复制失败：剪贴板权限被拒绝，可改用导出文件）", 5000, "error");
+                showMessage(t("init.diagnosticsCopied") + t("msg.diagnosticsCopyDeniedSuffix"), 5000, "error");
             });
         } else {
             showMessage(t("msg.clipboardFail"), 5000, "error");

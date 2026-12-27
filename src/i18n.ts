@@ -3374,6 +3374,18 @@ const zhCN: Dict = {
     "ai.coachDoneInline": "AI 教练指南已生成",
     "ai.coachDoneCapsule": "AI 习惯教练指南生成成功！",
     "ai.coachFailedGuide": "生成 AI 习惯指南失败，请检查网络或前往「小驴罗盘 → AI 调度中枢」核对配置。",
+    "msg.ecosystemBackupOpenFail": "无法打开全生态备份确认界面",
+    "msg.syncLockItemStaged": "思源正在同步云端改动，打卡项已暂存内存中，稍后将自动同步写盘",
+    "msg.streakFreezeLimitReached": "本月自律免死金牌已达上限 ({used}/{limit})",
+    "msg.streakFreezeAlreadyProtected": "该习惯在目标日期已在冷冻保护期内",
+    "msg.ecosystemActivitiesAppended": "已成功将今日全生态活动追加至日记",
+    "msg.bedtimeEcosystemDiaryAppended": "🌙 已成功将今日全家桶作战大盘与生活轨迹汇编入日记！",
+    "msg.openCompassAiSettingsHint": "请点击思源顶栏「小驴罗盘」图标，进入「AI 调度中枢」完成配置。",
+    "msg.aiPolishNoTodayRecords": "今日暂无打卡记录，先去完成一项打卡吧！",
+    "msg.syncLockOccasionStaged": "思源正在同步云端改动，纪念日打卡项已暂存，稍后自动同步写盘",
+    "msg.diagnosticsCopyDeniedSuffix": "（复制失败：剪贴板权限被拒绝，可改用导出文件）",
+    "msg.editorIconApplyFail": "[小驴打卡] {detail}",
+    "msg.editorValidationError": "[小驴打卡] {detail}",
 };
 
 const enUS: Dict = {
@@ -6742,6 +6754,18 @@ const enUS: Dict = {
     "ai.coachDoneInline": "AI coach guide ready",
     "ai.coachDoneCapsule": "AI habit coach guide generated!",
     "ai.coachFailedGuide": "Failed to generate the AI habit guide. Check network or Xiaolv Compass → AI Hub.",
+    "msg.ecosystemBackupOpenFail": "Unable to open the ecosystem backup confirmation dialog",
+    "msg.syncLockItemStaged": "SiYuan is syncing cloud changes. Check-in items are staged in memory and will be saved automatically shortly.",
+    "msg.streakFreezeLimitReached": "Monthly streak freeze limit reached ({used}/{limit})",
+    "msg.streakFreezeAlreadyProtected": "This habit is already within a freeze protection period on the target date.",
+    "msg.ecosystemActivitiesAppended": "Today's ecosystem activities were appended to the daily note.",
+    "msg.bedtimeEcosystemDiaryAppended": "🌙 Today's full ecosystem dashboard and life log were compiled into the daily note!",
+    "msg.openCompassAiSettingsHint": "Click the \"Xiaolv Compass\" icon in SiYuan's top bar and open \"AI Hub\" to finish setup.",
+    "msg.aiPolishNoTodayRecords": "No check-ins yet today — complete one first!",
+    "msg.syncLockOccasionStaged": "SiYuan is syncing cloud changes. Occasion check-in items are staged and will be saved automatically shortly.",
+    "msg.diagnosticsCopyDeniedSuffix": " (Copy failed: clipboard permission was denied; export to a file instead.)",
+    "msg.editorIconApplyFail": "[Lv Check-in] {detail}",
+    "msg.editorValidationError": "[Lv Check-in] {detail}",
 };
 
 const DICTS: Record<PluginLanguage, Dict> = {"zh-CN": zhCN, "en-US": enUS};

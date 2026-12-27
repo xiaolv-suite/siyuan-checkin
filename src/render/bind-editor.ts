@@ -576,7 +576,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
             await applyLocalIcon(icon, t("msg.upload"));
         } catch (error) {
             if (!isCurrentSession()) return;
-            showMessage(`[小驴打卡] ${safeEditorErrorDetail(error)}`);
+            showMessage(t("msg.editorIconApplyFail", { detail: safeEditorErrorDetail(error) }));
         }
     });
     root.querySelector<HTMLElement>("[data-action='download-custom-icon']")?.addEventListener("click", async () => {
@@ -1302,7 +1302,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         const validation = validateEditorInput({name, kind, target, unit, schedule: scheduleType, weekdays: data.getAll("weekday").map(Number), quotaAmount: Number(data.get("quotaAmount"))});
         if (!validation.valid) {
             applyEditorValidationFeedback(form, validation.errors, false, undefined, {title: t("editor.errorSummaryTitle")});
-            showMessage(`[小驴打卡] ${validation.errors.name || validation.errors.target || validation.errors.unit || validation.errors.schedule || t("msg.formInvalid")}`);
+            showMessage(t("msg.editorValidationError", { detail: validation.errors.name || validation.errors.target || validation.errors.unit || validation.errors.schedule || t("msg.formInvalid") }));
             return;
         }
         const existing = host.userTemplates.find((template) => template.name === name);
@@ -1460,7 +1460,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
             const anchorInvalid = Boolean(requestedAnchorBlock && !anchorBlockId);
             if (!validation.valid || anchorInvalid) {
                 applyEditorValidationFeedback(form, validation.errors, anchorInvalid, t("editor.anchorInvalid"), {title: t("editor.errorSummaryTitle")});
-                showMessage(`[小驴打卡] ${validation.errors.name || validation.errors.target || validation.errors.unit || validation.errors.schedule || (anchorInvalid ? t("editor.anchorInvalid") : t("msg.formInvalid"))}`);
+                showMessage(t("msg.editorValidationError", { detail: validation.errors.name || validation.errors.target || validation.errors.unit || validation.errors.schedule || (anchorInvalid ? t("editor.anchorInvalid") : t("msg.formInvalid")) }));
                 return;
             }
             form.dataset.submitting = "true";
