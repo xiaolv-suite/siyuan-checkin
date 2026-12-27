@@ -130,6 +130,9 @@ export function createKernelReadonlyTransport(api: KernelReadonlyApiLike): Kerne
     async function sqlRows(statement: string): Promise<Record<string, unknown>[]> {
         const stmt = String(statement ?? "").trim();
         if (!/^SELECT\b/i.test(stmt)) throw new Error("只读内核传输仅允许 SELECT 查询");
+        if (/[;]|--|\/\*|\*\//.test(stmt) || stmt.includes("\0")) {
+            throw new Error("只读内核传输仅允许单条无注释 SELECT 查询");
+        }
         const data = await kernelPost("/api/query/sql", { stmt });
         if (!Array.isArray(data)) return [];
         return data.filter(isRecord);

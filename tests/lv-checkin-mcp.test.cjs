@@ -37,9 +37,15 @@ function shift(dateKey, delta) {
     const date = new Date(Date.UTC(year, month - 1, day + delta));
     return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())}`;
 }
+function shiftMonth(monthKey, delta) {
+    const [year, month] = monthKey.split("-").map(Number);
+    const index = year * 12 + (month - 1) + delta;
+    return `${Math.floor(index / 12)}-${pad2((index % 12) + 1)}`;
+}
 const TODAY = localDateKey(new Date());
 const YESTERDAY = shift(TODAY, -1);
 const OLD_45 = shift(TODAY, -45);
+const IN_2 = shift(TODAY, 2);
 const IN_3 = shift(TODAY, 3);
 const IN_4 = shift(TODAY, 4);
 const IN_5 = shift(TODAY, 5);
@@ -59,11 +65,11 @@ const NOTEBOOKS = [
     { id: "nb-locked", state: "Locked" },
 ];
 const BLOCK_BOXES = {
-    "blk-open": "nb-open",
-    "blk-enc": "nb-enc",
-    "blk-closed": "nb-closed",
-    "blk-unlocked": "nb-unlocked",
-    "blk-locked": "nb-locked",
+    "blk-open-0001": "nb-open",
+    "blk-enc-0001": "nb-enc",
+    "blk-closed-01": "nb-closed",
+    "blk-unlocked-1": "nb-unlocked",
+    "blk-locked-01": "nb-locked",
 };
 
 function makeItem(overrides) {
@@ -220,11 +226,11 @@ async function call(reg, input) {
                 version: 3,
                 shardedEvents: false,
                 items: [
-                    makeItem({ id: "itemA", name: "阅读", group: "学习", sortOrder: 1, noteAnchor: { blockId: "blk-open", appendNotes: true } }),
-                    makeItem({ id: "itemB", name: "跑步", group: "健康", kind: "count", target: 3, unit: "公里", noteAnchor: { blockId: "blk-enc", appendNotes: false } }),
+                    makeItem({ id: "itemA", name: "阅读", group: "学习", sortOrder: 1, noteAnchor: { blockId: "blk-open-0001", appendNotes: true } }),
+                    makeItem({ id: "itemB", name: "跑步", group: "健康", kind: "count", target: 3, unit: "公里", noteAnchor: { blockId: "blk-enc-0001", appendNotes: false } }),
                     makeItem({ id: "itemC", name: "喝水", group: "健康", archived: true }),
                     makeItem({ id: "itemD", name: "已删习惯", updatedAt: "2026-12-20T00:00:00.000Z" }),
-                    makeItem({ id: "itemE", name: "写字", group: "", noteAnchor: { blockId: "blk-missing", appendNotes: false } }),
+                    makeItem({ id: "itemE", name: "写字", group: "", noteAnchor: { blockId: "blk-missing-01", appendNotes: false } }),
                     makeItem({ id: "itemF", name: "戒烟", group: "", direction: "atMost" }),
                 ],
                 events: [
@@ -248,10 +254,10 @@ async function call(reg, input) {
                     makeOccasion({ id: "occ1", name: "妈妈生日", date: monthDayIn(IN_3, 2000), note: "OCCASION_SECRET_NOTE" }),
                     makeOccasion({ id: "occ2", name: "停用纪念日", kind: "anniversary", date: monthDayIn(IN_4, 2000), enabled: false }),
                     makeOccasion({ id: "occ3", name: "四十天后", recurrence: "once", date: PLUS_40 }),
-                    makeOccasion({ id: "occ4", name: "有上下文", date: monthDayIn(IN_5, 2000), contextBlockId: "blk-open" }),
-                    makeOccasion({ id: "occ5", name: "加密上下文", date: monthDayIn(IN_6, 2000), contextBlockId: "blk-enc" }),
+                    makeOccasion({ id: "occ4", name: "有上下文", date: monthDayIn(IN_5, 2000), contextBlockId: "blk-open-0001" }),
+                    makeOccasion({ id: "occ5", name: "加密上下文", date: monthDayIn(IN_6, 2000), contextBlockId: "blk-enc-0001" }),
                     makeOccasion({ id: "occ6", name: "已删事项", date: monthDayIn(IN_7, 2000) }),
-                    makeOccasion({ id: "occ7", name: "镜像块加密", date: monthDayIn(IN_8, 2000), blockId: "blk-enc" }),
+                    makeOccasion({ id: "occ7", name: "镜像块加密", date: monthDayIn(IN_8, 2000), blockId: "blk-enc-0001" }),
                 ],
                 tombstones: [{ occasionId: "occ6", deletedAt: "2026-12-27T00:00:00.000Z" }],
             },
@@ -292,7 +298,7 @@ async function call(reg, input) {
         assert.deepEqual(ids, ["itemA", "itemB", "itemE", "itemF"]);
         const itemA = listDefault.data.items.find((item) => item.id === "itemA");
         assert.equal(itemA.noteAnchorAccessible, true);
-        assert.equal(itemA.noteAnchor.blockId, "blk-open");
+        assert.equal(itemA.noteAnchor.blockId, "blk-open-0001");
         assert.equal(itemA.noteAnchor.appendNotes, true);
         const itemB = listDefault.data.items.find((item) => item.id === "itemB");
         assert.equal(itemB.noteAnchorAccessible, false);
@@ -300,8 +306,8 @@ async function call(reg, input) {
         const itemE = listDefault.data.items.find((item) => item.id === "itemE");
         assert.equal(itemE.noteAnchorAccessible, false);
         assert.equal("noteAnchor" in itemE, false);
-        assert.equal(JSON.stringify(listDefault).includes("blk-enc"), false);
-        assert.equal(JSON.stringify(listDefault).includes("blk-missing"), false);
+        assert.equal(JSON.stringify(listDefault).includes("blk-enc-0001"), false);
+        assert.equal(JSON.stringify(listDefault).includes("blk-missing-01"), false);
         assert.equal(JSON.stringify(listDefault).includes("data:image"), false);
 
         const page1 = await call(reg, { action: "list_items", limit: 2 });
@@ -326,8 +332,9 @@ async function call(reg, input) {
         assert.equal(history.data.total, 2);
         assert.equal(history.data.events.length, 2);
         assert.deepEqual(history.data.events.map((event) => event.id), ["e1", "e2"]);
-        assert.equal(history.data.noteAnchorAccessible, true);
-        assert.equal(history.data.item.noteAnchor.blockId, "blk-open");
+        assert.equal(history.data.item.noteAnchorAccessible, true);
+        assert.equal("noteAnchorAccessible" in history.data, false, "get_item_history must not duplicate noteAnchorAccessible at top level");
+        assert.equal(history.data.item.noteAnchor.blockId, "blk-open-0001");
         const noted = history.data.events.find((event) => event.id === "e2");
         assert.ok(noted.note);
         assert.ok(noted.note.length <= 200, `note length ${noted.note.length} must be <= 200`);
@@ -356,9 +363,10 @@ async function call(reg, input) {
 
         const historyB = await call(reg, { action: "get_item_history", itemId: "itemB" });
         assert.equal(historyB.ok, true);
-        assert.equal(historyB.data.noteAnchorAccessible, false);
+        assert.equal(historyB.data.item.noteAnchorAccessible, false);
+        assert.equal("noteAnchorAccessible" in historyB.data, false);
         assert.equal("noteAnchor" in historyB.data.item, false);
-        assert.equal(JSON.stringify(historyB).includes("blk-enc"), false);
+        assert.equal(JSON.stringify(historyB).includes("blk-enc-0001"), false);
 
         const historyArchived = await call(reg, { action: "get_item_history", itemId: "itemC" });
         assert.equal(historyArchived.ok, true);
@@ -391,8 +399,8 @@ async function call(reg, input) {
         const occ7 = occasions.data.occasions.find((occ) => occ.id === "occ7");
         assert.equal(occ7.blockAccessible, false);
         const occRaw = JSON.stringify(occasions);
-        assert.equal(occRaw.includes("blk-open"), false);
-        assert.equal(occRaw.includes("blk-enc"), false);
+        assert.equal(occRaw.includes("blk-open-0001"), false);
+        assert.equal(occRaw.includes("blk-enc-0001"), false);
         assert.equal(occRaw.includes("OCCASION_SECRET_NOTE"), false);
         assert.equal(occRaw.includes("已删事项"), false);
 
@@ -555,21 +563,84 @@ async function call(reg, input) {
         assert.equal(statsCorrupt.ok, true);
         assert.equal(statsCorrupt.data.dataPartial, true);
         assert.equal(corruptShard.storageCalls.includes("events/../escape-2026-12.json"), false);
+
+        /* MINOR 3：损坏形状 {} 分片、反斜杠键、冲突副本键必须拒绝并 dataPartial；toMonth+1 分片窗口兼容 UTC 跨月。 */
+        {
+            const shapeKey = `events/dev-${MONTH}.json`;
+            const shapeBoot = await boot({
+                files: {
+                    ...storeOnly,
+                    "checkin-events-manifest": { format: "siyuan-checkin-shard-manifest", version: 1, sharded: true, deviceIds: ["dev"], shardKeys: [shapeKey] },
+                    [shapeKey]: {},
+                },
+            });
+            const shapeStats = await call(shapeBoot.reg, { action: "stats" });
+            assert.equal(shapeStats.ok, true);
+            assert.equal(shapeStats.data.dataPartial, true, "corrupt {} shard must set dataPartial");
+            assert.equal(shapeStats.data.eventCountWindow, 0);
+        }
+        {
+            const backslashKey = `events\\dev-${MONTH}.json`;
+            const conflictParenKey = `events/dev-${MONTH} (冲突 2026-12-28).json`;
+            const conflictFullKey = `events/dev-${MONTH}（冲突 2026-12-28）.json`;
+            const badKeyBoot = await boot({
+                files: {
+                    ...storeOnly,
+                    "checkin-events-manifest": { format: "siyuan-checkin-shard-manifest", version: 1, sharded: true, deviceIds: ["dev"], shardKeys: [backslashKey, conflictParenKey, conflictFullKey] },
+                    [backslashKey]: { events: [makeEvent({ id: "bad-backslash", itemId: "itemA", localDate: TODAY })] },
+                    [conflictParenKey]: { events: [makeEvent({ id: "bad-conflict", itemId: "itemA", localDate: TODAY })] },
+                    [conflictFullKey]: { events: [makeEvent({ id: "bad-conflict2", itemId: "itemA", localDate: TODAY })] },
+                },
+            });
+            const badKeyStats = await call(badKeyBoot.reg, { action: "stats" });
+            assert.equal(badKeyStats.ok, true);
+            assert.equal(badKeyStats.data.eventCountWindow, 0);
+            assert.equal(badKeyStats.data.dataPartial, true);
+            for (const key of [backslashKey, conflictParenKey, conflictFullKey]) {
+                assert.equal(badKeyBoot.storageCalls.includes(key), false, `unsafe shard key must not be read: ${key}`);
+            }
+            assert.equal(badKeyBoot.storageCalls.includes(`events/dev-${MONTH}.json`), false, "backslash key must not be normalized into a read");
+        }
+        {
+            const nextMonth = shiftMonth(MONTH, 1);
+            const nextShardKey = `events/devNext-${nextMonth}.json`;
+            const nextBoot = await boot({
+                files: {
+                    ...storeOnly,
+                    "checkin-events-manifest": { format: "siyuan-checkin-shard-manifest", version: 1, sharded: true, deviceIds: ["devNext"], shardKeys: [nextShardKey] },
+                    [nextShardKey]: {
+                        format: "siyuan-checkin-event-shard",
+                        version: 1,
+                        deviceId: "devNext",
+                        shardMonth: nextMonth,
+                        events: [makeEvent({ id: "next1", itemId: "itemA", localDate: TODAY })],
+                        eventTombstones: [],
+                    },
+                },
+            });
+            const nextStats = await call(nextBoot.reg, { action: "stats" });
+            assert.equal(nextStats.ok, true);
+            assert.equal(nextStats.data.eventCountWindow, 1, "toMonth + 1 shard window must be read");
+            assert.equal(nextStats.data.dataPartial, undefined);
+            assert.ok(nextBoot.storageCalls.includes(nextShardKey));
+        }
     }
 
-    /* 5) 块守卫：加密/关闭/未解锁/锁定/缺失块与失败均 fail-closed；SQL 引号转义。 */
+    /* 5) 块守卫：加密/关闭/未解锁/锁定/缺失块与失败均 fail-closed；严格 blockId 正则；SQL 只读守卫与引号/NUL 转义。 */
     {
-        const quoteId = "blk' OR 1=1 --";
+        const maliciousBlockId = "blk' OR 1=1 --";
         const files = {
             "checkin-store": {
                 version: 3,
                 items: [
-                    makeItem({ id: "i-open", name: "开放", noteAnchor: { blockId: "blk-open", appendNotes: false } }),
-                    makeItem({ id: "i-enc", name: "加密", noteAnchor: { blockId: "blk-enc", appendNotes: false } }),
-                    makeItem({ id: "i-closed", name: "关闭", noteAnchor: { blockId: "blk-closed", appendNotes: false } }),
-                    makeItem({ id: "i-unlocked", name: "已解锁", noteAnchor: { blockId: "blk-unlocked", appendNotes: false } }),
-                    makeItem({ id: "i-locked", name: "锁定", noteAnchor: { blockId: "blk-locked", appendNotes: false } }),
-                    makeItem({ id: "i-quote", name: "引号", noteAnchor: { blockId: quoteId, appendNotes: false } }),
+                    makeItem({ id: "i-open", name: "开放", noteAnchor: { blockId: "blk-open-0001", appendNotes: false } }),
+                    makeItem({ id: "i-enc", name: "加密", noteAnchor: { blockId: "blk-enc-0001", appendNotes: false } }),
+                    makeItem({ id: "i-closed", name: "关闭", noteAnchor: { blockId: "blk-closed-01", appendNotes: false } }),
+                    makeItem({ id: "i-unlocked", name: "已解锁", noteAnchor: { blockId: "blk-unlocked-1", appendNotes: false } }),
+                    makeItem({ id: "i-locked", name: "锁定", noteAnchor: { blockId: "blk-locked-01", appendNotes: false } }),
+                    makeItem({ id: "i-quote", name: "引号", noteAnchor: { blockId: maliciousBlockId, appendNotes: false } }),
+                    makeItem({ id: "i-short", name: "短块", noteAnchor: { blockId: "blk-short", appendNotes: false } }),
+                    makeItem({ id: "i-long", name: "长块", noteAnchor: { blockId: "b".repeat(65), appendNotes: false } }),
                 ],
                 events: [],
                 eventTombstones: [],
@@ -578,12 +649,13 @@ async function call(reg, input) {
             "checkin-occasions": {
                 version: 1,
                 occasions: [
-                    makeOccasion({ id: "o-open", name: "开放", date: monthDayIn(IN_3, 2000), contextBlockId: "blk-open" }),
-                    makeOccasion({ id: "o-enc", name: "加密", date: monthDayIn(IN_4, 2000), contextBlockId: "blk-enc" }),
+                    makeOccasion({ id: "o-open", name: "开放", date: monthDayIn(IN_3, 2000), contextBlockId: "blk-open-0001" }),
+                    makeOccasion({ id: "o-enc", name: "加密", date: monthDayIn(IN_4, 2000), contextBlockId: "blk-enc-0001" }),
+                    makeOccasion({ id: "o-short", name: "短引用", date: monthDayIn(IN_5, 2000), blockId: "blk-short" }),
                 ],
             },
         };
-        const blockBoxes = { ...BLOCK_BOXES, [quoteId]: "nb-open" };
+        const blockBoxes = { ...BLOCK_BOXES, [maliciousBlockId]: "nb-open", "blk-short": "nb-open" };
         const { reg, fetchCalls } = await boot({ files, blockBoxes });
         const list = await call(reg, { action: "list_items" });
         assert.equal(list.ok, true);
@@ -594,28 +666,63 @@ async function call(reg, input) {
             assert.equal("noteAnchor" in byId.get(id), false, id);
             assert.equal(JSON.stringify(byId.get(id)).includes("blk-"), false, id);
         }
-        assert.equal(byId.get("i-quote").noteAnchorAccessible, true);
+        for (const id of ["i-quote", "i-short", "i-long"]) {
+            assert.equal("noteAnchor" in byId.get(id), false, `${id} must be rejected by strict blockId regex`);
+            assert.equal("noteAnchorAccessible" in byId.get(id), false, id);
+        }
         const sqlStatements = fetchCalls.filter((c) => c.endpoint === "/api/query/sql").map((c) => JSON.parse(c.body).stmt);
-        assert.ok(sqlStatements.some((stmt) => stmt.includes(`'blk'' OR 1=1 --'`)), "block id quotes must be SQL-escaped");
+        assert.ok(sqlStatements.length >= 1);
         assert.ok(sqlStatements.every((stmt) => /^SELECT\b/i.test(stmt) && / LIMIT \d+$/.test(stmt)));
+        assert.ok(sqlStatements.every((stmt) => /^\s*SELECT\b/i.test(stmt) && !stmt.includes(";") && !stmt.includes("--") && !stmt.includes("/*")));
+        assert.ok(sqlStatements.every((stmt) => !stmt.includes("OR 1=1") && !stmt.includes("blk-short") && !stmt.includes("b".repeat(65))));
 
         const occ = await call(reg, { action: "list_occasions" });
         assert.equal(occ.ok, true);
         assert.equal(occ.data.occasions.find((item) => item.id === "o-open").hasContextBlock, true);
         assert.equal(occ.data.occasions.find((item) => item.id === "o-enc").hasContextBlock, false);
+        assert.equal("blockAccessible" in occ.data.occasions.find((item) => item.id === "o-short"), false, "short occasion blockId must be rejected");
 
         const sqlDown = await boot({ files, blockBoxes, sqlError: true });
         const listDown = await call(sqlDown.reg, { action: "list_items" });
         assert.equal(listDown.ok, true);
-        assert.ok(listDown.data.items.every((item) => item.noteAnchorAccessible === false));
+        assert.ok(listDown.data.items.every((item) => item.noteAnchorAccessible !== true));
         const lsDown = await boot({ files, blockBoxes, notebooksError: true });
         const listLsDown = await call(lsDown.reg, { action: "list_items" });
         assert.equal(listLsDown.ok, true);
-        assert.ok(listLsDown.data.items.every((item) => item.noteAnchorAccessible === false));
+        assert.ok(listLsDown.data.items.every((item) => item.noteAnchorAccessible !== true));
 
         const missingBlocks = await boot({ files, blockBoxes: {} });
         const listMissing = await call(missingBlocks.reg, { action: "list_items" });
-        assert.ok(listMissing.data.items.every((item) => item.noteAnchorAccessible === false));
+        assert.ok(listMissing.data.items.every((item) => item.noteAnchorAccessible !== true));
+
+        /* HIGH #1：sqlRows 拒绝多语句/注释/NUL；sqlQuote 拒绝 NUL 并正确转义引号。 */
+        const { createKernelReadonlyTransport } = require(path.join(outputRoot, "api", "kernel-readonly.js"));
+        const sqlCalls = [];
+        const transport = createKernelReadonlyTransport({
+            storage: { get: async () => ({ text: async () => "" }) },
+            client: {
+                fetch: async (endpoint, init) => {
+                    sqlCalls.push({ endpoint, body: init.body });
+                    return { ok: true, status: 200, text: async () => JSON.stringify({ code: 0, data: [{ id: "row-1" }] }) };
+                },
+            },
+        });
+        assert.deepEqual(await transport.sqlRows("SELECT id FROM blocks LIMIT 1"), [{ id: "row-1" }]);
+        for (const bad of [
+            "DELETE FROM blocks",
+            "SELECT 1; DROP TABLE blocks",
+            "SELECT 1 -- comment",
+            "SELECT 1 /* comment */",
+            "SELECT 1 */",
+            "SELECT 1\0",
+        ]) {
+            await assert.rejects(() => transport.sqlRows(bad), /只读内核传输仅允许/, `sqlRows must reject: ${JSON.stringify(bad)}`);
+        }
+        assert.equal(sqlCalls.length, 1, "rejected SQL must never reach /api/query/sql");
+        const kernelExports = require(kernelPath);
+        assert.equal(typeof kernelExports.sqlQuote, "function");
+        assert.equal(kernelExports.sqlQuote("blk'open"), "'blk''open'");
+        assert.throws(() => kernelExports.sqlQuote("blk\0open"), /NUL/);
     }
 
     /* 6) 参数/Schema 边界与内部错误脱敏。 */
@@ -640,7 +747,7 @@ async function call(reg, input) {
         const badCursor = await call(reg, { action: "list_items", cursor: "not-a-cursor" });
         assert.equal(badCursor.ok, false);
         assert.equal(badCursor.error.code, "INVALID_ARGUMENT");
-        const badGroup = await call(reg, { action: "list_items", group: "x".repeat(65) });
+        const badGroup = await call(reg, { action: "list_items", group: "x".repeat(33) });
         assert.equal(badGroup.ok, false);
         const badBool = await call(reg, { action: "list_items", includeArchived: "yes" });
         assert.equal(badBool.ok, false);
@@ -664,6 +771,200 @@ async function call(reg, input) {
         assert.ok(joined.includes("[lv-kernel-mcp] lv_checkin.stats read failed code=INTERNAL_ERROR"));
         assert.equal(joined.includes("TOP_SECRET_TOKEN_123456"), false);
         assert.equal(joined.includes(secret), false);
+    }
+
+    /* 6b) 渲染侧口径对齐：小数 target/recordStep/quota、binary=1、别名、优先级/unit/group 上限、代理对截断、
+       archivePeriods、墓碑 ISO 比较、externalRef 去重、时间严格校验、list_occasions 先分页后查块。 */
+    {
+        const surrogateName = "a".repeat(118) + "😀" + "b".repeat(10);
+        const normalized = await boot({
+            files: {
+                "checkin-store": {
+                    version: 3,
+                    items: [
+                        makeItem({ id: "n-float", name: "浮点", kind: "count", target: 0.5, unit: "杯", recordStep: 0.25, group: "g".repeat(40), priority: "高" }),
+                        makeItem({ id: "n-dur", name: "时长", kind: "duration", target: 1.5, recordStep: 1.5, unit: "h", priority: 2 }),
+                        makeItem({ id: "n-bin", name: "二值", kind: "binary", target: 5, recordStep: 0.5, priority: "中", group: "x" }),
+                        makeItem({ id: "n-quota-ok", name: "配额好", kind: "count", schedule: { type: "quota", quota: { period: "week", amount: 0.5, countMode: "dates" } }, direction: "atMost" }),
+                        makeItem({ id: "n-quota-bad-period", name: "配额坏周期", schedule: { type: "quota", quota: { period: "year", amount: 5, countMode: "dates" } } }),
+                        makeItem({ id: "n-quota-bad-mode", name: "配额坏模式", schedule: { type: "quota", quota: { period: "week", amount: 5, countMode: "invalid" } } }),
+                        makeItem({ id: "n-quota-bad-amount", name: "配额坏数量", schedule: { type: "quota", quota: { period: "week", amount: 0, countMode: "dates" } } }),
+                        makeItem({ id: "n-atmost-weekly", name: "每周上限", direction: "atMost", schedule: { type: "weekly", weekdays: [1] } }),
+                        makeItem({ id: "n-alias-every", name: "旧别名1", schedule: { type: "interval", everyDays: 3 } }),
+                        makeItem({ id: "n-alias-interval", name: "旧别名2", schedule: { type: "interval", interval: 5 } }),
+                        makeItem({ id: "n-text", name: surrogateName, kind: "count", target: 1, unit: "u".repeat(15) + "😀x", icon: "i".repeat(15) + "😀x", group: "g".repeat(31) + "😀x", priority: "低" }),
+                    ],
+                    events: [],
+                    eventTombstones: [],
+                    itemTombstones: [],
+                },
+            },
+        });
+        const list = await call(normalized.reg, { action: "list_items" });
+        assert.equal(list.ok, true);
+        const byId = new Map(list.data.items.map((item) => [item.id, item]));
+        const nFloat = byId.get("n-float");
+        assert.equal(nFloat.target, 0.5);
+        assert.equal(nFloat.recordStep, 0.25);
+        assert.equal(nFloat.unit, "杯");
+        assert.equal(nFloat.group, "g".repeat(32));
+        assert.equal(nFloat.priority, "high");
+        const nDur = byId.get("n-dur");
+        assert.equal(nDur.target, 1.5);
+        assert.equal(nDur.recordStep, 1.5);
+        assert.equal(nDur.priority, "high");
+        const nBin = byId.get("n-bin");
+        assert.equal(nBin.target, 1, "binary target must be forced to 1");
+        assert.equal("recordStep" in nBin, false, "binary must not carry recordStep");
+        assert.equal(nBin.priority, "medium");
+        assert.equal(nBin.group, "x");
+        assert.deepEqual(byId.get("n-quota-ok").schedule, { type: "quota", quota: { period: "week", amount: 0.5, countMode: "dates" } });
+        for (const id of ["n-quota-bad-period", "n-quota-bad-mode", "n-quota-bad-amount"]) {
+            assert.deepEqual(byId.get(id).schedule, { type: "daily" }, id);
+        }
+        assert.deepEqual(byId.get("n-alias-every").schedule, { type: "interval", intervalDays: 3 });
+        assert.deepEqual(byId.get("n-alias-interval").schedule, { type: "interval", intervalDays: 5 });
+        const nText = byId.get("n-text");
+        assert.equal(nText.name, "a".repeat(118) + "…");
+        assert.equal(nText.icon, "i".repeat(15));
+        assert.equal(nText.unit, "u".repeat(15));
+        assert.equal(nText.group, "g".repeat(31));
+        assert.equal(nText.priority, "low");
+        assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(JSON.stringify(list)), false, "truncated fields must not end in a lone high surrogate");
+    }
+
+    {
+        const todayDay = new Date().getDay();
+        const semantics = await boot({
+            files: {
+                "checkin-store": {
+                    version: 3,
+                    items: [
+                        makeItem({
+                            id: "rev-float",
+                            name: "修订小数",
+                            kind: "count",
+                            target: 1,
+                            unit: "杯",
+                            revisions: [{ effectiveDate: "2026-01-02", kind: "count", target: 1.5, unit: "杯", direction: "atLeast", schedule: { type: "daily" } }],
+                        }),
+                        makeItem({ id: "atmost-weekly", name: "每周上限", direction: "atMost", schedule: { type: "weekly", weekdays: [todayDay] } }),
+                        makeItem({ id: "atmost-daily", name: "每日上限", direction: "atMost", schedule: { type: "daily" } }),
+                        makeItem({
+                            id: "arch-invalid",
+                            name: "非法归档段",
+                            archivePeriods: [
+                                { startDate: TODAY, endDate: TODAY },
+                                { startDate: TODAY, endDate: YESTERDAY },
+                                { startDate: TODAY, endDate: "not-a-date" },
+                            ],
+                        }),
+                        makeItem({ id: "arch-valid", name: "合法归档段", archivePeriods: [{ startDate: TODAY, endDate: IN_3 }] }),
+                    ],
+                    events: [makeEvent({ id: "ev-rev", itemId: "rev-float", localDate: TODAY, value: 1.5, unit: "杯" })],
+                    eventTombstones: [],
+                    itemTombstones: [],
+                },
+            },
+        });
+        const stats = await call(semantics.reg, { action: "stats" });
+        assert.equal(stats.ok, true);
+        assert.equal(stats.data.activeItemCount, 5);
+        assert.equal(stats.data.dueTodayCount, 3, "atMost weekly must fall back to atLeast; invalid archivePeriods must be dropped");
+        assert.equal(stats.data.completedTodayCount, 1, "revision target 1.5 must not be rounded to 2");
+    }
+
+    {
+        const tomb = await boot({
+            files: {
+                "checkin-store": {
+                    version: 3,
+                    items: [
+                        makeItem({ id: "tomb-lose", name: "应被删", updatedAt: "2026-12-28T01:00:00.000+08:00" }),
+                        makeItem({ id: "tomb-win", name: "删后编辑", updatedAt: "2026-12-28T03:00:00.000+08:00" }),
+                    ],
+                    events: [],
+                    eventTombstones: [],
+                    itemTombstones: [
+                        { itemId: "tomb-lose", deletedAt: "2026-12-27T18:00:00.000Z" },
+                        { itemId: "tomb-win", deletedAt: "2026-12-27T18:00:00.000Z" },
+                    ],
+                },
+            },
+        });
+        const list = await call(tomb.reg, { action: "list_items" });
+        assert.equal(list.ok, true);
+        assert.deepEqual(list.data.items.map((item) => item.id), ["tomb-win"], "item tombstone comparison must use normalized ISO timestamps");
+    }
+
+    {
+        const sharedIdentity = { itemId: "ref-item", source: "api", externalRef: "shared-ref" };
+        const dedupe = await boot({
+            files: {
+                "checkin-store": {
+                    version: 3,
+                    items: [makeItem({ id: "ref-item", name: "引用", kind: "count", target: 1, unit: "次" })],
+                    events: [
+                        makeEvent({ id: "ref-a", ...sharedIdentity, localDate: TODAY, occurredAt: `${TODAY}T02:00:00.000Z`, value: 1 }),
+                        makeEvent({ id: "ref-b", ...sharedIdentity, localDate: TODAY, occurredAt: `${TODAY}T03:00:00.000Z`, value: 2 }),
+                        makeEvent({ id: "ref-c", itemId: "ref-item", source: "api", externalRef: "other-ref", localDate: TODAY, occurredAt: `${TODAY}T04:00:00.000Z`, value: 1 }),
+                        makeEvent({ id: "ref-d", itemId: "ref-item", source: "manual", externalRef: "shared-ref", localDate: TODAY, occurredAt: `${TODAY}T01:00:00.000Z`, value: 1 }),
+                        makeEvent({ id: "note-1", itemId: "ref-item", source: "manual", localDate: TODAY, occurredAt: `${TODAY}T05:00:00.000Z`, value: 1, note: "n".repeat(198) + "😀tail" }),
+                    ],
+                    eventTombstones: [],
+                    itemTombstones: [],
+                },
+            },
+        });
+        const stats = await call(dedupe.reg, { action: "stats" });
+        assert.equal(stats.ok, true);
+        assert.equal(stats.data.eventCountWindow, 4, "same [itemId, source, externalRef] must deduplicate to one canonical event");
+        const history = await call(dedupe.reg, { action: "get_item_history", itemId: "ref-item" });
+        assert.equal(history.ok, true);
+        assert.equal(history.data.total, 4);
+        const ids = history.data.events.map((event) => event.id).sort();
+        assert.deepEqual(ids, ["note-1", "ref-b", "ref-c", "ref-d"]);
+        const noteEvent = history.data.events.find((event) => event.id === "note-1");
+        assert.equal(noteEvent.note, "n".repeat(198) + "…");
+        assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(JSON.stringify(history)), false, "truncated note must not end in a lone high surrogate");
+    }
+
+    {
+        const occasionsBoot = await boot({
+            files: {
+                "checkin-store": { version: 3, items: [], events: [], eventTombstones: [], itemTombstones: [] },
+                "checkin-occasions": {
+                    version: 1,
+                    occasions: [
+                        makeOccasion({ id: "occ-first", name: "第一", recurrence: "once", date: IN_2, contextBlockId: "blk-open-0001" }),
+                        makeOccasion({ id: "occ-second", name: "第二", recurrence: "once", date: IN_3, contextBlockId: "blk-second-01" }),
+                        makeOccasion({ id: "occ-time-bad1", name: "坏时间1", recurrence: "once", date: IN_4, time: "24:00" }),
+                        makeOccasion({ id: "occ-time-bad2", name: "坏时间2", recurrence: "once", date: IN_5, time: "12:60" }),
+                        makeOccasion({ id: "occ-time-good", name: "好时间", recurrence: "once", date: IN_6, time: "9:05", priority: " HIGH " }),
+                        makeOccasion({ id: "occ-name", name: "a".repeat(118) + "😀" + "b".repeat(10), recurrence: "once", date: IN_7 }),
+                    ],
+                },
+            },
+            blockBoxes: { ...BLOCK_BOXES, "blk-second-01": "nb-open" },
+        });
+        const limited = await call(occasionsBoot.reg, { action: "list_occasions", limit: 1 });
+        assert.equal(limited.ok, true);
+        assert.equal(limited.data.total, 6);
+        assert.deepEqual(limited.data.occasions.map((occ) => occ.id), ["occ-first"]);
+        assert.equal(limited.data.occasions[0].hasContextBlock, true);
+        const limitedSql = occasionsBoot.fetchCalls.filter((c) => c.endpoint === "/api/query/sql").map((c) => JSON.parse(c.body).stmt);
+        assert.ok(limitedSql.some((stmt) => stmt.includes("blk-open-0001")));
+        assert.ok(limitedSql.every((stmt) => !stmt.includes("blk-second-01")), "list_occasions must slice(0, limit) before checking block permissions");
+
+        const all = await call(occasionsBoot.reg, { action: "list_occasions", limit: 20 });
+        assert.equal(all.ok, true);
+        const byId = new Map(all.data.occasions.map((occ) => [occ.id, occ]));
+        assert.equal("time" in byId.get("occ-time-bad1"), false);
+        assert.equal("time" in byId.get("occ-time-bad2"), false);
+        assert.equal(byId.get("occ-time-good").time, "09:05");
+        assert.equal(byId.get("occ-time-good").priority, "high");
+        assert.equal(byId.get("occ-name").name, "a".repeat(118) + "…");
+        assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(JSON.stringify(all)), false);
     }
 
     /* 7) 构建产物 dist/kernel.js 在无 DOM/Node 全局 vm 沙箱中可加载并响应 stats。 */

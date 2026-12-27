@@ -149,7 +149,12 @@ module.exports = (env, argv) => {
                without changing source-level cascade or layout semantics.
                charset: "utf8" keeps non-ASCII string literals as literal UTF-8
                instead of \\uXXXX escapes (same runtime value, smaller output). */
-            minimizer: [new EsbuildPlugin({css: production, exclude: /(?:^|\/)lv-kit-.*\.js$/, charset: "utf8"})],
+            minimizer: [
+                new EsbuildPlugin({css: production, exclude: /(?:^|\/)(?:lv-kit-.*\.js|kernel\.js)$/, charset: "utf8"}),
+                /* kernel.js 走独立 ES2015 压缩：主压缩器默认 target=esnext，会把已降到 ES2015 的
+                   kernel 重新升级出 ?. / ?? / catch{}，老 goja 内核可能无法解析。 */
+                new EsbuildPlugin({include: /^kernel\.js$/, target: "es2015", charset: "utf8"}),
+            ],
         },
         resolve: {
             extensions: [".ts", ".scss", ".js", ".json"],

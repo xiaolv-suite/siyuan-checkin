@@ -30,7 +30,9 @@ const DEFAULT_LIMIT = 20;
 const MAX_OFFSET = 100000;
 const MAX_CURSOR_LEN = 24;
 const MAX_ID_LEN = 80;
-const MAX_GROUP_LEN = 64;
+const MAX_GROUP_LEN = 32;
+const MAX_UNIT_LEN = 16;
+const BLOCK_ID_RE = /^[A-Za-z0-9_-]{10,64}$/;
 const DEFAULT_DAYS_STATS = 30;
 const DEFAULT_DAYS_HISTORY = 30;
 const DEFAULT_DAYS_OCCASIONS = 30;
@@ -184,18 +186,38 @@ function compareText(left: string, right: string): number {
     return left < right ? -1 : left > right ? 1 : 0;
 }
 
+function stripTrailingLoneHighSurrogate(text: string): string {
+    return text.replace(/[\uD800-\uDBFF]$/, "");
+}
+
 function truncateText(text: string, max: number): string {
     const s = String(text ?? "");
     if (s.length <= max) return s;
-    return `${s.slice(0, Math.max(0, max - 1))}…`;
+    return `${stripTrailingLoneHighSurrogate(s.slice(0, Math.max(0, max - 1)))}…`;
+}
+
+/** 有界切片（不加省略号）；切点落在代理对中间时剔除末尾孤立高代理。 */
+function sliceText(text: string, max: number): string {
+    const s = String(text ?? "");
+    if (s.length <= max) return s;
+    return stripTrailingLoneHighSurrogate(s.slice(0, max));
 }
 
 function snippet(text: unknown, max: number): string {
     return truncateText(asText(text).replace(/\s+/g, " ").trim(), max);
 }
 
-function sqlQuote(value: string): string {
-    return `'${String(value ?? "").replace(/'/g, "''")}'`;
+export function sqlQuote(value: string): string {
+    const raw = String(value ?? "");
+    if (raw.includes("\0")) throw new Error("SQL 值包含非法 NUL 字符");
+    return `'${raw.replace(/'/g, "''")}'`;
+}
+
+/** 时间戳按 ISO 归一化，供墓碑新旧比较；非法值返回空串。 */
+function normalizeIsoTime(value: unknown): string {
+    if (typeof value !== "string" || !value.trim()) return "";
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString();
 }
 
 function pad2(value: number): string {
@@ -229,6 +251,12 @@ function isValidMonth(value: string): boolean {
 function monthOfKey(key: string): string | null {
     if (!isValidDateKey(key)) return null;
     return key.slice(0, 7);
+}
+
+function addMonthsToMonthKey(month: string, delta: number): string {
+    const parts = month.split("-").map(Number);
+    const index = parts[0] * 12 + (parts[1] - 1) + delta;
+    return `${Math.floor(index / 12)}-${pad2((index % 12) + 1)}`;
 }
 
 function dayNumber(key: string): number | null {
@@ -344,7 +372,7 @@ function normalizeSchedule(raw: unknown): ScheduleLite {
         ? [...new Set(source.weekdays.map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6))].sort((a, b) => a - b)
         : [];
     if (type === "interval") {
-        const interval = asNumber(source.intervalDays);
+        const interval = asNumber(source.intervalDays ?? source.everyDays ?? source.interval);
         const anchorDate = typeof source.anchorDate === "string" && isValidDateKey(source.anchorDate) ? source.anchorDate : undefined;
         return {
             type,
@@ -356,15 +384,13 @@ function normalizeSchedule(raw: unknown): ScheduleLite {
         const quota = isRecord(source.quota) ? source.quota : null;
         if (quota) {
             const amount = asNumber(quota.amount);
-            if (amount !== null && amount > 0) {
-                return {
-                    type,
-                    quota: {
-                        period: quota.period === "week" ? "week" : "month",
-                        amount: clampInt(amount, 1, 1000000000, 1),
-                        countMode: quota.countMode === "dates" ? "dates" : "value",
-                    },
-                };
+            const period = quota.period === "week" || quota.period === "month" ? quota.period : null;
+            const countMode = quota.countMode === "dates" || quota.countMode === "value" ? quota.countMode : null;
+            if (period && countMode && amount !== null && amount > 0) {
+                const roundedAmount = Math.round(amount * 100) / 100;
+                if (Number.isFinite(roundedAmount) && roundedAmount > 0) {
+                    return { type, quota: { period, amount: roundedAmount, countMode } };
+                }
             }
         }
         return { type: "daily" };
@@ -375,17 +401,49 @@ function normalizeSchedule(raw: unknown): ScheduleLite {
     return { type };
 }
 
+function normalizeItemPriority(value: unknown): string {
+    if (typeof value === "number" && Number.isFinite(value)) {
+        if (value >= 2) return "high";
+        if (value >= 1) return "medium";
+        return "low";
+    }
+    if (typeof value !== "string") return "medium";
+    const normalized = value.trim().toLowerCase();
+    if (["high", "urgent", "critical", "最高", "高", "2", "3"].includes(normalized)) return "high";
+    if (["low", "minor", "最低", "低", "0"].includes(normalized)) return "low";
+    if (["medium", "normal", "default", "中", "1"].includes(normalized)) return "medium";
+    return "medium";
+}
+
+function normalizeRecordStepValue(kind: string, raw: unknown): number | undefined {
+    if (kind === "binary") return undefined;
+    const numeric = asNumber(raw);
+    if (numeric === null || numeric <= 0) return undefined;
+    const rounded = Math.min(1000000000, Math.round(numeric * 100) / 100);
+    return Number.isFinite(rounded) && rounded > 0 ? rounded : undefined;
+}
+
+function normalizeOccasionTime(value: unknown): string | undefined {
+    if (typeof value !== "string") return undefined;
+    const match = value.trim().match(/^(\d{1,2}):([0-5]\d)$/);
+    if (!match) return undefined;
+    const hours = Number(match[1]);
+    if (!Number.isInteger(hours) || hours < 0 || hours > 23) return undefined;
+    return `${pad2(hours)}:${match[2]}`;
+}
+
 function normalizeRevision(raw: unknown, item: ItemLite): RevisionLite | null {
     if (!isRecord(raw) || !isValidDateKey(raw.effectiveDate)) return null;
     const rawKind = asText(raw.kind);
     const kind = ITEM_KINDS.includes(rawKind) ? rawKind : item.kind;
-    const target = asNumber(raw.target);
-    const unit = asText(raw.unit).trim().slice(0, 20) || item.unit;
+    const targetRaw = asNumber(raw.target);
+    const target = kind === "binary" ? 1 : targetRaw !== null && targetRaw > 0 ? targetRaw : 1;
+    const unit = sliceText(asText(raw.unit).trim(), MAX_UNIT_LEN) || item.unit;
     const direction = raw.direction === "atMost" ? "atMost" : raw.direction === "atLeast" ? "atLeast" : item.direction;
     return {
         effectiveDate: raw.effectiveDate,
         kind,
-        target: target === null || target <= 0 ? item.target : clampInt(target, 1, 1000000000, item.target),
+        target,
         unit,
         direction,
         schedule: normalizeSchedule(raw.schedule),
@@ -405,18 +463,17 @@ function normalizeItem(raw: unknown): ItemLite | null {
     const rawKind = asText(raw.kind);
     const kind = ITEM_KINDS.includes(rawKind) ? rawKind : "binary";
     const targetRaw = asNumber(raw.target);
-    const target = targetRaw === null || targetRaw <= 0 ? 1 : clampInt(targetRaw, 1, 1000000000, 1);
-    const unit = asText(raw.unit).trim().slice(0, 20) || "次";
-    const direction = raw.direction === "atMost" ? "atMost" : "atLeast";
-    const rawStep = asNumber(raw.recordStep);
-    const recordStep = rawStep !== null && rawStep > 0 ? clampInt(rawStep, 1, 1000000000, 1) : undefined;
-    const group = asText(raw.group).trim().slice(0, MAX_GROUP_LEN);
-    const priorityRaw = asText(raw.priority).trim().toLowerCase();
-    const priority = priorityRaw === "low" || priorityRaw === "high" ? priorityRaw : "medium";
+    const target = kind === "binary" ? 1 : targetRaw !== null && targetRaw > 0 ? targetRaw : 1;
+    const unit = sliceText(asText(raw.unit).trim(), MAX_UNIT_LEN) || "次";
+    const schedule = normalizeSchedule(raw.schedule);
+    const direction = raw.direction === "atMost" && schedule.type === "daily" ? "atMost" : "atLeast";
+    const recordStep = normalizeRecordStepValue(kind, raw.recordStep);
+    const group = sliceText(asText(raw.group).trim(), MAX_GROUP_LEN);
+    const priority = normalizeItemPriority(raw.priority);
     const item: ItemLite = {
         id,
         name: truncateText(name, MAX_NAME_LEN),
-        icon: asText(raw.icon).trim().slice(0, 16),
+        icon: sliceText(asText(raw.icon).trim(), 16),
         kind,
         target,
         unit,
@@ -427,7 +484,7 @@ function normalizeItem(raw: unknown): ItemLite | null {
         sortOrder: clampInt(asNumber(raw.sortOrder) ?? 0, -1000000000, 1000000000, 0),
         createdDate,
         updatedAt: asText(raw.updatedAt).trim(),
-        schedule: normalizeSchedule(raw.schedule),
+        schedule,
         revisions: [],
         archivePeriods: [],
         direction,
@@ -449,13 +506,17 @@ function normalizeItem(raw: unknown): ItemLite | null {
     if (Array.isArray(raw.archivePeriods)) {
         for (const candidate of raw.archivePeriods) {
             if (!isRecord(candidate) || !isValidDateKey(candidate.startDate)) continue;
-            const endDate = isValidDateKey(candidate.endDate) ? candidate.endDate : undefined;
-            item.archivePeriods.push({ startDate: candidate.startDate, ...(endDate ? { endDate } : {}) });
+            if (candidate.endDate !== undefined) {
+                if (!isValidDateKey(candidate.endDate) || candidate.endDate <= candidate.startDate) continue;
+                item.archivePeriods.push({ startDate: candidate.startDate, endDate: candidate.endDate });
+            } else {
+                item.archivePeriods.push({ startDate: candidate.startDate });
+            }
         }
     }
     if (isRecord(raw.noteAnchor)) {
         const blockId = asText(raw.noteAnchor.blockId).trim();
-        if (blockId && blockId.length <= 128) {
+        if (BLOCK_ID_RE.test(blockId)) {
             item.noteAnchor = { blockId, appendNotes: raw.noteAnchor.appendNotes === true };
         }
     }
@@ -478,7 +539,7 @@ function normalizeEvent(raw: unknown): EventLite | null {
     }
     if (!localDate) return null;
     const source = EVENT_SOURCES.includes(asText(raw.source)) ? asText(raw.source) : "manual";
-    const rawNote = typeof raw.note === "string" ? raw.note.slice(0, 4000) : undefined;
+    const rawNote = typeof raw.note === "string" ? sliceText(raw.note, 4000) : undefined;
     const energyRaw = Number(raw.energy);
     const energy = Number.isInteger(energyRaw) && energyRaw >= 1 && energyRaw <= 5 ? energyRaw : undefined;
     const externalRef = typeof raw.externalRef === "string" ? raw.externalRef : undefined;
@@ -489,7 +550,7 @@ function normalizeEvent(raw: unknown): EventLite | null {
         localDate,
         occurredAt,
         value,
-        unit: asText(raw.unit).trim().slice(0, 20) || "次",
+        unit: sliceText(asText(raw.unit).trim(), MAX_UNIT_LEN) || "次",
         source,
         ...(rawNote !== undefined ? { note: rawNote } : {}),
         kind: raw.kind === "skip" ? "skip" : "checkin",
@@ -517,7 +578,7 @@ function normalizeEventTombstone(raw: unknown): EventTombstoneLite | null {
 function normalizeItemTombstone(raw: unknown): ItemTombstoneLite | null {
     if (!isRecord(raw)) return null;
     const itemId = asText(raw.itemId).trim();
-    const deletedAt = asText(raw.deletedAt).trim();
+    const deletedAt = normalizeIsoTime(raw.deletedAt);
     if (!itemId || !deletedAt) return null;
     return { itemId, deletedAt };
 }
@@ -526,13 +587,16 @@ function applyItemTombstones(items: Map<string, ItemLite>, tombstones: ItemTombs
     const byItemId = new Map<string, ItemTombstoneLite>();
     for (const tombstone of tombstones) {
         const existing = byItemId.get(tombstone.itemId);
-        if (!existing || tombstone.deletedAt > existing.deletedAt) byItemId.set(tombstone.itemId, tombstone);
+        if (!existing || compareText(normalizeIsoTime(tombstone.deletedAt), normalizeIsoTime(existing.deletedAt)) > 0) {
+            byItemId.set(tombstone.itemId, tombstone);
+        }
     }
     const surviving: ItemLite[] = [];
     for (const item of items.values()) {
         const tombstone = byItemId.get(item.id);
-        // 与 normalizeStore 一致：updatedAt 晚于 deletedAt 的项目（删除后的真实编辑/导入）胜出。
-        if (tombstone && !(item.updatedAt && compareText(item.updatedAt, tombstone.deletedAt) > 0)) continue;
+        const updatedIso = normalizeIsoTime(item.updatedAt);
+        // 与 normalizeStore 一致：updatedAt 晚于 deletedAt 的项目（删除后的真实编辑/导入）胜出；比较前统一按 ISO 归一化。
+        if (tombstone && !(updatedIso && compareText(updatedIso, normalizeIsoTime(tombstone.deletedAt)) > 0)) continue;
         surviving.push(item);
     }
     return surviving;
@@ -569,17 +633,21 @@ async function loadRawStore(): Promise<RawStoreData> {
 }
 
 function parseShardKeyMonth(key: string): string | null {
-    const normalized = key.replace(/\\/g, "/");
-    if (!normalized.startsWith("events/")) return null;
-    const base = normalized.slice("events/".length);
+    /* 分片键必须是规范相对 posix 路径：拒绝反斜杠与冲突副本（冲突副本由前端自愈归拢，内核不双读）。 */
+    if (key.includes("\\")) return null;
+    if (!key.startsWith("events/")) return null;
+    const base = key.slice("events/".length);
     if (!base || base.includes("/") || base.includes("..")) return null;
-    const cleaned = base
-        .replace(/\s*\((?:冲突|Conflicted|conflict)[^)]*\)/gi, "")
-        .replace(/\s*（冲突[^）]*）/g, "")
-        .replace(/\.json$/i, "");
+    if (/\((?:冲突|Conflicted|conflict)[^)]*\)|（冲突[^）]*）/i.test(base)) return null;
+    const cleaned = base.replace(/\.json$/i, "");
     const match = /^((?:enc__[0-9a-f]+)|[A-Za-z0-9_-]+)-(\d{4}-\d{2})$/.exec(cleaned);
     if (!match) return null;
     return isValidMonth(match[2]) ? match[2] : null;
+}
+
+function isShardJsonShape(raw: unknown): raw is Record<string, unknown> {
+    if (!isRecord(raw)) return false;
+    return raw.format === "siyuan-checkin-event-shard" || Array.isArray(raw.events) || Array.isArray(raw.eventTombstones);
 }
 
 function buildEventLookup(events: EventLite[]): EventLookup {
@@ -597,10 +665,43 @@ function eventsForDay(lookup: EventLookup, itemId: string, key: string): EventLi
     return lookup.byItemDate.get(`${itemId}:${key}`) || [];
 }
 
+function stableSerialize(value: unknown): string {
+    if (Array.isArray(value)) return `[${value.map(stableSerialize).join(",")}]`;
+    if (isRecord(value)) {
+        return `{${Object.keys(value).filter((key) => value[key] !== undefined).sort().map((key) => `${JSON.stringify(key)}:${stableSerialize(value[key])}`).join(",")}}`;
+    }
+    return JSON.stringify(value) ?? "undefined";
+}
+
+/** 与 model.deduplicateExternalRefs 同口径：同一 [itemId, source, externalRef] 只保留规范事件。 */
+function deduplicateExternalRefs(events: EventLite[]): EventLite[] {
+    const withoutExternalRef: EventLite[] = [];
+    const byExternalRef = new Map<string, EventLite>();
+    for (const event of events) {
+        if (!event.externalRef) {
+            withoutExternalRef.push(event);
+            continue;
+        }
+        const identity = JSON.stringify([event.itemId, event.source, event.externalRef]);
+        const existing = byExternalRef.get(identity);
+        if (!existing) {
+            byExternalRef.set(identity, event);
+        } else {
+            const serializedExisting = stableSerialize(existing);
+            const serializedCandidate = stableSerialize(event);
+            byExternalRef.set(identity, compareText(serializedExisting, serializedCandidate) >= 0 ? existing : event);
+        }
+    }
+    return [...withoutExternalRef, ...byExternalRef.values()];
+}
+
 async function loadEventsInWindow(rawStore: RawStoreData, fromKey: string, toKey: string, filterItemId?: string): Promise<LoadedEvents> {
     const fromMonth = monthOfKey(fromKey);
     const toMonth = monthOfKey(toKey);
     if (!fromMonth || !toMonth) throw new Error("日期窗口无效");
+    /* 事件分片写月按 occurredAt/recordedAt 的 ISO(UTC) 前缀取月；负 UTC 偏移月末本地日落在次月分片，
+       读取窗口向后多覆盖一个月，事件本身仍按 localDate 窗口过滤。 */
+    const toShardMonth = addMonthsToMonthKey(toMonth, 1);
     let sharded = rawStore.shardedHint;
     let dataPartial = false;
     const rawEvents: EventLite[] = rawStore.inlineEvents.slice();
@@ -637,7 +738,7 @@ async function loadEventsInWindow(rawStore: RawStoreData, fromKey: string, toKey
                 dataPartial = true;
                 continue;
             }
-            if (month < fromMonth || month > toMonth) continue;
+            if (month < fromMonth || month > toShardMonth) continue;
             relevant.push(rawKey);
         }
         relevant.sort(compareText);
@@ -664,7 +765,7 @@ async function loadEventsInWindow(rawStore: RawStoreData, fromKey: string, toKey
                 dataPartial = true;
                 continue;
             }
-            if (!isRecord(parsed)) {
+            if (!isShardJsonShape(parsed)) {
                 dataPartial = true;
                 continue;
             }
@@ -709,7 +810,7 @@ async function loadEventsInWindow(rawStore: RawStoreData, fromKey: string, toKey
         const existing = byId.get(event.id);
         if (!existing || event.occurredAt > existing.occurredAt) byId.set(event.id, event);
     }
-    const events = Array.from(byId.values()).sort((a, b) =>
+    const events = deduplicateExternalRefs(Array.from(byId.values())).sort((a, b) =>
         compareText(a.localDate, b.localDate) || compareText(a.occurredAt, b.occurredAt) || compareText(a.id, b.id),
     );
     return { events, sharded, dataPartial };
@@ -740,6 +841,9 @@ function normalizeOccasion(raw: unknown): OccasionLite | null {
     }
     const blockId = asText(raw.blockId).trim();
     const contextBlockId = asText(raw.contextBlockId).trim();
+    const time = normalizeOccasionTime(raw.time);
+    const priorityRaw = asText(raw.priority).trim().toLowerCase();
+    const priority = priorityRaw === "high" || priorityRaw === "medium" || priorityRaw === "low" ? priorityRaw : undefined;
     return {
         id,
         name: truncateText(name, MAX_NAME_LEN),
@@ -758,11 +862,11 @@ function normalizeOccasion(raw: unknown): OccasionLite | null {
         enabled: raw.enabled !== false,
         completedDates,
         overrides,
-        ...(blockId && blockId.length <= 128 ? { blockId } : {}),
-        ...(contextBlockId && contextBlockId.length <= 128 ? { contextBlockId } : {}),
-        ...(typeof raw.category === "string" && raw.category.trim() ? { category: raw.category.trim().slice(0, 24) } : {}),
-        ...(typeof raw.time === "string" && /^\d{2}:\d{2}$/.test(raw.time) ? { time: raw.time } : {}),
-        ...(raw.priority === "high" || raw.priority === "medium" || raw.priority === "low" ? { priority: raw.priority } : {}),
+        ...(BLOCK_ID_RE.test(blockId) ? { blockId } : {}),
+        ...(BLOCK_ID_RE.test(contextBlockId) ? { contextBlockId } : {}),
+        ...(typeof raw.category === "string" && raw.category.trim() ? { category: sliceText(raw.category.trim(), 24) } : {}),
+        ...(time ? { time } : {}),
+        ...(priority ? { priority } : {}),
         remindBeforeDays: clampInt(asNumber(raw.remindBeforeDays) ?? 0, 0, 365, 0),
         updatedAt: asText(raw.updatedAt).trim(),
     };
@@ -1364,7 +1468,6 @@ async function actionGetItemHistory(input: Record<string, unknown>): Promise<Rec
         to: today,
         total: matched.length,
         events,
-        ...(item.noteAnchor ? { noteAnchorAccessible: noteAnchorAccessible === true } : {}),
         ...(loaded.dataPartial ? { dataPartial: true } : {}),
     };
 }
@@ -1393,13 +1496,14 @@ async function actionListOccasions(input: Record<string, unknown>): Promise<Reco
     candidates.sort((a, b) =>
         (a.daysUntil - b.daysUntil) || compareText(a.occasion.name, b.occasion.name) || compareText(a.occasion.id, b.occasion.id),
     );
+    const pageCandidates = candidates.slice(0, limit);
     const blockIds: string[] = [];
-    for (const { occasion } of candidates) {
+    for (const { occasion } of pageCandidates) {
         if (occasion.blockId) blockIds.push(occasion.blockId);
         if (occasion.contextBlockId) blockIds.push(occasion.contextBlockId);
     }
     const accessible = blockIds.length ? await resolveAccessibleBlocks(blockIds) : new Map<string, boolean>();
-    const page = candidates.slice(0, limit).map(({ occasion, nextDate, daysUntil }) => {
+    const page = pageCandidates.map(({ occasion, nextDate, daysUntil }) => {
         const hasContextBlock = Boolean(occasion.contextBlockId) && accessible.get(occasion.contextBlockId as string) === true;
         const out: Record<string, unknown> = {
             id: occasion.id,

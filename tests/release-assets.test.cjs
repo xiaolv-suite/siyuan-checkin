@@ -71,6 +71,12 @@ for (const filename of ["index.js", "index.css", "kernel.js", "plugin.json", "RE
         [/\bdocument\b/, "document"],
         [/\bprocess\./, "process."],
         [/\bnode:/, "node:"],
+        [/\bglobalThis\b/, "globalThis"],
+        [/\bBuffer\b/, "Buffer"],
+        [/\blocalStorage\b/, "localStorage"],
+        [/\?\./, "?."],
+        [/\?\?/, "??"],
+        [/catch\s*\{/, "catch{"],
     ]) {
         assert.doesNotMatch(kernelJs, pattern, `dist/kernel.js goja safety: forbidden ${label}`);
     }
