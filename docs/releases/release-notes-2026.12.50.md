@@ -12,10 +12,10 @@
 ## 产物
 
 - `package.zip`（dist 根目录）
-- 大小：1757420 bytes（本地 Windows 构建 2026-12-27 实测）
-- SHA-256: `d43b05e0551324952edcf87cb10cddcd68132189c47989cadcc77a4510189f12`（`package.zip.sha256` 与本文件均按本地构建回填）
+- 大小：1757382 bytes（GitHub Release 实际资产，release id 499498378，2026-12-27 发布）
+- SHA-256: `743570111fe2be825df08e9ecb55756c501dacd50c78aaf0d14097ac88164fac`（`package.zip.sha256` 与本文件均已按 Release 实际资产回填）
 
-> 口径说明：以上为本地 Windows 构建实测值；正式发布后以 GitHub Release 实际资产回填 `package.zip.sha256` 与本文件（Linux CI 资产因平台差异哈希可能不同，见 `tests/release-assets.test.cjs`）。
+> 口径说明：以上为 GitHub Release 实际资产实测值；本地 Windows 构建快照为 1757420 B / SHA-256 `d43b05e0551324952edcf87cb10cddcd68132189c47989cadcc77a4510189f12`（本地 Windows 字节数不同、哈希因平台差异不同、内容等价，见 `tests/release-assets.test.cjs`），`package.zip.sha256` 78 B asset digest `f64f5cdf827c8999d5c91530ad6c8925ae128ee22e19c847c41c749a3ce174bf`；Release 另附 `dist/index.js` 2213528 B、`dist/index.css` 857435 B、`plugin.json` 1906 B 与 `release-provenance.json` 8077 B / asset digest `c3b0d5fbaf381874f268ef05a066230e5588fe9830b99227ade765042f4ec43b`。
 
 ## 验证
 
