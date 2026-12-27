@@ -27,6 +27,7 @@ const RENDER_UI_IMPORTERS_ALLOWED = new Set([
     "src/plugin-ops.ts", // 宿主 UI 编排层
     "src/shared.ts", // 声明依赖 ui/labels 的跨页文案表（既有事实）
     "src/features/encrypted-notebook.ts", // doc#139 v2 契约 A：唯一事实源按 WO-01 落在 src/render/lv-encrypted-notebook.ts
+    "src/kernel.ts", // 内核只读 MCP 组合入口：必须导入 sync-kit 托管在 src/render/lv-kernel-mcp.ts 的共享运行时（非渲染逻辑）
 ]);
 
 function listTsFiles(dir) {
@@ -50,6 +51,7 @@ for (const file of allFiles) {
 const HOST_API_ALLOWLIST = new Set([
     "src/api.ts", // 公开 API 面向宿主
     "src/api/kernel.ts", // CI-A-04：内核调用统一传输入口（超时/只读守卫/同步锁重试/文件 API）
+    "src/api/kernel-readonly.ts", // 内核只读 MCP 传输层：仅被 src/kernel.ts 在 goja 内核插件中调用（api.storage.get + api.client.fetch），零 DOM/Node 导入
     "src/dock-tomato.ts", // 番茄钟提供方桥
     "src/download.ts", // 下载通道
     "src/ecosystem.ts", // 事件订阅与 externalRef 注册表

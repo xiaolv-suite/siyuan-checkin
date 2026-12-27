@@ -30,6 +30,11 @@
   "backends": [
     "all"
   ],
+  "kernels": [
+    "windows",
+    "linux",
+    "darwin"
+  ],
   "frontends": [
     "desktop",
     "browser-desktop",
