@@ -119,7 +119,7 @@
 ## 12.22 NOT_TESTED 与已知验证边界
 
 以下均为验证债，**不得写成 PASS**：
-- 12.22 桌面走查：打卡「非首卡主 CTA」仅单测，未做真实走查（NOT_TESTED）。
+- ~~12.22 桌面走查：打卡「非首卡主 CTA」仅单测，未做真实走查（NOT_TESTED）。~~ 已关闭（2026-12-27 隔离 SiYuan 3.9.1 真核走查）：5 张打卡卡夹具下在桌面 1440×900 浅/深与移动 390×844 浅/深 4 条件真实点击非首卡「打卡」主 CTA——目标卡事件 0→1 且其他卡事件不变、卡片进入完成态并可撤销；按钮桌面 100×44 / 移动 44×44、命中测试全过、0 横向/内部溢出、0 页面/控制台/HTTP 错误、`hostUnchanged=true`；移动端底部撤销条实测浮于底栏导航之上（`toastRect.bottom=769 ≤ navRect.top=779`，零重叠）且「撤销」按钮 44px 命中全过并真实点击确认事件回退（撤销实测通过）（四条件实拍与 `report.json` 归档本轮 scratch，不入仓）。同步复核 `C-01..C-04` 已在 `main` 生效：C-01 `showJournalTargetFailure` 原因映射（`journal-failure-reason-i18n` 通过）；C-02 `writeJournalEntry` 的 `updateBlock` 非 0 清坏缓存并回退 `appendBlock` 一次；C-03 `clearAnchorAttr` 传 `null` + 自定义图标 `fetch` `AbortController` 超时；C-04 `src/ui/polish.scss:1535-1541` 粗指针/窄屏 `min-height:44px`（`wo05-wave1-contract` 通过）。
 - 真机/Android 模拟器：软键盘、返回键、旋转/安全区、`(hover:none)`、真实触摸惯性未验收（AVD `coolapk` 可用，Chrome 访问评审内核待试）。
 - 真实服务与多端：真实 AI provider/额度、跨设备同步冲突、双物理设备验证未验收；12.22 本轮未运行真机走查，不改用户 Markdown。
 - 12.22 走查 NOT_TESTED 中的闪卡移动复习空态、管家引导横滑、闪卡导入冲突确认框动态态为其他仓夹具项，不在本仓验收范围。

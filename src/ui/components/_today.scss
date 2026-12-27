@@ -946,9 +946,14 @@
 
 .lc-checkin-dialog-host--mobile > .lc-checkin__recent-record,
 .lc-checkin-dialog-host--mobile .lc-checkin-dialog-host > .lc-checkin__recent-record,
+.lc-checkin-dialog-host--mobile .lc-checkin__recent-record,
+.lc-checkin-host--mobile > .lc-checkin__recent-record,
+.lc-checkin-host--mobile .lc-checkin__recent-record,
 .lc-checkin-tab-host.lc-checkin-has-mobile-topbar > .lc-checkin__recent-record,
-.lc-checkin-dock-host > .lc-checkin__recent-record {
-    bottom: calc(var(--lc-checkin-nav-height) + env(safe-area-inset-bottom) + 10px);
+.lc-checkin-tab-host.lc-checkin-has-mobile-topbar .lc-checkin__recent-record,
+.lc-checkin-dock-host > .lc-checkin__recent-record,
+.lc-checkin-dock-host .lc-checkin__recent-record {
+    bottom: calc(max(var(--lc-checkin-nav-height, 58px), 65px) + env(safe-area-inset-bottom, 0px) + 10px);
 }
 
 .lc-checkin__recent-record[data-reduced-motion="true"] {

@@ -52,7 +52,7 @@ export async function saveEditorForm(
             const form = options.root.querySelector<HTMLFormElement>("form");
             if (form) applyEditorValidationFeedback(form, validation.errors, false, undefined, {title: t("editor.errorSummaryTitle")});
         }
-        showMessage(`[小驴打卡] ${validation.errors.name || validation.errors.target || validation.errors.unit || validation.errors.schedule || t("msg.formInvalid")}`);
+        showMessage(t("msg.editorValidationError", { detail: validation.errors.name || validation.errors.target || validation.errors.unit || validation.errors.schedule || t("msg.formInvalid") }));
         return undefined;
     }
     const schedule: CheckinSchedule = scheduleType === "interval"
@@ -85,7 +85,7 @@ export async function saveEditorForm(
             const form = options.root.querySelector<HTMLFormElement>("form");
             if (form) applyEditorValidationFeedback(form, {}, true, t("editor.anchorInvalid"), {title: t("editor.errorSummaryTitle")});
         }
-        showMessage(`[小驴打卡] ${t("editor.anchorInvalid")}`);
+        showMessage(t("msg.editorValidationError", { detail: t("editor.anchorInvalid") }));
         return undefined;
     }
     const anchorAppendNotes = Boolean(anchorBlockId) && data.get("anchorAppendNotes") === "on";
