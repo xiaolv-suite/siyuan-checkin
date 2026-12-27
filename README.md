@@ -34,6 +34,7 @@
 - **关闭 12.22「非首卡主 CTA」验证债**：隔离 SiYuan 3.9.1 真核 5 张打卡卡夹具，桌面 1440×900 浅/深与移动 390×844 浅/深 4 条件真实点击非首卡「打卡」主 CTA——目标卡事件 0→1 且其他卡不变，按钮桌面 100×44 / 移动 44×44，命中测试全过，0 溢出/0 错误、`hostUnchanged=true`；`C-01..C-04` 复核均在 main 生效。
 - **修复移动端底部撤销提示条遮挡**：`src/ui/components/_today.scss` 将移动宿主内 `.lc-checkin__recent-record` 抬升至底栏导航上方（`bottom: calc(max(var(--lc-checkin-nav-height, 58px), 65px) + env(safe-area-inset-bottom) + 10px)`）；390×844 实测 `toastRect.bottom=769 ≤ navRect.top=779`（零重叠，10px 间隙），「撤销」按钮 48×44 五点命中全过并真实点击回退（事件 1→0），桌面端位置不变。
 - **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.50-change-log.md` / `docs/releases/release-notes-2026.12.50.md` 同步 2026.12.50；README 仅最新版本直显、历史折入唯一折叠区；预算 JSON、测试门禁与本地存储格式未改。
+- **发布**：v2026.12.50 已发布 GitHub Release（release id 499498378，published 2026-12-27T11:54:58Z，tag CI Linux 实测 `package.zip` 1757382 B / SHA-256 `743570111fe2be825df08e9ecb55756c501dacd50c78aaf0d14097ac88164fac`；本地 Windows 快照 1757420 B / `d43b05e0…` 字节数不同、哈希不同；“package.zip.sha256” 78 B asset digest `f64f5cdf827c8999d5c91530ad6c8925ae128ee22e19c847c41c749a3ce174bf`）。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
