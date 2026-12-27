@@ -50,7 +50,7 @@ function resolveDialogTheme(appearance?: "light" | "dark", palette?: string): { 
             ? (document.querySelector?.(".lc-checkin[data-palette]")?.getAttribute?.("data-palette") || "lavender")
             : "lavender"
     );
-    const isMobile = typeof window !== "undefined" && window.innerWidth <= 600;
+    const isMobile = typeof window !== "undefined" && (window.innerWidth <= 680 || window.matchMedia?.("(pointer: coarse)")?.matches === true);
     return { appearance: resolvedAppearance, palette: resolvedPalette, isMobile };
 }
 
@@ -156,7 +156,7 @@ export function openPromptDialog(options: PromptDialogOptions): Promise<string |
                 closeWith(input?.value ?? "");
             }
         }, true);
-        trap = createFocusTrap(el, { initialFocus: "[data-prompt-input]", restoreFocus: true, fallbackToContainer: true });
+        trap = createFocusTrap(el, { initialFocus: isMobile ? "[data-prompt-cancel]" : "[data-prompt-input]", restoreFocus: true, fallbackToContainer: true });
         trap.activate();
     });
 }

@@ -2032,15 +2032,18 @@
 .lc-checkin__swipe-tip {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin: 6px 0;
-    padding: 6px 10px;
+    gap: 6px;
+    min-height: 32px;
+    margin: 3px 0;
+    padding: 2px 4px 2px 8px;
     border: 1px solid var(--lc-checkin-border);
     border-radius: 10px;
     background: var(--lc-checkin-surface);
     font-size: 12px;
     color: var(--lc-checkin-text);
     &[hidden] { display: none; }
-    span { flex: 1; min-width: 0; }
-    button { flex: none; min-height: 32px; }
+    span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    button { position: relative; flex: none; min-height: 30px; padding: 0 8px; border-radius: 999px;
+        &::after { content: ""; position: absolute; inset: -7px -4px; }
+    }
 }
