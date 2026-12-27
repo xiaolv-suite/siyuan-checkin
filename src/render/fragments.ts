@@ -374,6 +374,8 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
     const hasMultiActionNumeric = !ctx.bulkMode && !isBinary && !canFocus && (hasQuickChips || canRecordDetails);
     const hasDragHandle = ctx.todaySortMode === "manual" && !complete && !ctx.bulkMode;
     const atMostExceeded = atMost && (revision.kind === "binary" ? lapseExists : progress > displayTarget);
+    const hasToplineBadges = Boolean(resilienceBadge || skipToday || (atMost && !lapseExists)
+        || priority === "high" || completionSource === "tomato");
     const itemClasses = [
         "lc-checkin__item",
         complete ? "is-complete" : "",
@@ -383,6 +385,7 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
         hasMultiActionNumeric ? "lc-checkin__item--multi-action" : "",
         hasQuickChips ? "lc-checkin__item--has-quick-chips" : "",
         hasDragHandle ? "lc-checkin__item--draggable" : "",
+        hasToplineBadges ? "lc-checkin__item--tagged" : "",
     ].filter(Boolean).join(" ");
     const actionClasses = [
         "lc-checkin__item-action",
@@ -869,13 +872,17 @@ export function renderTodayView(ctx: TodayViewContext): string {
             const freezeBtn = freezesRemaining > 0
                 ? `<button type="button" class="lc-checkin__secondary-button lc-checkin__streak-freeze-btn" data-action="apply-streak-freeze" data-item-id="${escapeHtml(rep.item.id)}" data-target-date="${escapeHtml(rep.yesterdayKey)}" title="${escapeHtml(t("today.streakFreezeHint", {remaining: freezesRemaining}))}">🛡️ ${t("today.streakFreezeBtn", {remaining: freezesRemaining})}</button>`
                 : "";
+            const repairDate = rep.yesterdayKey.slice(5);
+            const repairPrompt = rep.exhausted
+                ? t("today.streakRepairExhausted", {date: repairDate})
+                : t("today.streakRepairPrompt", {date: repairDate});
             return `
-            <div class="lc-checkin__streak-repair-card${rep.exhausted ? " is-exhausted" : ""}" data-repair-item-id="${escapeHtml(rep.item.id)}">
+            <div class="lc-checkin__streak-repair-card${rep.exhausted ? " is-exhausted" : ""}" data-streak-repair-card data-repair-item-id="${escapeHtml(rep.item.id)}" data-repair-date="${escapeHtml(rep.yesterdayKey)}">
                 <div class="lc-checkin__streak-repair-content">
                     <span class="lc-checkin__streak-repair-badge" aria-hidden="true">${rep.exhausted ? "🌱" : "🩹"}</span>
                     <div class="lc-checkin__streak-repair-text">
                         <strong>${escapeHtml(rep.item.name)}</strong>
-                        <span>${rep.exhausted ? t("today.streakRepairExhausted") : t("today.streakRepairPrompt")}</span>
+                        <span>${escapeHtml(repairPrompt)}</span>
                     </div>
                 </div>
                 <div class="lc-checkin__streak-repair-actions">
@@ -885,6 +892,10 @@ export function renderTodayView(ctx: TodayViewContext): string {
                         : `<button type="button" class="lc-checkin__primary-button lc-checkin__streak-repair-btn" data-action="streak-repair" data-item-id="${escapeHtml(rep.item.id)}">${t("today.streakRepairBtn")}</button>`
                     }
                 </div>
+                <button type="button" class="lc-checkin__text-button lc-checkin__streak-repair-toggle" data-action="toggle-streak-repair" aria-expanded="true" aria-label="${escapeHtml(t("today.streakRepairCollapse"))}" title="${escapeHtml(t("today.streakRepairCollapse"))}">
+                    <span class="lc-checkin__streak-repair-toggle-expanded" aria-hidden="true">⌃</span>
+                    <span class="lc-checkin__streak-repair-toggle-collapsed">${escapeHtml(t("today.streakRepairCollapsedLabel", {date: repairDate}))} · ${escapeHtml(t("today.streakRepairExpand"))}</span>
+                </button>
             </div>`;
         }).join("")}</section>`
         : "";

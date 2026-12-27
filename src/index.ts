@@ -14460,7 +14460,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const monthPrefix = dateKey(now).slice(0, 7);
         const used = getMonthlyStreakRepairCount(this.store, item.id, monthPrefix);
         if (used >= MONTHLY_STREAK_REPAIR_LIMIT) {
-            showMessage(t("today.streakRepairExhausted"));
+            showMessage(t("today.streakRepairExhausted", {date: yesterdayKey.slice(5)}));
             return false;
         }
         const revision = getItemRevisionForDate(item, yesterdayDate);
@@ -14582,7 +14582,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 }, 2000);
             }
         });
-        trap = createFocusTrap(dialog.element, { initialFocus: "[data-repair-note]", restoreFocus: true, fallbackToContainer: true });
+        const avoidRepairInputFocus = this.isMobileFrontend || (typeof window !== "undefined" && (window.innerWidth <= 680 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
+        trap = createFocusTrap(dialog.element, { initialFocus: avoidRepairInputFocus ? "[data-repair-cancel]" : "[data-repair-note]", restoreFocus: true, fallbackToContainer: true });
         trap.activate();
     }
 
@@ -14816,7 +14817,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             }
         });
 
-        trap = createFocusTrap(dialog.element, { initialFocus: "[data-freeze-start]", restoreFocus: true, fallbackToContainer: true });
+        const avoidFreezeInputFocus = this.isMobileFrontend || (typeof window !== "undefined" && (window.innerWidth <= 680 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
+        trap = createFocusTrap(dialog.element, { initialFocus: avoidFreezeInputFocus ? (this.isMobileFrontend ? "[data-freeze-close]" : "[data-freeze-preset='today']") : "[data-freeze-start]", restoreFocus: true, fallbackToContainer: true });
         trap.activate();
     }
 

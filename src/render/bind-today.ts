@@ -198,8 +198,62 @@ export function bindSwipeTipFor(root: HTMLElement): void {
     });
 }
 
+export const STREAK_REPAIR_COLLAPSED_KEY = "xlc-streak-repair-collapsed";
+
+function streakRepairCollapseToken(card: HTMLElement): string {
+    const repairDate = card.dataset.repairDate || "";
+    const repairItemId = card.dataset.repairItemId || "";
+    return repairDate && repairItemId ? `${repairDate}:${repairItemId}` : "";
+}
+
+/** 折叠状态只影响展示，按昨日日期 + 习惯项键控：仅当日当项有效，不改变 D-1 补卡资格。 */
+export function setStreakRepairCardCollapsed(card: HTMLElement, collapsed: boolean): void {
+    card.classList.toggle("is-collapsed", collapsed);
+    card.querySelectorAll<HTMLElement>(":scope > .lc-checkin__streak-repair-content, :scope > .lc-checkin__streak-repair-actions").forEach((section) => {
+        if (collapsed) section.style.setProperty("display", "none", "important");
+        else section.style.removeProperty("display");
+    });
+    const toggle = card.querySelector<HTMLElement>("[data-action='toggle-streak-repair']");
+    if (!toggle) return;
+    const actionLabel = t(collapsed ? "today.streakRepairExpand" : "today.streakRepairCollapse");
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    toggle.setAttribute("aria-label", actionLabel);
+    toggle.setAttribute("title", actionLabel);
+}
+
+export function restoreStreakRepairCollapse(root: HTMLElement): void {
+    const card = root.querySelector<HTMLElement>("[data-streak-repair-card]");
+    if (!card) return;
+    const repairToken = streakRepairCollapseToken(card);
+    let collapsedToken = "";
+    try {
+        if (typeof localStorage !== "undefined") collapsedToken = localStorage.getItem(STREAK_REPAIR_COLLAPSED_KEY) || "";
+    } catch {}
+    if (collapsedToken && collapsedToken !== repairToken) {
+        try { if (typeof localStorage !== "undefined") localStorage.removeItem(STREAK_REPAIR_COLLAPSED_KEY); } catch {}
+        collapsedToken = "";
+    }
+    setStreakRepairCardCollapsed(card, Boolean(repairToken && collapsedToken === repairToken));
+}
+
 export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void {
     bindSwipeTipFor(root);
+    restoreStreakRepairCollapse(root);
+    root.querySelectorAll<HTMLElement>("[data-action='toggle-streak-repair']").forEach((button) => {
+        button.addEventListener("click", () => {
+            const card = button.closest<HTMLElement>("[data-streak-repair-card]");
+            if (!card) return;
+            const repairToken = streakRepairCollapseToken(card);
+            const nextCollapsed = !card.classList.contains("is-collapsed");
+            setStreakRepairCardCollapsed(card, nextCollapsed);
+            try {
+                if (typeof localStorage !== "undefined") {
+                    if (nextCollapsed && repairToken) localStorage.setItem(STREAK_REPAIR_COLLAPSED_KEY, repairToken);
+                    else if (!nextCollapsed) localStorage.removeItem(STREAK_REPAIR_COLLAPSED_KEY);
+                }
+            } catch {}
+        });
+    });
     const persistPreferenceMutation = (mutate: () => void): void => {
         if (host.applyPreferenceMutation) host.applyPreferenceMutation(mutate);
         else {

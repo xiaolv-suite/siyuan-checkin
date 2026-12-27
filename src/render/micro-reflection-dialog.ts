@@ -37,7 +37,7 @@ export interface MicroReflectionDialogDeps {
 }
 
 export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dialog {
-    const isMobile = deps.isMobileFrontend || (typeof window !== "undefined" && window.innerWidth <= 600);
+    const isMobile = deps.isMobileFrontend || (typeof window !== "undefined" && (window.innerWidth <= 680 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
     const appearance: "light" | "dark" = deps.appearance ?? (
         typeof document !== "undefined" && (
             document.querySelector?.(".lc-checkin[data-appearance]")?.getAttribute?.("data-appearance") === "dark"
@@ -399,6 +399,6 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
         }
     }, true);
 
-    setTimeout(() => textarea?.focus(), 80);
+    if (!isMobile) setTimeout(() => textarea?.focus(), 80);
     return dialog;
 }

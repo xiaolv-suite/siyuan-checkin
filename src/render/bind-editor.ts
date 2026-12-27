@@ -75,6 +75,7 @@ export interface BindEditorHost {
     customIconLibrary: string[];
     editingId?: string;
     editingFingerprint?: string;
+    isMobileFrontend?: boolean;
     /** T-1570：应用模板后会话态标示（宿主只存字段，bind 就地更新徽标，不重渲染）。 */
     markTemplateApplied?(note: string, root?: HTMLElement): void;
     editorStateForRoot?(root: HTMLElement): EditorRootContext;
@@ -1166,7 +1167,8 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         refreshRecentTemplates(button);
         collapseTemplateDisclosure();
         ensureEditorVisible(root.querySelector<HTMLInputElement>("input[name='name']"));
-        root.querySelector<HTMLInputElement>("input[name='name']")?.focus();
+        const suppressInitialInputFocus = Boolean(host.isMobileFrontend) || (typeof window !== "undefined" && (window.innerWidth <= 680 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
+        if (!suppressInitialInputFocus) root.querySelector<HTMLInputElement>("input[name='name']")?.focus();
     });
     root.querySelectorAll<HTMLButtonElement>("[data-user-template-id]").forEach((button) => button.addEventListener("click", () => {
         const template = host.userTemplates.find((candidate) => candidate.id === button.dataset.userTemplateId);
@@ -1566,7 +1568,8 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         updateEditorPreview();
         updateAdvancedSummary();
         ensureEditorVisible(root.querySelector<HTMLInputElement>("input[name='name']"));
-        root.querySelector<HTMLInputElement>("input[name='name']")?.focus();
+        const suppressInitialInputFocus = Boolean(host.isMobileFrontend) || (typeof window !== "undefined" && (window.innerWidth <= 680 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
+        if (!suppressInitialInputFocus) root.querySelector<HTMLInputElement>("input[name='name']")?.focus();
     }
 
     /* T-1685 & T-1692 & T-1693：新建页自然语言起草、状态机与输入交互 */

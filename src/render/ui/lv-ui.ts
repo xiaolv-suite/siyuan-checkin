@@ -135,7 +135,8 @@ export function lvxPromptDialog(title: string, placeholder = ""): Promise<string
           lvxH("button", { class: "b3-button b3-button--text", type: "button", text: "确定", onclick: () => close(inp.value.trim() || null) }))));
     document.addEventListener("keydown", onKey, true);
     document.body.appendChild(mask);
-    if (typeof window !== "undefined") window.setTimeout(() => { try { inp.focus(); } catch { /* */ } }, 30);
+    const touchOrNarrow = typeof window !== "undefined" && (window.innerWidth <= 680 || window.matchMedia?.("(pointer: coarse)")?.matches === true);
+    if (typeof window !== "undefined" && !touchOrNarrow) window.setTimeout(() => { try { inp.focus(); } catch { /* */ } }, 30);
   });
 }
 
