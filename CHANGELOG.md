@@ -4,6 +4,17 @@
 
 ---
 
+## [v2026.12.50] - 2026-12-27
+
+### 2026.12.50 · 裸中文清零 22→0、关闭非首卡主 CTA 真核验证债与移动端撤销条遮挡修复（打卡）
+> 承接 v2026.12.48。本版为 v2026.12.50 第 2 档发版之打卡仓：清零剩余 22 处裸中文并补齐双语词条；在隔离 SiYuan 3.9.1 真核完成「非首卡主 CTA」5 卡夹具 4 条件走查并关闭 12.22 验证债（同步复核 C-01..C-04）；修复 390×844 移动端底部撤销提示条被底栏导航遮挡；不改功能逻辑、用户 Markdown、预算 JSON 或本地存储格式。
+
+- **裸中文清零 22→0**：`src/index.ts`（17 处，含 `msg.undoFail` 去裸中文兜底、同步锁暂存、免死金牌上限、全生态/睡前日记、罗盘 AI 设置、今日无记录、诊断复制失败独立键）、`src/render/bind-editor.ts`（3 处）、`src/render/save-form.ts`（2 处）全部迁至 `t()`；`src/i18n.ts` zhCN/enUS 同步新增 12 键（3,365→3,377，键集/占位符对齐、en 零残留中文）；根仓 canonical 裸中文 22→0（仅共享 kit 豁免 1 处未触碰）。
+- **关闭 12.22「非首卡主 CTA」验证债 + C-01..C-04 复核**：隔离 SiYuan 3.9.1 真核 5 卡夹具 4 条件真实点击非首卡「打卡」主 CTA，事件 0→1 且其他卡不变、按钮桌面 100×44 / 移动 44×44、hitAll=true、0 溢出/0 错误、`hostUnchanged=true`；C-01 `showJournalTargetFailure` 原因映射、C-02 日记块缓存自愈、C-03 清锚点 `null` + 自定义图标 fetch 超时、C-04 `src/ui/polish.scss:1535-1541` 粗指针/窄屏 44px 均在 main 生效；`docs/CURRENT-STATUS.md` 12.22 NOT_TESTED 条目关闭。
+- **移动端底部撤销提示条遮挡修复**：`src/ui/components/_today.scss` 将移动宿主内 `.lc-checkin__recent-record` 抬升到底栏导航上方（`bottom: calc(max(var(--lc-checkin-nav-height, 58px), 65px) + env(safe-area-inset-bottom, 0px) + 10px)`）；390×844 实测 `toastRect.bottom=769 ≤ navRect.top=779`（overlap=0，10px 间隙），「撤销」按钮 48×44 五点命中全过并真实点击回退（事件 1→0），桌面位置不变。
+- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.50-change-log.md` / `docs/releases/release-notes-2026.12.50.md` 同步 2026.12.50；README 仅最新版本直显、`2026.12.48` 及历史并入唯一折叠区；`pnpm check`、`pnpm build`、`pnpm check:bundle`、`CI=true pnpm run check:release`、`pnpm run test:i18n`、完整 `pnpm test`（193 文件）与 `pnpm run test:ecosystem:reliability`（81/81）结果见发版记录。
+- **本地构建（2026-12-27）**：`dist/index.js` 2213546 B（gzip 664731 B，ratchet 上限 679,057 B、余 14326 B）、`dist/index.css` 857435 B、`package.zip` 1757420 B / SHA-256 `d43b05e0551324952edcf87cb10cddcd68132189c47989cadcc77a4510189f12`（本地 Windows 构建快照留档；`package.zip.sha256` 与 release notes 已按本地构建回填，正式发布后按 Linux CI 实际资产回写；`check:bundle` 位于 WARN：index.js gzip 664,731 B 高于 660,000 B 告警线，低于有效上限 679,057 B）。
+
 ## [v2026.12.48] - 2026-12-27
 
 ### 2026.12.48 · UI 现代化试点、移动端 390 抛光与共享 lv-kit T0 同步（打卡）

@@ -1,8 +1,14 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-27（已发布 `v2026.12.43`、`v2026.12.48`；`v2026.12.48` Release id 499221019，Linux CI 实测资产与 sidecar 已回写）。
+更新：2026-12-27（已发布 `v2026.12.43`、`v2026.12.48`；`v2026.12.48` Release id 499221019，Linux CI 实测资产与 sidecar 已回写；本地候选已升版 `2026.12.50` 进入第 2 档发版准备：构建、门禁进行中，未打 tag）。
 
-> **发布状态口径（2026-12-27）**：最新已发布的是 `v2026.12.48`（GitHub Release，Release id 499221019；本机 live 同步状态以实际为准）。当前本地 HEAD（回写提交前为 `cfca8de4`）与 `v2026.12.48` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.48`；`package.zip.sha256` 已按 Release 实际资产回写。
+> **发布状态口径（2026-12-27）**：最新已发布的是 `v2026.12.48`（GitHub Release，Release id 499221019；本机 live 同步状态以实际为准）。当前本地 HEAD 领先 `v2026.12.48` tag，属于**下一版本本地候选**：2026.12.50 第 2 档发版之打卡（裸中文 22→0、非首卡主 CTA 真核验证、移动端撤销条遮挡修复，发版准备中，未打 tag）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.50`；`package.zip.sha256` 已按 Release 实际资产回写。
+
+## v2026.12.50 候选记录（发版准备中，未发布）
+
+- 本地候选构建（2026-12-27，v2026.12.50 本地 Windows 构建）：`dist/index.js` 2213546 B（gzip 664731 B，ratchet 上限 679,057 B、余 14326 B）、`dist/index.css` 857435 B、`package.zip` 1757420 B / SHA-256 `d43b05e0551324952edcf87cb10cddcd68132189c47989cadcc77a4510189f12`（本地快照留档；Release 实际资产发布后回写）。
+- 裸中文清零 22→0、关闭 12.22「非首卡主 CTA」验证债（隔离 SiYuan 3.9.1 真核 5 卡夹具 4 条件实拍）与 390×844 移动端底部撤销提示条被底栏遮挡修复（toastRect.bottom=769 ≤ navRect.top=779，撤销实测通过）；
+- 以上均为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。
 
 ## v2026.12.48 发布记录（已发布，live 待同步）
 

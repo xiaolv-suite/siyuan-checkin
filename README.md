@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.48** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.50** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,19 +26,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.48 · UI 现代化试点、移动端 390 抛光与共享 lv-kit T0 同步）
+## 🚀 本次更新要点（v2026.12.50 · 裸中文 22→0、非首卡主 CTA 真核验证与移动端撤销条遮挡修复）
 
-> 承接上一版。本版为 v2026.12.48 统一发版之打卡仓：完成 UI 现代化缩范围试点（弹窗动效 0.18s/末态 transform:none 去 forwards、等价重复规则清理、暗色/异色回退与 destructive 语义令牌收口、清理冗余 blur(2px)）与移动端实拍小修（新建打卡项底栏排版、浅色专注按钮对比度），并同步 lv-kit T0（document 实时 getDoc 瘦身与内核 MCP 封装）；不改用户 Markdown、预算 JSON、门禁测试与本地存储格式。
+> 本版为 v2026.12.50 第 2 档发版之打卡仓：清零剩余 22 处裸中文并补齐双语词条；在隔离 SiYuan 3.9.1 真核对 5 卡夹具 4 条件实测「非首卡主 CTA」并关闭 12.22 验证债（同步复核 C-01..C-04）；修复 390×844 移动端底部撤销提示条被底栏导航遮挡。不改功能逻辑、用户 Markdown、预算 JSON 或本地存储格式。
 
-- **UI 现代化 P0/P1**：弹窗动效收敛为 0.18s 且末态 `transform:none` 去掉 `forwards`；清理等价重复规则；暗色/异色表面回退与错名 destructive 收口语义令牌；清理冗余 `blur(2px)`。
-- **移动端 390 实拍修复**：新建打卡项底栏排版不再挤压错位，浅色 `.is-focusing` 专注按钮对比度达标。
-- **共享 lv-kit T0**：同步 `lv-notice-kit.ts` 实时 `getDoc()` 瘦身投影与新增 `lv-kernel-mcp.ts` 封装（lock 30 项，sourceCommit 保持 `2397956b…`）。
-- **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.48；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON、测试门禁与本地存储格式未改。
-- **发布**：v2026.12.48 已发布 GitHub Release（release id 499221019，published 2026-12-27T05:43:04Z，tag CI Linux 实测 `package.zip` 1755869 B / SHA-256 `fb73ccb51672e1d4992b979dce8a1a7c4f8b0bdcd9e7ec7ab808036f4121a0e7`；本地 Windows 快照 1755904 B / `4b3b356d…` 字节数不同、哈希不同；“package.zip.sha256” 78 B asset digest `af96bd73…`、`release-provenance.json` 8077 B / `f183638a…`）。
+- **裸中文清零 22→0**：`src/index.ts`（17 处）、`src/render/bind-editor.ts`（3 处）、`src/render/save-form.ts`（2 处）全部迁至 `t()`，`src/i18n.ts` zhCN/enUS 同步新增 12 键（3,365→3,377，键集与占位符 100% 对齐）；诊断剪贴板失败改用独立 `msg.diagnosticsCopyDenied`，移除自相矛盾的复制成功拼接。
+- **关闭 12.22「非首卡主 CTA」验证债**：隔离 SiYuan 3.9.1 真核 5 张打卡卡夹具，桌面 1440×900 浅/深与移动 390×844 浅/深 4 条件真实点击非首卡「打卡」主 CTA——目标卡事件 0→1 且其他卡不变，按钮桌面 100×44 / 移动 44×44，命中测试全过，0 溢出/0 错误、`hostUnchanged=true`；`C-01..C-04` 复核均在 main 生效。
+- **修复移动端底部撤销提示条遮挡**：`src/ui/components/_today.scss` 将移动宿主内 `.lc-checkin__recent-record` 抬升至底栏导航上方（`bottom: calc(max(var(--lc-checkin-nav-height, 58px), 65px) + env(safe-area-inset-bottom) + 10px)`）；390×844 实测 `toastRect.bottom=769 ≤ navRect.top=779`（零重叠，10px 间隙），「撤销」按钮 48×44 五点命中全过并真实点击回退（事件 1→0），桌面端位置不变。
+- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.50-change-log.md` / `docs/releases/release-notes-2026.12.50.md` 同步 2026.12.50；README 仅最新版本直显、历史折入唯一折叠区；预算 JSON、测试门禁与本地存储格式未改。
 
 <details>
-<summary>展开查看历史版本更新记录（📜 历史版本更新日志摘要 · 点击展开 / 收起）</summary>
+<summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.48（2026-12-27）**：第 0 档收尾小包之打卡仓——UI 现代化试点、移动端 390 抛光、共享 lv-kit T0 同步（`getDoc()` 与 `lv-kernel-mcp.ts`）与文档验证。
 - **v2026.12.43（2026-12-25）**：第一波核心流程打磨之打卡仓——打卡成功回执撤销窗口延至 6 秒并支持悬停/聚焦暂停、补签昨天/前天预设与原生日期选择器、更多→设置去掉轮询、自定义页签接入原生前进/后退历史；预算 JSON 与本地存储格式未改。
 - **v2026.12.42（2026-12-25）**：维护补丁（8 仓统一）：修复 page-nav 按需分包失败/离线时覆盖更多页的问题；More 页不依赖 page-nav 分包，入口仍可用。
 - **v2026.12.41（2026-12-25）**：Wave1 预算瘦身：page-nav 按需分包与加载失败重试（主入口 gzip 678,698→663,110 B）；补齐 page-nav 失败 fallback 与点击重试恢复。
