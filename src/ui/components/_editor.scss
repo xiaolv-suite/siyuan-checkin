@@ -240,7 +240,7 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
   .lc-checkin--editor .lc-checkin__organization-fields, .lc-checkin--occasions .lc-checkin__occasion-manager .lc-checkin__form-row { grid-template-columns: minmax(0, 1fr); }
   .lc-checkin--editor .lc-checkin__editor-actions { right: 0; bottom: 0; left: 0; padding: 9px 12px calc(9px + env(safe-area-inset-bottom)); background: var(--lc-checkin-surface); box-shadow: 0 -4px 14px color-mix(in srgb, var(--lc-checkin-text) 8%, transparent); z-index: 10; }
   .lc-checkin--editor .lc-checkin__editor-actions .lc-checkin__save-button,
-    .lc-checkin--editor .lc-checkin__editor-actions .lc-checkin__primary-button { flex: 1 1 auto; min-height: 42px; }
+    .lc-checkin--editor .lc-checkin__editor-actions .lc-checkin__primary-button { flex: 1 0 100%; min-height: 42px; }
   .lc-checkin__empty-description, .lc-checkin--editor textarea { line-height: 1.5; }
   .lc-checkin__editor-header .lc-checkin__icon-button { flex: 0 0 40px; width: 40px; height: 40px; }
   .lc-checkin--occasions .lc-checkin__editor-actions { display: flex; gap: 8px; }

@@ -962,7 +962,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     &:hover { border-color: var(--lc-checkin-accent-text); background: var(--lc-checkin-accent-soft); }
     &.is-focusing {
         color: var(--lc-checkin-accent-contrast) !important;
-        background: var(--lc-checkin-accent) !important;
+        background: var(--lc-checkin-accent-fill) !important;
         border-color: transparent !important;
     }
 }
@@ -4556,6 +4556,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         display: flex;
         flex-direction: row;
         align-items: center;
+        justify-content: flex-end;
         gap: 6px;
         margin: 0;
         padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
@@ -4580,7 +4581,8 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
         }
     }
     .lc-checkin--editor .lc-checkin__editor-actions .lc-checkin__save-button,
-    .lc-checkin--editor .lc-checkin__editor-actions .lc-checkin__primary-button { flex: 1 1 auto; min-height: 40px; }
+    .lc-checkin--editor .lc-checkin__editor-actions .lc-checkin__primary-button { flex: 1 0 100%; min-height: 40px; }
+    .lc-checkin--editor .lc-checkin__editor-actions > [data-action="back"] { order: 1; }
     .lc-checkin--editor .lc-checkin__editor-actions :is(.lc-checkin__text-button, .lc-checkin__archive-button) {
         flex: 0 1 auto;
         min-width: 0;
