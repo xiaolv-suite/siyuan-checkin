@@ -14,6 +14,7 @@
 - **共享 lv-kit T0**：同步 `lv-notice-kit.ts` 实时 `getDoc()` 瘦身投影与新增 `lv-kernel-mcp.ts` 封装（lock 30 项，sourceCommit 保持 `2397956b…`）。
 - **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.48-change-log.md` / `docs/releases/release-notes-2026.12.48.md` 同步 2026.12.48；README 仅最新版本直显、旧版摘要并入唯一历史折叠区，中英对齐；预算 JSON、测试门禁与本地存储格式未改。
 - **本地构建（2026-12-27）**：`dist/index.js` 2211767 B（gzip 664280 B，ratchet 上限 679,057 B、余 14777 B）、`dist/index.css` 857126 B、`package.zip` 1755904 B / SHA-256 `4b3b356d82e08e84271d138f44a398cd66d1965ff51af060312dd9c0a2f3b311`（本地 Windows 构建快照留档；`package.zip.sha256` 已按本机实测回填，GitHub Release 产出后按 Linux CI 实际资产回写）。
+- **发布回执**：v2026.12.48 已由 tag CI 发布 GitHub Release（release id 499221019，published 2026-12-27T05:43:04Z）；Linux CI 构建 `package.zip` 1755869 B / SHA-256 `fb73ccb51672e1d4992b979dce8a1a7c4f8b0bdcd9e7ec7ab808036f4121a0e7`（本地 Windows 快照 1755904 B / SHA-256 `4b3b356d82e08e84271d138f44a398cd66d1965ff51af060312dd9c0a2f3b311` 字节数不同、哈希不同，以 Release 实际资产为准）；`package.zip.sha256` 78 B asset digest `af96bd73491a83a209db6313f1d690894bb7dc1ee25b9d068bbebb997dfbd56d`，Release 另附 `dist/index.js` 2211749 B、`dist/index.css` 857126 B、`plugin.json` 1906 B 与 `release-provenance.json` 8077 B / asset digest `f183638a85d20bb08552088ae43656f0f36a8a5929b165043a634a9be929e017`。
 ## [v2026.12.43] - 2026-12-25
 
 ### 2026.12.43 · 第一波核心流程打磨（打卡）：撤销窗口与补签体验、更多设置去轮询、原生页签前进/后退

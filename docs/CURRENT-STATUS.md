@@ -1,14 +1,17 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-27（已发布 `v2026.12.43`，Release id 496885678；`package.zip.sha256` 已按 Release 实际资产回写；本地候选已升版 `2026.12.48` 进入统一发版准备：构建、门禁进行中，未打 tag）。
+更新：2026-12-27（已发布 `v2026.12.43`、`v2026.12.48`；`v2026.12.48` Release id 499221019，Linux CI 实测资产与 sidecar 已回写）。
 
-> **发布状态口径（2026-12-27）**：最新已发布的是 `v2026.12.43`（GitHub Release，Release id 496885678；本机 live 同步状态以实际为准）。当前本地 HEAD 领先 `v2026.12.43` tag，属于**下一版本本地候选**：2026.12.48 统一发版之打卡（UI 现代化试点、移动端 390 抛光与共享 lv-kit T0 同步，发版准备中，未打 tag）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.48`；`package.zip.sha256` 已按本地构建实测回填，Release 产出后按 Linux CI 实际资产回写。
+> **发布状态口径（2026-12-27）**：最新已发布的是 `v2026.12.48`（GitHub Release，Release id 499221019；本机 live 同步状态以实际为准）。当前本地 HEAD（回写提交前为 `cfca8de4`）与 `v2026.12.48` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.48`；`package.zip.sha256` 已按 Release 实际资产回写。
 
-## v2026.12.48 候选记录（发版准备中，未发布）
+## v2026.12.48 发布记录（已发布，live 待同步）
 
+- 源码版本：`2026.12.48`（已发布；live 待同步）。
+
+- Release 实际构建（2026-12-27，v2026.12.48 tag CI Linux，Release id 499221019，published 2026-12-27T05:43:04Z）：`package.zip` 1755869 B / SHA-256 `fb73ccb51672e1d4992b979dce8a1a7c4f8b0bdcd9e7ec7ab808036f4121a0e7`；`package.zip.sha256` 已按 Release 实际资产回写（asset 78 B / digest `af96bd73491a83a209db6313f1d690894bb7dc1ee25b9d068bbebb997dfbd56d`），Release 另附 `dist/index.js` 2211749 B、`dist/index.css` 857126 B、`plugin.json` 1906 B 与 `release-provenance.json` 8077 B / asset digest `f183638a85d20bb08552088ae43656f0f36a8a5929b165043a634a9be929e017`，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照 1755904 B / SHA-256 `4b3b356d82e08e84271d138f44a398cd66d1965ff51af060312dd9c0a2f3b311` 字节数不同、哈希不同、内容等价）。
 - 本地候选构建（2026-12-27，v2026.12.48 本地 Windows 构建）：`dist/index.js` 2211767 B（gzip 664280 B，ratchet 上限 679,057 B、余 14777 B）、`dist/index.css` 857126 B、`package.zip` 1755904 B / SHA-256 `4b3b356d82e08e84271d138f44a398cd66d1965ff51af060312dd9c0a2f3b311`（本地快照留档；Release 实际资产产出后按 Linux CI 回写）。
 - UI 现代化试点（弹窗动效 0.18s/末态 transform:none 去 forwards、等价重复规则清理、暗色/异色回退与错名 destructive 语义令牌收口、清理冗余 blur(2px)）、移动端实拍小修（新建打卡项底栏排版、浅色专注按钮对比度）与共享 lv-kit T0 同步（lock 30 项）。
-- 以上均为本地提交与本地验证记录，不代表已发布或已同步 live；发版仍需门禁、构建与验收复核。
+- 以上为发布记录与本地验证记录；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
 ## v2026.12.43 发布记录（已发布，live 待同步）
 
 - Release 实际构建（2026-12-25，v2026.12.43 tag CI Linux，Release id 496885678，published 2026-12-25T03:25:36Z）：`package.zip` 1756068 B / SHA-256 `91a69cafea490d426db7d839cd150b4e8810fad48620072cd7dc5566c69f5643`；`package.zip.sha256` 已按 Release 实际资产回写（asset 78 B / digest `ca73184d6dff557aec7289c179a29aba9c18a1ff2ba49a9275be8b8e495089d9`），Release 另附 `release-provenance.json` 8077 B / asset digest `487ab714db71f58790b8ea747ed5e3f82229d4cdc67e77f98fa2e31b113f120c`，发行校验以 GitHub Release 实际资产为准（本地 Windows 快照 1756068 B / SHA-256 `4c73757b7b3819981329716ecef0f7d289497779251b033ae8bba9109cedc256` 字节数相同、哈希不同、内容等价）。
