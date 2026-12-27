@@ -4,6 +4,16 @@
 
 ---
 
+## [v2026.12.48] - 2026-12-27
+
+### 2026.12.48 · UI 现代化试点、移动端 390 抛光与共享 lv-kit T0 同步（打卡）
+> 承接 v2026.12.43。本版为 v2026.12.48 统一发版之打卡仓：完成 UI 现代化缩范围试点（弹窗动效 0.18s/末态 transform:none 去 forwards、等价重复规则清理、暗色/异色回退与错名 destructive 语义令牌收口、清理冗余 blur(2px)）与移动端实拍小修（新建打卡项底栏排版、浅色专注按钮对比度），并同步 lv-kit T0（document 实时 getDoc 瘦身与内核 MCP 封装）；不改用户 Markdown、预算 JSON、门禁测试与本地存储格式。
+
+- **UI 现代化 P0/P1**：弹窗动效收敛为 0.18s 且末态 `transform:none` 去掉 `forwards`；清理等价重复规则；暗色/异色表面回退与错名 destructive 收口语义令牌；清理冗余 `blur(2px)`。
+- **移动端 390 实拍修复**：新建打卡项底栏排版不再挤压错位，浅色 `.is-focusing` 专注按钮对比度达标（5.54:1，暗色 7.47:1）。
+- **共享 lv-kit T0**：同步 `lv-notice-kit.ts` 实时 `getDoc()` 瘦身投影与新增 `lv-kernel-mcp.ts` 封装（lock 30 项，sourceCommit 保持 `2397956b…`）。
+- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.48-change-log.md` / `docs/releases/release-notes-2026.12.48.md` 同步 2026.12.48；README 仅最新版本直显、旧版摘要并入唯一历史折叠区，中英对齐；预算 JSON、测试门禁与本地存储格式未改。
+- **本地构建（2026-12-27）**：`dist/index.js` 2211767 B（gzip 664280 B，ratchet 上限 679,057 B、余 14777 B）、`dist/index.css` 857126 B、`package.zip` 1755904 B / SHA-256 `4b3b356d82e08e84271d138f44a398cd66d1965ff51af060312dd9c0a2f3b311`（本地 Windows 构建快照留档；`package.zip.sha256` 已按本机实测回填，GitHub Release 产出后按 Linux CI 实际资产回写）。
 ## [v2026.12.43] - 2026-12-25
 
 ### 2026.12.43 · 第一波核心流程打磨（打卡）：撤销窗口与补签体验、更多设置去轮询、原生页签前进/后退
