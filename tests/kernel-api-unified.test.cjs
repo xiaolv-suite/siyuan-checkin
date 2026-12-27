@@ -142,7 +142,9 @@ function loadKernel(stubs = {}) {
             }
         };
         walk(srcRoot);
-        const allowed = new Set(["src/api/kernel.ts", "src/render/lv-notice-kit.ts"]);
+        /* kernel-readonly.ts 是 src/kernel.ts 独立内核入口的唯一只读传输层（api.client.fetch），
+           与 app 侧的 src/api/kernel.ts 互不混用；此处显式登记为允许项。 */
+        const allowed = new Set(["src/api/kernel.ts", "src/api/kernel-readonly.ts", "src/render/lv-notice-kit.ts"]);
         const calls = [];
         for (const file of files) {
             if (allowed.has(file)) continue;

@@ -62,7 +62,9 @@ for (const chunk of expectedChunks) {
 }
 assert.ok(zipListing.includes("index.js"), "package.zip 必须包含 index.js");
 assert.ok(zipListing.includes("index.css"), "package.zip 必须包含 index.css");
+assert.ok(zipListing.includes("kernel.js"), "package.zip 必须包含 kernel.js");
 assert.ok(zipListing.includes("plugin.json"), "package.zip 必须包含 plugin.json");
+assert.ok(fs.existsSync(path.join(distDir, "kernel.js")), "dist/ 必须包含 kernel.js");
 
 console.log("✓ dist/ 与 package.zip 全量动态 chunk、根相对路径与主包压降断言 100% 通过！");
 

@@ -55,8 +55,32 @@ assert.match(packageManifest.scripts["test:quality"], /test:legacy-style/, "qual
 assert.equal(packageManifest.description, "SiYuan plugin: 小驴打卡", "package metadata must use readable UTF-8 Chinese");
 assert.ok(!/灏忛|鎵撳崱/.test(packageManifest.description), "package metadata must not contain mojibake");
 assert.ok(fs.statSync(path.join(root, "package.zip")).size > 10_000, "package.zip must be a non-empty release archive");
-for (const filename of ["index.js", "index.css", "plugin.json", "README.md", "LICENSE.txt", plugin.icon, plugin.preview]) {
+for (const filename of ["index.js", "index.css", "kernel.js", "plugin.json", "README.md", "LICENSE.txt", plugin.icon, plugin.preview]) {
     assert.ok(filename && fs.existsSync(path.join(root, "dist", filename)), `dist asset missing: ${filename}`);
+}
+/* B2 (v2026.12.51)：内核只读 MCP lv_checkin 的 kernel.js 包与 goja 静态安全门禁。 */
+{
+    const kernelJsPath = path.join(root, "dist", "kernel.js");
+    const kernelJs = fs.readFileSync(kernelJsPath, "utf8");
+    assert.ok(fs.statSync(kernelJsPath).size > 1000, "dist/kernel.js must be a non-trivial kernel bundle");
+    for (const [pattern, label] of [
+        [/\\p\{/, "\\p{"],
+        [/\bwindow\b/, "window"],
+        [/\bcrypto\b/, "crypto"],
+        [/\bsetTimeout\b/, "setTimeout"],
+        [/\bdocument\b/, "document"],
+        [/\bprocess\./, "process."],
+        [/\bnode:/, "node:"],
+    ]) {
+        assert.doesNotMatch(kernelJs, pattern, `dist/kernel.js goja safety: forbidden ${label}`);
+    }
+    assert.ok(!/\bmodule\.exports\b/.test(kernelJs), "dist/kernel.js must emit a self-contained IIFE, not CommonJS module.exports");
+    assert.ok(!/\brequire\s*\(/.test(kernelJs), "dist/kernel.js must not call require()");
+    for (const platform of ["windows", "linux", "darwin"]) {
+        assert.ok(Array.isArray(plugin.kernels) && plugin.kernels.includes(platform), `plugin.json kernels must declare ${platform}`);
+    }
+    const publishResources = Array.isArray(plugin.publish?.resources) ? plugin.publish.resources : [];
+    assert.ok(!publishResources.some((item) => /^(?:kernel\.js|plugin\.json)$/i.test(String(item))), "kernel.js / plugin.json must stay out of publish.resources");
 }
 for (const filename of ["zh_CN.json", "en_US.json"]) {
     const i18nPath = path.join(root, "dist", "i18n", filename);

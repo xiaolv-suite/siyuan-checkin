@@ -90,14 +90,36 @@ module.exports = (env, argv) => {
                 banner: fs.existsSync("LICENSE") ? fs.readFileSync("LICENSE").toString() : "小驴打卡",
                 // Keep the full license banner on executable output only. The
                 // package already ships LICENSE.txt, so duplicating it in CSS
-                // needlessly adds about 1 KiB to every build.
+                // needlessly adds about 1 KiB to every build. kernel.js is a
+                // goja kernel script: keep it banner-free and minimal.
                 include: /\.js$/,
-                exclude: /^lv-kit-/,
+                exclude: /^(?:lv-kit-|kernel\.js$)/,
             }),
         );
         // Validation builds share production output without creating an installable archive.
         if (!env?.noPackage) plugins.push(new PackageZipPlugin());
     }
+
+    const srcDir = path.resolve(__dirname, "src");
+    const kernelOnlyFiles = [
+        path.join(srcDir, "kernel.ts"),
+        path.join(srcDir, "kernel-lunar.ts"),
+        path.join(srcDir, "api", "kernel-readonly.ts"),
+        path.join(srcDir, "render", "lv-kernel-mcp.ts"),
+    ];
+    // 内核只读 MCP（lv_checkin）：与前端同一编译器、两个 entry。
+    // kernel 以独立 IIFE 输出到 dist/kernel.js，无 CSS / Banner / siyuan 运行时依赖；
+    // PackageZipPlugin 在同一 compilation 的 getAssets() 中即可同时收拢 index.js 与 kernel.js。
+    const entry = production
+        ? {
+            main: {import: "./src/index.ts"},
+            kernel: {
+                import: "./src/kernel.ts",
+                filename: "kernel.js",
+                library: {type: "var", name: "LvCheckinKernel"},
+            },
+        }
+        : "./src/index.ts";
 
     return {
         mode: argv.mode || "development",
@@ -116,7 +138,7 @@ module.exports = (env, argv) => {
         externals: {
             siyuan: "siyuan",
         },
-        entry: "./src/index.ts",
+        entry,
         optimization: {
             minimize: production,
             /* The extracted stylesheet is the largest release asset.  Sass
@@ -137,7 +159,15 @@ module.exports = (env, argv) => {
                 {
                     test: /\.ts$/,
                     include: [path.resolve(__dirname, "src")],
+                    exclude: kernelOnlyFiles,
                     use: [{loader: "esbuild-loader", options: {target: "es2020"}}],
+                },
+                {
+                    /* 内核只读 MCP 独立图：仅这组文件降到 ES2015（goja 内核兼容），
+                       不影响前端入口的 ES2020 构建产物字节。 */
+                    test: /\.ts$/,
+                    include: kernelOnlyFiles,
+                    use: [{loader: "esbuild-loader", options: {target: "es2015"}}],
                 },
                 {
                     test: /\.scss$/,
