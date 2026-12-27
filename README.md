@@ -34,6 +34,7 @@
 - **移动端 390 实拍修复**：新建打卡项底栏排版不再挤压错位，浅色 `.is-focusing` 专注按钮对比度达标。
 - **共享 lv-kit T0**：同步 `lv-notice-kit.ts` 实时 `getDoc()` 瘦身投影与新增 `lv-kernel-mcp.ts` 封装（lock 30 项，sourceCommit 保持 `2397956b…`）。
 - **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.48；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON、测试门禁与本地存储格式未改。
+- **发布**：v2026.12.48 已发布 GitHub Release（release id 499221019，published 2026-12-27T05:43:04Z，tag CI Linux 实测 `package.zip` 1755869 B / SHA-256 `fb73ccb51672e1d4992b979dce8a1a7c4f8b0bdcd9e7ec7ab808036f4121a0e7`；本地 Windows 快照 1755904 B / `4b3b356d…` 字节数不同、哈希不同；“package.zip.sha256” 78 B asset digest `af96bd73…`、`release-provenance.json` 8077 B / `f183638a…`）。
 
 <details>
 <summary>展开查看历史版本更新记录（📜 历史版本更新日志摘要 · 点击展开 / 收起）</summary>

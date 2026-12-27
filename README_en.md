@@ -34,6 +34,7 @@ Record your actions once, then track, review, and correlate them with your notes
 - **Mobile 390 real-shot fixes**: the new check-in item bottom bar no longer squeezes or misaligns. The light `.is-focusing` focus button contrast is corrected.
 - **Shared lv-kit T0**: synced the slimmed real-time `getDoc()` `lv-notice-kit.ts` projection and the new `lv-kernel-mcp.ts` wrapper (30 generated lock entries, `sourceCommit` stays `2397956b…`).
 - **Docs & verification**: `src/version.ts` and release materials move to 2026.12.48; the README shows only the latest release directly and folds older summaries into the single history collapsible; budget JSON, test gates and local storage formats are unchanged.
+- **Release**: v2026.12.48 published as GitHub Release (release id 499221019, published 2026-12-27T05:43:04Z; tag CI Linux `package.zip` 1755869 B / SHA-256 `fb73ccb51672e1d4992b979dce8a1a7c4f8b0bdcd9e7ec7ab808036f4121a0e7`; local Windows snapshot 1755904 B / `4b3b356d…` differs in size and digest; `package.zip.sha256` 78 B asset digest `af96bd73…`, `release-provenance.json` 8077 B / `f183638a…`).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
