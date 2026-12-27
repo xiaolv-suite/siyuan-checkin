@@ -2709,7 +2709,6 @@ $lc-mobile-a: ":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .l
     /* topic#132 手机首页：顶栏三列自适应，进度胶囊单行不挤压标题/搜索/更多 */
     .lc-checkin__mobile-topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
     .lc-checkin__mobile-topbar .lc-checkin__topbar-title { justify-self: start; text-align: left; }
-    .lc-checkin__mobile-topbar .lc-checkin__topbar-meta { white-space: nowrap; flex-shrink: 0; }
     .lc-checkin__mobile-nav .lc-checkin__mobile-nav-badge { min-width: 18px; height: 18px; line-height: 18px; padding: 0 4px; }
     /* M-Checkin：今日移动页顶栏不再重复概览进度，只留概览卡一处 */
     .lc-checkin__mobile-topbar .lc-checkin__topbar-meta { display: none; }
@@ -2719,8 +2718,9 @@ $lc-mobile-a: ":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .l
         > span:first-child { flex: 1 1 auto; flex-wrap: nowrap; }
         > span:first-child > :is(small, em) { display: none !important; }
         > span:first-child > strong { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        > .lc-checkin__recent-record-actions { overflow: visible; }
         .lc-checkin__recent-record-actions > :not([data-action="undo-record"]) { display: none !important; }
-        button { position: relative; height: 34px; padding: 0 10px; }
+        button { position: relative; min-width: 44px; height: 34px; padding: 0 10px; }
         button::after { content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
     }
 
@@ -3374,7 +3374,7 @@ $lc151-hi: ".lc-mobile.lc-mobile.lc-mobile.lc-mobile.lc-mobile .lc-checkin.lc-ch
 }
 
 /* ══════════ M-Checkin（v2026.12.51）移动端真机修复 ══════════ */
-.lc-checkin__streak-repair-toggle { flex: 0 0 auto; min-width: 24px; padding: 0 4px; }
+.lc-checkin .lc-checkin__streak-repair-toggle { flex: 0 0 auto; min-width: 44px; padding: 0 4px; }
 .lc-checkin__streak-repair-toggle-collapsed { display: none; white-space: nowrap; }
 .lc-checkin__streak-repair-card.is-collapsed {
     .lc-checkin__streak-repair-toggle { flex: 1 1 auto; justify-content: flex-start; }
@@ -3385,6 +3385,6 @@ $lc151-hi: ".lc-mobile.lc-mobile.lc-mobile.lc-mobile.lc-mobile .lc-checkin.lc-ch
     .lc-mobile.lc-mobile.lc-mobile.lc-mobile .lc-checkin.lc-checkin--today {
         .lc-checkin__item--tagged { grid-template-columns: 44px minmax(0, 1fr) !important; grid-template-areas: "icon body" "action action" "exact exact" !important; grid-template-rows: auto auto auto !important; }
         .lc-checkin__item-tag, .lc-checkin__resilience-badge { flex: 0 0 auto !important; white-space: nowrap !important; }
-        .lc-checkin__item-tag { max-width: 72px !important; }
+        .lc-checkin__item-tag { max-width: none !important; }
     }
 }

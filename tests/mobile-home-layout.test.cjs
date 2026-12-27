@@ -26,8 +26,11 @@ assert.match(mobileAWindow,
     /\.lc-checkin__mobile-topbar\s+\.lc-checkin__topbar-title\s*\{\s*justify-self:\s*start;\s*text-align:\s*left;\s*\}/,
     "mobile topbar title must left-align next to the leading control");
 assert.match(mobileAWindow,
+    /\.lc-checkin__mobile-topbar\s+\.lc-checkin__topbar-meta\s*\{\s*display:\s*none;\s*\}/,
+    "today mobile topbar duplicate progress meta must be hidden");
+assert.doesNotMatch(mobileAWindow,
     /\.lc-checkin__mobile-topbar\s+\.lc-checkin__topbar-meta\s*\{\s*white-space:\s*nowrap;\s*flex-shrink:\s*0;\s*\}/,
-    "mobile topbar progress meta must stay on one line and never shrink");
+    "dead topbar meta nowrap rule must be removed");
 // The original 12px rule formatting is locked by mobile-a-walkthrough-fixes.test.cjs; make sure it is still present.
 assert.match(mobileAWindow,
     /\.lc-checkin__mobile-topbar \.lc-checkin__topbar-meta,\s*\n\s*\.lc-checkin__mobile-nav \.lc-checkin__mobile-nav-badge\s*\{\s*font-size:\s*12px !important;\s*\}/,

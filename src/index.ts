@@ -14582,7 +14582,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 }, 2000);
             }
         });
-        const avoidRepairInputFocus = this.isMobileFrontend || (typeof window !== "undefined" && (window.innerWidth <= 660 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
+        const avoidRepairInputFocus = this.isMobileFrontend || (typeof window !== "undefined" && (window.innerWidth <= 680 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
         trap = createFocusTrap(dialog.element, { initialFocus: avoidRepairInputFocus ? "[data-repair-cancel]" : "[data-repair-note]", restoreFocus: true, fallbackToContainer: true });
         trap.activate();
     }
@@ -14817,8 +14817,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             }
         });
 
-        const avoidFreezeInputFocus = this.isMobileFrontend || (typeof window !== "undefined" && (window.innerWidth <= 660 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
-        trap = createFocusTrap(dialog.element, { initialFocus: avoidFreezeInputFocus ? "[data-freeze-close]" : "[data-freeze-start]", restoreFocus: true, fallbackToContainer: true });
+        const avoidFreezeInputFocus = this.isMobileFrontend || (typeof window !== "undefined" && (window.innerWidth <= 680 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
+        trap = createFocusTrap(dialog.element, { initialFocus: avoidFreezeInputFocus ? (this.isMobileFrontend ? "[data-freeze-close]" : "[data-freeze-preset='today']") : "[data-freeze-start]", restoreFocus: true, fallbackToContainer: true });
         trap.activate();
     }
 

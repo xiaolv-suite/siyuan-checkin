@@ -374,10 +374,8 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
     const hasMultiActionNumeric = !ctx.bulkMode && !isBinary && !canFocus && (hasQuickChips || canRecordDetails);
     const hasDragHandle = ctx.todaySortMode === "manual" && !complete && !ctx.bulkMode;
     const atMostExceeded = atMost && (revision.kind === "binary" ? lapseExists : progress > displayTarget);
-    const hasToplineBadges = Boolean(tieredTag || resilienceBadge || singleFreezeBadge || skipToday
-        || (atMost && !lapseExists) || (abstinence && abstinence.cleanDays >= 1)
-        || priority === "high" || timeSlot !== "any" || completionSource === "tomato"
-        || item.noteAnchor?.blockId || (ctx.currentStreaks.get(item.id) || 0) > 1);
+    const hasToplineBadges = Boolean(resilienceBadge || skipToday || (atMost && !lapseExists)
+        || priority === "high" || completionSource === "tomato");
     const itemClasses = [
         "lc-checkin__item",
         complete ? "is-complete" : "",

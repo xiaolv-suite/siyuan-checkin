@@ -1167,7 +1167,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         refreshRecentTemplates(button);
         collapseTemplateDisclosure();
         ensureEditorVisible(root.querySelector<HTMLInputElement>("input[name='name']"));
-        const suppressInitialInputFocus = Boolean(host.isMobileFrontend) || (typeof window !== "undefined" && (window.innerWidth <= 660 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
+        const suppressInitialInputFocus = Boolean(host.isMobileFrontend) || (typeof window !== "undefined" && (window.innerWidth <= 680 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
         if (!suppressInitialInputFocus) root.querySelector<HTMLInputElement>("input[name='name']")?.focus();
     });
     root.querySelectorAll<HTMLButtonElement>("[data-user-template-id]").forEach((button) => button.addEventListener("click", () => {
@@ -1568,7 +1568,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         updateEditorPreview();
         updateAdvancedSummary();
         ensureEditorVisible(root.querySelector<HTMLInputElement>("input[name='name']"));
-        const suppressInitialInputFocus = Boolean(host.isMobileFrontend) || (typeof window !== "undefined" && (window.innerWidth <= 660 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
+        const suppressInitialInputFocus = Boolean(host.isMobileFrontend) || (typeof window !== "undefined" && (window.innerWidth <= 680 || window.matchMedia?.("(pointer: coarse)")?.matches === true));
         if (!suppressInitialInputFocus) root.querySelector<HTMLInputElement>("input[name='name']")?.focus();
     }
 
