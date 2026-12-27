@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.43** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.48** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,20 +26,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.43 · 第一波核心流程打磨：撤销/补签体验、更多设置去轮询与原生页签历史）
+## 🚀 本次更新要点（v2026.12.48 · UI 现代化试点、移动端 390 抛光与共享 lv-kit T0 同步）
 
-> 承接上一版。本版为 2026.12.43 第一波核心流程打磨之打卡仓：打卡成功回执撤销窗口由 2.6 秒延至 6 秒并支持悬停/聚焦暂停；补签改昨天/前天快捷按钮与原生日期选择器；更多→设置去掉 3 秒轮询改为渲染后一次定位；自定义页签接入思源 3.9.1 原生前进/后退恢复页面与滚动位置；不改用户 Markdown、预算 JSON、测试门禁与本地存储格式。
+> 承接上一版。本版为 v2026.12.48 统一发版之打卡仓：完成 UI 现代化缩范围试点（弹窗动效 0.18s/末态 transform:none 去 forwards、等价重复规则清理、暗色/异色回退与 destructive 语义令牌收口、清理冗余 blur(2px)）与移动端实拍小修（新建打卡项底栏排版、浅色专注按钮对比度），并同步 lv-kit T0（document 实时 getDoc 瘦身与内核 MCP 封装）；不改用户 Markdown、预算 JSON、门禁测试与本地存储格式。
 
-- **撤销与补签**：`src/index.ts` 回执定时器改用共享 6000ms 窗口，鼠标悬停或键盘聚焦时暂停并保留剩余时间；`src/render/bind-today.ts` 补签提供昨天/前天预设与 `input type=date`，`notice.ts` 预设点击只填入不提交，中英 i18n 同步。
-- **更多→设置与导航**：`src/render/more.ts` 删除 3 秒轮询，宿主 `openSettingsGroup` 记录待定位分组并在设置渲染绑定后一次定位；接入思源 3.9.1 #22202 原生导航历史，恢复页面与滚动位置，打开绑定文档时保留打卡页签。
-- **回归测试**：新增 `tests/w1-1243-checkin-core-ux.test.cjs` 覆盖撤销暂停、补签预设、设置去轮询、原生历史与 #22071 仓库侧不自收起；`checkin-toast.test.cjs` 同步窗口断言。
-- **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.43；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON、测试门禁与本地存储格式未改。
-- **发布**：v2026.12.43 已发布 GitHub Release（release id 496885678，published 2026-12-25T03:25:36Z，tag CI Linux 实测 `package.zip` 1756068 B / SHA-256 `91a69cafea490d426db7d839cd150b4e8810fad48620072cd7dc5566c69f5643`；本地 Windows 快照 1756068 B / `4c73757b…` 字节数相同、哈希不同；“package.zip.sha256” 78 B asset digest `ca73184d…`、`release-provenance.json` 8077 B / `487ab714…`）。
-
+- **UI 现代化 P0/P1**：弹窗动效收敛为 0.18s 且末态 `transform:none` 去掉 `forwards`；清理等价重复规则；暗色/异色表面回退与错名 destructive 收口语义令牌；清理冗余 `blur(2px)`。
+- **移动端 390 实拍修复**：新建打卡项底栏排版不再挤压错位，浅色 `.is-focusing` 专注按钮对比度达标。
+- **共享 lv-kit T0**：同步 `lv-notice-kit.ts` 实时 `getDoc()` 瘦身投影与新增 `lv-kernel-mcp.ts` 封装（lock 30 项，sourceCommit 保持 `2397956b…`）。
+- **文档与验证**：`src/version.ts` 与发布材料同步 2026.12.48；README 仅最新版本直显、旧版摘要并入唯一历史折叠区；预算 JSON、测试门禁与本地存储格式未改。
 
 <details>
 <summary>展开查看历史版本更新记录（📜 历史版本更新日志摘要 · 点击展开 / 收起）</summary>
 
+- **v2026.12.43（2026-12-25）**：第一波核心流程打磨之打卡仓——打卡成功回执撤销窗口延至 6 秒并支持悬停/聚焦暂停、补签昨天/前天预设与原生日期选择器、更多→设置去掉轮询、自定义页签接入原生前进/后退历史；预算 JSON 与本地存储格式未改。
 - **v2026.12.42（2026-12-25）**：维护补丁（8 仓统一）：修复 page-nav 按需分包失败/离线时覆盖更多页的问题；More 页不依赖 page-nav 分包，入口仍可用。
 - **v2026.12.41（2026-12-25）**：Wave1 预算瘦身：page-nav 按需分包与加载失败重试（主入口 gzip 678,698→663,110 B）；补齐 page-nav 失败 fallback 与点击重试恢复。
 - **v2026.12.40（2026-12-24）**：全插件 UI 细节优化专项·打卡 P0/P1：窄屏编辑器不挂内嵌提醒摘要、年度/月/周热力格 roving 键盘、Dock 窄态今日搜索框 112px、移动年度热力渐隐与滑动提示、免死金牌弹窗 44px/16px 类化、内嵌摘要 role=status + aria-live；`src/version.ts` 与发布材料同步，预算 JSON 与本地存储格式未改。
