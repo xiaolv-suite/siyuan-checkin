@@ -4,6 +4,18 @@
 
 ---
 
+## [v2026.12.51] - 2026-12-28
+
+### 2026.12.51 · 移动端走查修复、只读内核 MCP lv_checkin 与 lv-kit 加固（打卡）
+> 承接 v2026.12.50。本版为 2026.12.51 统一发版之打卡仓：修复移动端走查发现的单行回执、标签/顶部瘦身与回执撤销热区问题；新增只读内核 MCP `lv_checkin` 并加固只读 SQL 守卫与 goja 内核包；同步 lv-kit 2026.12.51 共享底座加固；不改用户 Markdown、预算 JSON 与本地存储格式。
+
+- **移动端走查修复**：390×844 回执收敛为单行并精简标签/顶部占用；补全移动回执撤销热区（44×44 触控）并清零移动审计项（冻结弹窗初始焦点回退、可见标签判定、修复横幅折叠键按日+项隔离、窄屏文案与展开热区）；适配上游 lv-ui 自动聚焦守卫契约。
+- **只读内核 MCP `lv_checkin`**：新增 `stats` / `list_items` / `get_item_history` / `list_occasions` 只读查询能力；加固只读 SQL 守卫（分片读取、参数校验、错误脱敏）与 goja 内核包（ES2015 静态安全扫描、自包含 IIFE）。
+- **共享底座同步**：同步 lv-kit 2026.12.51 加固（PR #10 548af397），包含 `lv-kernel-mcp` / `lv-ui` 自动聚焦与交互修复、内核 MCP `schema.type` 联合校验。
+- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.51-change-log.md` / `docs/releases/release-notes-2026.12.51.md` 同步 2026.12.51；README 仅最新版本直显、历史并入唯一折叠区；`pnpm build` ✅、`pnpm check`（tsc）✅、`pnpm check:bundle` ⚠️ WARN 665463 B ≤ 679057 B、`CI=true pnpm run check:release` ✅、完整 `pnpm test` ✅、`ecosystem-reliability` ✅ 81/81、devkit `bazaar-check` ✅ `BAZAAR_GATE_OK`（issues 0）。
+- **本地构建（2026-12-28）**：`dist/index.js` 2216811 B（gzip 665463 B，ratchet 上限 679,057 B、余 13,594 B）、`dist/index.css` 860023 B、`dist/kernel.js` 53462 B、`package.zip` 1777741 B / SHA-256 `50c8153dda56dc0ef419be2df6b39c80f94009079ea2ed5ace0eed6fd5bbeba7`（本地 Windows 构建快照留档；`package.zip.sha256` 保留 v2026.12.50 Release 实际值，待 v2026.12.51 tag CI 发布后按 Linux 资产回写）。
+- **发布口径**：最终发行资产以 `v2026.12.51` tag CI Release 为准；本版发布后由发版负责人回写 `docs/releases/release-notes-2026.12.51.md`、`docs/CURRENT-STATUS.md` 与 sidecar。
+
 ## [v2026.12.50] - 2026-12-27
 
 ### 2026.12.50 · 裸中文清零 22→0、关闭非首卡主 CTA 真核验证债与移动端撤销条遮挡修复（打卡）

@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.50** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.51** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,19 +26,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.50 · 裸中文 22→0、非首卡主 CTA 真核验证与移动端撤销条遮挡修复）
+## 🚀 本次更新要点（v2026.12.51 · 移动端走查修复、只读内核 MCP lv_checkin 与 lv-kit 加固）
 
-> 本版为 v2026.12.50 第 2 档发版之打卡仓：清零剩余 22 处裸中文并补齐双语词条；在隔离 SiYuan 3.9.1 真核对 5 卡夹具 4 条件实测「非首卡主 CTA」并关闭 12.22 验证债（同步复核 C-01..C-04）；修复 390×844 移动端底部撤销提示条被底栏导航遮挡。不改功能逻辑、用户 Markdown、预算 JSON 或本地存储格式。
+> 本版为 2026.12.51 统一发版之打卡仓：修复移动端走查发现的单行回执、标签/顶部瘦身与回执撤销热区问题；新增只读内核 MCP `lv_checkin`（`stats` / `list_items` / `get_item_history` / `list_occasions`）并加固只读 SQL 守卫与 goja 内核包；同步 lv-kit 2026.12.51 共享底座加固。不改用户 Markdown、预算 JSON 与本地存储格式。
 
-- **裸中文清零 22→0**：`src/index.ts`（17 处）、`src/render/bind-editor.ts`（3 处）、`src/render/save-form.ts`（2 处）全部迁至 `t()`，`src/i18n.ts` zhCN/enUS 同步新增 12 键（3,365→3,377，键集与占位符 100% 对齐）；诊断剪贴板失败改用独立 `msg.diagnosticsCopyDenied`，移除自相矛盾的复制成功拼接。
-- **关闭 12.22「非首卡主 CTA」验证债**：隔离 SiYuan 3.9.1 真核 5 张打卡卡夹具，桌面 1440×900 浅/深与移动 390×844 浅/深 4 条件真实点击非首卡「打卡」主 CTA——目标卡事件 0→1 且其他卡不变，按钮桌面 100×44 / 移动 44×44，命中测试全过，0 溢出/0 错误、`hostUnchanged=true`；`C-01..C-04` 复核均在 main 生效。
-- **修复移动端底部撤销提示条遮挡**：`src/ui/components/_today.scss` 将移动宿主内 `.lc-checkin__recent-record` 抬升至底栏导航上方（`bottom: calc(max(var(--lc-checkin-nav-height, 58px), 65px) + env(safe-area-inset-bottom) + 10px)`）；390×844 实测 `toastRect.bottom=769 ≤ navRect.top=779`（零重叠，10px 间隙），「撤销」按钮 48×44 五点命中全过并真实点击回退（事件 1→0），桌面端位置不变。
-- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.50-change-log.md` / `docs/releases/release-notes-2026.12.50.md` 同步 2026.12.50；README 仅最新版本直显、历史折入唯一折叠区；预算 JSON、测试门禁与本地存储格式未改。
-- **发布**：v2026.12.50 已发布 GitHub Release（release id 499498378，published 2026-12-27T11:54:58Z，tag CI Linux 实测 `package.zip` 1757382 B / SHA-256 `743570111fe2be825df08e9ecb55756c501dacd50c78aaf0d14097ac88164fac`；本地 Windows 快照 1757420 B / `d43b05e0…` 字节数不同、哈希不同；“package.zip.sha256” 78 B asset digest `f64f5cdf827c8999d5c91530ad6c8925ae128ee22e19c847c41c749a3ce174bf`）。
+- **移动端走查修复**：390×844 回执收敛为单行并精简标签/顶部占用；补全移动回执撤销热区（44×44 触控）并清零移动审计项（冻结弹窗初始焦点回退、可见标签判定、修复横幅折叠键按日+项隔离、窄屏文案与展开热区）；适配上游 lv-ui 自动聚焦守卫契约。
+- **只读内核 MCP `lv_checkin`**：新增 `stats` / `list_items` / `get_item_history` / `list_occasions` 只读查询能力；加固只读 SQL 守卫（分片读取、参数校验、错误脱敏）与 goja 内核包（ES2015 静态安全扫描、自包含 IIFE）。
+- **共享底座同步**：同步 lv-kit 2026.12.51 加固（PR #10 548af397），包含 `lv-kernel-mcp` 与 `lv-ui` 自动聚焦/交互修复、内核 MCP `schema.type` 联合校验。
+- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.51-change-log.md` / `docs/releases/release-notes-2026.12.51.md` 同步 2026.12.51；README 仅最新版本直显、历史折入唯一折叠区；预算 JSON、测试门禁与本地存储格式未改；最终发行资产以 `v2026.12.51` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.50（2026-12-27）**：第 2 档发版之打卡仓——裸中文 22→0、非首卡主 CTA 真核验证与 390×844 移动端底部撤销提示条遮挡修复。
 - **v2026.12.48（2026-12-27）**：第 0 档收尾小包之打卡仓——UI 现代化试点、移动端 390 抛光、共享 lv-kit T0 同步（`getDoc()` 与 `lv-kernel-mcp.ts`）与文档验证。
 - **v2026.12.43（2026-12-25）**：第一波核心流程打磨之打卡仓——打卡成功回执撤销窗口延至 6 秒并支持悬停/聚焦暂停、补签昨天/前天预设与原生日期选择器、更多→设置去掉轮询、自定义页签接入原生前进/后退历史；预算 JSON 与本地存储格式未改。
 - **v2026.12.42（2026-12-25）**：维护补丁（8 仓统一）：修复 page-nav 按需分包失败/离线时覆盖更多页的问题；More 页不依赖 page-nav 分包，入口仍可用。

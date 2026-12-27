@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.50** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.51** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,19 +26,19 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.50 (Bare-Chinese 22→0, Non-First-Card Primary CTA Real-Kernel Verification & Mobile Undo Toast Occlusion Fix)
+## 🚀 What's New in v2026.12.51 (Mobile Walkthrough Fixes, Read-Only Kernel MCP lv_checkin & lv-kit Hardening)
 
-> This v2026.12.50 Track 2 release for Lv Check-in removes the remaining 22 bare-Chinese strings with aligned bilingual keys; verifies the non-first-card primary CTA in an isolated SiYuan 3.9.1 kernel with a 5-card fixture across 4 conditions, closing the 12.22 verification debt (with C-01..C-04 rechecked); and fixes the 390×844 mobile bottom undo toast being covered by the bottom navigation bar. Function logic, user Markdown, budget JSON and local storage formats are unchanged.
+> This 2026.12.51 unified release for Lv Check-in fixes mobile walkthrough findings (single-line receipts, tag/top slimming and receipt undo hit areas); adds the read-only kernel MCP `lv_checkin` (`stats` / `list_items` / `get_item_history` / `list_occasions`) with a hardened read-only SQL guard and goja kernel bundle; and syncs the hardened lv-kit 2026.12.51 shared base. User Markdown, budget JSON and local storage formats are unchanged.
 
-- **Bare-Chinese 22→0**: all remaining 22 bare-Chinese notifications in `src/index.ts` (17), `src/render/bind-editor.ts` (3) and `src/render/save-form.ts` (2) now go through `t()`, with 12 new keys added to both `zhCN` and `enUS` (3,365→3,377, key sets and placeholders aligned); the diagnostic clipboard failure now uses a dedicated `msg.diagnosticsCopyDenied` key, removing the contradictory copied-plus-failed wording.
-- **12.22 non-first-card primary CTA verification debt closed**: in an isolated SiYuan 3.9.1 kernel with a 5-card fixture, the non-first-card primary CTA was really clicked across 4 conditions (desktop 1440×900 light/dark and mobile 390×844 light/dark) — target-card events 0→1 with all other cards unchanged, button 100×44 on desktop / 44×44 on mobile, all hit tests passed, zero overflow/errors, `hostUnchanged=true`; C-01..C-04 were rechecked as already effective on main.
-- **Mobile bottom undo toast occlusion fix**: `src/ui/components/_today.scss` lifts `.lc-checkin__recent-record` inside mobile hosts above the bottom navigation bar (`bottom: calc(max(var(--lc-checkin-nav-height, 58px), 65px) + env(safe-area-inset-bottom) + 10px)`); at 390×844 the measured `toastRect.bottom=769 ≤ navRect.top=779` (zero overlap, 10px gap), the 48×44 Undo button passed all five hit points and a real click reverted the event (1→0); the desktop position is unchanged.
-- **Docs & verification**: `src/version.ts`, both READMEs, `CHANGELOG.md`, `docs/CURRENT-STATUS.md` and the new `docs/v2026.12.50-change-log.md` / `docs/releases/release-notes-2026.12.50.md` are synced to 2026.12.50; the README shows only the latest release directly and folds history into the single collapsible; budget JSON, test gates and local storage formats are unchanged.
-- **Release**: v2026.12.50 published as GitHub Release (release id 499498378, published 2026-12-27T11:54:58Z; tag CI Linux `package.zip` 1757382 B / SHA-256 `743570111fe2be825df08e9ecb55756c501dacd50c78aaf0d14097ac88164fac`; local Windows snapshot 1757420 B / `d43b05e0…` differs in size and digest; "package.zip.sha256" 78 B asset digest `f64f5cdf827c8999d5c91530ad6c8925ae128ee22e19c847c41c749a3ce174bf`).
+- **Mobile walkthrough fixes**: 390×844 receipts collapse to a single line with leaner tags/top space; expanded the mobile receipt undo hit area (44×44 touch target) and cleared mobile audit items (freeze dialog initial-focus fallback, visible-tag detection, per-day+item repair-banner collapse key, narrow-screen copy and expand hit area); adapted to the upstream lv-ui autofocus-guard contract.
+- **Read-only kernel MCP `lv_checkin`**: new read-only `stats` / `list_items` / `get_item_history` / `list_occasions` queries; hardened read-only SQL guards (sharded reads, argument validation, redacted errors) and the goja kernel bundle (ES2015 static safety scan, self-contained IIFE).
+- **Shared base sync**: syncs lv-kit 2026.12.51 hardening (PR #10 548af397), including `lv-kernel-mcp` and `lv-ui` autofocus/interaction fixes plus kernel MCP `schema.type` union validation.
+- **Docs & verification**: `src/version.ts`, both READMEs, `CHANGELOG.md`, `docs/CURRENT-STATUS.md` and the new `docs/v2026.12.51-change-log.md` / `docs/releases/release-notes-2026.12.51.md` are synced to 2026.12.51; the README shows only the latest release directly and folds history into the single collapsible; budget JSON, test gates and local storage formats are unchanged; final release artifacts follow the actual `v2026.12.51` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.50 (2026-12-27)**: Track 2 release for Lv Check-in — bare-Chinese 22→0, non-first-card primary CTA real-kernel verification and the 390×844 mobile bottom undo toast occlusion fix.
 - **v2026.12.48 (2026-12-27)**: Track 0 stabilization batch for Lv Check-in — UI modernization pilot, mobile 390 polish, shared lv-kit T0 sync (`getDoc()` and `lv-kernel-mcp.ts`) and docs/verification.
 - **v2026.12.43 (2026-12-25)**: Wave 1 core UX for Lv Check-in — check-in receipt undo window extended to 6s with hover/focus pause, Yesterday/Day-before backfill presets with a native date picker, poll-free More → Settings, and native forward/back tab history restoring page and scroll position; budget JSON and local storage formats unchanged.
 - **v2026.12.42 (2026-12-25)**: maintenance patch (8-repo unified): More page no longer depends on the lazy page-nav chunk, keeping entries usable when it fails/offline.
