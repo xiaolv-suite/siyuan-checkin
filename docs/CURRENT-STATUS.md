@@ -1,16 +1,18 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-28（已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`；`v2026.12.50` Release id 499498378，Linux CI 实测资产与 sidecar 已回写；`v2026.12.48` Release id 499221019；本地候选已升版 `2026.12.51` 进入统一发版准备，未打 tag）。
+更新：2026-12-28（已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`、`v2026.12.51`；`v2026.12.51` Release id 500172651，Linux CI 实测资产与 sidecar 已回写；`v2026.12.50` Release id 499498378；`v2026.12.48` Release id 499221019）。
 
-> **发布状态口径（2026-12-28）**：最新已发布的是 `v2026.12.50`（GitHub Release，Release id 499498378；本机 live 同步状态以实际为准）。当前本地 HEAD 领先 `v2026.12.50` tag，属于**下一版本本地候选**：2026.12.51 统一发版之打卡（移动端走查修复、只读内核 MCP `lv_checkin`、lv-kit 加固，发版准备中，未打 tag）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.51`；`package.zip.sha256` 保留 `v2026.12.50` Release 实际值，待 `v2026.12.51` tag CI 发布后回写。
+> **发布状态口径（2026-12-28）**：最新已发布的是 `v2026.12.51`（GitHub Release，Release id 500172651；本机 live 同步状态以实际为准）。当前本地 HEAD（回写提交前为 `784dfe68`）与 `v2026.12.51` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.51`；`package.zip.sha256` 已按 Release 实际资产回写。
 
-## v2026.12.51 候选记录（发版准备中，未发布）
+## v2026.12.51 发布记录（已发布，live 待同步）
 
-- 源码版本：`2026.12.51`（本地候选；未打 tag、未发布；`package.zip.sha256` 保留 v2026.12.50 Release 实际值，待 v2026.12.51 tag CI 发布后回写）。
-- 本地候选构建（2026-12-28，v2026.12.51 本地 Windows 构建）：`dist/index.js` 2216811 B（gzip 665463 B，ratchet 上限 679,057 B、余 13594 B）、`dist/index.css` 860023 B、`dist/kernel.js` 53462 B、`package.zip` 1777741 B / SHA-256 `50c8153dda56dc0ef419be2df6b39c80f94009079ea2ed5ace0eed6fd5bbeba7`（本地快照留档）。
+- 源码版本：`2026.12.51`（已发布；live 待同步）。
+
+- Release 实际构建（2026-12-28，v2026.12.51 tag CI Linux，Release id 500172651，published 2026-12-28T00:36:14Z）：`package.zip` 1777709 B / SHA-256 `aa810c13898532d36cf31073a7f57d5e0001d467193b86d0f53b40f6c9a6e2ff`；`package.zip.sha256` 已按 Release 实际资产回写（asset 78 B / digest `e12455e8e37e17661d886f8710d20b4928e96ecc2ae7bd235fa5afd2aa64734f`），发行校验以 GitHub Release 实际资产为准（`dist/index.js` 2216793 B、`dist/index.css` 860023 B、`plugin.json` 1967 B、`release-provenance.json` 8320 B；本地 Windows 快照 1777741 B / SHA-256 `50c8153dda56dc0ef419be2df6b39c80f94009079ea2ed5ace0eed6fd5bbeba7`（gzip 665463 B / dist/index.js 2216811 B），字节数不同、散列不同，内容等价）。
+- 本地候选构建（2026-12-28，v2026.12.51 本地 Windows 构建）：`dist/index.js` 2216811 B（gzip 665463 B，ratchet 上限 679,057 B、余 13594 B）、`dist/index.css` 860023 B、`dist/kernel.js` 53462 B、`package.zip` 1777741 B / SHA-256 `50c8153dda56dc0ef419be2df6b39c80f94009079ea2ed5ace0eed6fd5bbeba7`（本地快照留档；Release 实际资产已回写见上行）。
 - 移动端走查修复（390×844 单行回执、标签/顶部瘦身、回执撤销 44×44 热区与移动审计项清零）、只读内核 MCP `lv_checkin`（stats/list_items/get_item_history/list_occasions，只读 SQL 守卫与 goja 内核包加固）、同步 lv-kit 2026.12.51 加固（PR #10）。
-- 本地验证（2026-12-28）：`pnpm build` ✅ EXIT=0；`pnpm check`（`tsc --noEmit`）✅；`pnpm check:bundle` ⚠️ WARN 665463 B（≤ 有效上限 679057 B，hard 700000 B 余 34537 B，ratchet 余 13594 B；未改预算 JSON）；`CI=true pnpm run check:release` ✅（release manifest 32 assets / rollback rehearsal 31 assets / `Release assets: v2026.12.51 checks passed`）；`node tests/release-assets.test.cjs`（非 CI 校验本地 zip 摘要一致）✅；完整 `pnpm test` ✅ EXIT=0（首跑遇 `record-receipt` 临时目录 ENOENT 抖动，单独复跑与全量复跑均通过）；`ecosystem-reliability` ✅ 81/81；devkit `bazaar-check` ✅ **`BAZAAR_GATE_OK`**（issues 0，package.zip 31 entries）。
-- 以上均为本地提交与本地验证记录，不代表已发布或已同步 live；最终发行资产以 `v2026.12.51` tag CI Release 为准。
+- 候选构建期本地验证（2026-12-28，本地 Windows 快照）：`pnpm build` ✅ EXIT=0；`pnpm check`（`tsc --noEmit`）✅；`pnpm check:bundle` ⚠️ WARN 665463 B（≤ 有效上限 679057 B，hard 700000 B 余 34537 B，ratchet 余 13594 B；未改预算 JSON）；`CI=true pnpm run check:release` ✅（release manifest 32 assets / rollback rehearsal 31 assets / `Release assets: v2026.12.51 checks passed`）；`node tests/release-assets.test.cjs`（候选期非 CI 校验本地 zip 摘要一致）✅；完整 `pnpm test` ✅ EXIT=0（首跑遇 `record-receipt` 临时目录 ENOENT 抖动，单独复跑与全量复跑均通过）；`ecosystem-reliability` ✅ 81/81；devkit `bazaar-check` ✅ **`BAZAAR_GATE_OK`**（issues 0，package.zip 31 entries）。
+- 以上为发布记录与本地验证记录；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
 
 ## v2026.12.50 发布记录（已发布，live 待同步）
 

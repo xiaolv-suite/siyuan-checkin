@@ -13,8 +13,8 @@
 - **只读内核 MCP `lv_checkin`**：新增 `stats` / `list_items` / `get_item_history` / `list_occasions` 只读查询能力；加固只读 SQL 守卫（分片读取、参数校验、错误脱敏）与 goja 内核包（ES2015 静态安全扫描、自包含 IIFE）。
 - **共享底座同步**：同步 lv-kit 2026.12.51 加固（PR #10 548af397），包含 `lv-kernel-mcp` / `lv-ui` 自动聚焦与交互修复、内核 MCP `schema.type` 联合校验。
 - **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.51-change-log.md` / `docs/releases/release-notes-2026.12.51.md` 同步 2026.12.51；README 仅最新版本直显、历史并入唯一折叠区；`pnpm build` ✅、`pnpm check`（tsc）✅、`pnpm check:bundle` ⚠️ WARN 665463 B ≤ 679057 B、`CI=true pnpm run check:release` ✅、完整 `pnpm test` ✅、`ecosystem-reliability` ✅ 81/81、devkit `bazaar-check` ✅ `BAZAAR_GATE_OK`（issues 0）。
-- **本地构建（2026-12-28）**：`dist/index.js` 2216811 B（gzip 665463 B，ratchet 上限 679,057 B、余 13,594 B）、`dist/index.css` 860023 B、`dist/kernel.js` 53462 B、`package.zip` 1777741 B / SHA-256 `50c8153dda56dc0ef419be2df6b39c80f94009079ea2ed5ace0eed6fd5bbeba7`（本地 Windows 构建快照留档；`package.zip.sha256` 保留 v2026.12.50 Release 实际值，待 v2026.12.51 tag CI 发布后按 Linux 资产回写）。
-- **发布口径**：最终发行资产以 `v2026.12.51` tag CI Release 为准；本版发布后由发版负责人回写 `docs/releases/release-notes-2026.12.51.md`、`docs/CURRENT-STATUS.md` 与 sidecar。
+- **本地构建（2026-12-28）**：`dist/index.js` 2216811 B（gzip 665463 B，ratchet 上限 679,057 B、余 13,594 B）、`dist/index.css` 860023 B、`dist/kernel.js` 53462 B、`package.zip` 1777741 B / SHA-256 `50c8153dda56dc0ef419be2df6b39c80f94009079ea2ed5ace0eed6fd5bbeba7`（本地 Windows 构建快照留档；`package.zip.sha256` 已按 Release 实际资产回写）。
+- **发布回执**：v2026.12.51 已由 tag CI 发布 GitHub Release（release id 500172651，published 2026-12-28T00:36:14Z）；Linux CI 构建 `package.zip` 1777709 B / SHA-256 `aa810c13898532d36cf31073a7f57d5e0001d467193b86d0f53b40f6c9a6e2ff`（本地 Windows 快照 1777741 B / SHA-256 `50c8153dda56dc0ef419be2df6b39c80f94009079ea2ed5ace0eed6fd5bbeba7`，字节数差 32 B、散列不同）；`package.zip.sha256` 已按 Release 实际资产回写（78 B，asset digest `e12455e8e37e17661d886f8710d20b4928e96ecc2ae7bd235fa5afd2aa64734f`）。
 
 ## [v2026.12.50] - 2026-12-27
 
