@@ -8819,6 +8819,16 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             const value = computed.getPropertyValue(name).trim();
             if (value) root.style.setProperty(name, value);
         }
+        /* 构建期 CSS 瘦身 (scripts/css-slim.cjs) 为高频 token 生成的短别名 --lq*
+           同样需要复刻到宿主层，规则层与内容层才解析到同一变量值。 */
+        const computedLength = typeof computed.length === "number" ? computed.length : 0;
+        for (let index = 0; index < computedLength; index++) {
+            const property = typeof computed.item === "function" ? computed.item(index) : "";
+            if (property.startsWith("--lq") && property.length > 4) {
+                const value = computed.getPropertyValue(property).trim();
+                if (value) root.style.setProperty(property, value);
+            }
+        }
         this.hostThemeSignatures.set(root, signature);
     }
 
