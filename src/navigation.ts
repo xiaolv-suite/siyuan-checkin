@@ -212,7 +212,7 @@ export function openTabPageFor(host: NavigationHost): void {
         host.editingId = undefined;
         host.editingFingerprint = undefined;
     }
-    host.tabOpenPromise = openTab({
+    host.tabOpenPromise = Promise.resolve(openTab({
         app: host.app as never,
         custom: {
             id: host.getTabId(),
@@ -220,13 +220,15 @@ export function openTabPageFor(host: NavigationHost): void {
             title: "小驴打卡",
             data: {page: "today"},
         },
-    }).then((tab) => {
+    })).then((tab) => {
         if (host.disposed || host.disposing) {
-            tab.close();
-        } else {
-            host.tabInstance = tab;
-            host.closeQuickDialog?.(true);
+            tab?.close();
+            return;
         }
+        // siyuan 1.3.0: openTab 可能解析 undefined（移动端/未创建页签）；按打开失败处理并走既有回退
+        if (!tab) throw new Error("openTab returned no tab");
+        host.tabInstance = tab;
+        host.closeQuickDialog?.(true);
     }).catch((error) => {
         if (host.disposed || host.disposing) return;
         showMessage(t("msg.openTabFail", {error: safeNavigationErrorDetail(error)}));
