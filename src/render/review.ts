@@ -11,7 +11,7 @@ import {buildQuantitativeHeatmap, buildYearHeatmap, renderBarChart, renderHabitS
 import {buildAchievements} from "../features/achievements";
 import {buildRecordTrust} from "../features/record-trust";
 import {buildRecordDetails} from "../features/record-details";
-import {buildBatchBackfillPreview, buildMatrixMonthCalendar, planMatrixBatchCommit, type BatchBackfillItemSnapshot, type MatrixTriState} from "../features/batch-backfill";
+import {buildBatchBackfillPreview, buildMatrixMonthCalendar, classifyBatchBackfillItem, planMatrixBatchCommit, type BatchBackfillItemSnapshot, type MatrixTriState} from "../features/batch-backfill";
 import {buildItemDenominatorDetail, buildRangeDayCounts} from "../features/stat-denominators";
 import {buildItemTrendSeries, groupItemTrendsByUnit} from "../features/item-trend-compare";
 import {weeklyReviewDraftFor, buildWeeklyReviewMarkdown, type WeeklyReviewDraft} from "../features/weekly-review";
@@ -288,7 +288,16 @@ export function renderReviewView(ctx: ReviewViewContext): string {
     const selectedBatchSnapshots = batchSnapshots.filter((item) => ctx.historyBatchSelected?.has(item.id));
     const batchPreview = buildBatchBackfillPreview(selectedBatchSnapshots, ctx.historyBatchValues);
     const selectedCount = ctx.historyBatchSelected?.size ?? 0;
-    const batchTools = batchCandidates.length ? `<section class="review-batch-tools" aria-label="${t("review.batchTitle")}"><strong>${t("review.batchTitle")}</strong><div class="review-batch-items">${batchCandidates.map((item) => `<label><input type="checkbox" data-history-batch-item="${escapeHtml(item.id)}" ${ctx.historyBatchSelected?.has(item.id) ? "checked" : ""} /><span>${escapeHtml(item.name)}</span></label>`).join("")}</div><div class="review-batch-actions"><button type="button" data-history-batch-action="record" ${selectedCount ? "" : "disabled"}>${t("review.batchRecord")}</button><button type="button" data-history-batch-action="skip" ${selectedCount ? "" : "disabled"}>${t("review.batchSkip")}</button></div>${(() => {
+    /* 选中日旁直达补卡：只预选当日可批量补记的项目（复用 classify 口径），不改变日期单击只选日的行为。 */
+    const directBatchIds = new Set(batchSnapshots.filter((snapshot) => classifyBatchBackfillItem(snapshot).state === "ready").map((snapshot) => snapshot.id));
+    const directBatchButton = batchCandidates.length
+        ? (() => {
+            const dateLabel = formatHistoryDate(ctx.selectedHistoryDate);
+            const enabled = directBatchIds.size > 0;
+            return `<button type="button" class="lc-checkin__text-button lc-checkin__history-backfill" data-history-date-backfill="${escapeHtml(ctx.selectedHistoryDate)}" aria-label="${escapeHtml(enabled ? t("review.dayBackfillAria", {date: dateLabel}) : t("review.dayBackfillEmpty"))}" title="${escapeHtml(enabled ? t("review.dayBackfill") : t("review.dayBackfillEmpty"))}" style="flex:0 0 auto;min-width:44px;min-height:44px" ${enabled ? "" : "disabled"}>${t("review.dayBackfill")}</button>`;
+        })()
+        : "";
+    const batchTools = batchCandidates.length ? `<section class="review-batch-tools" aria-label="${t("review.batchTitle")}"><strong>${t("review.batchTitle")}</strong><div class="review-batch-items">${batchCandidates.map((item) => `<label><input type="checkbox" data-history-batch-item="${escapeHtml(item.id)}"${directBatchIds.has(item.id) ? ' data-history-batch-eligible="true"' : ""} ${ctx.historyBatchSelected?.has(item.id) ? "checked" : ""} /><span>${escapeHtml(item.name)}</span></label>`).join("")}</div><div class="review-batch-actions"><button type="button" data-history-batch-action="record" ${selectedCount ? "" : "disabled"}>${t("review.batchRecord")}</button><button type="button" data-history-batch-action="skip" ${selectedCount ? "" : "disabled"}>${t("review.batchSkip")}</button></div>${(() => {
         if (!ctx.historyBatchPreviewOpen) return "";
         const rows = batchPreview.entries.map((entry) => {
             let control = "";
@@ -469,7 +478,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         <div class="lc-checkin__review-detail">
             ${historyTools}${hasHistoryFilter ? `<div class="lc-checkin__history-result" role="status" aria-live="polite" aria-atomic="true"><span>${resultLabel}</span><button class="lc-checkin__text-button" type="button" data-action="clear-history-filters">${t("review.clearFilters")}</button></div>` : ""}
             ${ctx.historyScope === "day" && aggregateDetails ? `<details class="review-day-totals"><summary>${t("review.historyAggregate")}</summary>${aggregateDetails}</details>` : ""}
-            <section class="lc-checkin__history-selected"><div class="lc-checkin__history-date"><strong>${ctx.historyScope === "day" ? escapeHtml(formatHistoryDate(ctx.selectedHistoryDate)) : t("review.scopePeriod")}</strong><span>${escapeHtml(historyCountLabel)}</span></div>${dayHoldingMarkup}${batchTools}${eventDetails}</section>
+            <section class="lc-checkin__history-selected"><div class="lc-checkin__history-date" style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;margin-bottom:6px"><strong>${ctx.historyScope === "day" ? escapeHtml(formatHistoryDate(ctx.selectedHistoryDate)) : t("review.scopePeriod")}</strong><span style="margin-left:auto">${escapeHtml(historyCountLabel)}</span>${directBatchButton}</div>${dayHoldingMarkup}${batchTools}${eventDetails}</section>
         </div></div>`;
 
     };

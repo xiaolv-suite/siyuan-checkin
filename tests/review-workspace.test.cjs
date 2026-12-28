@@ -364,6 +364,19 @@ assert.deepEqual(recordIds(day), selectedDayEvents.slice(0, 30).map(entry => ent
 assert.deepEqual(recordIds(records({historyScope: "day", historyOrder: "oldest", historyPage: 1})), selectedDayEvents.slice(30).map(entry => entry.id));
 assert.match(day, /data-history-date="2026-09-18"/);
 assert.match(day, /data-history-date="2026-09-21"[^>]*disabled/, "calendar disallows dates after the shared cutoff");
+assert.match(day, /class="lc-checkin__history-date"[\s\S]*?data-history-date-backfill="2026-09-18"/, "selected day header exposes direct backfill button");
+const directButtonMatch = day.match(/<button[^>]*data-history-date-backfill="2026-09-18"[^>]*>/);
+assert.ok(directButtonMatch, "direct backfill button exists for selected day");
+assert.ok(!/\bdisabled\b/.test(directButtonMatch[0]), "direct backfill button is enabled when eligible items exist");
+assert.match(day, /data-history-date-backfill="2026-09-18"[^>]*aria-label="补卡：[^"]+"/, "direct backfill accessible name includes localized selected date");
+const eligibleCount = (day.match(/data-history-batch-eligible="true"/g) || []).length;
+assert.equal(eligibleCount, 10, "only items scheduled with no event on selected day are eligible for direct backfill");
+assert.doesNotMatch(records({historyScope: "period"}), /data-history-date-backfill=/, "period scope has no selected-day direct button");
+const allDoneEvents = store.items.map((item, index) => ({id: `all-done-${index}`, itemId: item.id, localDate: "2026-09-18", occurredAt: `2026-09-18T02:${String(index).padStart(2, "0")}:00.000Z`, value: 1, unit: item.unit, source: "manual"}));
+const allDoneDay = records({store: {...store, events: allDoneEvents}, historyScope: "day"});
+const disabledDirect = allDoneDay.match(/<button[^>]*data-history-date-backfill="2026-09-18"[^>]*>/);
+assert.ok(disabledDirect && /\bdisabled\b/.test(disabledDirect[0]), "direct backfill button disables when no eligible items remain");
+assert.match(disabledDirect[0], /aria-label="该日没有可补记项目"/, "disabled direct button explains why it is unavailable");
 assert.equal((day.match(/class="lc-checkin__history-row"/g) || []).length, 2, "same-name projects keep separate daily totals");
 const narrowPeriod = records({summaryCustomRange: {startDate: "2026-09-19", endDate: "2026-09-19"}});
 assert.deepEqual(recordIds(narrowPeriod), sortedEvents(periodEvents.filter(entry => entry.localDate === "2026-09-19")).map(entry => entry.id),

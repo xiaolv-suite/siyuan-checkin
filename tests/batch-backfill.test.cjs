@@ -102,9 +102,29 @@ assert.match(bindingsSource, /input\.addEventListener\("input", /, "value draft 
 assert.match(bindingsSource, /try \{[\s\S]*host\.recordHistoryBatch\([\s\S]*catch \{[\s\S]*msg\.saveFail/, "skip batch rejects surface a recoverable save failure");
 assert.match(bindingsSource, /data-batch-cancel[\s\S]*\.disabled = true/, "submit disables cancel while the batch is pending");
 
+/* —— 4b. 选中日旁「补卡」直达按钮：预选可补项目并展开既有预览，单击日期只选日。 —— */
+assert.match(reviewSource, /data-history-date-backfill="\$\{escapeHtml\(ctx\.selectedHistoryDate\)\}"/, "selected day renders direct backfill button");
+assert.match(reviewSource, /classifyBatchBackfillItem\(snapshot\)\.state === "ready"/, "direct backfill eligibility reuses batch classifier");
+assert.match(reviewSource, /data-history-batch-eligible="true"/, "eligible batch checkboxes are marked for direct action");
+assert.match(reviewSource, /lc-checkin__history-date[\s\S]*?directBatchButton/, "button sits inside selected day header");
+assert.match(reviewSource, /class="lc-checkin__text-button lc-checkin__history-backfill"[\s\S]*?style="flex:0 0 auto;min-width:44px;min-height:44px"/, "direct backfill button reuses existing text-button and 44px touch target");
+assert.match(reviewSource, /t\("review\.dayBackfill"\)/, "button label is localized");
+assert.match(reviewSource, /t\("review\.dayBackfillAria", \{date: dateLabel\}\)/, "button aria label includes date");
+assert.match(reviewSource, /t\("review\.dayBackfillEmpty"\)/, "disabled button explains why no backfill is available");
+assert.match(bindingsSource, /\[data-history-date-backfill\][\s\S]*?if \(button\.disabled\) return;[\s\S]*?historyBatchSelected", new Set\(eligibleIds\)\)[\s\S]*?historyBatchPreviewOpen", true\)[\s\S]*?renderReviewPreservingView\(\)/, "direct button preselects eligible items and opens preview");
+assert.match(bindingsSource, /\[data-history-date-backfill\][\s\S]*?preview\.scrollIntoView[\s\S]*?target\.focus/, "direct button scrolls to and focuses existing preview");
+const dateClickStart = bindingsSource.indexOf('[data-history-date]');
+const dateClickEnd = bindingsSource.indexOf('[data-history-date-backfill]');
+assert.ok(dateClickStart >= 0 && dateClickEnd > dateClickStart, "date click handler precedes direct backfill handler");
+const dateClickBlock = bindingsSource.slice(dateClickStart, dateClickEnd);
+assert.match(dateClickBlock, /writeReviewValue\("historyBatchPreviewOpen", false\)/, "date click still only selects day and closes preview");
+assert.doesNotMatch(dateClickBlock, /historyBatchPreviewOpen", true/, "date click must not auto-open backfill");
+const componentsScss = require("./helpers/read-components-scss.cjs").readComponentsScss();
+assert.match(componentsScss, /\.lc-checkin__text-button\s*\{[^}]*font-size:\s*12px;/, "existing text-button remains the visual owner (no new global classes)");
+
 /* —— 5. 双语。 —— */
 const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
-for (const key of ["review.batchPreviewAria", "review.batchPreviewHint", "review.batchValuePlaceholder", "review.batchValueAria", "review.batchSubmit", "review.batchSubmitConfirm", "review.batchCancel", "review.batchBinaryFixed", "review.batchReasonExisting", "review.batchReasonOffSchedule", "review.batchReasonLimit", "review.batchReasonJournal", "review.batchValueMissing", "review.batchValueInvalid"]) {
+for (const key of ["review.batchPreviewAria", "review.batchPreviewHint", "review.batchValuePlaceholder", "review.batchValueAria", "review.batchSubmit", "review.batchSubmitConfirm", "review.batchCancel", "review.batchBinaryFixed", "review.batchReasonExisting", "review.batchReasonOffSchedule", "review.batchReasonLimit", "review.batchReasonJournal", "review.batchValueMissing", "review.batchValueInvalid", "review.dayBackfill", "review.dayBackfillAria", "review.dayBackfillEmpty"]) {
     const count = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} must exist in both locales (${count})`);
 }
