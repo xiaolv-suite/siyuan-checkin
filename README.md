@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.51** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.54** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,18 +26,18 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.51 · 移动端走查修复、只读内核 MCP lv_checkin 与 lv-kit 加固）
+## 🚀 本次更新要点（v2026.12.54 · 日历选中日旁补卡直达与 siyuan 1.3.0 适配）
 
-> 本版为 2026.12.51 统一发版之打卡仓：修复移动端走查发现的单行回执、标签/顶部瘦身与回执撤销热区问题；新增只读内核 MCP `lv_checkin`（`stats` / `list_items` / `get_item_history` / `list_occasions`）并加固只读 SQL 守卫与 goja 内核包；同步 lv-kit 2026.12.51 共享底座加固。不改用户 Markdown、预算 JSON 与本地存储格式。
+> 承接 v2026.12.51（v2026.12.52、v2026.12.53 未发打卡仓）。本版为 2026.12.54 统一发版之打卡仓：回顾日历选中日期旁新增 44×44「补卡」直达按钮，点击预选当日可补项目并展开既有批量补记预览，复用补卡/批量补卡/矩阵/撤销链路；单击日期仍只选中日期。适配 siyuan 1.3.0 的 FormData 与 openTab 可空返回类型。不改用户 Markdown、预算 JSON 与本地存储格式。
 
-- **移动端走查修复**：390×844 回执收敛为单行并精简标签/顶部占用；补全移动回执撤销热区（44×44 触控）并清零移动审计项（冻结弹窗初始焦点回退、可见标签判定、修复横幅折叠键按日+项隔离、窄屏文案与展开热区）；适配上游 lv-ui 自动聚焦守卫契约。
-- **只读内核 MCP `lv_checkin`**：新增 `stats` / `list_items` / `get_item_history` / `list_occasions` 只读查询能力；加固只读 SQL 守卫（分片读取、参数校验、错误脱敏）与 goja 内核包（ES2015 静态安全扫描、自包含 IIFE）。
-- **共享底座同步**：同步 lv-kit 2026.12.51 加固（PR #10 548af397），包含 `lv-kernel-mcp` 与 `lv-ui` 自动聚焦/交互修复、内核 MCP `schema.type` 联合校验。
-- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.51-change-log.md` / `docs/releases/release-notes-2026.12.51.md` 同步 2026.12.51；README 仅最新版本直显、历史折入唯一折叠区；预算 JSON、测试门禁与本地存储格式未改；最终发行资产以 `v2026.12.51` tag CI Release 为准。
+- **日历选中日旁补卡直达（快赢 ② / PR #43）**：回顾日历选中日摘要旁新增 44×44「补卡」按钮（无当日可补项目时禁用并给出提示）；点击后预选当日可补项目并展开既有批量补记预览，复用现有单日/批量补卡、矩阵补卡与撤销逻辑；单击日期本身仍只做选日、不自动进入补卡，既有行为保持不变。
+- **siyuan 1.3.0 适配（PR #42）**：适配 `FormData` 类型与 `openTab` 可空返回类型，`pnpm check` 通过且无行为回归。
+- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.54-change-log.md` / `docs/releases/release-notes-2026.12.54.md` 同步 2026.12.54；README 仅最新版本直显、`v2026.12.51` 及历史并入唯一折叠区；预算 JSON、测试门禁与本地存储格式未改；最终发行资产以 `v2026.12.54` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.51（2026-12-28）**：移动端走查修复（390×844 单行回执、标签/顶部瘦身、回执撤销 44×44 热区与移动审计项清零）、只读内核 MCP `lv_checkin`（stats/list_items/get_item_history/list_occasions，只读 SQL 守卫与 goja 内核包加固）、同步 lv-kit 2026.12.51 加固（PR #10）。
 - **v2026.12.50（2026-12-27）**：第 2 档发版之打卡仓——裸中文 22→0、非首卡主 CTA 真核验证与 390×844 移动端底部撤销提示条遮挡修复。
 - **v2026.12.48（2026-12-27）**：第 0 档收尾小包之打卡仓——UI 现代化试点、移动端 390 抛光、共享 lv-kit T0 同步（`getDoc()` 与 `lv-kernel-mcp.ts`）与文档验证。
 - **v2026.12.43（2026-12-25）**：第一波核心流程打磨之打卡仓——打卡成功回执撤销窗口延至 6 秒并支持悬停/聚焦暂停、补签昨天/前天预设与原生日期选择器、更多→设置去掉轮询、自定义页签接入原生前进/后退历史；预算 JSON 与本地存储格式未改。
