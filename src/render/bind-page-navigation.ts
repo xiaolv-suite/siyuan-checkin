@@ -1352,6 +1352,35 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             renderReviewPreservingView(`[data-history-date="${CSS.escape(value)}"]`);
         }
     }));
+    /* 选中日标题旁「补卡」直达：预选当日可补项目并展开既有批量补记预览；
+       单击日期本身仍只做选日，不自动进入补卡。 */
+    root.querySelectorAll<HTMLButtonElement>("[data-history-date-backfill]").forEach((button) => {
+        if (button.disabled) return;
+        button.addEventListener("click", () => {
+            const date = button.dataset.historyDateBackfill || reviewValue("selectedHistoryDate", host.selectedHistoryDate);
+            if (!date || date > dateKey(currentCalendarDate()) || reviewValue("selectedHistoryDate", host.selectedHistoryDate) !== date) return;
+            const eligibleIds = [...root.querySelectorAll<HTMLInputElement>('[data-history-batch-item][data-history-batch-eligible="true"]')]
+                .map((input) => input.dataset.historyBatchItem || "")
+                .filter(Boolean);
+            if (!eligibleIds.length) return;
+            if (!reviewValue("historyBatchPreviewOpen", host.historyBatchPreviewOpen ?? false)) {
+                writeReviewValue("historyBatchSelected", new Set(eligibleIds));
+                writeReviewValue("historyBatchValues", {});
+                writeReviewValue("historyBatchPreviewOpen", true);
+                renderReviewPreservingView();
+            }
+            const preview = root.querySelector<HTMLElement>("[data-batch-preview]");
+            if (!preview) return;
+            try {
+                const reduced = typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+                preview.scrollIntoView({block: "nearest", behavior: reduced ? "auto" : "smooth"});
+            } catch {
+                try { preview.scrollIntoView({block: "nearest"}); } catch { /* optional */ }
+            }
+            const target = preview.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled])") || preview;
+            target.focus({preventScroll: true});
+        });
+    });
     root.querySelectorAll<HTMLInputElement>("[data-history-batch-item]").forEach((input) => input.addEventListener("change", () => {
         const id = input.dataset.historyBatchItem;
         if (!id) return;
