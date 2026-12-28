@@ -1,16 +1,17 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-28（已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`、`v2026.12.51`；`v2026.12.51` Release id 500172651，Linux CI 实测资产与 sidecar 已回写；`v2026.12.50` Release id 499498378；`v2026.12.48` Release id 499221019；本地候选已升版 `2026.12.54` 进入统一发版准备，未打 tag）。
+更新：2026-12-28（已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`、`v2026.12.51`、`v2026.12.54`；`v2026.12.54` Release id 501168674，Linux CI 实测资产与 sidecar 已回写；`v2026.12.51` Release id 500172651；`v2026.12.50` Release id 499498378；`v2026.12.48` Release id 499221019）。
 
-> **发布状态口径（2026-12-28）**：最新已发布的是 `v2026.12.51`（GitHub Release，Release id 500172651；本机 live 同步状态以实际为准）。当前本地 HEAD 领先 `v2026.12.51` tag，属于**下一版本本地候选**：2026.12.54 统一发版之打卡（日历选中日旁补卡直达与 siyuan 1.3.0 适配，发版准备中，未打 tag；v2026.12.52、v2026.12.53 未发打卡仓）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.54`；`package.zip.sha256` 已按本地构建回填（正式发布后按 `v2026.12.54` tag CI Release 实际资产回写）。
+> **发布状态口径（2026-12-28）**：最新已发布的是 `v2026.12.54`（GitHub Release，Release id 501168674；本机 live 同步状态以实际为准）。当前本地 HEAD（回写提交前为 `321b45ce`）与 `v2026.12.54` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.54`；`package.zip.sha256` 已按 Release 实际资产回写。
 
-## v2026.12.54 候选记录（发版准备中，未发布）
+## v2026.12.54 发布记录（已发布，live 待同步）
 
-- 源码版本：`2026.12.54`（本地候选；未打 tag、未发布；`package.zip.sha256` 与发布说明待本地构建回填，正式发布后按 Release 实际资产回写）。
-- 本地候选构建（2026-12-28，v2026.12.54 本地 Windows 构建）：`dist/index.js` 2216933 B（gzip 665466 B，ratchet 上限 679,057 B、余 13591 B、hard 700000 B 余 34534 B）、`dist/index.css` 859932 B、`dist/kernel.js` 53441 B、`package.zip` 1778362 B / SHA-256 `e48d9b6225ed09e549931f364b326d026fc3742bb1204af6d18d9e91ad3e62a9`（本地快照留档；`package.zip.sha256` 与发布说明已按本地构建回填）。
+- 源码版本：`2026.12.54`（已发布；live 待同步）。
+- Release 实际构建（2026-12-28，v2026.12.54 tag CI Linux，Release id 501168674，published 2026-12-28T16:44:21Z）：`package.zip` 1778362 B / SHA-256 `af500bb7e6f3552f1e2941e1459379c3c6563922410c190184d0f40e955028c1`；`package.zip.sha256` 已按 Release 实际资产回写（asset 78 B / digest `90637e6fdf7f770d813a163c4367e7f85b338d6ddc643b28c8a54816d65fe678`），发行校验以 GitHub Release 实际资产为准（`dist/index.js` 2216933 B、`dist/index.css` 859932 B、`plugin.json` 1967 B、`release-provenance.json` 8320 B；本地 Windows 快照 1778362 B / SHA-256 `e48d9b6225ed09e549931f364b326d026fc3742bb1204af6d18d9e91ad3e62a9`（gzip 665466 B / dist/index.js 2216933 B），字节数相同、散列不同，内容等价）。
+- 本地候选构建（2026-12-28，v2026.12.54 本地 Windows 构建）：`dist/index.js` 2216933 B（gzip 665466 B，ratchet 上限 679,057 B、余 13591 B、hard 700000 B 余 34534 B）、`dist/index.css` 859932 B、`dist/kernel.js` 53441 B、`package.zip` 1778362 B / SHA-256 `e48d9b6225ed09e549931f364b326d026fc3742bb1204af6d18d9e91ad3e62a9`（本地快照留档；Release 实际资产已回写见上行）。
 - 日历选中日旁补卡直达（快赢 ② / PR #43：44×44「补卡」按钮预选当日可补项目并展开既有批量补记预览，复用补卡/批量补卡/矩阵/撤销；单击日期仍只选日期）与 siyuan 1.3.0 适配（PR #42：FormData 与 openTab 可空返回类型）。
 - 候选构建期本地验证（2026-12-28，本地 Windows 快照）：`pnpm check`（`tsc --noEmit`）✅；`pnpm run build` ✅；`pnpm run check:bundle` ⚠️ WARN 665466 B（≤ 有效上限 679057 B，hard 700000 B 余 34534 B，ratchet 余 13591 B；未改预算 JSON）；`pnpm run check:release`（本地与 `CI=true`）✅（release manifest 32 assets / rollback rehearsal 31 assets / `Release assets: v2026.12.54 checks passed`）；完整 `pnpm test` ✅；`pnpm run test:mobile` ✅；`ecosystem-reliability` ✅ 81/81；集市 `bazaar-release-preflight --tag v2026.12.54` ✅ **`BAZAAR_PREFLIGHT_OK`**（listed=2026.12.51，zip=1778362B）。
-- 以上为候选记录，不代表已发布或已同步 live。
+- 以上为发布记录与本地验证记录；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
 
 ## v2026.12.51 发布记录（已发布，live 待同步）
 
