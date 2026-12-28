@@ -12,8 +12,10 @@
 ## 产物
 
 - `package.zip`（dist 根目录）
-- 大小：待本地构建回填
-- SHA-256: 待本地构建回填（`package.zip.sha256` 与本文件将在本地构建后回填；正式发布后按 `v2026.12.54` tag CI Release 实际资产回写）
+- 大小：1778362 bytes（本地 Windows 构建 2026-12-28 实测；最终以 `v2026.12.54` tag CI Linux Release 实际资产为准）
+- SHA-256: `e48d9b6225ed09e549931f364b326d026fc3742bb1204af6d18d9e91ad3e62a9`（本地 Windows 构建实测，与本地 `package.zip` 一致；`package.zip.sha256` 已按本地构建回填，正式发布后按 `v2026.12.54` tag CI Release 实际资产回写）
+
+> 口径说明：以上为本地 Windows 构建实测值；正式发布后以 GitHub Release 实际资产回填 `package.zip.sha256` 与本文件（Linux CI 资产因平台差异哈希可能不同，见 `tests/release-assets.test.cjs`）。
 
 ## 验证
 
