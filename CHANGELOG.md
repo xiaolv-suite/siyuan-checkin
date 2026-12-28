@@ -4,6 +4,17 @@
 
 ---
 
+## [v2026.12.54] - 2026-12-28
+
+### 2026.12.54 · 日历选中日旁补卡直达与 siyuan 1.3.0 适配（打卡）
+> 承接 v2026.12.51（v2026.12.52、v2026.12.53 未发打卡仓）。本版为 2026.12.54 统一发版之打卡仓：回顾日历选中日期旁新增 44×44「补卡」直达按钮，点击预选当日可补项目并展开既有批量补记预览，复用补卡/批量补卡/矩阵/撤销链路，单击日期仍只选中日期；适配 siyuan 1.3.0 的 FormData 类型与 openTab 可空返回；不改用户 Markdown、预算 JSON 与本地存储格式。
+
+- **日历选中日旁补卡直达（快赢 ② / PR #43）**：回顾日历选中日摘要旁新增 44×44「补卡」按钮（无当日可补项目时禁用并说明）；点击后预选当日可补项目并展开既有批量补记预览，复用现有单日/批量补卡、矩阵补卡与撤销逻辑；单击日期本身仍只做选日、不自动进入补卡。
+- **siyuan 1.3.0 适配（PR #42）**：适配 `FormData` 类型与 `openTab` 可空返回类型，`pnpm check` 通过且无行为回归。
+- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.54-change-log.md` / `docs/releases/release-notes-2026.12.54.md` 同步 2026.12.54；README 仅最新版本直显、`v2026.12.51` 及历史并入唯一折叠区；`pnpm check`、`pnpm build`、`pnpm check:bundle`、`CI=true pnpm run check:release`、完整 `pnpm test`、`pnpm run test:mobile`、`ecosystem-reliability` 与集市 `bazaar-release-preflight --tag v2026.12.54`（`BAZAAR_PREFLIGHT_OK`）结果见 `docs/CURRENT-STATUS.md`。
+- **本地构建（2026-12-28）**：`dist/index.js` 2216933 B（gzip 665466 B，ratchet 上限 679,057 B、余 13591 B，hard 700000 B 余 34534 B）、`dist/index.css` 859932 B（840 KiB/860160 B 上限内）、`dist/kernel.js` 53441 B、`package.zip` 1778362 B / SHA-256 `e48d9b6225ed09e549931f364b326d026fc3742bb1204af6d18d9e91ad3e62a9`（本地 Windows 构建快照留档；`package.zip.sha256` 与 `docs/releases/release-notes-2026.12.54.md` 已按本地构建回填，正式发布后按 Linux CI 实际资产回写；`check:bundle` 位于 WARN：index.js gzip 665466 B 高于 660,000 B 告警线，低于有效上限 679,057 B）。
+- **发布口径**：最终发行资产以 `v2026.12.54` tag CI Release 为准；本版发布后由发版负责人回写 `docs/releases/release-notes-2026.12.54.md`、`docs/CURRENT-STATUS.md` 与 sidecar。
+
 ## [v2026.12.51] - 2026-12-28
 
 ### 2026.12.51 · 移动端走查修复、只读内核 MCP lv_checkin 与 lv-kit 加固（打卡）
