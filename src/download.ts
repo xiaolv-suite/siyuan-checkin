@@ -4,6 +4,7 @@
    先把内容写进 /assets，再把该 URL 交给宿主的 saveExportFile。
    桌面端与普通浏览器仍用临时 Blob 下载，行为不变。 */
 import { fetchPost, saveExportFile } from "siyuan";
+import type { APIFormData, PutFileRequestInput } from "siyuan";
 import {t} from "./i18n";
 import {sanitizeDiagnosticDetail} from "./features/diagnostics";
 
@@ -56,7 +57,9 @@ export function assetPathFor(fileName: string, stamp: number): string {
 
 function putAsset(path: string, content: string | Uint8Array, mime: string): Promise<void> {
     return new Promise((resolve, reject) => {
-        const form = new FormData();
+        // siyuan 1.3.0 的 FetchPost multipart 参数带 APIFormData 品牌字段（仅类型层），
+        // 运行时仍上传原生 FormData；在 API 边界声明品牌类型，不改请求体字段与行为。
+        const form = new FormData() as APIFormData<PutFileRequestInput>;
         form.set("path", path);
         form.set("isDir", "false");
         form.set("file", new File([toBlobPart(content)], path.slice(path.lastIndexOf("/") + 1), {type: mime}));
