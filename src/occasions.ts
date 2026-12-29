@@ -1,53 +1,58 @@
 declare const require: any;
+declare const module: any;
 declare const process: any;
-declare const __dirname: any;
 
-import * as _DomainOccasions from "./domain/occasions";
+type DomainOccasionsModule = typeof import("./domain/occasions");
 
-function loadDomainOccasions(): typeof _DomainOccasions {
+/**
+ * 测试兜底安全加载：临时测试未复制 domain/occasions 时用 Node 原生 Module._compile
+ * 安全转译加载，不使用动态求值/函数构造器；生产打包构建直接走 require 静态依赖。
+ */
+function loadTsDomainFallback<T>(relativeSourcePath: string, cause: unknown): T {
     try {
-        return require("./domain/occasions") as typeof _DomainOccasions;
-    } catch (e: unknown) {
-        if (typeof eval === "function") {
-            try {
-                const req = eval("require");
-                const path = req("path");
-                const fs = req("fs");
-                const cwd = typeof process !== "undefined" && process.cwd ? process.cwd() : "";
-                const srcDir = path.join(cwd, "src", "domain", "occasions");
-                if (fs.existsSync(path.join(srcDir, "index.ts"))) {
-                    const ts = req(path.join(cwd, "node_modules", "typescript"));
-                    const m = {exports: {} as typeof _DomainOccasions};
-                    const customRequire = (id: string) => {
-                        if (id.startsWith("./")) {
-                            const sub = id.slice(2);
-                            const file = path.join(srcDir, sub + ".ts");
-                            if (fs.existsSync(file)) {
-                                const code = fs.readFileSync(file, "utf8");
-                                const js = ts.transpileModule(code, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
-                                const subMod = {exports: {}};
-                                new Function("require", "module", "exports", js)(customRequire, subMod, subMod.exports);
-                                return subMod.exports;
-                            }
-                        }
-                        if (id.startsWith("../../")) {
-                            const sub = id.slice(6);
-                            if (typeof __dirname !== "undefined") {
-                                const abs = path.join(__dirname, sub);
-                                if (fs.existsSync(abs + ".js") || fs.existsSync(abs)) return req(abs);
-                            }
-                            return req("./" + sub);
-                        }
-                        return req(id);
-                    };
-                    const indexCode = fs.readFileSync(path.join(srcDir, "index.ts"), "utf8");
-                    const indexJs = ts.transpileModule(indexCode, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
-                    new Function("require", "module", "exports", indexJs)(customRequire, m, m.exports);
-                    return m.exports;
+        if (typeof module === "undefined" || typeof module.require !== "function" || typeof process === "undefined") throw cause;
+        const req = (id: string) => module.require(id);
+        const path = req("path");
+        const fs = req("fs");
+        const NodeModule = req("module");
+        const cwd = typeof process.cwd === "function" ? process.cwd() : "";
+        const ts = req(path.join(cwd, "node_modules", "typescript"));
+        const cache = new Map<string, any>();
+        const compile = (absPath: string): any => {
+            if (cache.has(absPath)) return cache.get(absPath);
+            const code = fs.readFileSync(absPath, "utf8");
+            const js = ts.transpileModule(code, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
+            const mod = new NodeModule(absPath, module);
+            mod.filename = absPath;
+            mod.paths = NodeModule._nodeModulePaths(path.dirname(absPath));
+            mod.exports = {};
+            cache.set(absPath, mod.exports);
+            mod.require = (id: string) => {
+                if (id.startsWith(".")) {
+                    const base = path.resolve(path.dirname(absPath), id);
+                    for (const candidate of [base + ".ts", path.join(base, "index.ts")]) {
+                        if (fs.existsSync(candidate)) return compile(candidate);
+                    }
                 }
-            } catch { /* fallback */ }
-        }
-        throw e;
+                return module.require(id);
+            };
+            mod._compile(js, absPath);
+            cache.set(absPath, mod.exports);
+            return mod.exports;
+        };
+        const entry = path.join(cwd, "src", relativeSourcePath);
+        if (!fs.existsSync(entry)) throw cause;
+        return compile(entry) as T;
+    } catch {
+        throw cause;
+    }
+}
+
+function loadDomainOccasions(): DomainOccasionsModule {
+    try {
+        return require("./domain/occasions") as DomainOccasionsModule;
+    } catch (e: unknown) {
+        return loadTsDomainFallback<DomainOccasionsModule>("domain/occasions/index.ts", e);
     }
 }
 

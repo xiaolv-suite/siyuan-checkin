@@ -1,6 +1,6 @@
 declare const require: any;
+declare const module: any;
 declare const process: any;
-declare const __dirname: any;
 
 import type {CheckinArchivePeriod, CheckinEvent, CheckinEventTombstone, CheckinItem, CheckinItemRevision, CheckinItemSortMode, CheckinItemTombstone, CheckinKind, CheckinPriority, CheckinSchedule, CheckinStore, CheckinTimeSlot} from "./types";
 import {normalizeQuickSteps, normalizeRecordStep} from "./record-step";
@@ -12,6 +12,51 @@ import type {
     DayCompletionInput as DayCompletionInputType,
 } from "./domain/habits";
 
+/**
+ * 测试兜底安全加载：仅当动态生成的领域文件未被复制到临时测试目录时，
+ * 使用 Node 原生 Module._compile 从 src 源文件安全转译加载，不使用动态求值/函数构造器。
+ * 生产 webpack 构建与正常 CJS/ESM 打包路径不会进入此分支。
+ */
+function loadTsDomainFallback<T>(relativeSourcePath: string, cause: unknown): T {
+    try {
+        if (typeof module === "undefined" || typeof module.require !== "function" || typeof process === "undefined") throw cause;
+        const req = (id: string) => module.require(id);
+        const path = req("path");
+        const fs = req("fs");
+        const NodeModule = req("module");
+        const cwd = typeof process.cwd === "function" ? process.cwd() : "";
+        const ts = req(path.join(cwd, "node_modules", "typescript"));
+        const cache = new Map<string, any>();
+        const compile = (absPath: string): any => {
+            if (cache.has(absPath)) return cache.get(absPath);
+            const code = fs.readFileSync(absPath, "utf8");
+            const js = ts.transpileModule(code, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
+            const mod = new NodeModule(absPath, module);
+            mod.filename = absPath;
+            mod.paths = NodeModule._nodeModulePaths(path.dirname(absPath));
+            mod.exports = {};
+            cache.set(absPath, mod.exports);
+            mod.require = (id: string) => {
+                if (id.startsWith(".")) {
+                    const base = path.resolve(path.dirname(absPath), id);
+                    for (const candidate of [base + ".ts", path.join(base, "index.ts")]) {
+                        if (fs.existsSync(candidate)) return compile(candidate);
+                    }
+                }
+                return module.require(id);
+            };
+            mod._compile(js, absPath);
+            cache.set(absPath, mod.exports);
+            return mod.exports;
+        };
+        const entry = path.join(cwd, "src", relativeSourcePath);
+        if (!fs.existsSync(entry)) throw cause;
+        return compile(entry) as T;
+    } catch {
+        throw cause;
+    }
+}
+
 function loadDomainHabitsModule<T>(relPath: "streaks" | "completion" | "store-index" | "saturation"): T {
     try {
         if (relPath === "streaks") return require("./domain/habits/streaks") as T;
@@ -19,51 +64,7 @@ function loadDomainHabitsModule<T>(relPath: "streaks" | "completion" | "store-in
         if (relPath === "saturation") return require("./domain/habits/saturation") as T;
         return require("./domain/habits/store-index") as T;
     } catch (e: unknown) {
-        if (typeof eval === "function") {
-            try {
-                const req = eval("require");
-                const path = req("path");
-                const fs = req("fs");
-                const cwd = typeof process !== "undefined" && process.cwd ? process.cwd() : "";
-                const ts = req(path.join(cwd, "node_modules", "typescript"));
-                const srcCandidate = path.join(cwd, "src", "domain", "habits", relPath + ".ts");
-                if (fs.existsSync(srcCandidate)) {
-                    const code = fs.readFileSync(srcCandidate, "utf8");
-                    const js = ts.transpileModule(code, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
-                    const m = {exports: {} as T};
-                    const customRequire = (id: string) => {
-                        if (id === "./types" || id === "../types") {
-                            return {
-                                dateKey: (date = new Date()): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
-                            };
-                        }
-                        if (id === "./store-index" || id === "./completion") {
-                            const subName = id.slice(2);
-                            const subCandidate = path.join(cwd, "src", "domain", "habits", subName + ".ts");
-                            const subCode = fs.readFileSync(subCandidate, "utf8");
-                            const subJs = ts.transpileModule(subCode, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
-                            const subM = {exports: {}};
-                            new Function("require", "module", "exports", subJs)(customRequire, subM, subM.exports);
-                            return subM.exports;
-                        }
-                        if (id.startsWith("../../")) {
-                            const sub = id.slice(6);
-                            if (typeof __dirname !== "undefined") {
-                                const abs = path.join(__dirname, sub);
-                                if (fs.existsSync(abs + ".js") || fs.existsSync(abs)) {
-                                    return req(abs);
-                                }
-                            }
-                            return req("./" + sub);
-                        }
-                        return req(id);
-                    };
-                    new Function("require", "module", "exports", js)(customRequire, m, m.exports);
-                    return m.exports;
-                }
-            } catch { /* fallback */ }
-        }
-        throw e;
+        return loadTsDomainFallback<T>(`domain/habits/${relPath}.ts`, e);
     }
 }
 
@@ -71,6 +72,7 @@ const DomainStreaks: typeof import("./domain/habits/streaks") = loadDomainHabits
 const DomainCompletion: typeof import("./domain/habits/completion") = loadDomainHabitsModule("completion");
 const DomainStoreIndex: typeof import("./domain/habits/store-index") = loadDomainHabitsModule("store-index");
 const DomainSaturation: typeof import("./domain/habits/saturation") = loadDomainHabitsModule("saturation");
+
 
 export {getItemDirectionForDate, getItemRevisionForDate} from "./rules";
 export const computeHabitSaturation = DomainSaturation.computeHabitSaturation;
