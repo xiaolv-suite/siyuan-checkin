@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.54** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.56** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,17 +26,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.54 · 日历选中日旁补卡直达与 siyuan 1.3.0 适配）
+## 🚀 本次更新要点（v2026.12.56 · CSS 等价瘦身、农历 1933/2060 表修正与移动无障碍收口）
 
-> 承接 v2026.12.51（v2026.12.52、v2026.12.53 未发打卡仓）。本版为 2026.12.54 统一发版之打卡仓：回顾日历选中日期旁新增 44×44「补卡」直达按钮，点击预选当日可补项目并展开既有批量补记预览，复用补卡/批量补卡/矩阵/撤销链路；单击日期仍只选中日期。适配 siyuan 1.3.0 的 FormData 与 openTab 可空返回类型。不改用户 Markdown、预算 JSON 与本地存储格式。
+> 承接上一已发布版本（其间未发打卡仓）。本版为 2026.12.56 统一发版之打卡仓：构建期 CSS 产物等价瘦身（`dist/index.css` 859,932 → 837,591 B，-22,341 B，20 组桌面/移动浅深计算样式 0 差异）；修正 F5 农历表 1933/2060 两段共 60 个公历日转农历错一天；补齐 AXE-CHECKIN-01 移动快速弹层可访问名称与 AXE-CHECKIN-02 浅色移动顶栏日期对比度 >5.6:1。不改用户 Markdown、预算 JSON、lv-kit 与本地存储格式。
 
-- **日历选中日旁补卡直达（快赢 ② / PR #43）**：回顾日历选中日摘要旁新增 44×44「补卡」按钮（无当日可补项目时禁用并给出提示）；点击后预选当日可补项目并展开既有批量补记预览，复用现有单日/批量补卡、矩阵补卡与撤销逻辑；单击日期本身仍只做选日、不自动进入补卡，既有行为保持不变。
-- **siyuan 1.3.0 适配（PR #42）**：适配 `FormData` 类型与 `openTab` 可空返回类型，`pnpm check` 通过且无行为回归。
-- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.54-change-log.md` / `docs/releases/release-notes-2026.12.54.md` 同步 2026.12.54；README 仅最新版本直显、`v2026.12.51` 及历史并入唯一折叠区；预算 JSON、测试门禁与本地存储格式未改；最终发行资产以 `v2026.12.54` tag CI Release 为准。
+- **CSS 产物等价瘦身（PR #46）**：production 构建期末端对 `dist/index.css` 做等价后处理（高频 token 短别名、重复/被覆盖声明清理、相邻同声明体规则与同条件 at-rule 合并、自定义属性值等价压缩），`dist/index.css` 859,932 → 837,591 B，840 KiB 硬顶余量 2,569 B；20 组页面计算样式全量对照 0 差异；未改预算 JSON 与 CSS 卫生上限。
+- **F5 农历表修正（PR #47）**：`src/lunar.ts` 修正 1933 / 2060 两年农历数据，修复 `1933-07-22..08-20` 与 `2060-04-30..05-29` 共 60 天转换错一天；新增 `tests/lunar-authoritative-1256.test.cjs` 权威表 60 天 + 4 边界日双向回归。
+- **移动无障碍与对比度（PR #47）**：AXE-CHECKIN-01 移动快速弹层补本地化 `aria-label`（`小驴打卡快速窗口` / `Check-in quick window`）；AXE-CHECKIN-02 浅色移动顶栏日期对比度由 4.46:1 提升至 >5.6:1。
+- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.56-change-log.md` / `docs/releases/release-notes-2026.12.56.md` 同步 2026.12.56；README 仅最新版本直显、历史版本并入唯一折叠区；预算 JSON、测试门禁与本地存储格式未改；最终发行资产以 `v2026.12.56` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.54（2026-12-28）**：日历选中日旁补卡直达（回顾日历选中日旁 44×44「补卡」按钮预选当日可补项目并展开既有批量补记预览，复用补卡/批量补卡/矩阵/撤销链路）与 siyuan 1.3.0 适配（FormData 与 openTab 可空返回类型）。
 - **v2026.12.51（2026-12-28）**：移动端走查修复（390×844 单行回执、标签/顶部瘦身、回执撤销 44×44 热区与移动审计项清零）、只读内核 MCP `lv_checkin`（stats/list_items/get_item_history/list_occasions，只读 SQL 守卫与 goja 内核包加固）、同步 lv-kit 2026.12.51 加固（PR #10）。
 - **v2026.12.50（2026-12-27）**：第 2 档发版之打卡仓——裸中文 22→0、非首卡主 CTA 真核验证与 390×844 移动端底部撤销提示条遮挡修复。
 - **v2026.12.48（2026-12-27）**：第 0 档收尾小包之打卡仓——UI 现代化试点、移动端 390 抛光、共享 lv-kit T0 同步（`getDoc()` 与 `lv-kernel-mcp.ts`）与文档验证。

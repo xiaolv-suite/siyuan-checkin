@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.54** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.56** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,17 +26,19 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.54 (Direct Backfill Button Beside the Selected Day & siyuan 1.3.0 Compatibility)
+## 🚀 What's New in v2026.12.56 (CSS Equivalent Slimming, Lunar Table Fix for 1933/2060 & Mobile Accessibility Close-out)
 
-> Follows v2026.12.51 (v2026.12.52 and v2026.12.53 were not released for Lv Check-in). This 2026.12.54 unified release for Lv Check-in adds a 44×44 Backfill button beside the selected date in the review calendar; clicking it preselects fillable items for that date and opens the existing batch-backfill preview, reusing backfill, batch backfill, matrix backfill and undo paths, while clicking a date still only selects it. It also adapts to siyuan 1.3.0 `FormData` and nullable `openTab` return types. User Markdown, budget JSON and local storage formats are unchanged.
+> Follows the previous release (no Lv Check-in release in between). This 2026.12.56 unified release for Lv Check-in ships production CSS equivalent slimming (`dist/index.css` 859,932 → 837,591 B, -22,341 B; zero diffs across 20 desktop/mobile light/dark computed-style groups), fixes the F5 lunar table for 1933/2060 (60 solar days off by one day), and closes AXE-CHECKIN-01 mobile quick-dialog accessible name and AXE-CHECKIN-02 light mobile topbar date contrast (>5.6:1). User Markdown, budget JSON, lv-kit and local storage formats are unchanged.
 
-- **Direct backfill button beside the selected day (Fast Win ② / PR #43)**: adds a 44×44 Backfill button beside the selected-day summary in the review calendar (disabled with an explanation when no item is fillable for that day); clicking it preselects fillable items for that day and opens the existing batch-backfill preview, reusing single/batch backfill, matrix backfill and undo flows; clicking a date itself still only selects the day and never auto-enters backfill.
-- **siyuan 1.3.0 compatibility (PR #42)**: adapts `FormData` typing and nullable `openTab` return handling; `pnpm check` passes with no behavior regression.
-- **Docs & verification**: `src/version.ts`, both READMEs, `CHANGELOG.md`, `docs/CURRENT-STATUS.md` and the new `docs/v2026.12.54-change-log.md` / `docs/releases/release-notes-2026.12.54.md` are synced to 2026.12.54; the README shows only the latest release directly and folds `v2026.12.51` and earlier history into the single collapsible; budget JSON, test gates and local storage formats are unchanged; final release artifacts follow the actual `v2026.12.54` tag CI Release.
+- **CSS equivalent slimming (PR #46)**: production build runs an equivalent `dist/index.css` post-pass (short aliases for high-frequency tokens, duplicate/shadowed declaration cleanup, adjacent identical-body rule and same-condition at-rule merging, equivalent custom-property value compaction); `dist/index.css` 859,932 → 837,591 B with 2,569 B headroom under the 840 KiB hard cap; all 20 desktop/mobile light/dark computed-style groups show zero diffs; budget JSON and CSS hygiene caps untouched.
+- **F5 lunar table fix (PR #47)**: corrects 1933 / 2060 lunar data in `src/lunar.ts`, fixing 60 solar days (`1933-07-22..08-20`, `2060-04-30..05-29`) converting one day off; adds `tests/lunar-authoritative-1256.test.cjs` with an authoritative 60-day + 4-boundary two-way regression.
+- **Mobile accessibility & contrast (PR #47)**: AXE-CHECKIN-01 adds a localized `aria-label` (`Check-in quick window`) to the mobile quick-dialog; AXE-CHECKIN-02 raises the light mobile topbar date contrast from 4.46:1 to >5.6:1.
+- **Docs & verification**: `src/version.ts`, both READMEs, `CHANGELOG.md`, `docs/CURRENT-STATUS.md` and the new `docs/v2026.12.56-change-log.md` / `docs/releases/release-notes-2026.12.56.md` are synced to 2026.12.56; the README shows only the latest release directly and folds history into the single collapsible; budget JSON, test gates and local storage formats are unchanged; final release artifacts follow the actual `v2026.12.56` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.54 (2026-12-28)**: Direct Backfill button beside the selected day in the review calendar (44×44 button preselects fillable items and opens the existing batch-backfill preview, reusing single/batch backfill, matrix backfill and undo flows) and siyuan 1.3.0 compatibility (`FormData` and nullable `openTab` return types).
 - **v2026.12.51 (2026-12-28)**: Mobile walkthrough fixes (single-line 390×844 receipts, leaner tags/top space, 44×44 receipt undo hit area and mobile audit clearance), read-only kernel MCP `lv_checkin` (`stats` / `list_items` / `get_item_history` / `list_occasions`, hardened read-only SQL guard and goja kernel bundle), and lv-kit 2026.12.51 hardening sync (PR #10).
 - **v2026.12.50 (2026-12-27)**: Track 2 release for Lv Check-in — bare-Chinese 22→0, non-first-card primary CTA real-kernel verification and the 390×844 mobile bottom undo toast occlusion fix.
 - **v2026.12.48 (2026-12-27)**: Track 0 stabilization batch for Lv Check-in — UI modernization pilot, mobile 390 polish, shared lv-kit T0 sync (`getDoc()` and `lv-kernel-mcp.ts`) and docs/verification.
