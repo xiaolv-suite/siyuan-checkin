@@ -4,6 +4,18 @@
 
 ---
 
+## [v2026.12.59] - 2026-12-29
+
+### 2026.12.59 · Release 工作流对齐 `browser-mode: playwright` + `install-cjk-fonts: true` 启用 Noto CJK 字体（打卡）
+> 承接 v2026.12.56（`v2026.12.57` / `v2026.12.58` tag 均已推送但 Release 阶段失败；按集市铁律不回滚已推 tag，以 2026.12.59 补发覆盖）。`v2026.12.58` 已修齐 `tests/` 10 处 `chromium.launch` 漏传 `executablePath`；但 `release.yml` 仍写 `browser-mode: none`，模板跳过 `Install Noto CJK fonts (GH5 browser font parity)`，导致 `tests/topic83-mobile-density.test.cjs` 实测中文卡片高度 61px（要求 64–88px）。本版改 `release.yml` 的 `browser-mode: none` → `browser-mode: playwright` 并补 `install-cjk-fonts: true` 对齐 `ci.yml`/模板，启用 Playwright Chromium 与 Noto CJK 字体安装；不改业务源码、用户 Markdown、预算 JSON 与本地存储格式。
+
+- **Release 工作流对齐**：`.github/workflows/release.yml` 的 `browser-mode: none` → `browser-mode: playwright` 并补 `install-cjk-fonts: true`（与 `ci.yml`/模板一致）；模板 `Install Noto CJK fonts (GH5 browser font parity)` 实际执行、Playwright Chromium 可用，修复 `tests/topic83-mobile-density.test.cjs` 缺 Noto CJK 字体导致中文卡片 61px vs 64–88px 失败。
+- **dry-run 实证**：推送分支后实跑 `gh workflow run release.yml --ref chore/release-2026.12.59 -f dry-run=true`，等待 dry-run 与 PR CI 双双 `success`；dry-run 日志确认 `Install Noto CJK fonts` 实际执行（非 skipped）且 `topic83-mobile-density` 通过；合入后另向孙总申请 `v2026.12.59` 打标授权，不再以 tag 试错。
+- **文档与验证**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.59-change-log.md` / `docs/releases/release-notes-2026.12.59.md` 同步 2026.12.59；README 仅最新版本直显、`v2026.12.58` 及历史并入唯一折叠区；发布说明不写死 Windows 构建散列，以 GitHub Release 资产 / `package.zip.sha256` 为准。
+- **本地构建（2026-12-29）**：`dist/index.js` 2132490 B（gzip 656109 B，ratchet 上限 679,057 B、余 22948 B，hard 700000 B 余 43891 B，warn 660000 B 余 3891 B）、`dist/index.css` 837739 B（840 KiB/860160 B 上限内，余 22421 B）、`dist/kernel.js` 53441 B、`package.zip` 1769871 B / SHA-256 `2ffe85d7cd97dffcafdeed10a1b127a0557f381c8cb9cb13ae2c9bb26ddfcfaa`（本地 Windows 快照留档；`package.zip.sha256` 保留 v2026.12.56 官方侧车不动）；`check:bundle` WARN（656109 B ≤ 有效上限 679,057 B）。
+- **本地验证（2026-12-29）**：`pnpm check` PASS；`pnpm build` PASS；`check:bundle` WARN（656109 B ≤ 有效上限 679,057 B）；`node scripts/check-redlines.mjs` 0 违规；`pnpm run check:release` PASS（release manifest 32 assets / rollback rehearsal 31 assets / `Release assets: v2026.12.59 checks passed`）；`bazaar-release-preflight --tag v2026.12.59` `BAZAAR_PREFLIGHT_OK`（listed=2026.12.56，zip=1769871B）；devkit `bazaar-check` `BAZAAR_GATE_OK`（issues 0，entries 31）；完整测试与 `release.yml` dry-run 在 PR 分支上实跑验证（见 PR/CI 记录）。
+- **发布口径**：`v2026.12.57` / `v2026.12.58` tag 保持不动；最终发行资产以 `v2026.12.59` tag CI Release 及其 `package.zip.sha256` 为准；发布后回写 `docs/releases/release-notes-2026.12.59.md`、`docs/v2026.12.59-change-log.md`、`docs/CURRENT-STATUS.md` 与 sidecar。
+
 ## [v2026.12.58] - 2026-12-29
 
 ### 2026.12.58 · Release CI browser-mode:none 热修：Playwright 启动统一使用系统 Chrome（打卡）
