@@ -99,7 +99,7 @@ const ip = require(path.join(dir, "features", "import-preview.js"));
 }
 
 /* —— 4. 接线守门：两个导入处理器必须先构建预览再确认；i18n 双语 —— */
-const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+const indexSource = require("./helpers/plugin-source.cjs")();
 assert.match(indexSource, /buildLoopImportPreview\(plan, this\.store\.items/, "Loop 导入必须构建应用前预览（含现有项目冲突面）");
 assert.match(indexSource, /buildObsidianImportPreview\(plan, this\.store\.items/, "Obsidian 导入必须构建应用前预览");
 assert.match(indexSource, /summarizeImportPreview/, "预览必须汇总进确认文案");

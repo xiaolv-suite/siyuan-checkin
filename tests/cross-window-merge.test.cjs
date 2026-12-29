@@ -24,7 +24,7 @@ const inboxSource = fs.readFileSync(path.join(__dirname, "..", "src", "features"
 const templatesSource = fs.readFileSync(path.join(__dirname, "..", "src", "features", "templates.ts"), "utf8");
 const workflowSource = fs.readFileSync(path.join(__dirname, "..", "src", "features", "suggestion-workflow.ts"), "utf8");
 
-const pluginSource = fs.readFileSync(path.join(__dirname, "..", "src", "index.ts"), "utf8");
+const pluginSource = require("./helpers/plugin-source.cjs")();
 const pageNavigationSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "bind-page-navigation.ts"), "utf8");
 
 /* —— 提醒动作并集 —— */

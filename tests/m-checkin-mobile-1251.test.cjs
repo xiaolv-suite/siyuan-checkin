@@ -6,7 +6,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const read = (...parts) => fs.readFileSync(path.join(root, ...parts), "utf8");
-const polish = read("src", "ui", "polish.scss");
+const polish = require("./helpers/read-polish-scss.cjs")();
 const todayScss = read("src", "ui", "components", "_today.scss");
 const fragments = read("src", "render", "fragments.ts");
 const bindToday = read("src", "render", "bind-today.ts");

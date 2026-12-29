@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const polish = fs.readFileSync(path.join(root, "src", "ui", "polish.scss"), "utf8");
+const polish = require("./helpers/read-polish-scss.cjs")();
 const components = readComponentsScss();
 const baseScss = fs.readFileSync(path.join(root, "src", "ui", "components", "_base.scss"), "utf8");
 const todayScss = fs.readFileSync(path.join(root, "src", "ui", "components", "_today.scss"), "utf8");

@@ -31,7 +31,7 @@ const pageShell = read("src", "render", "page-shell.ts");
 const occasionSession = read("src", "render", "occasion-session.ts");
 const occasions = read("src", "render", "occasions.ts");
 const review = read("src", "render", "review.ts");
-const indexSrc = read("src", "index.ts");
+const indexSrc = require("./helpers/plugin-source.cjs")();
 
 let checks = 0;
 function check(name, run) {
@@ -217,7 +217,7 @@ try {
     });
 
     check("unified document choice replaces the old dual boxes on all three target cards (T-1616)", () => {
-        const indexSource = read("src", "index.ts");
+        const indexSource = require("./helpers/plugin-source.cjs")();
         /* 统一选择器：三卡各有 per-point 搜索输入 + 候选行列表（combobox/listbox 关联）。 */
         assert.match(settings, /data-choice-search="\$\{point\}"/, "per-point search input");
         assert.match(settings, /data-choice-list="\$\{point\}"/, "per-point choice list");

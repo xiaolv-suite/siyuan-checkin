@@ -9,7 +9,7 @@ fs.mkdirSync(output, {recursive: true});
 
 async function boot(page, options) {
     await page.setContent('<style>body{margin:0}#dock{width:100%;height:760px}</style><div id="dock"></div>');
-    await page.addStyleTag({path: path.join(root, "dist", "index.css")});
+    await require("./helpers/dist-styles.cjs").addDistStyles(page, root);
     await page.evaluate(({appearance, language, frontend}) => {
         const storageMap = new Map();
         try {

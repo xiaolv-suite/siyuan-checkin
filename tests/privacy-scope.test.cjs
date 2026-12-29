@@ -95,7 +95,7 @@ const pluginOpsSource = fs.readFileSync(path.join(root, "src", "plugin-ops.ts"),
 assert.match(pluginOpsSource, /auditExportSensitiveFields\(cloned\)/, "导出必须先审计敏感字段");
 assert.match(pluginOpsSource, /hasSensitiveContent\(audit\)/, "有敏感内容才提示（零值不打扰）");
 assert.match(pluginOpsSource, /msg\.exportSensitiveAudit/, "审计结果必须以 toast 披露");
-const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+const indexSource = require("./helpers/plugin-source.cjs")();
 assert.match(indexSource, /planSourceDisconnect\("sireader", this\.store\.events\)/, "思阅断开必须披露保留规则");
 assert.match(indexSource, /planSourceDisconnect\("siplayer", this\.store\.events\)/, "思播断开必须披露保留规则");
 assert.match(indexSource, /planSourceDisconnect\("health", this\.store\.events\)/, "健康断开必须披露保留规则");

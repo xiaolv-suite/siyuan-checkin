@@ -168,7 +168,7 @@ assert.doesNotMatch(moduleSource, /^import /m, "投影模块保持零依赖");
 assert.doesNotMatch(moduleSource.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""), /Date\.now\(|new Date\(\)/, "禁止隐式时钟");
 
 /* —— 13. P2-1 回归守门：移动端 Today 概览区无连击卡时单卡满宽、仅 has-streak 时双列 —— */
-const polishSource = fs.readFileSync(path.join(root, "src", "ui", "polish.scss"), "utf8");
+const polishSource = require("./helpers/read-polish-scss.cjs")();
 assert.match(
     polishSource,
     /@container lc5 \(min-width: 381px\) and \(max-width: 719px\)\s*\{[\s\S]*?\.lc-checkin\.lc-checkin--today \.lc-checkin__overview\.lc-checkin__overview--has-streak\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1\.15fr\)\s+minmax\(0,\s*\.85fr\)\s*!important;/,

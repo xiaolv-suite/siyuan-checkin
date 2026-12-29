@@ -27,10 +27,11 @@ class CssSlimPlugin {
                     stage: webpack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_INLINE,
                 },
                 () => {
-                    const asset = compilation.getAsset("index.css");
-                    if (!asset) return;
-                    const next = slimCss(asset.source.source().toString());
-                    compilation.updateAsset("index.css", new webpack.sources.RawSource(next));
+                    for (const asset of compilation.getAssets()) {
+                        if (!asset.name.endsWith(".css") || asset.name.endsWith(".map")) continue;
+                        const next = slimCss(asset.source.source().toString());
+                        compilation.updateAsset(asset.name, new webpack.sources.RawSource(next));
+                    }
                 },
             );
         });
@@ -80,6 +81,9 @@ module.exports = (env, argv) => {
     const plugins = [
         new MiniCssExtractPlugin({
             filename: "index.css",
+            // Lazy surface stylesheets follow their owning webpack chunk; webpack's
+            // runtime injects <link> using the resolved plugin publicPath.
+            chunkFilename: "[name].chunk.css",
         }),
         new CopyPlugin({
             patterns: production ? [

@@ -136,11 +136,12 @@ function transpile(relPath) {
             const filename = path.resolve(srcRoot, rel);
             if (compiled.has(filename)) return;
             compiled.add(filename);
-            const output = ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions }).outputText;
+            const output = ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions }).outputText.replace(/^require\("[^"]+\.scss"\);\s*$/gm, "");
             const target = path.join(outDir, path.relative(srcRoot, filename).replace(/\.ts$/, ".js"));
             fs.mkdirSync(path.dirname(target), { recursive: true });
             fs.writeFileSync(target, output);
             for (const [, req] of output.matchAll(/require\("(\.[^"]+)"\)/g)) {
+                if (req.endsWith(".scss")) continue;
                 compile(path.relative(srcRoot, path.resolve(path.dirname(filename), `${req}.ts`)));
             }
         }

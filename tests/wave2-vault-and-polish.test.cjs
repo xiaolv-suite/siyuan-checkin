@@ -16,7 +16,7 @@ function compile(relPath) {
     const code = ts.transpileModule(fs.readFileSync(srcPath, "utf8"), {
         compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS},
         fileName: relPath,
-    }).outputText;
+    }).outputText.replace(/^require\("[^"]+\.scss"\);\s*$/gm, "");
     fs.writeFileSync(outPath, code);
     return outPath;
 }
@@ -324,7 +324,7 @@ function cleanupTemp() {
         assert.equal(mockVaultRuntime.getAdapters().some((a) => a.pluginId === "siyuan-checkin"), false, "unregister 后应从适配器池移除");
 
         // 源码静态核查：index.ts 与 settings.ts 接入完整
-        const indexSrc = fs.readFileSync(path.join(root, "src/index.ts"), "utf8");
+        const indexSrc = require("./helpers/plugin-source.cjs")();
         assert.match(indexSrc, /lvSnapshotVault\.register\(/, "index.ts 必须注册 lvSnapshotVault");
         assert.match(indexSrc, /lvSnapshotVault\.unregister\("siyuan-checkin"\)/, "index.ts onunload/disposer 必须执行 unregister");
         assert.match(indexSrc, /lvSnapshotVault\.scheduleAutoBackup\("siyuan-checkin"\)/, "index.ts 核心保存后必须节流触发 scheduleAutoBackup");

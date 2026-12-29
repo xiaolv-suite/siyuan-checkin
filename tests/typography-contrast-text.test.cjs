@@ -86,7 +86,7 @@ console.log("Starting typography-contrast-text tests...");
     }
     assert.deepEqual(leaked, [], `打卡样式不得全局命中共享罗盘启动台浮层：\n${leaked.join("\n")}`);
 
-    const polishScss = fs.readFileSync(path.join(uiDir, "polish.scss"), "utf8");
+    const polishScss = require("./helpers/read-polish-scss.cjs")();
     const polishSelectors = polishScss.replace(/\/\*[\s\S]*?\*\//g, "");
     assert.ok(!/#lv-desktop-launchpad-popover|lv-pop-ticker-pill|lv-pop-inbox-badge/.test(polishSelectors),
         "polish.scss must not override shared launchpad popover selectors");

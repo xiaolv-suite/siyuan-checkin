@@ -1,24 +1,4 @@
-// ============================================================
-// S7 SCSS Submodule: ARCHIVED
-// ============================================================
 
-.lc-checkin--archived {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-
-    .lc-checkin__archived-tools {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-
-    .lc-checkin__history-list {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-    }
-}
 
 .lc-checkin__item,
 .lc-checkin__history-row,
@@ -326,8 +306,6 @@
 .lc-checkin__onboard-steps li > div, .lc-checkin__history-event-main, .lc-checkin__section-heading > div { display: grid; gap: 2px; min-width: 0; }
 
 .lc-checkin__suggestion-workflow header > span.is-cancelled, .lc-checkin__suggestion-workflow header > span.is-failed, .lc-checkin__week-load-row > span.is-off, .lc-checkin__history-event.is-skip .lc-checkin__history-event-main strong { color: var(--lc-checkin-muted); }
-
-.lc-checkin--archived .lc-checkin__archived-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 12px; }
 
 @container lc5 (max-width: 560px) {
     .lc-checkin--archived .lc-checkin__archived-tools { display: grid; gap: 6px; }

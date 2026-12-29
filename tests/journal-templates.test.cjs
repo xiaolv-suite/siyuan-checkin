@@ -143,7 +143,7 @@ const bindTodaySource = read("src/render/bind-today.ts");
 assert.match(bindTodaySource, /openJournalEntry\?\(itemId: string\): void/, "bindings host declares the optional journal entry");
 assert.match(bindTodaySource, /data-action='journal'/, "bindings route the journal action to the host");
 
-const indexSource = read("src/index.ts");
+const indexSource = require("./helpers/plugin-source.cjs")();
 const lvNoticeKitSource = `${read("src/render/lv-notice-kit.ts")}\n${read("public/lv-kit-compass.js")}`;
 assert.match(indexSource, /loadData\(JOURNAL_DATA_NAME\)/, "journal data loads at startup");
 assert.match(indexSource, /recordEvent\(item, 1, moment, fingerprint, buildJournalEventNote\(template, answers\)\)/, "fact layer first: check-in with truncated note");

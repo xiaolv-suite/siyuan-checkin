@@ -15,7 +15,7 @@ const root = path.join(__dirname, "..");
 const read = (...parts) => fs.readFileSync(path.join(root, ...parts), "utf8");
 
 const settings = read("src", "render", "settings.ts");
-const indexSource = read("src", "index.ts");
+const indexSource = require("./helpers/plugin-source.cjs")();
 const changeList = read("src", "features", "settings-change-list.ts");
 const navigation = read("src", "render", "settings-navigation.ts");
 const i18nSource = require("./i18n-dictionary-source.cjs")();

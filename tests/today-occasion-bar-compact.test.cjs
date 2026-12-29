@@ -14,7 +14,7 @@ const sass = require("sass");
 
 const root = path.resolve(__dirname, "..");
 const srcRoot = path.join(root, "src");
-const polish = fs.readFileSync(path.join(srcRoot, "ui", "polish.scss"), "utf8");
+const polish = require("./helpers/read-polish-scss.cjs")();
 
 /* ── 1. 静态契约 ─────────────────────────────────────────────── */
 const marker = "打卡 P3（doc#194 遗留）";

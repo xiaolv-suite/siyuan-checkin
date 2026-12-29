@@ -137,7 +137,7 @@ function render(scenario) {
 
 /* —— 3. CSS 守门：概览内嵌周条 & 重点层间距 —— */
 {
-    const polish = fs.readFileSync(path.join(srcRoot, "ui", "polish.scss"), "utf8");
+    const polish = require("./helpers/read-polish-scss.cjs")();
     assert.match(polish, /\.lc-checkin--today \.lc-checkin__overview > \.lc-checkin__week-strip\s*\{[^}]*grid-column:\s*1 \/ -1;[^}]*margin:\s*0 !important;/,
         "embedded week strip spans the overview grid without extra margin");
     assert.match(polish, /\.lc-checkin--today \.lc-checkin__today-focus\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*4px;[^}]*border:\s*1px solid var\(--lc-checkin-border\);[^}]*background:\s*var\(--lc-checkin-surface\);/,

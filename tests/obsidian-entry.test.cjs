@@ -10,7 +10,7 @@ const path = require("node:path");
 const ts = require("typescript");
 const cp = require("node:child_process");
 
-const indexSource = fs.readFileSync(path.join(__dirname, "..", "src", "index.ts"), "utf8");
+const indexSource = require("./helpers/plugin-source.cjs")();
 
 /* —— 红证对照：修复前（1b19a66 的父提交 689894c）的无冲突 Obsidian 入口没有接回
    report.store（T-1797 坐实）。钉历史提交而非 HEAD，修复合入后对照依然成立。

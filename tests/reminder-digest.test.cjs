@@ -98,7 +98,7 @@ const fragmentsSource = fs.readFileSync(path.join(root, "src", "render", "fragme
 assert.match(fragmentsSource, /isBannerCoveredReminder/, "今日页必须消费横幅覆盖判定");
 assert.match(fragmentsSource, /selectTodayPriorityEntries/, "优先卡与行动台必须共用同一去重选择器");
 assert.match(fragmentsSource, /attention: selectTodayPriorityEntries/, "行动台计数与优先卡同源去重");
-const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+const indexSource = require("./helpers/plugin-source.cjs")();
 const deliverySource = fs.readFileSync(path.join(root, "src", "render", "reminder-delivery.ts"), "utf8");
 assert.match(deliverySource, /buildReminderDigest\(actionable, \{today\}\)/, "投递必须经摘要纯函数聚合");
 assert.match(deliverySource, /entry\.status === "today" && !isBannerCoveredReminder\(entry, today\)/, "投递必须排除横幅已聚合的当日事项");

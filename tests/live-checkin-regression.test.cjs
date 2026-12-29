@@ -122,6 +122,11 @@ function setupMockDom({ location, onScriptAppend }) {
         createElement(tag) { return createMockElement(tag); },
         head: {
             appendChild(script) {
+                if (script && script.href) {
+                    /* T-W3-01: lazy surface chunks now also load their .chunk.css via <link>. */
+                    setTimeout(() => script.onload && script.onload({type: "load", target: script}), 0);
+                    return;
+                }
                 if (script && script.src) {
                     appendedScripts.push(script.src);
                     onScriptAppend(script);

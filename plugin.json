@@ -11,7 +11,8 @@
       "archived-view.chunk.js",
       "editor-view.chunk.js",
       "occasions-view.chunk.js",
-      "review-view.chunk.js", "page-nav.chunk.js",
+      "review-view.chunk.js",
+      "page-nav.chunk.js",
       "settings-view.chunk.js",
       "source-sandbox.chunk.js",
       "weread-adapter.chunk.js",
@@ -24,7 +25,10 @@
       "lv-kit-vault.js",
       "lv-sponsor-card.png",
       "lv-kit-compass-settings.js",
-      "lv-kit-capture.js"
+      "lv-kit-capture.js",
+      "occasions-view.chunk.css",
+      "review-view.chunk.css",
+      "settings-view.chunk.css"
     ]
   },
   "backends": [

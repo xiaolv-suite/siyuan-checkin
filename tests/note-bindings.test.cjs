@@ -67,7 +67,7 @@ const archivedRows = nb.collectNoteBindings({...input, anchoredItems: [{id: "arc
 assert.equal(nb.mergeBindingHealth(archivedRows, new Set(), new Set())["anchor:archived"], "unchecked");
 
 /* —— 3. 接线：设置面板/体检动作/打开与定位/上下文注入。 —— */
-const indexSource = read("src/index.ts");
+const indexSource = require("./helpers/plugin-source.cjs")();
 assert.match(indexSource, /collectNoteBindings\({/, "index feeds the pure collector with live preferences");
 assert.match(indexSource, /data-action='check-note-bindings'/, "settings check button is wired");
 assert.match(indexSource, /groupBindingTargets\(rows\)/, "check uses the grouped batch strategy");

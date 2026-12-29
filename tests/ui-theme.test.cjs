@@ -7,7 +7,7 @@ const {assertEffectiveStyle} = require("./helpers/css-cascade.cjs");
 const styles = fs.readFileSync(path.join(__dirname, "..", "src", "index.scss"), "utf8");
 const liveStyles = readComponentsScss();
 const tokens = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "tokens.scss"), "utf8");
-const source = fs.readFileSync(path.join(__dirname, "..", "src", "index.ts"), "utf8");
+const source = require("./helpers/plugin-source.cjs")();
 const reviewSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "review.ts"), "utf8");
 const archivedSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "archived.ts"), "utf8");
 const i18n = require("./i18n-dictionary-source.cjs")();
@@ -151,7 +151,7 @@ const baseScss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "compon
 const reviewScss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components", "_review.scss"), "utf8");
 const todayScss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components", "_today.scss"), "utf8");
 const archivedScss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "components", "_archived.scss"), "utf8");
-const polishScss = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "polish.scss"), "utf8");
+const polishScss = require("./helpers/read-polish-scss.cjs")();
 assert.match(baseScss, /\.lc-checkin__rule-timeline-head em \{[^}]*color:\s*var\(--lc-checkin-accent-text\)/, "rule timeline header must use accent text token");
 assert.match(reviewScss, /\.lc-checkin__history-holding strong \{[^}]*color:\s*var\(--lc-checkin-accent-text\)/, "history holding strong must use accent text token");
 assert.match(archivedScss, /\.lc-checkin__history-filter-disclosure > summary:hover \{[^}]*color:\s*var\(--lc-checkin-accent-text\)/, "disclosure hover text must use accent text token");

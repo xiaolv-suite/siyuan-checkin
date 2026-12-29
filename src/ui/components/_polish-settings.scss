@@ -1,0 +1,261 @@
+// Settings surface visual polish, split from src/ui/polish.scss and imported by render/settings-chunk.ts.
+
+
+
+@container lc5 (max-width: 719px) {
+    .lc-checkin__focus-mini {
+        margin-inline: 8px;
+        gap: 2px 7px;
+    }
+    .lc-checkin__focus-mini > strong { font-size: 12px; }
+    .lc-checkin__focus-mini > .lc-checkin__text-button { min-height: 40px; }
+    .lc-checkin--settings .lc-checkin__external-overview > .lc-checkin__settings-inline {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+    .lc-checkin--settings .lc-checkin__external-overview > .lc-checkin__settings-inline > .lc-checkin__text-button {
+        flex: 1 1 calc(50% - 6px);
+        width: auto;
+        min-width: 0;
+        min-height: 40px;
+        margin-top: 0;
+        padding-inline: 8px;
+    }
+}
+
+/* ══════════ 移动端设置页与复盘页深度排版重构 (Mobile Settings & Review Overhaul) ══════════ */
+:is(.lc-mobile, .lc-checkin-dialog-host--mobile) .lc-checkin--settings {
+    .lc-checkin__settings-nav {
+        display: flex !important;
+        flex-flow: row nowrap !important;
+        align-items: center !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        max-height: 48px !important;
+        margin: 0 0 10px !important;
+        padding: 4px calc(6px + env(safe-area-inset-left, 0px)) 4px calc(6px + env(safe-area-inset-right, 0px)) !important;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        -webkit-overflow-scrolling: touch !important;
+        touch-action: pan-x !important;
+        scrollbar-width: none !important;
+
+        button {
+            flex: 0 0 auto !important;
+            white-space: nowrap !important;
+            min-width: max-content !important;
+            padding: 7px 14px !important;
+            font-size: 13px !important;
+            border-radius: 9999px !important;
+            transition: transform var(--lc-checkin-motion-fast, 0.16s) ease, background var(--lc-checkin-motion-fast, 0.16s) ease, border-color var(--lc-checkin-motion-fast, 0.16s) ease, box-shadow var(--lc-checkin-motion-fast, 0.16s) ease, color var(--lc-checkin-motion-fast, 0.16s) ease, opacity var(--lc-checkin-motion-fast, 0.16s) ease !important;
+
+            &:active {
+                transform: scale(0.96) !important;
+            }
+
+            &.is-active,
+            &[aria-current="true"],
+            &[aria-selected="true"] {
+                background: var(--lc-checkin-accent-soft) !important;
+                color: var(--lc-checkin-accent-text) !important;
+                font-weight: 600 !important;
+            }
+        }
+    }
+
+    .lc-checkin__settings-row {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto !important;
+        align-items: center !important;
+        gap: 8px 12px !important;
+        padding-block: 10px !important;
+
+        > label,
+        .lc-checkin__settings-label {
+            min-width: 0 !important;
+            overflow-wrap: anywhere !important;
+            word-break: break-word !important;
+
+            small {
+                overflow-wrap: anywhere !important;
+                word-break: break-word !important;
+                line-height: 1.4 !important;
+                font-size: 12px !important;
+                color: var(--lc-checkin-muted, #8b949e) !important;
+            }
+        }
+
+        &.lc-checkin__settings-row--stacked {
+            grid-template-columns: 1fr !important;
+
+            > :not(label):not(.lc-checkin__settings-label) {
+                justify-self: stretch !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+        }
+
+        input[type="time"],
+        input[value*=":"] {
+            min-width: 88px !important;
+            min-height: 38px !important;
+            text-align: center !important;
+            font-variant-numeric: tabular-nums !important;
+            border-radius: 8px !important;
+        }
+
+        input[type="number"],
+        input[type="text"],
+        select {
+            min-height: 38px !important;
+            border-radius: 8px !important;
+            font-size: 14px !important;
+            box-sizing: border-box !important;
+        }
+
+        .lc-checkin__settings-inline {
+            display: flex !important;
+            flex-flow: row wrap !important;
+            align-items: center !important;
+            gap: 8px !important;
+            justify-content: flex-start !important;
+            width: 100% !important;
+
+            > :is(input, select, button, .lc-checkin__text-button) {
+                flex: 1 1 auto !important;
+                min-width: 0 !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+            }
+        }
+
+        .lc-checkin__text-button,
+        .lc-checkin__file-button {
+            margin: 0 !important;
+            min-height: 40px !important;
+            padding: 6px 14px !important;
+            font-size: 13px !important;
+            white-space: normal !important;
+            word-break: break-word !important;
+            text-align: center !important;
+            border-radius: 8px !important;
+
+            &:active {
+                transform: scale(0.98) !important;
+            }
+        }
+    }
+
+    .lc-checkin__layout {
+        padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+}
+
+/* ══════════ 暗黑主题下打卡设置页卡片与文本层次增强 ══════════ */
+:is([data-theme-mode="dark"], [data-appearance="dark"], body.body--dark, body.theme--dark, html.dark, body.dark) .lc-checkin--settings {
+    .lc-checkin__settings-card {
+        background: color-mix(in srgb, var(--lc-checkin-surface) 92%, #000 8%) !important;
+        border-color: color-mix(in srgb, var(--lc-checkin-border) 80%, var(--lc-checkin-deep-border) 20%) !important;
+
+        h2 {
+            color: var(--lc-checkin-text) !important;
+        }
+
+        p, small {
+            color: color-mix(in srgb, var(--lc-checkin-text) 72%, transparent) !important;
+        }
+    }
+
+    .lc-checkin__settings-row {
+        border-bottom-color: color-mix(in srgb, var(--lc-checkin-border) 65%, transparent) !important;
+
+        .lc-checkin__settings-label > span {
+            color: var(--lc-checkin-text) !important;
+        }
+
+        .lc-checkin__settings-label small {
+            color: color-mix(in srgb, var(--lc-checkin-text) 65%, transparent) !important;
+        }
+    }
+}
+
+
+/* ══════════ 设置页排版精修：分类导航指示 + 分组标题层级 + 搜索空态 ══════════ */
+.lc-checkin--settings {
+    /* 分组卡片标题：左侧主题色竖条锚点 + 行距节奏 */
+    .lc-checkin__settings-card h2 {
+        position: relative;
+        margin: 14px 0 6px;
+        padding-left: 10px;
+        letter-spacing: 0.01em;
+        line-height: 1.4;
+
+        &::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 50%;
+            width: 3px;
+            height: 14px;
+            border-radius: 2px;
+            background: var(--lc-checkin-accent);
+            transform: translateY(-50%);
+        }
+    }
+
+    .lc-checkin__settings-card .lc-checkin__settings-row:first-of-type {
+        margin-top: 2px;
+    }
+
+    /* 侧栏分类：当前项圆点指示，保留清晰字距 */
+    .lc-checkin__settings-nav button {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .lc-checkin__settings-nav button.is-active::after {
+        content: "";
+        flex: none;
+        width: 5px;
+        height: 5px;
+        margin-left: 7px;
+        margin-right: 0;
+        border-radius: 50%;
+        background: var(--lc-checkin-accent-text);
+        align-self: center;
+        display: inline-block;
+    }
+
+    /* 搜索空态卡片化，与分组卡视觉一致 */
+    .lc-checkin__settings-search-empty {
+        margin: 4px 0;
+        border: 1px dashed color-mix(in srgb, var(--lc-checkin-border-strong, var(--lc-checkin-border)) 70%, transparent);
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--lc-checkin-surface) 60%, transparent);
+
+        strong {
+            font-size: 14px;
+            font-weight: 650;
+            color: var(--lc-checkin-text);
+        }
+    }
+
+    /* 生态状态页脚：居中弱化，避免与正文竞争 */
+    .lc-checkin__settings-ecosystem-footer {
+        padding: 10px 0 4px;
+        text-align: center;
+    }
+}
+
+@container lc5 (min-width: 820px) {
+    .lc-checkin--settings {
+        .lc-checkin__settings-card h2 {
+            padding-left: 12px;
+            font-size: 14.5px;
+        }
+    }
+}

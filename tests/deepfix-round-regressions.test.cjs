@@ -43,7 +43,7 @@ function loadTs(relPath, extraDeps = {}) {
     const editorSrc = read("src", "render", "editor.ts");
     const editorScss = read("src", "ui", "components", "_editor.scss");
     const baseScss = read("src", "ui", "components", "_base.scss");
-    const polishScss = read("src", "ui", "polish.scss");
+    const polishScss = require("./helpers/read-polish-scss.cjs")();
     const settingsSrc = read("src", "render", "settings.ts");
     const navSrc = read("src", "navigation.ts");
 

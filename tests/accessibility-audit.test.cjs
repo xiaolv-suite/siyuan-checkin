@@ -49,7 +49,7 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
     await page.setContent(`<style>:root{${dark
         ? "--b3-theme-on-background:#dcdcdc;--b3-theme-on-surface-light:#9aa0a6;--b3-theme-background:#1e1e1e;--b3-theme-surface:#262626;--b3-theme-surface-lighter:#303030;--b3-border-color:#3a3a3a;--b3-theme-primary:#3575f0"
         : "--b3-theme-on-background:#202124;--b3-theme-on-surface-light:#6f7378;--b3-theme-background:#fff;--b3-theme-surface:#f7f7f6;--b3-theme-surface-lighter:#eeeeec;--b3-border-color:#dededb;--b3-theme-primary:#3575f0"};--b3-font-family:Arial,sans-serif}body{margin:${width === 1280 ? 8 : 0}px;background:${dark ? "#1e1e1e" : "#fff"}}</style><main id="frame" style="width:${frameWidth}px;height:${height - 80}px;border:1px solid ${dark ? "#3a3a3a" : "#ddd"}"><div id="dock" style="width:100%;height:100%"></div></main>`);
-    await page.addStyleTag({path: path.join(projectRoot, "dist", "index.css")});
+    await require("./helpers/dist-styles.cjs").addDistStyles(page, projectRoot);
     /* about:blank 没有 HTTP origin：先装内核文件 API，否则事件分片迁移在
        相对 fetch 上失败，插件停在加载失败页，导航里找不到 today。 */
     await page.evaluate(installMemoryKernelFs);

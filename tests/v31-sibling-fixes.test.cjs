@@ -51,7 +51,7 @@ function withSiyuanStub(stubs, fn) {
 test("V31-CHECKIN-01: 底栏/顶栏/sync-notice 改为 100% 不透明背景，键盘态 display:none，且 0 :has(", () => {
     const baseScss = fs.readFileSync(path.join(ROOT, "src", "ui", "components", "_base.scss"), "utf8");
     const editorScss = fs.readFileSync(path.join(ROOT, "src", "ui", "components", "_editor.scss"), "utf8");
-    const polishScss = fs.readFileSync(path.join(ROOT, "src", "ui", "polish.scss"), "utf8");
+    const polishScss = require("./helpers/read-polish-scss.cjs")();
 
     assert.equal(/\.lc-checkin__mobile-nav\s*\{[^}]*background:\s*[^;]*transparent/.test(baseScss), false, "_base.scss 的 .lc-checkin__mobile-nav 禁止使用 transparent 背景");
     assert.equal(/\.lc-checkin__sync-notice\s*\{[^}]*background:\s*[^;]*transparent/.test(baseScss), false, ".lc-checkin__sync-notice 禁止使用 transparent 背景");

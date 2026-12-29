@@ -8,7 +8,7 @@ function readComponentsScss() {
     const dir = path.join(root, 'src', 'ui', 'components');
     if (!fs.existsSync(dir)) return main;
     const sub = fs.readdirSync(dir)
-        .filter(f => f.endsWith('.scss'))
+        .filter(f => f.endsWith('.scss') && !f.startsWith('_polish-'))
         .sort()
         .map(f => fs.readFileSync(path.join(dir, f), 'utf8'))
         .join('\n');

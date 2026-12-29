@@ -231,7 +231,7 @@ function makePost(overrides = {}) {
     assert.equal(i18nText.split(`"msg.iconDownloadTimeout"`).length - 1, 2, "msg.iconDownloadTimeout 必须在 zh/en 双字典存在");
 
     /* C-04 polish.scss 粗指针/窄屏 40→44px 静态契约（浏览器仿真不触发 pointer:coarse，见 v1 §7.4-A4） */
-    const polishSource = fs.readFileSync(path.join(sourceRoot, "ui", "polish.scss"), "utf8");
+    const polishSource = require("./helpers/read-polish-scss.cjs")();
     assert.match(
         polishSource,
         /@media \(pointer: coarse\), \(max-width: 640px\) \{[\s\S]*?:is\(\.lc-checkin__icon-button, \.lc-checkin__small-button, \.lc-checkin__text-button\) \{ min-height: 44px; \}/,
@@ -248,7 +248,7 @@ function makePost(overrides = {}) {
         "C-04 不得保留 40px 粗指针规则",
     );
     const sass = require("sass");
-    const polishCss = sass.compile(path.join(sourceRoot, "ui", "polish.scss")).css;
+    const polishCss = sass.compileString(require("./helpers/read-polish-scss.cjs")()).css;
     assert.match(
         polishCss,
         /@media \(pointer: coarse\), \(max-width: 640px\) \{[\s\S]*?\.lc-checkin__text-button\) \{\s*min-height: 44px;\s*\}[\s\S]*?\}\s*\.lc-checkin-dialog-host--mobile :is\(\.lc-checkin__icon-button, \.lc-checkin__small-button, \.lc-checkin__text-button\) \{\s*min-height: 44px;\s*\}/,
@@ -262,14 +262,15 @@ function makePost(overrides = {}) {
     assert.match(occasionSource, /guardOccasionNotebook\(notebookId\)/, "事项簿建文档前必须校验加密本");
     assert.match(occasionSource, /guardOccasionBlocks\(\[existingTaskBlockId, bookDocId\]\)/, "事项任务块增量更新前必须校验加密本");
 
-    /* CSS Plan B：本单按负责人裁定保持回退（整文件迁移会丢跨表面规则），
-       改由新工单按选择器级拆分或授权首屏预加载。这里守住「预算常量只能按负责人批准值调整（2026-12-20 孙堃批准 820→840 KiB，topic#151）/ 不得半拆」。 */
+    /* T-W3-01（2026-12-30）：polish.scss 已拆回组件源头并把表面样式拆入懒加载 chunk，
+       dist/index.css 实测约 701 KB；预算帽锁死 740 KB（740,000 B），不得回涨。 */
+    /* T-W3-01：dist/index.css 已压降至 740 KB 以内（-lqNN 别名已退役）。 */
     const componentHub = fs.readFileSync(path.join(sourceRoot, "ui", "components", "index.scss"), "utf8");
-    assert.match(componentHub, /@forward "\.\/(?:editor|review|archived|occasions|settings)"/, "CSS Plan B 未落地：五表面 partial 必须仍在主样式表");
+    assert.match(componentHub, /@forward "\.\/(?:editor|review|archived|occasions|settings)"/, "跨表面共享规则仍在主样式表组件源头");
     const cssHygiene = fs.readFileSync(path.join(root, "tests", "css-hygiene.test.cjs"), "utf8");
-    assert.match(cssHygiene, /HARD_BUDGET_BYTES = 840 \* 1024/, "CSS 硬预算须保持负责人批准的 840 KiB（2026-12-20 孙堃批准 820→840，topic#151）");
+    assert.match(cssHygiene, /HARD_BUDGET_BYTES = 740 \* 1000/, "CSS 硬预算须锁死在 T-W3-01 目标 740 KB（740,000 B）");
     const webpackSource = fs.readFileSync(path.join(root, "webpack.config.js"), "utf8");
-    assert.doesNotMatch(webpackSource, /chunkFilename: "\[name\]\.css"/, "CSS Plan B 未落地前不得启用 CSS chunk 输出");
+    assert.match(webpackSource, /chunkFilename: "\[name\]\.chunk\.css"/, "CSS Plan B 已落地：懒加载表面样式必须输出为独立 .chunk.css");
 
     /* z-index 99999 明确收口：本仓源码零 99999 硬编码。 */
     const scssFiles = [];
@@ -284,7 +285,7 @@ function makePost(overrides = {}) {
     assert.deepEqual(extremeZ, [], `src 不得保留 z-index: 99999 硬编码: ${extremeZ.join(", ")}`);
 
     /* Q-01 层级令牌统一：跳转链接收回本地层级梯子，不再有 10000 高值；主题 token 随宿主同步。 */
-    const polishQ01 = fs.readFileSync(path.join(sourceRoot, "ui", "polish.scss"), "utf8");
+    const polishQ01 = require("./helpers/read-polish-scss.cjs")();
     const tokensQ01 = fs.readFileSync(path.join(sourceRoot, "ui", "tokens.scss"), "utf8");
     const indexQ01 = fs.readFileSync(path.join(sourceRoot, "index.ts"), "utf8");
     const skipLinkBlock = polishQ01.slice(polishQ01.indexOf(".lc-checkin__skip-link"), polishQ01.indexOf(".lc-checkin__skip-link") + 600);

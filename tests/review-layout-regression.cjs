@@ -20,7 +20,7 @@ const evidence = [];
     page.on("pageerror", error => errors.push(error.message));
     try {
         await page.setContent('<style>body{margin:0;font-family:Arial}#dock{height:100%;width:100%}</style><main id="frame" style="width:2000px;height:1000px"><div id="dock"></div></main>');
-        await page.addStyleTag({path: path.join(projectRoot, "dist", "index.css")});
+        await require("./helpers/dist-styles.cjs").addDistStyles(page, projectRoot);
         await page.evaluate(() => {
             const storageMap = new Map();
             try {

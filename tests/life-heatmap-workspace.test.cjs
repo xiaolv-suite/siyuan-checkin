@@ -36,11 +36,12 @@ function compile(relative) {
     compiled.add(filename);
     const output = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
         compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS},
-    }).outputText;
+    }).outputText.replace(/^require\("[^"]+\.scss"\);\s*$/gm, "");
     const target = path.join(outputRoot, path.relative(sourceRoot, filename).replace(/\.ts$/, ".js"));
     fs.mkdirSync(path.dirname(target), {recursive: true});
     fs.writeFileSync(target, output);
     for (const [, request] of output.matchAll(/require\("(\.[^"]+)"\)/g)) {
+        if (request.endsWith(".scss")) continue;
         compile(path.relative(sourceRoot, path.resolve(path.dirname(filename), `${request}.ts`)));
     }
 }

@@ -261,7 +261,7 @@ function check(name, run) {
         const i18nSource = require("./i18n-dictionary-source.cjs")();
         const fragmentsSource = fs.readFileSync(path.join(srcDir, "render", "fragments.ts"), "utf8");
         const indexSource = fs.readFileSync(path.join(srcDir, "index.ts"), "utf8");
-        const polishSource = fs.readFileSync(path.join(srcDir, "ui", "polish.scss"), "utf8");
+        const polishSource = require("./helpers/read-polish-scss.cjs")();
         for (const key of ["today.doneLabel", "today.dueLabel", "today.progressShort", "today.progressNotCounted"]) {
             assert.ok(i18nSource.split(`"${key}"`).length - 1 >= 2, `${key} must exist in both locales`);
         }

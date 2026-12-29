@@ -117,14 +117,15 @@ function ensureCascade() {
             });
         });
     };
-    const css = fs.readFileSync(path.join(root, "dist", "index.css"), "utf8");
-    ingestAst(postcss.parse(css));
+    const cssFiles = ["index.css", ...fs.readdirSync(path.join(root, "dist")).filter((name) => name.endsWith(".chunk.css")).sort()];
+    const css = cssFiles.map((name) => fs.readFileSync(path.join(root, "dist", name), "utf8")).join("\n");
+    for (const name of cssFiles) ingestAst(postcss.parse(fs.readFileSync(path.join(root, "dist", name), "utf8")));
     const sass = require("sass");
-    for (const f of ORDER) {
+    for (const f of [...ORDER, "components/_review-scoped", "components/_settings-scoped", "components/_occasions-scoped", "components/_editor-scoped", "components/_archived-scoped"]) {
         const file = path.join(root, "src", "ui", `${f}.scss`);
         if (fs.existsSync(file)) {
             try {
-                const compiled = sass.compile(file, { loadPaths: [path.join(root, "src", "ui")] });
+                const compiled = sass.compile(file, { loadPaths: [path.join(root, "src", "ui"), path.join(root, "src", "ui", "components")] });
                 ingestAst(postcss.parse(compiled.css));
             } catch {
                 const raw = fs.readFileSync(file, "utf8").replace(/\/\/[^\n]*/g, "");
