@@ -61,17 +61,40 @@ class PackageZipPlugin {
     }
 }
 
+/* Wave 4 CalVer 确定性 mtime：SOURCE_DATE_EPOCH 优先；否则按三段 CalVer 版本号取发版日 12:00Z。
+   第三段是发版序号而非日期：超出当月天数时锚定当月最后一日 12:00Z，并按 DOS 2 秒精度单调递增，
+   绝不跨月溢出到次年；连续构建逐字节一致。 */
+function resolveReleaseZipMtime(version, sourceDateEpoch) {
+    const envEpoch = Number.parseInt(String(sourceDateEpoch ?? "").trim(), 10);
+    if (Number.isFinite(envEpoch) && envEpoch > 0) {
+        return new Date(envEpoch * 1000);
+    }
+    const calver = /^(\d{4})\.(\d{1,2})\.(\d{1,3})(?:$|[.-])/.exec(String(version || "").trim());
+    if (calver) {
+        const year = Number(calver[1]);
+        const month = Number(calver[2]);
+        const patch = Number(calver[3]);
+        if (year >= 2000 && month >= 1 && month <= 12 && patch >= 0) {
+            const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+            if (patch <= lastDay) {
+                return new Date(Date.UTC(year, month - 1, Math.max(1, patch), 12, 0, 0));
+            }
+            const extraSeconds = (patch - lastDay) * 2;
+            return new Date(Date.UTC(year, month - 1, lastDay, 12, 0, 0) + extraSeconds * 1000);
+        }
+    }
+    return new Date(Date.UTC(2026, 0, 1, 12, 0, 0));
+}
+const RELEASE_ZIP_MTIME = resolveReleaseZipMtime(pluginManifest.version, process.env.SOURCE_DATE_EPOCH);
+
 function createZip(entries) {
     return new Promise((resolve, reject) => {
         const zip = new yazl.ZipFile();
         const chunks = [];
-        /* 固定确定性构建时间戳（2026-11-24 零点），既保证 mtime 处于最新版本时期（彻底消除 1980 纪元被 WebDAV 旧版本覆盖的风险），
-           又彻底杜绝多次构建产生不同的 zip SHA-256 摘要，使 fresh build + check:release 100% 幂等可重现。 */
-        const buildTime = new Date("2026-11-24T00:00:00.000Z");
         zip.outputStream.on("data", (chunk) => chunks.push(chunk));
         zip.outputStream.on("end", () => resolve(Buffer.concat(chunks)));
         zip.outputStream.on("error", reject);
-        entries.forEach((entry) => zip.addBuffer(Buffer.from(entry.content), entry.name, {mtime: buildTime}));
+        entries.forEach((entry) => zip.addBuffer(Buffer.from(entry.content), entry.name, {mtime: RELEASE_ZIP_MTIME}));
         zip.end();
     });
 }

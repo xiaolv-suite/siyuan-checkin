@@ -511,6 +511,12 @@ import {
     verifyShardMigrationBackup,
     type ShardFlushReason,
 } from "./storage/event-shards";
+import {
+    isCheckinL0Key,
+    loadCheckinLocalValue,
+    saveCheckinLocalValue,
+    removeCheckinLocalValue,
+} from "./storage/l0-local";
 
 function safeUserErrorDetail(error: unknown): string {
     return formatSafeUserErrorDetail(error);
@@ -4387,6 +4393,37 @@ private reviewCompatibilitySnapshot?: {
         if (evaluateSourceTrigger(this.sourceStates.yeguif, this.sourceConfigs.yeguif, now, "foreground", isVisible).allowed) {
             void this.ingestYeguif();
         }
+    }
+
+    /* Wave 4：FOCUS_DIAGNOSTICS / AGENT_ANALYSIS_CACHE 改走 lv-storage-layers L0 本地层。
+       覆盖 Plugin 的私有存储读写入口，所有 this.loadData/saveData 调用点（含设置页备份还原）
+       自动本地优先并兼容读取旧同步盘 petal/ 文件；新写入不再落同步目录。 */
+    async loadData(storageName: string): Promise<any> {
+        if (isCheckinL0Key(storageName)) {
+            return loadCheckinLocalValue(storageName, () => super.loadData(storageName));
+        }
+        return super.loadData(storageName);
+    }
+
+    async saveData(storageName: string, content: any): Promise<any> {
+        if (isCheckinL0Key(storageName)) {
+            await saveCheckinLocalValue(storageName, content);
+            return {code: 0, msg: "", data: null};
+        }
+        return super.saveData(storageName, content);
+    }
+
+    async removeData(storageName: string): Promise<any> {
+        if (isCheckinL0Key(storageName)) {
+            await removeCheckinLocalValue(storageName);
+            try {
+                await super.removeData(storageName);
+            } catch {
+                /* 旧同步盘文件清理尽力而为，避免旧缓存回退。 */
+            }
+            return {code: 0, msg: "", data: null};
+        }
+        return super.removeData(storageName);
     }
 
     onload() {
