@@ -26,7 +26,10 @@ assert.ok(normalizedScss.includes(".breathing"), "必须精准收敛至 DockToma
 assert.ok(normalizedScss.includes(".tomato-focus-mode"), "必须声明 tomato-focus-mode 暗化穿透免疫");
 assert.ok(normalizedScss.includes(".lc-checkin__focus-button") && normalizedScss.includes("is-focusing"), "CSS 必须包含专注中 is-focusing 激活样式");
 assert.ok(fragmentsTs.includes("tomato-keep-opaque"), "Today 容器必须带有 tomato-keep-opaque 类以免疫番茄暗化");
-assert.ok(fragmentsTs.includes("🍅 专注中 · 点击结束"), "专注中条目按钮必须呈现「🍅 专注中 · 点击结束」");
+assert.ok(fragmentsTs.includes('t("item.focusingTapEnd")'), "专注中条目按钮必须引用 i18n 键 item.focusingTapEnd");
+const i18nTs = fs.readFileSync("src/i18n.ts", "utf8");
+assert.ok(i18nTs.includes('"item.focusingTapEnd": "🍅 专注中 · 点击结束"'), "专注中条目按钮中文文案必须为「🍅 专注中 · 点击结束」");
+assert.ok(i18nTs.includes('"item.focusingTapEnd": "🍅 Focusing · Tap to end"'), "专注中条目按钮英文文案必须本地化");
 
 // 接口契约与替换竞态校验
 assert.ok(!tomatoTs.includes('throw dockTomatoError("DOCK_TOMATO_UNSUPPORTED_TIME_UNIT")'), "不可支持时间单位不得再抛出异常阻断用户");

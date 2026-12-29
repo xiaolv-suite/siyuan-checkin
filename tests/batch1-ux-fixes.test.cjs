@@ -181,6 +181,8 @@ function makeFakeElement(tag = "DIV", opts = {}) {
                 if (spec === "../integrations") return {DOCK_TOMATO_ADAPTER_ID: "docktomato"};
                 if (spec === "../dock-tomato") return {inspectDockTomatoProvider: () => ({state: "missing"})};
                 if (spec === "../features/quick-entry-nlp") return {applyQuickEntryCancellations: () => [], parseQuickEntryText: () => null, resolveQuickEntryRecordTarget: () => null};
+                if (spec === "./daily-note-entry") return {bindDailyNoteEntry: () => {}};
+                if (spec === "../api/kernel") return {getBlockInfo: async () => null};
                 throw new Error(`unexpected require in bind-today: ${spec}`);
             },
             window: {prompt: () => { promptCalls += 1; return "2026-11-25"; }},
@@ -271,7 +273,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
                         if (sel === "[data-action='submit']") return lastBtn;
                         return null;
                     },
-                    querySelectorAll: (sel) => sel.includes("button:not([disabled])") ? focusableList : [],
+                    querySelectorAll: (sel) => sel.includes("button") ? focusableList : [],
                     contains: (node) => node === dialogEl || focusableList.includes(node),
                 });
                 this.element = dialogEl;
@@ -449,7 +451,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
         const tokensScss = read("src/ui/tokens.scss");
         assert.match(tokensScss, /\.lc-reflection-dialog-host\[data-appearance="dark"\]/, "tokens.scss 必须覆盖 .lc-reflection-dialog-host 暗黑令牌");
         const indexSrc = read("src/index.ts");
-        assert.match(indexSrc, /const synced = await this\.writeMicroReflectionToDailyNote\(item, recorded\);\s*if \(synced\) \{\s*showMessage\("✨ 打卡成功并已回写微反思至今日 Daily Note！"\);\s*\} else \{\s*showMessage\("⚠️ 打卡已保存，但回写 Daily Note 失败/, "index.ts 必须校验 writeMicroReflectionToDailyNote 返回值，失败时绝不误报成功");
+        assert.match(indexSrc, /const synced = await this\.writeMicroReflectionToDailyNote\(item, recorded\);\s*if \(synced\) \{\s*showMessage\(t\("today\.checkinMicroReflectionSaved"\)\);\s*\} else \{\s*showMessage\(t\("today\.checkinMicroReflectionWriteFailed"\), 5000\);/, "index.ts 必须校验 writeMicroReflectionToDailyNote 返回值，失败时绝不误报成功");
     }
     console.log("✔ Item 2 passed: dark mode scope, evaluateModalKeydown Tab focus trap, writeMicroReflectionToDailyNote failure guard");
 
@@ -746,7 +748,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
 
         const indexSrc = read("src/index.ts");
         assert.match(indexSrc, /const outcome = await downloadBackupEnvelopeFor\(envelope\);\s*if \(outcome === "failed"\)/, "export-envelope 必须校验 outcome === 'failed'");
-        assert.match(indexSrc, /export-ecosystem-full[\s\S]*?const outcome = await saveGeneratedFile\([\s\S]*?if \(outcome === "failed"\)[\s\S]*?level:\s*"error"/, "export-ecosystem-full 失败时必须弹出错误反馈并中止绿色成功提示");
+        assert.match(indexSrc, /export-ecosystem-full[\s\S]*?await lvBackup\.openExportDialog\(\);[\s\S]*?catch \(err\) \{[\s\S]*?showMessage\(t\("msg\.ecosystemBackupOpenFail"\)\);/, "export-ecosystem-full 失败时必须弹出错误反馈并中止绿色成功提示");
         assert.match(indexSrc, /download-csv-template[\s\S]*?const outcome = await saveGeneratedFile\([\s\S]*?if \(outcome === "failed"\)[\s\S]*?return;/, "download-csv-template 失败时必须中止 csvTemplateDownloaded 成功提示");
     }
     console.log("✔ Item 5 passed: saveGeneratedFile outcome validation on backup and CSV exports");

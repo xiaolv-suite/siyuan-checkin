@@ -245,7 +245,7 @@ test("打卡-01 真实计算：390×844 移动端守住口径说明可见且 >=1
                 holdingBox: rect ? {w: Math.round(rect.width), h: Math.round(rect.height)} : null,
                 paceDisplay: pace ? getComputedStyle(pace).display : null,
                 metaText: meta ? meta.textContent.trim() : "",
-                metaWhiteSpace: meta ? getComputedStyle(meta).whiteSpace : "",
+                metaDisplay: meta ? getComputedStyle(meta).display : null,
                 overflowX: document.documentElement.scrollWidth > window.innerWidth,
             };
         });
@@ -255,7 +255,7 @@ test("打卡-01 真实计算：390×844 移动端守住口径说明可见且 >=1
         assert.ok(metrics.holdingBox && metrics.holdingBox.h > 0 && metrics.holdingBox.w > 0, "口径说明有实际占位");
         assert.equal(metrics.paceDisplay, "none", "移动端仍隐藏普通 atYourPace 辅助说明以省高度");
         assert.equal(metrics.metaText, "已完成 1 / 应做 2", "移动顶栏与概览同口径");
-        assert.equal(metrics.metaWhiteSpace, "nowrap", "顶栏进度保持单行");
+        assert.equal(metrics.metaDisplay, "none", "M-Checkin：移动端今日顶栏不再重复展示概览进度（仅保留概览卡一处）");
         assert.equal(metrics.overflowX, false, "390 宽不出现横向溢出");
     } finally {
         await browser.close();

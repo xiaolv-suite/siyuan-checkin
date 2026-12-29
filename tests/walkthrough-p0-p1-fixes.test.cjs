@@ -65,7 +65,14 @@ function transpile(relPath) {
         const hiddenAncestorBtn = {
             hasAttribute: () => false,
             getAttribute: () => null,
-            closest: (sel) => (sel.includes("[hidden]") ? {} : null),
+            closest: () => null,
+            parentElement: {
+                hasAttribute: (k) => k === "hidden",
+                getAttribute: () => null,
+                hidden: false,
+                style: null,
+                parentElement: null,
+            },
             offsetParent: {},
             hidden: false,
             disabled: false,
@@ -78,19 +85,19 @@ function transpile(relPath) {
             hidden: false,
             disabled: false,
         };
-        const zeroRectBtn = {
-            hasAttribute: () => false,
+        const disabledBtn = {
+            hasAttribute: (k) => k === "disabled",
             getAttribute: () => null,
             closest: () => null,
-            getClientRects: () => [],
+            offsetParent: {},
             hidden: false,
-            disabled: false,
+            disabled: true,
         };
         const fakeContainer = {
-            querySelectorAll: () => [visibleBtn, hiddenAttrBtn, hiddenAncestorBtn, ariaHiddenBtn, zeroRectBtn],
+            querySelectorAll: () => [visibleBtn, hiddenAttrBtn, hiddenAncestorBtn, ariaHiddenBtn, disabledBtn],
         };
         const focusables = trapMod.exports.getFocusableElements(fakeContainer);
-        assert.equal(focusables.length, 1, "getFocusableElements must filter hidden/aria-hidden/zero-rect elements");
+        assert.equal(focusables.length, 1, "getFocusableElements must filter hidden/aria-hidden/disabled elements and hidden ancestors");
         assert.equal(focusables[0], visibleBtn, "getFocusableElements must keep visible button");
 
         assert.match(read("src", "render", "quick-dialog.ts"), /getFocusableElements\(dialog\.element\)/);

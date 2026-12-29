@@ -27,6 +27,6 @@ assert.match(pluginSource, /setTimeout\(\(\) => resolve\(undefined\), WEREAD_CLI
 /* 4. 来源扫描失败与超时游标保护断言：
    若 scan 抛出错误或返回 undefined，游标绝不推进，报告如实记录 read-failed */
 assert.match(pluginSource, /const scan = await scanBoundedPages\(\{[\s\S]*?\}\)\.catch\(\(\) => undefined\);[\s\S]*?if \(!scan\) \{ report\.outcome = "read-failed"; return; \}/, "notequery preserves cursor and returns read-failed on failure");
-assert.match(pluginSource, /\} catch \{ report\.outcome = report\.scanned \? "write-failed" : "read-failed"; \}/, "health inbox preserves cursor and logs diagnostic error on failure");
+assert.match(pluginSource, /\} catch \(error\) \{\s*console\.warn\("\[siyuan-checkin\] source sync scan failed:", error\);\s*report\.outcome = report\.scanned \? "write-failed" : "read-failed";\s*\}/, "health inbox preserves cursor and logs diagnostic error on failure");
 
 console.log("Bounded timeout checks passed: kernelPost 10s race, wereadGateway 18s race, disposal isolation, cursor preservation on failure.");

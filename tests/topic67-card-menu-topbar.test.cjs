@@ -245,6 +245,7 @@ assert.ok(moreAriaCount >= 2, `item.moreAria must exist in zh-CN and en-US (foun
             if (name === "../ui/icons") return {uiIcon: () => "<svg></svg>"};
             if (name === "./notice") return {showMessage: () => undefined, openPromptDialog: async () => null};
             if (name === "./action-busy") return {runExclusiveAction: (fn) => fn()};
+            if (name === "./lv-notice-kit") return {lvSurfaceStack: {push: () => () => {}}};
             return {};
         };
         new Function("require", "module", "exports", compiled)(localRequire, module, module.exports);
@@ -345,9 +346,11 @@ console.log("topic#67 card menu / top nav checks passed.");
     const hostJs = ts.transpileModule(`class MobileTopbarHost {\n${member.getText(ast)}\n}`, {
         compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS},
     }).outputText;
-    const MobileTopbarHost = new Function("t", "uiIcon", `${hostJs}; return MobileTopbarHost;`)(
+    const MobileTopbarHost = new Function("t", "uiIcon", "escapeHtml", "currentCalendarDate", `${hostJs}; return MobileTopbarHost;`)(
         (key) => key,
         () => "<svg></svg>",
+        (value) => String(value ?? ""),
+        () => new Date("2026-12-29T12:00:00+08:00"),
     );
     const host = new MobileTopbarHost();
     host.palette = "default";

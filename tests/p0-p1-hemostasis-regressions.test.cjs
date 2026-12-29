@@ -109,6 +109,7 @@ const HostCls = new Function(
     "formatLifelogEntry",
     "buildXiaolvLifeLogAttrs",
     "getEventsInDateRange",
+    "isSiyuanSyncInProgress",
     compiledHostCode,
 )(
     (d) => {
@@ -135,6 +136,7 @@ const HostCls = new Function(
     ({itemName}) => `- 10:00 ${itemName}`,
     () => ({}),
     (_store) => [{id: "evt-1", itemId: "item-1", value: 1, kind: "done", occurredAt: "2026-12-01T10:00:00Z", localDate: "2026-12-01"}],
+    () => false,
 );
 
 (async () => {

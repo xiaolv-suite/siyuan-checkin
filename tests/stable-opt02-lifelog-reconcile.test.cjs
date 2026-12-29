@@ -190,7 +190,9 @@ function createHarness(initialBlocks) {
     assert.ok(!/duration: 6000,[\s\S]{0,400}setTimeout\(\(\) => \{[\s\S]{0,200}\}, 2600\)/.test(indexSource), "notification and toast timer no longer diverge (6000 vs 2600)");
 
     const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-    assert.match(pkg.scripts.test, /css-hygiene\.test\.cjs/, "css hygiene gate runs inside pnpm test");
+    assert.match(pkg.scripts.test, /run-tests\.cjs/, "pnpm test uses the dynamic test runner");
+    const {discoverPrimaryTests} = require(path.join(root, "scripts", "run-tests.cjs"));
+    assert.ok(discoverPrimaryTests().includes("tests/css-hygiene.test.cjs"), "css hygiene gate runs inside pnpm test dynamic manifest");
 
     console.log("OPT-02 LifeLog reconcile behavior passed: folded recompute, delete-on-zero, restart lookup, review/toast/bridge wiring.");
     fs.rmSync(outputRoot, {recursive: true, force: true});
