@@ -1,5 +1,11 @@
 # 当前状态与开放待办指针
 
+## v2026.12.61 发版准备记录（未发布）
+
+- 源码版本：`2026.12.61`（发版准备中，未发布）。
+- 变更范围：PR #63（T-W3-01 CSS 拆层 701,460 B / `--lqNN` 退役 / CSS 预算帽 740 KB / bindSettings 入 settings chunk / reminders timeZone 与跨时区测试）、PR #64（Stage B sync-kit 42 项 + `check-redlines.mjs`/`important-baseline.json` 逐字节同步，`!important 1177/1177`）已合入；`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true`；不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+- 候选构建期本地验证（2026-12-30）：`pnpm check` PASS、`pnpm build` PASS、`check:bundle` PASS（507,783 B ≤ 679,057 B）、`pnpm test` 237/237 PASS（含 `reminder-timezone.test.cjs`）、`test:mobile` PASS、`test:ecosystem:reliability` 81/81 PASS、`CI=true pnpm run check:release` PASS、`node scripts/check-redlines.mjs` 0 违规（`!important 1177/1177`、position:fixed 10/10）、`node scripts/suite.mjs check-kit checkin` 全绿、`bazaar-release-preflight --tag v2026.12.61` `BAZAAR_PREFLIGHT_OK` 与 devkit `bazaar-check --version 2026.12.61` `BAZAAR_GATE_OK`。
+
 更新：2026-12-29（已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`、`v2026.12.51`、`v2026.12.54`、`v2026.12.56`、`v2026.12.59`、`v2026.12.60`；`v2026.12.60` Release id 502708270，Linux CI 实测资产与 sidecar 已回写；`v2026.12.59` Release id 502254546，Linux CI 实测资产与 sidecar 已回写；`v2026.12.56` Release id 501755269；`v2026.12.54` Release id 501168674；`v2026.12.51` Release id 500172651；`v2026.12.50` Release id 499498378；`v2026.12.48` Release id 499221019）。
 
 > **发布状态口径（2026-12-29）**：最新已发布的是 `v2026.12.60`（GitHub Release，Release id 502708270 / `RE_kwDOVo4uJ84d9rgu`，published 2026-12-29T16:49:52Z；本机 live 同步状态以实际为准）。`v2026.12.57` / `v2026.12.58` tag Release 失败（`browser-mode: none` 分别导致系统 Chrome 漏传 `executablePath` 与跳过 Noto CJK 字体安装），两枚旧 tag 保持不动，按集市铁律以 `v2026.12.59` 补发覆盖。`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true`；当前本地 HEAD 与 `v2026.12.60` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.60`；`package.zip.sha256` 已按 Release 实际资产回写。

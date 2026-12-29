@@ -4,6 +4,17 @@
 
 ---
 
+## [v2026.12.61] - 2026-12-30
+
+### 2026.12.61 · Wave 3：CSS 拆层 701 KB、--lqNN 退役、bindSettings 入分包、提醒 timeZone 与 Stage B 基线（打卡）
+> 承接 `v2026.12.60`。本版为 2026.12.61 统一发版之打卡仓：`dist/index.css` 837,739 → 701,460 B（<740 KB 预算帽），表面样式进入懒加载 CSS chunk 并彻底退役 `--lqNN` 别名；`bindSettings` 2.4K 行迁入 `settings-view.chunk.js`（主包 gzip 507,783 B）；`reminders.ts` 补 `timeZone` 语义与跨时区测试；同步 Wave 3 Stage B lv-kit 42 项 lock、`check-redlines.mjs` 与 `important-baseline.json`（`!important` 1177/1177 ≤ 基线）。`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true`；不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+
+- **CSS 拆层与预算帽（PR #63 / T-W3-01）**：`dist/index.css` 837,739 → 701,460 B（−136,279 B）；`polish.scss` 拆回 components 源头，review/settings/occasions/editor/archived 表面专属样式进入各懒加载 chunk CSS；`scripts/css-slim.cjs` 删除 `--lqNN` 别名生成与 var 改写，`src/index.ts` 删除宿主别名复制；CSS 预算帽锁死 740 KB（`tests/css-hygiene` 740*1000、`audit-cross-surface` 740000）。
+- **bindSettings 外迁（PR #63）**：`bindSettings` 2.4K 行从 `src/index.ts` 迁到 `src/render/settings-bind.ts` 并经 `settings-chunk.ts` 进入 `settings-view.chunk.js`；主包 gzip 507,783 B（check:bundle PASS）。
+- **reminders timeZone（PR #63）**：`ReminderCenterOptions.timeZone` 与独立投影函数支持显式 IANA 时区，按目标时区确定“今日”、事项/检查项完成与 snooze 当日语义；新增 `tests/reminder-timezone.test.cjs`（UTC / Asia/Shanghai / America/New_York 跨午夜）。
+- **Stage B 基线（PR #64）**：根仓 b42e9a1b 执行 `sync-kit --emit-lock checkin` 42 项，原样同步 `scripts/check-redlines.mjs` 与 `scripts/important-baseline.json`（SHA-256 一致），`check-redlines` 0 违规、`!important 1177/1177`、position:fixed 10/10。
+- **文档与验证**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.61-change-log.md` / `docs/releases/release-notes-2026.12.61.md` 同步 2026.12.61；README 仅最新 `v2026.12.61` 直显，`v2026.12.60` 及历史并入唯一折叠区；发布说明不写死 Windows 构建散列，以 GitHub Release 实际资产 / `package.zip.sha256` 为准。
+
 ## [v2026.12.60] - 2026-12-29
 
 ### 2026.12.60 · Wave 2：运行时词库 JSON 减包、示例习惯、共享底座与农历唯一事实源（打卡）

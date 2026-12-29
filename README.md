@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.60** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.61** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,19 +26,18 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.60 · Wave 2：运行时词库 JSON 减包、示例习惯、共享底座与农历唯一事实源）
+## 🚀 本次更新要点（v2026.12.61 · Wave 3：CSS 拆层瘦身 701 KB、--lqNN 退役、bindSettings 入分包、提醒时区与 Stage B 基线）
 
-> 本版为 2026.12.60 统一发版之打卡仓：将中英文 i18n 词库（约 450 KB）迁出主包为按语种运行时加载的 `i18n/zh_CN.json` / `i18n/en_US.json`，主包 gzip 656109 → 524336 B；空 Today 页新增 3 个一键示例习惯（仅显式点击创建，失败回滚，已存在不重复创建）；卸载路径补对称 `onunload()`；同步 lv-kit 2026.12.60 共享底座 36 项（6 个 core 原语）并接入 `check-redlines`；`src/lunar.ts` 与 `src/kernel-lunar.ts` 两份农历表改复用共享 `core/lv-lunar.ts`。`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true`；不改用户 Markdown、预算 JSON 与本地存储格式。
+> 本版为 2026.12.61 统一发版之打卡仓：dist/index.css 由 837,739 B 压降至 701,460 B（<740 KB 预算帽），表面样式进入懒加载 chunk 并彻底退役 `--lqNN` 别名；`bindSettings` 2.4K 行迁入 `settings-view.chunk.js`（主包 gzip 507,783 B）；`reminders.ts` 补 `timeZone` 语义（跨午夜/DST 与 snooze 当日语义）；同步 Wave 3 Stage B lv-kit 42 项 lock、`check-redlines.mjs` 与 `important-baseline.json`（`!important` 1177/1177 ≤ 基线）。`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true`；不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
 
-- **运行时 i18n 词库减包（PR #57 / T-W2-09）**：`src/i18n.ts` 将中英内联词典迁出至 `i18n/zh_CN.json` / `i18n/en_US.json`，浏览器按当前语种运行时 fetch 并缓存、Node/测试同步回退；主包 raw 2132490 → 1731682 B、gzip 656109 → 524336 B。
-- **示例习惯与卸载收口（PR #57）**：空 Today 页新增 3 个一键示例习惯（喝水 / 阅读 / 拉伸，含近两周示例记录），仅在用户显式点击时写入并自动回滚失败、已存在不重复创建；卸载路径补 `await this.onunload()`；`plugin.json` 补强中英描述与关键词。
-- **共享底座与红线门禁（PR #58）**：Stage B `sync-kit` 36 项，新增 `src/render/core/lv-sync-safe-persist.ts`、`lv-concurrency.ts`、`lv-storage-layers.ts`、`lv-ime.ts`、`lv-lunar.ts`、`lv-kernel-readonly.ts`；同步 `lv-encrypted-notebook` / `lv-notice-kit` 共享资产；4 个 GitHub Action 固定 SHA 并统一 `linux-zip-preflight.yml` Node 24 预检；接入 `scripts/check-redlines.mjs`。
-- **农历表共享事实源（PR #59）**：`src/lunar.ts` 与 `src/kernel-lunar.ts` 改复用共享 `core/lv-lunar.ts`，删除两份重复表并修复 kernel-lunar 1933/2060 残留漂移；保留 1933/2060 共 60+4 天权威断言，新增 `tests/helpers/shared-lunar-resolver.cjs` 适配 57 个历史测试。
-- **文档与验证（2026.12.60）**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.60-change-log.md` / `docs/releases/release-notes-2026.12.60.md` 同步；`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true` 不变；本地验证与 CI 记录见 `docs/CURRENT-STATUS.md`；最终发行资产以 `v2026.12.60` tag CI Release 及 `package.zip.sha256` 为准（发布说明不写死 Windows 构建散列）。
-
+- **CSS 拆层与预算帽（T-W3-01 / PR #63）**：`dist/index.css` 837,739 → 701,460 B（−136,279 B）；polish 拆分至 components 源头，表面专属样式随 review/settings/occasions/editor/archived chunk 懒加载；`scripts/css-slim.cjs` 删除 `--lqNN` 别名生成与 var 改写，`src/index.ts` 删除宿主别名复制；预算帽锁死 740 KB。
+- **bindSettings 与 reminders timeZone（PR #63）**：`bindSettings` 2.4K 行外迁到 `src/render/settings-bind.ts` 并进入 `settings-view.chunk.js`，主包 gzip 507,783 B（check:bundle PASS）；`reminders.ts` 的 `projectReminderCenter`/独立投影支持显式 IANA `timeZone` 与跨午夜/纽约/上海用例，新增 `tests/reminder-timezone.test.cjs`。
+- **Stage B 共享底座（PR #64）**：根仓 b42e9a1b 执行 `sync-kit --emit-lock` 42 项，原样同步 `scripts/check-redlines.mjs` 与 `scripts/important-baseline.json`（SHA-256 一致）；`check-kit checkin` 全绿、`check-redlines` 0 违规、`!important 1177/1177`、position:fixed 10/10，不改版本外的预算 JSON 与 lv-kit 手写源码。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release`、完整 `pnpm test`（237 files）、`test:mobile`、`test:ecosystem:reliability`、`node scripts/check-redlines.mjs` 0 违规、bazaar preflight/check 与 GH CI 结果见 `docs/CURRENT-STATUS.md`；最终发行资产以 `v2026.12.61` tag CI Release 及 `package.zip.sha256` 为准（发布说明不写死 Windows 构建散列）。
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.60**：Wave 2 运行时 i18n JSON 词库迁出主包（gzip 524,336 B）、3 个一键示例习惯与卸载 `onunload()`；Stage B 共享底座 36 项/6 个 core 原语与 `check-redlines`；`lunar.ts` / `kernel-lunar.ts` 复用共享 `core/lv-lunar.ts` 并修复 1933/2060 漂移。
 - **v2026.12.59（2026-12-29）**：Release 工作流对齐——`release.yml` 的 `browser-mode: none` → `browser-mode: playwright` 并补 `install-cjk-fonts: true` 启用 Playwright Chromium 与 Noto CJK 字体，修复 `topic83-mobile-density` 61px vs 64–88px 失败；不改业务源码、预算 JSON 与本地存储格式。
 - **v2026.12.58（2026-12-29）**：修齐 `tests/` 10 处 `chromium.launch` 漏传 `executablePath` 并补无系统 Chrome 安全跳过（`today-first-screen-layers` / `q02-mobile-floor` / `today-overview-labels` / `today-progress-parity` / `topic67-editor-filter-hit` / `topic75-mobile-scale` / `topic83-mobile-density` / `special-id-selector` / `topic151-mobile-density` / `ux1238-checkin-u`）；不改业务源码、预算 JSON 与本地存储格式。
 - **v2026.12.57（2026-12-29）**：Wave 1 安全/数据加固——动态主测试清单纳回孤儿测试与安全存储封装/空 catch 日志（PR #50）、移除 `model.ts` / `occasions.ts` 的 `eval` / `new Function` 并收紧 CI（PR #51）、同步 lv-kit 2026.12.57 与 `check-redlines` 门禁（PR #52）；不改用户 Markdown、预算 JSON 与本地存储格式。
