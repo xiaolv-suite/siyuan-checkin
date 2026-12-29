@@ -161,6 +161,7 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
     }
     const dialogContainer = dialog.element.querySelector<HTMLElement>(".b3-dialog__container");
     dialogContainer?.classList?.add?.("lc-checkin-dialog");
+    dialogContainer?.setAttribute?.("aria-label", t("app.quickDialogAria"));
     if (mobile) dialogContainer?.classList?.add?.("lc-checkin-dialog--mobile");
     if (typeof host.resolvedAppearance === "function" && host.resolvedAppearance() === "dark") {
         dialogContainer?.classList?.add?.("lc-checkin-dialog--dark");
