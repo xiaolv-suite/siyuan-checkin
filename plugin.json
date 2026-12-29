@@ -5,7 +5,7 @@
   "version": "2026.12.59",
   "minAppVersion": "3.8.4",
   "settingsWindow": true,
-  "disabledInPublish": false,
+  "disabledInPublish": true,
   "publish": {
     "resources": [
       "archived-view.chunk.js",
@@ -80,6 +80,7 @@
     "habit tracker",
     "streak",
     "heatmap",
+    "MCP",
     "routine",
     "daily",
     "习惯养成",
