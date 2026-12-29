@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* 2026-10-31 全量审计收口回归测试（BP-001 ~ BP-005）：
    1. BP-001：editor.ts 自然语言起草区 0 内联 style 硬编码，全部走统一令牌类；
    2. BP-002：renderQuantitativeHeatmap 空 days 不崩溃、atMost 戒除口径正确、回顾分析聚焦筛选联动热力图/均衡/LifeLog；

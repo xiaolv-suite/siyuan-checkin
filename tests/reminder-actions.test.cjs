@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* 11.0-C 提醒延期/跳过/恢复：模型语义执行测试 + 存储序列化 + 界面接线守门。 */
 const assert = require("node:assert/strict");
 const { readComponentsScss } = require("./helpers/read-components-scss.cjs");

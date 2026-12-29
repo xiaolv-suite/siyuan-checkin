@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1721 专项守门测试：
    事项删除、停用、跨窗口墓碑与关联隔离治理（D-633）。
    1. 停用（enabled: false）语义：保留全部完成历史与改期，不生成墓碑；

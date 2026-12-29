@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1701 守门：编辑事项保留单次改期与历史事实（D-348）。
    风险路径（源码确认 P0）：saveOccasionForm 重建对象只传 completedDates/启用态/
    时间戳，遗漏 existing.overrides——normalizeOccasion 只从输入保留改期，编辑名称、

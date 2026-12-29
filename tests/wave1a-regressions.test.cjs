@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* Wave 1A 回归测试（小驴打卡：7 P1 + 7 P2 + R5 全部状态机/降级/路径/代际合并） */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

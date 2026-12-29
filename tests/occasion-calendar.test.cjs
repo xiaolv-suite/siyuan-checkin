@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1704 守门：周期起点、闰日与"第 5 个星期"语义矩阵（D-350）。
    审计要求先形成预期表再修证实偏差。本夹具即预期表的执行形态：
    - 闰日（02-29）annual：非闰年顺延至当年 02-28（与月度/interval 的月末 clamp

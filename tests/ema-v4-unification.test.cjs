@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* 总纲 v4 唯一 EMA 口径与跨模块一致性回归测试：
    1. analytics.calculateHabitStrength、habit-resilience.calculateHabitStrength、
       habit-score.buildHabitScoreSeries、domain/habits/saturation.buildHabitScoreSeries

@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1403 健康收件箱守门：行解析严格性、身份格式、摄取计划幂等、偏好归一（opt-in 默认关）、
    registry 前缀、宿主轮询接线、设置结构与 i18n 双语。 */
 const assert = require("node:assert/strict");

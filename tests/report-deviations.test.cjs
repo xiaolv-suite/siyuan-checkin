@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1343 回顾导出增强守门：目标偏差解释纯函数、报告来源筛选线程、批量导出与报告区块接线。 */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

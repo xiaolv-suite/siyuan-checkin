@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1495 事项提醒降噪聚合测试。
    摘要：同日多事件聚合为单条摘要（计数+代表名+溢出）、逾期跨日合并、
    fail-closed 与确定性；横幅覆盖判定；提前提醒「仅一次」窗口首日语义与

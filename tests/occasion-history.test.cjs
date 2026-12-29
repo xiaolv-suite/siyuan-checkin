@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1719 守门：完成历史与 120 日截断的用户语义（D-362）。
    风险路径（数据透明）：normalizeOccasion 对完成日期仅留末 120 条，页面未展示
    历史或截断说明——有限记录暗示完整历史。

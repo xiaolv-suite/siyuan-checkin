@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1352 日记集成守门：偏好归一（opt-in 默认关、docId 校验）、设置页结构、
    写入路径复用锚点通道（有界重试 + 审计）与报告单一路径。 */
 const assert = require("node:assert/strict");

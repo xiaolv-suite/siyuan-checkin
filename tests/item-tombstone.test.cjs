@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1765 守门：主档项目删除跨窗口防复活（项目删除墓碑 itemTombstones）。
    风险路径（2026-09-30 审计）：mergeNormalizedStores 对项目按 id 并集，
    deleteItemsCascade 只为事件写墓碑；旧窗口仍持有项目时，并集合并与

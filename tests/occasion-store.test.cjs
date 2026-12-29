@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1706 守门：事项存储规范化、重复 ID 隔离与 agenda 一次映射（D-352）。
    风险路径（源码确认）：normalizeOccasionStore 逐项接收不去重 id——损坏数据里同 id
    多条并存，agenda 按 id findIndex 回取行时第二条复用第一条 DOM（错行呈现），按 id

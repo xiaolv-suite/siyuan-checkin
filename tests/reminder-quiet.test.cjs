@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1421 · R-A2 提醒安静时段 + 通知防抖测试。
    安静时段：归一化回落、HH:MM 解析、跨午夜窗口（22:00–07:00 全天逐半小时回放）、
    空窗口与禁用；防抖：snooze expiresAt 到期前/后、历史无 expiresAt 兼容、

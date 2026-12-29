@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1699 专项测试：结构化 AI 草案历史治理、脱敏容量限制、跨窗口防复活与备份范围门禁 */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* 8.3 平台打磨：数字快捷键、Markdown 周报、i18n 第四波、发布流水线。 */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
