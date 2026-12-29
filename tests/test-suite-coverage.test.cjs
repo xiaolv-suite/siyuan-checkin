@@ -5,6 +5,8 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const scriptText = Object.values(packageJson.scripts || {}).join(" ");
+const {discoverPrimaryTests} = require(path.join(root, "scripts", "run-tests.cjs"));
+const primaryManifest = new Set(discoverPrimaryTests());
 const retired = new Set([]);
 const tests = fs.readdirSync(__dirname)
     .filter((name) => name.endsWith(".test.cjs"))
@@ -12,7 +14,7 @@ const tests = fs.readdirSync(__dirname)
 
 assert.ok(tests.length >= 50, "the maintained test inventory must contain at least 50 files");
 for (const name of tests) {
-    assert.ok(scriptText.includes(name) || retired.has(name), `${name} must be executed by a package script or explicitly retired`);
+    assert.ok(scriptText.includes(name) || primaryManifest.has(`tests/${name}`) || retired.has(name), `${name} must be executed by a package script or explicitly retired`);
 }
 for (const name of retired) {
     assert.ok(tests.includes(name), `${name} retirement must refer to an existing test`);
@@ -43,6 +45,8 @@ const BROWSER_STANDALONE_HARNESSES = new Set([
     "render-hostile-content.cjs",
     "settings-search-browser.cjs",
     "template-pack-browser.cjs",
+    "occasion-tools-browser.cjs",
+    "review-day-backfill-browser.cjs",
 ]);
 
 for (const name of harnessScripts) {

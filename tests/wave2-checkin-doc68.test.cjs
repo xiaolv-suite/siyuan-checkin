@@ -253,6 +253,7 @@ function transpile(relPath) {
         t: (k) => k,
         getBridgeSafely: () => contactsApi,
         fetchContactsForFederation: async (c) => c.searchPeople(),
+        fetchContactsAnniversariesForFederation: async () => [],
     });
     vm.runInContext(jsBody, ctx);
     const self = {

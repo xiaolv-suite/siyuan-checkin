@@ -284,6 +284,15 @@ Module.prototype.require = function (id) {
     return originalRequire.apply(this, arguments);
 };
 
+// 隔离 Node 环境无浏览器相对 URL 能力：用 404 kernel 文件响应替代真实 fetch，模拟首启无分片文件。
+global.fetch = async () => ({
+    ok: false,
+    status: 404,
+    json: async () => ({code: 404, msg: "not found"}),
+    text: async () => "",
+    arrayBuffer: async () => new ArrayBuffer(0),
+});
+
 // 加载真实的生产类
 const distPath = path.join(root, "dist", "index.js");
 const PluginModule = require(distPath);

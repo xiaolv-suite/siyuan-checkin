@@ -2272,7 +2272,9 @@ export default class CheckinPlugin extends Plugin {
                 if (createRes && createRes.code === 0) {
                     createdDocId = extractCreatedDocId(createRes.data);
                 }
-            } catch { /* fall through to read-only recovery check */ }
+            } catch (error) {
+                console.warn("[siyuan-checkin] journal doc create failed; falling through to read-only recovery check:", error);
+            }
 
             if (!createdDocId) {
                 const recovered = await probeExisting();
@@ -2379,7 +2381,9 @@ export default class CheckinPlugin extends Plugin {
                 const lookup = await this.kernelPost("/api/query/sql", {stmt: buildJournalLookupQuery(target.docId, template.id, localDate)});
                 alreadyWritten = (Array.isArray((lookup as {data?: unknown[]})?.data) ? (lookup as {data: unknown[]}).data : []).length > 0;
             }
-        } catch { /* 预检尽力而为，失败按未填写处理 */ }
+        } catch (error) {
+            console.warn("[siyuan-checkin] journal precheck query failed; treating as not written:", error);
+        }
         const settingsMod = _settingsModule ?? await loadSettingsModule();
         if (!settingsMod) {
             showMessage(t("chunk.failed"));
@@ -2841,7 +2845,10 @@ export default class CheckinPlugin extends Plugin {
                     else report.blocked += 1;
                 }
             }
-	            } catch { report.outcome = report.scanned ? "write-failed" : "read-failed"; }
+            } catch (error) {
+                console.warn("[siyuan-checkin] source sync scan failed:", error);
+                report.outcome = report.scanned ? "write-failed" : "read-failed";
+            }
 		            if (!preview && typeof recordSourceSuccess === "function" && this.sourceStates?.health && this.sourceConfigs?.health) {
 		                if (report.outcome === "read-failed" || report.outcome === "write-failed") {
 		                    this.sourceStates.health = recordSourceFailure(this.sourceStates.health, Date.now(), this.sourceConfigs.health);
@@ -5690,15 +5697,15 @@ private reviewCompatibilitySnapshot?: {
             this.occasionStore = previousOccasions;
             this.userTemplates = previousTemplates;
             this.customIconLibrary = previousIcons;
-            try { await this.persist(this.store, {forceSnapshotHistory: true}); } catch { /* rollback best effort */ }
+            try { await this.persist(this.store, {forceSnapshotHistory: true}); } catch (rollbackError) { console.warn("[siyuan-checkin] rollback persist failed:", rollbackError); }
             if (nextOccasions !== undefined) {
-                try { await this.persistOccasions(previousOccasions); } catch { /* rollback best effort */ }
+                try { await this.persistOccasions(previousOccasions); } catch (rollbackError) { console.warn("[siyuan-checkin] rollback occasions persist failed:", rollbackError); }
             }
             if (nextTemplates !== undefined) {
-                try { await this.saveData(USER_TEMPLATES_NAME, previousTemplates); } catch { /* rollback best effort */ }
+                try { await this.saveData(USER_TEMPLATES_NAME, previousTemplates); } catch (rollbackError) { console.warn("[siyuan-checkin] rollback templates persist failed:", rollbackError); }
             }
             if (nextIcons !== undefined) {
-                try { await this.saveData(CUSTOM_ICON_LIBRARY_NAME, previousIcons); } catch { /* rollback best effort */ }
+                try { await this.saveData(CUSTOM_ICON_LIBRARY_NAME, previousIcons); } catch (rollbackError) { console.warn("[siyuan-checkin] rollback custom icons persist failed:", rollbackError); }
             }
             return false;
         }
@@ -5775,7 +5782,7 @@ private reviewCompatibilitySnapshot?: {
                     this.journalCustomTemplates = previousJournalTemplates;
                     this.journalIntegrationPref = previousJournalIntegration;
                     this.applyViewPreferences(previousPreferences);
-                    try { await this.persist(this.store, {forceSnapshotHistory: true}); } catch { /* rollback best effort */ }
+                    try { await this.persist(this.store, {forceSnapshotHistory: true}); } catch (rollbackError) { console.warn("[siyuan-checkin] rollback persist failed:", rollbackError); }
                     return false;
                 }
             } finally {
@@ -5831,7 +5838,9 @@ private reviewCompatibilitySnapshot?: {
             this.launchpadCleaner?.();
             this.launchpadItem = this.buildLaunchpadItem();
             this.launchpadCleaner = lvLaunchpad.register(this.launchpadItem);
-        } catch { /* 容错降级 */ }
+        } catch (error) {
+            console.warn("[siyuan-checkin] launchpad registration failed; continuing without launchpad entry:", error);
+        }
     }
 
     /** 供小驴罗盘热重载自愈与生态宿主唤醒 */
@@ -6164,7 +6173,9 @@ private reviewCompatibilitySnapshot?: {
                     message: `已自动创建管家到期待办: ${name}`,
                     level: "info",
                 });
-            } catch { /* ignore */ }
+            } catch (error) {
+                console.warn("[siyuan-checkin] keeper todo notification failed:", error);
+            }
         }
 
         return resultItem;
@@ -7209,12 +7220,8 @@ private reviewCompatibilitySnapshot?: {
     private maybeShowLifelogDefaultNotice(): void {
         if (!this.storageReady || this.lifelogJournal.enabled || this.lifelogJournal.choice) return;
         const key = "siyuan-checkin:lifelog-default-off-notice-v1";
-        try {
-            if (typeof window === "undefined" || !window.localStorage || window.localStorage.getItem(key)) return;
-            window.localStorage.setItem(key, "1");
-        } catch {
-            return;
-        }
+        if (this.readSafeClientStorage(key)) return;
+        if (!this.writeSafeClientStorage(key, "1")) return;
         this.lifelogDefaultNoticeVisible = true;
     }
 
@@ -9975,14 +9982,20 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                         const blocks = await this.readBindingBlocks(docIds);
                         found = new Set(blocks.map(block => block.id));
                         for (const block of blocks) metadata.set(block.id, {name: block.type === "d" ? block.content : undefined, hpath: block.hpath});
-                    } catch { found = null; }
+                    } catch (error) {
+                        console.warn("[siyuan-checkin] binding health block lookup failed:", error);
+                        found = null;
+                    }
                 }
                 if (notebookIds.length) {
                     try {
                         const notebooks = await this.readBindingNotebooks();
                         validNotebooks = new Set(notebooks.filter(book => !book.closed).map(book => book.id));
                         for (const book of notebooks) metadata.set(book.id, {name: book.name});
-                    } catch { validNotebooks = null; }
+                    } catch (error) {
+                        console.warn("[siyuan-checkin] binding health notebook lookup failed:", error);
+                        validNotebooks = null;
+                    }
                 }
                 if (!button.isConnected || this.disposed || this.disposing) return;
                 const health = mergeBindingHealth(rows, found, validNotebooks);
@@ -10468,7 +10481,10 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     const response = await lsNotebooks();
                     yeguifNbCache = response.code === 0 ? (response.data?.notebooks || []).filter((entry) => entry.id && !entry.closed).map((entry) => ({id: entry.id || "", name: entry.name || entry.id || ""})) : [];
                     return yeguifNbCache.length > 0;
-                } catch { return false; }
+                } catch (error) {
+                    console.warn("[siyuan-checkin] yeguif notebook listing failed:", error);
+                    return false;
+                }
             };
             const selectNotebook = (notebookId: string) => {
                 this.applyPreference(() => {
@@ -10709,7 +10725,9 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
                     try {
                         const response = await createDocWithMd({notebook, path: targetPath, markdown: ""}) as unknown as {code?: number; data?: unknown};
                         if (response?.code === 0) docId = extractCreatedDocId(response.data);
-                    } catch { /* fall through to read-only check */ }
+                    } catch (error) {
+                        console.warn("[siyuan-checkin] diary doc creation failed; trying read-only recovery:", error);
+                    }
                     if (!docId) {
                         const recovered = await getIDsByHPath({notebook, path: targetPath}).catch(() => undefined) as {code?: number; data?: unknown} | undefined;
                         if (recovered?.code === 0 && Array.isArray(recovered.data)) {
@@ -14858,6 +14876,26 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         });
     }
 
+    private readSafeClientStorage(key: string): string | null {
+        try {
+            return typeof window !== "undefined" && window.localStorage ? window.localStorage.getItem(key) : null;
+        } catch {
+            return null;
+        }
+    }
+
+    private writeSafeClientStorage(key: string, value: string): boolean {
+        try {
+            if (typeof window !== "undefined" && window.localStorage) {
+                window.localStorage.setItem(key, value);
+                return true;
+            }
+        } catch {
+            return false;
+        }
+        return false;
+    }
+
     private async resolveShardDeviceId(): Promise<string> {
         return resolvePersistentShardDeviceId({
             loadJson: (key) => safeWithSyncRetry(() => this.loadData(key)),
@@ -14865,11 +14903,9 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             removeJson: async (key) => {
                 if (typeof this.removeData === "function") return this.removeData(key);
             },
-            getClientStorageItem: (key) => (typeof window !== "undefined" && window.localStorage ? window.localStorage.getItem(key) : null),
+            getClientStorageItem: (key) => this.readSafeClientStorage(key),
             setClientStorageItem: (key, value) => {
-                if (typeof window !== "undefined" && window.localStorage) {
-                    window.localStorage.setItem(key, value);
-                }
+                this.writeSafeClientStorage(key, value);
             },
         }).catch(() => generateUniqueShardDeviceId());
     }
