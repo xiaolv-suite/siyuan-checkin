@@ -317,7 +317,7 @@ console.log("=== 2. withStorageLock 与降级队列串行排它测试 ===");
         }
     }
 
-    const indexSourceForImportLock = fs.readFileSync(path.join(srcDir, "index.ts"), "utf8");
+    const indexSourceForImportLock = require("./helpers/plugin-source.cjs")();
     const importJsonStart = indexSourceForImportLock.indexOf('"[data-import-json]"');
     const importJsonEnd = indexSourceForImportLock.indexOf("preflight.format === \"envelope\"", importJsonStart);
     assert.ok(importJsonStart > 0 && importJsonEnd > importJsonStart, "必须能定位 [data-import-json] 处理体");

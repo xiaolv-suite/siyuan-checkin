@@ -1,0 +1,8 @@
+// Review surface visual polish, split from src/ui/polish.scss and imported by render/review.ts.
+
+
+
+.lc-checkin--review .lc-checkin__review-project-list {
+    border: 1px solid var(--lc-polish-line);
+    box-shadow: var(--lc-polish-lift);
+}

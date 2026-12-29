@@ -99,7 +99,7 @@ const THEME_TOKENS = (dark) => (dark
         const themeTag = dark ? "dark" : "light";
         const namePrefix = palette === "lavender" ? `${themeTag}-${width}` : `${themeTag}-${width}-${palette}`;
         await page.setContent(`<style>:root{${THEME_TOKENS(dark)};--b3-font-family:Arial,sans-serif}body{margin:8px;background:${dark ? "#1e1e1e" : "#fff"}}</style><main id="frame" style="width:${width}px;height:840px;border:1px solid ${dark ? "#3a3a3a" : "#ddd"}"><div id="dock" style="width:100%;height:100%"></div></main>`);
-        await page.addStyleTag({path: path.join(projectRoot, "dist", "index.css")});
+        await require("./helpers/dist-styles.cjs").addDistStyles(page, projectRoot);
         await page.evaluate(SHIM.replace("__DARK__", dark ? "1" : "0"));
         await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
         await page.addScriptTag({path: path.join(projectRoot, "dist", "index.js")});

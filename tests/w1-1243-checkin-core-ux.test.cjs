@@ -9,7 +9,7 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const read = (...segments) => fs.readFileSync(path.join(root, ...segments), "utf8");
-const indexSource = read("src", "index.ts");
+const indexSource = require("./helpers/plugin-source.cjs")();
 const moreSource = read("src", "render", "more.ts");
 const bindTodaySource = read("src", "render", "bind-today.ts");
 const noticeSource = read("src", "render", "notice.ts");

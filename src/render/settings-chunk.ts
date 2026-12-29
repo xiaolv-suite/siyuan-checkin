@@ -1,4 +1,7 @@
+import "../ui/components/_settings-scoped.scss";
+import "../ui/components/_polish-settings.scss";
 export {renderSettingsView} from "./settings";
+export {bindSettingsFor} from "./settings-bind";
 export {bindSettingsNavigationFor} from "./settings-navigation";
 export {openAvatarEditor} from "./avatar-editor";
 export {bindYeguifMappings} from "./yeguif-mappings";

@@ -15,7 +15,7 @@ const {assertEffectiveStyle} = require("./helpers/css-cascade.cjs");
 const projectRoot = path.resolve(__dirname, "..");
 const componentsCss = readComponentsScss();
 const tokensCss = fs.readFileSync(path.join(projectRoot, "src", "ui", "tokens.scss"), "utf8");
-const polishCss = fs.readFileSync(path.join(projectRoot, "src", "ui", "polish.scss"), "utf8");
+const polishCss = require("./helpers/read-polish-scss.cjs")();
 const compiledCss = fs.readFileSync(path.join(projectRoot, "dist", "index.css"), "utf8");
 
 console.log("Starting a11y-visual-extended tests...");

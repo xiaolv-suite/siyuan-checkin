@@ -164,6 +164,11 @@ function loadTsModule(relPath) {
         createElement: createMockEl,
         head: {
             appendChild(script) {
+                if (script?.href && !script.src) {
+                    /* T-W3-01: lazy surface chunks also load .chunk.css via <link>. */
+                    setTimeout(() => script.onload?.({type: "load", target: script}), 0);
+                    return;
+                }
                 if (!script?.src) return;
                 const fileName = path.basename(script.src);
                 if (fileName.startsWith("lv-kit-")) {

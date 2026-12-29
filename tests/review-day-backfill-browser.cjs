@@ -30,8 +30,10 @@ function startServer() {
                 return;
             }
             if (pathname === "/") {
+                const cssLinks = ["index.css", ...fs.readdirSync(distDir).filter((name) => name.endsWith(".chunk.css")).sort()]
+                    .map((name) => `<link rel="stylesheet" href="/${name}">`).join("");
                 res.writeHead(200, {"Content-Type": "text/html; charset=utf-8"});
-                res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/index.css"><style>html,body{margin:0;height:100%;font-family:Arial,sans-serif}#frame{width:100vw;height:100vh;overflow:hidden}#dock{width:100%;height:100%}</style></head><body><main id="frame"><div id="dock"></div></main></body></html>`);
+                res.end(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${cssLinks}<style>html,body{margin:0;height:100%;font-family:Arial,sans-serif}#frame{width:100vw;height:100vh;overflow:hidden}#dock{width:100%;height:100%}</style></head><body><main id="frame"><div id="dock"></div></main></body></html>`);
                 return;
             }
             const relative = pathname.startsWith("/plugins/siyuan-checkin/")

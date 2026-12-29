@@ -58,7 +58,7 @@ if (widthFilter) {
     /* about:blank has no HTTP origin: install the kernel file API before the
        bundle boots, otherwise shard migration fails on a relative fetch. */
     await page.evaluate(installMemoryKernelFs);
-    await page.addStyleTag({path: path.join(projectRoot, "dist", "index.css")});
+    await require("./helpers/dist-styles.cjs").addDistStyles(page, projectRoot);
     await page.evaluate(({frontend, language}) => {
         const storageMap = new Map();
         try { window.localStorage?.getItem("test"); } catch {

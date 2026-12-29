@@ -59,7 +59,7 @@ assert.ok(!configured.includes("data-rec-apply"), "a configured source renders n
 /* —— 夹具 4：接线结构钉 + 红证对照（钉修复前提交 4e16ceb）。 —— */
 const settingsSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "settings.ts"), "utf8");
 assert.match(settingsSource, /renderWereadRecommendations\(ctx\.store\.items, weread/, "the settings view renders the draft section");
-const indexSource = fs.readFileSync(path.join(__dirname, "..", "src", "index.ts"), "utf8");
+const indexSource = require("./helpers/plugin-source.cjs")();
 assert.match(indexSource, /\[data-rec-apply\]/, "the settings binder wires the apply buttons");
 assert.match(indexSource, /itemId: value, enabled: Boolean\(value\) && getActiveItemById\(this\.store, value\) && this\.hasMinuteTarget\(value\)/, "apply goes through the user preference channel with the minute guard");
 const preFixSettings = tryGitShow("4e16ceb:src/render/settings.ts");

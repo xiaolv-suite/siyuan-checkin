@@ -248,7 +248,7 @@ try {
         assert.match(interSrc, /\.lc-checkin__focus-timer:not\(\.lc-checkin__focus-timer--pill\)/, "interaction-states must exclude pill modifier");
         assert.match(interSrc, /\[data-action="focus-finish"\][^}]*--lc-checkin-accent-contrast/, "focus-finish button must use accent-contrast token");
 
-        const polishSrc = fs.readFileSync(path.join(srcDir, "ui", "polish.scss"), "utf8");
+        const polishSrc = require("./helpers/read-polish-scss.cjs")();
         assert.match(polishSrc, /\.lc-checkin__focus-timer:not\(\.lc-checkin__focus-timer--pill\)/, "polish.scss must exclude pill modifier");
 
         const opsSrc = fs.readFileSync(path.join(srcDir, "plugin-ops.ts"), "utf8");

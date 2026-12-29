@@ -80,14 +80,14 @@ assert.match(reviewSource, /data-action="export-share-card"/, "review tools expo
 const bindNavSource = read("src/render/bind-page-navigation.ts");
 assert.match(bindNavSource, /data-action='export-share-card'/, "review tool binding routes the share-card action");
 assert.match(bindNavSource, /downloadShareCard\?\(\): void \| Promise<void>;/, "host interface declares the optional export");
-const indexSource = read("src/index.ts");
+const indexSource = require("./helpers/plugin-source.cjs")();
 assert.match(indexSource, /async downloadShareCard\(\): Promise<void>/, "host implements the share-card export");
 assert.match(indexSource, /buildYearHeatmap\(this\.store, year\)/, "share card reuses the year heatmap projection");
 assert.match(indexSource, /canvas\.toDataURL\("image\/png"\)/, "PNG is generated locally via canvas");
 assert.match(indexSource, /saveGeneratedFile\(\{fileName: `siyuan-checkin-share-\$\{year\}\.png`/, "PNG lands in the existing save channel (native-aware)");
 
 /* —— 4. R-18.5 里程碑分级庆祝：阶梯、is-milestone 呈现、双闸降级、双语。 —— */
-const indexMilestones = read("src/index.ts");
+const indexMilestones = require("./helpers/plugin-source.cjs")();
 assert.match(indexMilestones, /const STREAK_MILESTONES = \[7, 14, 30, 60, 100, 180, 365, 500, 1000\];/, "milestone ladder is explicit");
 assert.match(indexMilestones, /STREAK_MILESTONES\.includes\(currentStreak\)/, "milestone set from the recorded streak");
 const fragmentsSource = read("src/render/fragments.ts");
@@ -111,7 +111,7 @@ for (const retired of ["lc-checkin__loading", "msg.saving"]) {
 }
 
 /* —— 6. R-18.2 诊断导出结构化预览：confirm 升级为对话框（原因码计数/范围/边界披露）。 —— */
-const diagIndexSource = read("src/index.ts");
+const diagIndexSource = require("./helpers/plugin-source.cjs")();
 assert.match(diagIndexSource, /data-diagnostics-preview/, "diagnostics export opens the structured preview");
 assert.match(diagIndexSource, /data-diag-confirm/, "preview requires explicit confirmation before download");
 assert.match(diagIndexSource, /set\.diagnosticsBoundary/, "the content-boundary disclosure is always shown");

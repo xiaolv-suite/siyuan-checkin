@@ -9,7 +9,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, "plugin.json"), "utf
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const styles = fs.readFileSync(path.join(root, "src", "index.scss"), "utf8");
 const components = readComponentsScss();
-const polish = fs.readFileSync(path.join(root, "src", "ui", "polish.scss"), "utf8");
+const polish = require("./helpers/read-polish-scss.cjs")();
 const plugin = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const browserEntry = fs.readFileSync(path.join(root, "tests", "mobile-visual-browser.cjs"), "utf8");
 

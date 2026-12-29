@@ -7,8 +7,12 @@ const sass = require("sass");
 const {chromium} = require("playwright");
 const root = path.resolve(__dirname, "..");
 const compile = name => ts.transpileModule(fs.readFileSync(path.join(root, name), "utf8"), {compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS}}).outputText;
-const css = [...fs.readFileSync(path.join(root, "src/index.ts"), "utf8").matchAll(/import "(.+\.scss)";/g)]
-    .map(match => sass.compile(path.join(root, "src", match[1]), {logger: sass.Logger.silent}).css).join("\n");
+const cssEntry = [...fs.readFileSync(path.join(root, "src/index.ts"), "utf8").matchAll(/import "(.+\.scss)";/g)]
+    .map(match => path.join(root, "src", match[1]));
+const cssExtra = ["components/_review-scoped.scss", "components/_settings-scoped.scss", "components/_occasions-scoped.scss", "components/_editor-scoped.scss", "components/_archived-scoped.scss", "components/_polish-review.scss", "components/_polish-settings.scss", "components/_polish-occasions.scss"]
+    .map(rel => path.join(root, "src", "ui", rel));
+const css = [...cssEntry, ...cssExtra]
+    .map(file => sass.compile(file, {logger: sass.Logger.silent, loadPaths: [path.join(root, "src", "ui"), path.join(root, "src", "ui", "components")]}).css).join("\n");
 const outputRoot = path.join(root, ".artifacts", "avatar-editor");
 fs.mkdirSync(outputRoot, {recursive: true});
 

@@ -24,7 +24,7 @@ function transpileFile(relPath) {
 
 // 1. 编译完整样式表（tokens + components + polish）验证生效规则
 const tokensCss = sass.compile(path.join(root, "src", "ui", "tokens.scss")).css;
-const polishCss = sass.compile(path.join(root, "src", "ui", "polish.scss")).css;
+const polishCss = sass.compileString(require("./helpers/read-polish-scss.cjs")()).css;
 const baseScss = read("src", "ui", "components", "_base.scss");
 const settingsScss = read("src", "ui", "components", "_settings.scss");
 const todayScss = read("src", "ui", "components", "_today.scss");

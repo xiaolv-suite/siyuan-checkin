@@ -13,7 +13,7 @@ const kernelSource = fs.readFileSync(path.join(root, "src", "api", "kernel.ts"),
 /* 1. 超时常数定义与语义审查 */
 assert.match(kernelSource, /export const DEFAULT_KERNEL_POST_TIMEOUT_MS = 10000;/, "kernelPost default timeout constant 10000ms");
 assert.match(pluginSource, /const WEREAD_CLIENT_TIMEOUT_MS = 18000;/, "weread client timeout constant 18000ms");
-assert.match(pluginSource, /private async kernelPost<T = \{code\?: number; msg\?: string\}>\(url: string, payload: unknown, timeoutMs = DEFAULT_KERNEL_POST_TIMEOUT_MS\): Promise<T> \{\s*return postKernelRequest<T>\(url, payload, \{[\s\S]*?isDisposed: \(\) => this\.disposed \|\| this\.disposing,/, "index kernelPost delegates to unified src/api/kernel transport with disposal guard");
+assert.match(pluginSource, /private async kernelPost<T = \{code\?: number; msg\?: string\}>\(url: string, payload: unknown, timeoutMs = DEFAULT_KERNEL_POST_TIMEOUT_MS\): Promise<T> \{\s*return safeWithSyncRetry\(\(\) => postKernelRequest<T>\(url, payload, \{[\s\S]*?isDisposed: \(\) => this\.disposed \|\| this\.disposing,/, "index kernelPost delegates to unified src/api/kernel transport with disposal guard");
 
 /* 2. kernelPost 有界超时与卸载阻断接线（已迁至 src/api/kernel.ts） */
 assert.match(kernelSource, /const isDisposed = \(\): boolean => Boolean\(options\.isDisposed\?\.\(\)\);[\s\S]*?if \(isDisposed\(\)\) \{\s*return Promise\.reject\(new Error\("plugin-disposed"\)\);\s*\}/, "kernelPost immediate rejection during disposal");

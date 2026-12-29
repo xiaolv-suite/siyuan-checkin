@@ -1,0 +1,26 @@
+// archived surface-scoped rules, moved from _archived.scss so the owning lazy chunk loads them.
+// Shared/cross-surface rules stay in _archived.scss and load with the main stylesheet.
+
+// ============================================================
+// S7 SCSS Submodule: ARCHIVED
+// ============================================================
+
+.lc-checkin--archived {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    .lc-checkin__archived-tools {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .lc-checkin__history-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+}
+
+.lc-checkin--archived .lc-checkin__archived-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 12px; }

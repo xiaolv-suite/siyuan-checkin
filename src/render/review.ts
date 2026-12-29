@@ -1,3 +1,7 @@
+import "../ui/components/_review-scoped.scss";
+import "../ui/review-detail.scss";
+import "../ui/review-workspace.scss";
+import "../ui/components/_polish-review.scss";
 /* 回顾页视图：从 index.ts 外置；依赖以 ReviewViewContext 显式传入。 */
 import {t, getPluginLocale} from "../i18n";
 import {dateKey, getEventDateKey, getEventsInDateRange, getEventsForDate, getItemDirectionForDate, getItemRevisionForDate, getStoreIndex, isSkipEvent, getItemById, isComplete, isItemAvailableOnDate, isScheduledToday, isDateInFreezePeriods} from "../model";

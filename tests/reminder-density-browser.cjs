@@ -29,8 +29,12 @@ function loadTs(filename) {
 
 function compileStyles() {
     const sourceFile = ts.createSourceFile("index.ts", fs.readFileSync(path.join(sourceRoot, "index.ts"), "utf8"), ts.ScriptTarget.Latest, true);
-    const compiled = sourceFile.statements.filter((statement) => ts.isImportDeclaration(statement) && statement.moduleSpecifier.text.endsWith(".scss"))
-        .map((statement) => sass.compile(path.resolve(sourceRoot, statement.moduleSpecifier.text), {style: "compressed"}).css).join("\n");
+    const entries = sourceFile.statements.filter((statement) => ts.isImportDeclaration(statement) && statement.moduleSpecifier.text.endsWith(".scss"))
+        .map((statement) => path.resolve(sourceRoot, statement.moduleSpecifier.text));
+    const extra = ["components/_review-scoped.scss", "components/_settings-scoped.scss", "components/_occasions-scoped.scss", "components/_editor-scoped.scss", "components/_archived-scoped.scss", "components/_polish-review.scss", "components/_polish-settings.scss", "components/_polish-occasions.scss", "review-detail.scss", "review-workspace.scss"]
+        .map((rel) => path.join(sourceRoot, "ui", rel));
+    const compiled = [...new Set([...entries, ...extra])]
+        .map((file) => sass.compile(file, {style: "compressed", loadPaths: [path.join(sourceRoot, "ui"), path.join(sourceRoot, "ui", "components")]}).css).join("\n");
     return esbuild.transformSync(compiled, {loader: "css", minify: true}).code;
 }
 

@@ -71,6 +71,7 @@ for (const key of ["archived.detailsSummary", "archived.ruleLabel", "archived.li
         fs.writeFileSync(target, ts.transpileModule(fs.readFileSync(path.join(root, filename), "utf8"), {compilerOptions}).outputText);
     }
     const archivedRequire = (specifier) => {
+        if (specifier.endsWith(".scss")) return {};
         if (specifier === "../i18n") return {t: (key, params) => params ? `${key}:${JSON.stringify(params)}` : key};
         if (specifier === "../shared") return {escapeHtml: (value) => String(value), formatScheduleLabel: () => "每日", renderIconMarkup: () => ""};
         if (specifier === "../model") return require(path.join(dir, "src", "model.js"));

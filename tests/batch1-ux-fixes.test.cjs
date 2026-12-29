@@ -450,7 +450,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
         // 验证 tokens.scss 暗黑规则与 index.ts 返回值校验
         const tokensScss = read("src/ui/tokens.scss");
         assert.match(tokensScss, /\.lc-reflection-dialog-host\[data-appearance="dark"\]/, "tokens.scss 必须覆盖 .lc-reflection-dialog-host 暗黑令牌");
-        const indexSrc = read("src/index.ts");
+        const indexSrc = require("./helpers/plugin-source.cjs")();
         assert.match(indexSrc, /const synced = await this\.writeMicroReflectionToDailyNote\(item, recorded\);\s*if \(synced\) \{\s*showMessage\(t\("today\.checkinMicroReflectionSaved"\)\);\s*\} else \{\s*showMessage\(t\("today\.checkinMicroReflectionWriteFailed"\), 5000\);/, "index.ts 必须校验 writeMicroReflectionToDailyNote 返回值，失败时绝不误报成功");
     }
     console.log("✔ Item 2 passed: dark mode scope, evaluateModalKeydown Tab focus trap, writeMicroReflectionToDailyNote failure guard");
@@ -533,7 +533,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
                         </div>
                     </div>
                 `);
-                await page.addStyleTag({path: path.join(root, "dist", "index.css")});
+                await require("./helpers/dist-styles.cjs").addDistStyles(page, root);
                 await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
                 const metrics = await page.evaluate(() => {
                     const container = document.querySelector(".lc-checkin");
@@ -577,7 +577,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
                         </div>
                     </div>
                 `);
-                await page.addStyleTag({path: path.join(root, "dist", "index.css")});
+                await require("./helpers/dist-styles.cjs").addDistStyles(page, root);
                 await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
                 const darkStyles = await page.evaluate(() => {
                     const hostEl = document.querySelector(".lc-reflection-dialog-host");
@@ -746,7 +746,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
         assert.equal(dlMessages.some((m) => m.msg === "msg.exportSaved"), false, "failed 时绝不能发送 exportSaved 成功提示");
         assert.equal(dlMessages.some((m) => m.level === "error"), true, "failed 时必须给出错误提示");
 
-        const indexSrc = read("src/index.ts");
+        const indexSrc = require("./helpers/plugin-source.cjs")();
         assert.match(indexSrc, /const outcome = await downloadBackupEnvelopeFor\(envelope\);\s*if \(outcome === "failed"\)/, "export-envelope 必须校验 outcome === 'failed'");
         assert.match(indexSrc, /export-ecosystem-full[\s\S]*?await lvBackup\.openExportDialog\(\);[\s\S]*?catch \(err\) \{[\s\S]*?showMessage\(t\("msg\.ecosystemBackupOpenFail"\)\);/, "export-ecosystem-full 失败时必须弹出错误反馈并中止绿色成功提示");
         assert.match(indexSrc, /download-csv-template[\s\S]*?const outcome = await saveGeneratedFile\([\s\S]*?if \(outcome === "failed"\)[\s\S]*?return;/, "download-csv-template 失败时必须中止 csvTemplateDownloaded 成功提示");

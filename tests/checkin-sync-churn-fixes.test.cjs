@@ -47,7 +47,7 @@ function makeStore(eventId) {
 try {
     for (const rel of ["src/date-keys.ts", "src/record-step.ts", "src/quota.ts", "src/rules.ts"]) transpile(rel);
     model = require(transpile("src/model.ts"));
-    const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+    const indexSource = require("./helpers/plugin-source.cjs")();
 
     /* ------------------------------------------------------------------ */
     /* 1. Restore point planning (model)                                   */

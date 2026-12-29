@@ -28,7 +28,7 @@ async function verifyHostileContent() {
                 await page.route("**/*", (route) => route.abort());
                 await page.setContent('<main id="frame"><div id="surface" style="width:100%;height:850px"></div></main>');
         await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
-                await page.addStyleTag({path: path.join(projectRoot, "dist", "index.css")});
+                await require("./helpers/dist-styles.cjs").addDistStyles(page, projectRoot);
                 await page.evaluate(async ({modules, hostileText, frontend, language}) => {
                     const now = new Date();
                     const localDate = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");

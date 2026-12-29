@@ -99,7 +99,7 @@ assert.equal(formatTimeOnly("invalid"), "00:00");
    --------------------------------------------------------- */
 
 const srcViewPref = fs.readFileSync(path.join(root, "src", "view-preferences.ts"), "utf8");
-const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+const srcIndex = require("./helpers/plugin-source.cjs")();
 const srcSettings = fs.readFileSync(path.join(root, "src", "render", "settings.ts"), "utf8");
 const srcI18n = require("./i18n-dictionary-source.cjs")();
 

@@ -69,7 +69,7 @@ for (const required of ["tests/ecosystem-reliability.test.cjs", "tests/css-hygie
 }
 assert.equal(primarySet.has("tests/accessibility-audit.test.cjs"), false, "浏览器专项测试保留在 UI Regression，不混入主清单");
 
-const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+const indexSource = require("./helpers/plugin-source.cjs")();
 const resolveDeviceBlock = indexSource.slice(
     indexSource.indexOf("private readSafeClientStorage"),
     indexSource.indexOf("private async ensureEventShardManager"),

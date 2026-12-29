@@ -1,0 +1,301 @@
+// review surface-scoped rules, moved from _review.scss so the owning lazy chunk loads them.
+// Shared/cross-surface rules stay in _review.scss and load with the main stylesheet.
+
+// ============================================================
+// S7 SCSS Submodule: REVIEW
+// ============================================================
+
+.lc-checkin--review {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.lc-checkin--review .lc-checkin__history-event { align-items: start; min-height: 48px; }
+
+.lc-checkin--review .lc-checkin__history-event-value { grid-column: 2; grid-row: 1;
+    text-align: right;
+    font-variant-numeric: tabular-nums; }
+
+.lc-checkin--review .lc-checkin__range-tabs {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--lc-checkin-border);
+    border-radius: 999px;
+    background: var(--lc-checkin-muted-surface); flex: 0 0 auto; flex-wrap: wrap; max-width: 100%;
+}
+
+.lc-checkin--review .lc-checkin__range-tabs button {
+    padding: 0 13px;
+    color: var(--lc-checkin-muted);
+    font-weight: 620;
+    cursor: pointer;
+}
+
+.lc-checkin--review .lc-checkin__range-tabs button:focus-visible { outline: 2px solid var(--lc-checkin-accent); outline-offset: 1px; }
+
+.lc-checkin--review .lc-checkin__range-tabs button.is-selected { color: var(--lc-checkin-accent-text); background: var(--lc-checkin-surface); box-shadow: var(--lc-checkin-card-shadow); }
+
+.lc-checkin--review .lc-checkin__custom-range-disclosure > summary {
+    padding: 0 12px;
+    color: var(--lc-checkin-muted);
+    line-height: 28px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.lc-checkin--review .lc-checkin__custom-range { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 2px; }
+
+.lc-checkin--review .lc-checkin__custom-range label { display: grid; gap: 3px; color: var(--lc-checkin-muted); }
+
+.lc-checkin--review .lc-checkin__summary-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 14px; }
+
+.lc-checkin--review .lc-checkin__summary-stats > div {
+    display: grid;
+    align-content: center;
+    &:first-child { background: color-mix(in srgb, var(--lv-brand, #6366F1) 7%, var(--lc-checkin-surface)); strong { color: var(--lc-checkin-accent-text); } }
+    &:nth-child(2) { background: color-mix(in srgb, var(--lc-checkin-success) 7%, var(--lc-checkin-surface)); strong { color: var(--lc-checkin-success-text); } }
+    &:nth-child(3) { background: color-mix(in srgb, var(--lv-accent-orange, #FB8C00) 7%, var(--lc-checkin-surface)); strong { color: var(--lc-checkin-warm-text); } }
+}
+
+.lc-checkin--review .lc-checkin__summary-stats strong { letter-spacing: -.01em; line-height: 1; }
+
+.lc-checkin--review .lc-checkin__summary-stats span { display: block; margin-top: 3px; color: var(--lc-checkin-muted); font-size: 12px; font-weight: 600; }
+
+.lc-checkin--review .lc-checkin__header-actions { align-items: center; gap: 6px; max-width: none; flex-wrap: nowrap; }
+
+.lc-checkin--review .lc-checkin__header-actions > .lc-checkin__text-button { min-height: 32px; padding-inline: 11px; border-radius: 999px; }
+
+.lc-checkin--review .lc-checkin__summary-stats .lc-checkin__analytics-badge { font-size: 12px; letter-spacing: .01em; }
+
+.lc-checkin--review .lc-checkin__review-subnav {
+    margin: 8px 0 10px;
+    background: var(--lc-checkin-bg);
+    box-shadow: 0 3px 12px color-mix(in srgb, var(--lc-checkin-text) 7%, transparent);
+}
+
+.lc-checkin--review .lc-checkin__custom-range-disclosure[open] .lc-checkin__custom-range {
+    position: absolute;
+    z-index: var(--lc-checkin-z-popup);
+    right: 0;
+    top: calc(100% + 6px);
+    min-width: min(430px, 100%);
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--lc-checkin-border);
+    border-radius: var(--lc-checkin-radius);
+    background: var(--lc-checkin-surface);
+    box-shadow: var(--lc-checkin-shadow-lg);
+}
+
+.lc-checkin--review .lc-checkin__history-event {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto;
+    min-width: 0;
+    padding: 7px 0;
+}
+
+.lc-checkin--review .lc-checkin__history-event--has-thumb {
+    padding-left: 56px;
+}
+
+.lc-checkin--review .lc-checkin__history-event > .lc-checkin__history-thumb {
+    position: absolute;
+    top: 7px;
+    left: 0;
+    width: 46px;
+    height: 46px;
+    margin: 0;
+    object-fit: cover;
+}
+
+.lc-checkin--review .lc-checkin__history-event-main {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    width: auto;
+}
+
+.lc-checkin--review .lc-checkin__history-event-value {
+    align-self: start;
+    width: auto;
+    padding-top: 1px;
+}
+
+.lc-checkin--review .lc-checkin__history-event-actions {
+    max-width: 100%;
+    margin: 0;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
+.lc-checkin--review .lc-checkin__summary-stats {
+    position: relative;
+}
+
+.lc-checkin--review .lc-checkin__summary-stats > .lc-checkin__analytics-badge {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+}
+
+.lc-checkin--review .lc-checkin__header-actions > .lc-checkin__range-tabs {
+    grid-column: 1;
+    grid-row: 1;
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    flex: 0 1 auto;
+    justify-content: flex-end;
+        position: relative;
+        overflow: visible;
+        flex-wrap: wrap;
+}
+
+.lc-checkin--review .lc-checkin__review-tools {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    grid-column: 1;
+    grid-row: 2;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+    max-width: 100%;
+    border: 0;
+    gap: 3px; padding: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+
+.lc-checkin--review .lc-checkin__review-tool-group {
+    /* 工具条自身已经是那一层容器（见下方 14.0 之后的统一改版），组内不再叠第二个胶囊，
+       否则组的高度比兄弟项多出边框与内边距，行内出现两套基线。 */
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.lc-checkin--review .lc-checkin__review-tool-button,
+.lc-checkin--review .lc-checkin__review-more > summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    /* .lc-checkin__text-button 的全局 margin-top:15px 会把组内按钮整体下压，
+       与相邻 summary 错开约半个按钮高，工具条必须自行归零。 */
+    margin: 0;
+    border: 0;
+    color: var(--lc-checkin-muted);
+    background: transparent;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    padding: 0 8px;
+}
+
+.lc-checkin--review .lc-checkin__review-more {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.lc-checkin--review .lc-checkin__review-more > summary {
+    gap: 4px;
+    /* 与同排的 .lc-checkin__review-tool-button 同一款式：方角、无边框、透明底，
+       只有 hover/展开时才上色。 */
+    list-style: none;
+}
+
+.lc-checkin--review .lc-checkin__review-more > summary > span {
+    color: currentColor;
+    font-size: 12px;
+    line-height: 1;
+    transition: transform var(--lc-checkin-motion-fast);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.lc-checkin--review .lc-checkin__review-more-menu {
+    position: absolute;
+    z-index: var(--lc-checkin-z-popup);
+    top: calc(100% + 5px);
+    right: 0;
+    display: grid;
+    min-width: 156px;
+    gap: 2px;
+    padding: 5px;
+    border: 1px solid var(--lc-checkin-border);
+    border-radius: var(--lc-checkin-radius);
+    background: var(--lc-checkin-surface);
+    box-shadow: var(--lc-checkin-shadow-md);
+}
+
+.lc-checkin--review .lc-checkin__review-more-menu .lc-checkin__text-button {
+    display: block;
+    /* 菜单项同样继承 .lc-checkin__text-button 的 margin-top:15px，会让菜单内部
+       每项之间多出 15px 空洞，与 gap 叠加后看起来像错位。 */
+    margin: 0;
+    min-height: 30px;
+    padding: 0 9px;
+    border-radius: var(--lc-checkin-radius-sm);
+    color: var(--lc-checkin-text);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.lc-checkin--review .lc-checkin__review-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    overflow: visible; background: var(--lc-checkin-accent-soft);
+}
+
+.lc-checkin--review .lc-checkin__review-guidance {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    margin-top: 2px;
+}
+
+.lc-checkin--review .lc-checkin__review-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 2px;
+}
+
+.lc-checkin--review .lc-checkin__review-subnav {
+    position: relative;
+    top: 0 !important;
+    z-index: 6;
+    background: var(--lc-checkin-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    isolation: isolate;
+    scroll-margin-top: 4px;
+}
+
+.lc-checkin--review .lc-checkin__review-detail > * {
+    min-width: 0;
+    width: 100%;
+}
+
+.lc-checkin--review .lc-checkin__history-result {
+    min-width: 0;
+}
+
+.lc-checkin--review .lc-checkin__history-selected {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

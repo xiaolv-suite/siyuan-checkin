@@ -129,7 +129,7 @@ const ENTRY = {
     assert.deepEqual(Object.keys(views[0]).sort(), ["attempts", "failedAt", "id", "itemId", "itemName", "lastReason", "localDate", "source", "unit", "value"]);
 }
 
-const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+const indexSource = require("./helpers/plugin-source.cjs")();
 assert.match(indexSource, /EXTERNAL_PENDING_STORAGE_NAME = "checkin-external-pending"/, "pending box has its own storage bucket");
 assert.match(indexSource, /private async recordExternalEvent\([\s\S]*?outcome\?: ExternalWriteOutcome/, "recordExternalEvent classifies outcomes");
 assert.match(indexSource, /enqueueExternalPending\(this\.externalPendingBox, pending\)/, "storage failure enqueues into the pending box");

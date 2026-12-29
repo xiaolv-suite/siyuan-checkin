@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const read = (...parts) => fs.readFileSync(path.join(__dirname, "..", ...parts), "utf8");
 
-const plugin = read("src", "index.ts");
+const plugin = require("./helpers/plugin-source.cjs")();
 const navigation = read("src", "render", "bind-page-navigation.ts");
 const today = read("src", "render", "bind-today.ts");
 const quickDialog = read("src", "render", "quick-dialog.ts");

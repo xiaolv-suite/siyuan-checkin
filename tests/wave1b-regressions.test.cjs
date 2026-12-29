@@ -290,7 +290,7 @@ try {
 
     // 2. occasions 单通道收敛（源码契约验证）
     {
-        const indexSrc = fs.readFileSync(path.join(srcDir, "index.ts"), "utf8");
+        const indexSrc = require("./helpers/plugin-source.cjs")();
         const coordStart = indexSrc.indexOf("private async syncCoordinatedOccasion(");
         const coordEnd = indexSrc.indexOf("private occasionBookMirrorActive(", coordStart);
         const coordBody = indexSrc.slice(coordStart, coordEnd);
@@ -327,14 +327,14 @@ try {
         assert.ok(marker, "folded daily lifelog entry must remain parseable by parseYeguifMarker");
         assert.equal(marker.type, "喝水");
 
-        const indexSrc = fs.readFileSync(path.join(srcDir, "index.ts"), "utf8");
+        const indexSrc = require("./helpers/plugin-source.cjs")();
         assert.match(indexSrc, /policy\.mode === "manual"/, "executeLifelogAppend/appendLifelogToJournal must respect manual mode");
         assert.match(indexSrc, /this\.lifelogDailyWriteCount\.count >= policy\.maxDailyEntries/, "executeLifelogAppend must enforce maxDailyEntries cap");
         assert.match(indexSrc, /policy\.foldSameItemDaily/, "executeLifelogAppend must support in-place same-item daily folding");
         assert.match(indexSrc, /LIFELOG_DAILY_QUOTA_STORAGE_NAME/, "index.ts must persist daily LifeLog quota");
 
         // 3.1 真实重载持久化单日 LifeLog 上限验证（跨新实例/重载不重置上限）
-        const tsSource = fs.readFileSync(path.join(srcDir, "index.ts"), "utf8");
+        const tsSource = require("./helpers/plugin-source.cjs")();
         const execStart = tsSource.indexOf("    private async executeLifelogAppend(");
         const execEnd = tsSource.indexOf("    /** P0: 增量回写或更新微反思至当日日记文档 */", execStart);
         const execMethodBody = tsSource.slice(execStart, execEnd);
@@ -508,7 +508,7 @@ try {
             {ok: false, driftedNames: ["喝水"]},
             "unit drift must fail revalidation",
         );
-        const indexSrc = fs.readFileSync(path.join(srcDir, "index.ts"), "utf8");
+        const indexSrc = require("./helpers/plugin-source.cjs")();
         assert.match(indexSrc, /enqueueMutation\(async \(\) => \{[\s\S]{0,200}revalidateImportConflictDecisions\(session\.decisions, this\.store\.items\)/);
     }
 
@@ -528,7 +528,7 @@ try {
         assert.match(i18nSrc, /"msg\.reminderDigestIncluding":\s*"含"/);
         assert.match(i18nSrc, /"msg\.reminderDigestOverflow":\s*"等"/);
 
-        const indexSrc = fs.readFileSync(path.join(srcDir, "index.ts"), "utf8");
+        const indexSrc = require("./helpers/plugin-source.cjs")();
         assert.doesNotMatch(indexSrc, /lvNotify\.inline\(button,[^\n]+\);\s*\r?\n\s*(?:showMessage|lvNotify\.capsule)\(/);
     }
 

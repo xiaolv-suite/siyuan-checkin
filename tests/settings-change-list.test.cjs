@@ -51,7 +51,7 @@ const changeList = load("features/settings-change-list.ts");
 }
 
 /* —— 3. 宿主与渲染接线。 —— */
-const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+const indexSource = require("./helpers/plugin-source.cjs")();
 assert.match(indexSource, /private settingsSavedBaselines = new Map<string, string>\(\)/, "host captures saved baselines");
 assert.match(indexSource, /settingsSavedBaselines\.set\(attribute, saved\)/, "root baseline captured before the draft is re-applied");
 assert.match(indexSource, /settingsChangeSections: this\.buildSettingsChangeSections\(root\)/, "settings ctx carries the root-local change list");

@@ -1,3 +1,4 @@
+import "../ui/components/_archived-scoped.scss";
 /* 归档页视图（15.0-A 外置，延续 T-022 模式）：纯函数出 HTML，文案走 i18n，不做 IO。 */
 import {t} from "../i18n";
 import {dateKey, isScheduledToday} from "../model";

@@ -28,7 +28,7 @@ assert.match(i18nSource, /30 分钟为通用默认值，并非依据个人阅读
 assert.match(i18nSource, /general convention, not derived from your reading history/, "en threshold hint states the default origin");
 
 /* —— 夹具 3：既有守卫结构钉（启用需绑定+Key+分钟目标；拉取需配置+启用）。 —— */
-const indexSource = fs.readFileSync(path.join(__dirname, "..", "src", "index.ts"), "utf8");
+const indexSource = require("./helpers/plugin-source.cjs")();
 const toggleStart = indexSource.indexOf('querySelector<HTMLInputElement>("[data-weread-toggle]")');
 const toggleBody = indexSource.slice(toggleStart, indexSource.indexOf("data-weread-item", toggleStart));
 assert.match(toggleBody, /msg\.wereadNeedConfig/, "enabling without config is blocked");

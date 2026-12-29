@@ -286,7 +286,7 @@ assert.match(fragmentsSrc, /lc-checkin__recent-record[\s\S]*?role="status" aria-
 // 8. 键盘无障碍直达链接与主要内容地标 (WCAG 2.4.1 Bypass Blocks / UI-UX Pro Max #45 Skip Links)
 const indexSrc = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const pluginOpsSrc = fs.readFileSync(path.join(root, "src", "plugin-ops.ts"), "utf8");
-const polishScssSrc = fs.readFileSync(path.join(root, "src", "ui", "polish.scss"), "utf8");
+const polishScssSrc = require("./helpers/read-polish-scss.cjs")();
 
 assert.match(indexSrc, /layout\.id\s*=\s*"lc-checkin-main-content"/, "index.ts must assign id=lc-checkin-main-content to layout");
 assert.match(indexSrc, /layout\.setAttribute\("role",\s*"main"\)/, "index.ts must set role=main on layout");

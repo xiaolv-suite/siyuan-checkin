@@ -39,8 +39,8 @@ function sourceModules(entries) {
 }
 
 function compiledCss() {
-    const order = ["tokens", "components", "workbench", "content-responsive", "maintenance-responsive", "interaction-states", "polish"];
-    return order.map((name) => sass.compile(path.join(sourceRoot, "ui", `${name}.scss`), {loadPaths: [path.join(sourceRoot, "ui")]}).css).join("\n");
+    const order = ["tokens", "components", "components/_review-scoped", "components/_settings-scoped", "components/_occasions-scoped", "components/_editor-scoped", "components/_archived-scoped", "workbench", "content-responsive", "maintenance-responsive", "interaction-states", "review-detail", "review-workspace", "polish"];
+    return order.map((name) => sass.compile(path.join(sourceRoot, "ui", `${name}.scss`), {loadPaths: [path.join(sourceRoot, "ui"), path.join(sourceRoot, "ui", "components")]}).css).join("\n");
 }
 
 (async () => {

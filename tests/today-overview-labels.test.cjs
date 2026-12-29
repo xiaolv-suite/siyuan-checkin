@@ -45,7 +45,7 @@ function loadProduction(relative) {
         "overview progress card uses the short visible label while preserving the full accessible name/title");
     assert.doesNotMatch(fragments, /<span class="lc-checkin__overview-label">\$\{t\("today\.progressAria"\)\}/, "long aria sentence is no longer printed as the visible label");
 
-    const polish = fs.readFileSync(path.join(srcRoot, "ui", "polish.scss"), "utf8");
+    const polish = require("./helpers/read-polish-scss.cjs")();
     assert.match(polish, /\.lc-checkin--today \.lc-checkin__overview-label\s*\{[^}]*max-width:\s*100%;[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;[^}]*overflow-wrap:\s*normal;/,
         "overview labels are single-line with ellipsis fallback instead of arbitrary wrapping");
 }

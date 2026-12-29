@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
-const source = fs.readFileSync("src/index.ts", "utf8");
+const source = require("./helpers/plugin-source.cjs")();
 const editorSource = fs.readFileSync("src/render/bind-editor.ts", "utf8");
 const navigationSource = fs.readFileSync("src/navigation.ts", "utf8");
 const downloadSource = fs.readFileSync("src/download.ts", "utf8");

@@ -1,6 +1,6 @@
 import {getOccurrenceDate, getVisibleOccasions, isOccasionCompleted, type OccasionStore} from "./occasions";
 import {dateKey, getEventsForDay, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent} from "./model";
-import {addDays, daysBetweenHalfOpen, nextLocalDay} from "./date-keys";
+import {addDays, daysBetweenHalfOpen, formatDateKey, nextLocalDay} from "./date-keys";
 import type {CheckinStore} from "./types";
 
 export type ReminderSource = "occasion" | "checkin";
@@ -31,6 +31,37 @@ export interface OverdueOccurrenceEntry {
 
 const STATUS_RANK: Record<ReminderStatus, number> = {overdue: 0, today: 1, upcoming: 2, snoozed: 3, skipped: 4, completed: 5};
 
+/** 提醒投影可显式携带 IANA 时区，避免宿主本地时区在跨午夜/DST 边界把“今日”算错。 */
+export type ReminderTimeZoneOption = string | {timeZone?: string};
+
+function resolveReminderTimeZone(option?: ReminderTimeZoneOption): string | undefined {
+    const raw = typeof option === "string" ? option : option?.timeZone;
+    const timeZone = typeof raw === "string" ? raw.trim() : "";
+    return timeZone || undefined;
+}
+
+function reminderDateKey(date: Date, timeZone?: string): string {
+    if (!timeZone) return dateKey(date);
+    try {
+        return formatDateKey(date, timeZone);
+    } catch {
+        /* 非法时区 fail-closed 回落到宿主本地日期，不抛异常打断提醒中心。 */
+        return dateKey(date);
+    }
+}
+
+/** 把绝对时刻换算成目标时区的“本地日历日”，并构造一个本地中午的 Date：
+    既让 dateKey/getDay/getItemRevisionForDate 等既有日历函数得到同一 Y-M-D，
+    又避开零点 DST 跳变导致日期漂移。 */
+function reminderCalendarDate(date: Date, timeZone?: string): Date {
+    if (!timeZone) return date;
+    const key = reminderDateKey(date, timeZone);
+    const parts = key.split("-").map(Number);
+    if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) return date;
+    const zoned = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0, 0);
+    return Number.isNaN(zoned.getTime()) ? date : zoned;
+}
+
 function sortReminderEntries(entries: ReminderEntry[]): ReminderEntry[] {
     return entries.sort((left, right) => STATUS_RANK[left.status] - STATUS_RANK[right.status]
         || left.daysUntil - right.daysUntil
@@ -48,8 +79,9 @@ export function filterReminderEntries(entries: readonly ReminderEntry[], filter:
     return sortReminderEntries(visible.map((entry) => ({...entry})));
 }
 
-export function projectOccasionReminders(store: OccasionStore, date: Date): ReminderEntry[] {
-    const reminders = getVisibleOccasions(store, date).map((occasion): ReminderEntry => {
+export function projectOccasionReminders(store: OccasionStore, date: Date, option?: ReminderTimeZoneOption): ReminderEntry[] {
+    const effectiveDate = reminderCalendarDate(date, resolveReminderTimeZone(option));
+    const reminders = getVisibleOccasions(store, effectiveDate).map((occasion): ReminderEntry => {
         const completed = isOccasionCompleted(occasion, occasion.occurrenceDate);
         return {
             id: `occasion:${occasion.completionKey}`,
@@ -66,8 +98,8 @@ export function projectOccasionReminders(store: OccasionStore, date: Date): Remi
 }
 
 /** Project only uncompleted, unambiguous one-off occasions that have already passed. */
-export function projectOverdueOccasionReminders(store: OccasionStore, date: Date): ReminderEntry[] {
-    const dueDate = dateKey(date);
+export function projectOverdueOccasionReminders(store: OccasionStore, date: Date, option?: ReminderTimeZoneOption): ReminderEntry[] {
+    const dueDate = reminderDateKey(date, resolveReminderTimeZone(option));
     const reminders = store.occasions.filter((occasion) => occasion.enabled !== false && occasion.recurrence === "once" && occasion.date < dueDate && !isOccasionCompleted(occasion, occasion.date))
         .map((occasion): ReminderEntry => ({
             id: `occasion:${occasion.id}:${occasion.date}`,
@@ -82,22 +114,24 @@ export function projectOverdueOccasionReminders(store: OccasionStore, date: Date
     return sortReminderEntries(reminders);
 }
 
-export function projectCheckinReminders(store: CheckinStore, date: Date): ReminderEntry[] {
-    const dueDate = dateKey(date);
+export function projectCheckinReminders(store: CheckinStore, date: Date, option?: ReminderTimeZoneOption): ReminderEntry[] {
+    const timeZone = resolveReminderTimeZone(option);
+    const effectiveDate = reminderCalendarDate(date, timeZone);
+    const dueDate = reminderDateKey(date, timeZone);
     const PREPARATION_DUE_WINDOW_DAYS = 7;
     /* T-1223：跳过日不再提醒——用户显式跳过（且未完成）的当日机会不进入提醒中心。
        topic#66：带 dueDate 的筹备子任务按真实截止日投影，远期任务不每天硬推；
        无 dueDate 的普通习惯保持原有行为 100% 不变。 */
     const reminders = store.items.filter((item) => {
-        if (item.archived || !isItemAvailableOnDate(item, date)) return false;
+        if (item.archived || !isItemAvailableOnDate(item, effectiveDate)) return false;
         if (item.dueDate) {
-            if (isComplete(store, item, date)) return false;
+            if (isComplete(store, item, effectiveDate)) return false;
             const daysUntil = daysBetweenHalfOpen(dueDate, item.dueDate);
             return daysUntil !== undefined && daysUntil <= PREPARATION_DUE_WINDOW_DAYS;
         }
-        if (!isScheduledToday(item, date)) return false;
-        return isComplete(store, item, date)
-            || !getEventsForDay(store, item.id, date).some((event) => isSkipEvent(event));
+        if (!isScheduledToday(item, effectiveDate)) return false;
+        return isComplete(store, item, effectiveDate)
+            || !getEventsForDay(store, item.id, effectiveDate).some((event) => isSkipEvent(event));
     }).map((item): ReminderEntry => {
         if (item.dueDate) {
             const daysUntil = daysBetweenHalfOpen(dueDate, item.dueDate) ?? 0;
@@ -119,7 +153,7 @@ export function projectCheckinReminders(store: CheckinStore, date: Date): Remind
             title: item.name,
             dueDate,
             daysUntil: 0,
-            status: isComplete(store, item, date) ? "completed" : "today",
+            status: isComplete(store, item, effectiveDate) ? "completed" : "today",
             note: "",
         };
     });
@@ -134,8 +168,8 @@ export function projectCheckinReminders(store: CheckinStore, date: Date): Remind
     截断语义：稠密历史的投影窗口=最近约 1000 天，更早的错过不进入该行动清单。
     注意：本模块被 tests/occasions.test.cjs、tests/reminder-actions.test.cjs 以固定模块集
     转译加载；date-keys.ts 属于该固定集，新增共享依赖须同步两处加载清单。 */
-export function projectOverdueOccurrenceHistory(store: OccasionStore, date: Date): OverdueOccurrenceEntry[] {
-    const today = dateKey(date);
+export function projectOverdueOccurrenceHistory(store: OccasionStore, date: Date, option?: ReminderTimeZoneOption): OverdueOccurrenceEntry[] {
+    const today = reminderDateKey(date, resolveReminderTimeZone(option));
     const entries: OverdueOccurrenceEntry[] = [];
     for (const occasion of store.occasions) {
         if (occasion.enabled === false) continue;
@@ -202,8 +236,10 @@ export function advanceReminderVisible(daysUntil: number, remindBeforeDays: numb
     return daysUntil === remindBeforeDays;
 }
 
-/** T-1495 提前提醒降噪选项（additive）：advanceOnce 开启时窗口内非首日的 upcoming 条目不投影。 */
-export interface ReminderCenterOptions {advanceOnce?: boolean}
+/** T-1495 提前提醒降噪选项（additive）：advanceOnce 开启时窗口内非首日的 upcoming 条目不投影。
+    T-W3-01：timeZone 为可选 IANA 时区（如 "Asia/Shanghai"/"UTC"），跨午夜/DST 时按目标
+    时区确定“今日”，并让检查项日程/完成/跳过判定使用同一日历日；缺省保持宿主本地时区。 */
+export interface ReminderCenterOptions {advanceOnce?: boolean; timeZone?: string}
 
 export function projectReminderCenter(store: CheckinStore, occasions: OccasionStore, date: Date, userActions: readonly ReminderUserAction[] = [], options: ReminderCenterOptions = {}): ReminderEntry[] {
     /*
@@ -216,7 +252,9 @@ export function projectReminderCenter(store: CheckinStore, occasions: OccasionSt
      * overdue and all other dates through the normal visible-occurrence
      * resolver, followed by one stable sort.
      */
-    const today = dateKey(date);
+    const timeZone = resolveReminderTimeZone(options.timeZone);
+    const effectiveDate = reminderCalendarDate(date, timeZone);
+    const today = reminderDateKey(date, timeZone);
     const occasionEntries: ReminderEntry[] = [];
     for (const occasion of occasions.occasions) {
         if (occasion.enabled === false) continue;
@@ -253,7 +291,7 @@ export function projectReminderCenter(store: CheckinStore, occasions: OccasionSt
             note: occasion.note,
         });
     }
-    const entries = [...occasionEntries, ...projectCheckinReminders(store, date)];
+    const entries = [...occasionEntries, ...projectCheckinReminders(store, effectiveDate)];
     return applyReminderActions(sortReminderEntries(entries), userActions, today, date.toISOString());
 }
 

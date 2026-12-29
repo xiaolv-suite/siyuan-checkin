@@ -33,7 +33,7 @@ const storageFor = (items, pluginLanguage = "zh-CN") => ({"checkin-store": {vers
 async function boot(page, storage, width = 980) {
     await page.setViewportSize({width, height: 820});
     await page.setContent('<style>body{margin:0}#dock{width:100%;height:780px}</style><div id="dock"></div>');
-    await page.addStyleTag({path: path.join(projectRoot, "dist/index.css")});
+    await require("./helpers/dist-styles.cjs").addDistStyles(page, projectRoot);
     await page.evaluate(storageValue => {
         const storageMap = new Map();
         try {

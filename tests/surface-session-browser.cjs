@@ -16,7 +16,7 @@ const artifactRoot = path.join(projectRoot, ".artifacts", "surface-session");
                 const errors = [];
                 page.on("pageerror", error => errors.push(error.message));
                 await page.setContent(`<style>body{margin:0;display:flex;gap:20px}#dock,#secondary{width:${width}px;height:850px}</style><div id="dock"></div><div id="secondary"></div>`);
-                await page.addStyleTag({path: path.join(projectRoot, "dist", "index.css")});
+                await require("./helpers/dist-styles.cjs").addDistStyles(page, projectRoot);
                 await page.evaluate(() => {
                     const storage = new Map();
                     try {

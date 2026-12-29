@@ -37,7 +37,7 @@ const makeStore = () => ({
         /* 注入桩宿主并启动插件；storage 快照由 Node 侧传入（重启语义=同 Map 重新 boot）。 */
         const bootInto = async (page, storage) => {
             await page.setContent('<main id="frame" style="width:1200px;height:820px;border:1px solid #ddd"><div id="dock" style="width:100%;height:100%"></div></main>');
-            await page.addStyleTag({path: path.join(projectRoot, "dist", "index.css")});
+            await require("./helpers/dist-styles.cjs").addDistStyles(page, projectRoot);
             await page.evaluate((storage) => {
                 const storageMap = new Map();
                 try {

@@ -119,7 +119,7 @@ const {createBackupEnvelopeFromBuckets} = require(path.join(tempDir, "src/backup
     }
 
     // 5. index.ts 生产接线静态守卫
-    const indexSrc = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+    const indexSrc = require("./helpers/plugin-source.cjs")();
     assert.match(
         indexSrc,
         /private persistViewPreferences\([\s\S]*?const sanitizedPreferences = stripWereadSecretFromPreferences\(preferences\);[\s\S]*?this\.saveData\(VIEW_PREFERENCES_NAME, sanitizedPreferences\)/,

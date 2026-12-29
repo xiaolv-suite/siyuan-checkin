@@ -6,7 +6,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const quickDialogSource = fs.readFileSync(path.join(root, "src", "render", "quick-dialog.ts"), "utf8");
 const components = readComponentsScss();
-const polish = fs.readFileSync(path.join(root, "src", "ui", "polish.scss"), "utf8");
+const polish = require("./helpers/read-polish-scss.cjs")();
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 
 // CK-1：软键盘弹起后必须把聚焦控件滚入可见滚动区，并避让底部操作栏。

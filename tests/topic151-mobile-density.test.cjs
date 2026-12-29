@@ -24,7 +24,7 @@ function systemChrome() {
         "/usr/bin/google-chrome-stable",
     ].filter(Boolean).find((candidate) => fs.existsSync(candidate));
 }
-const polish = fs.readFileSync(path.join(srcRoot, "ui", "polish.scss"), "utf8");
+const polish = require("./helpers/read-polish-scss.cjs")();
 const marker = "topic#151 移动端空间与密度规范 v1（打卡）";
 const at = polish.indexOf(marker);
 assert.ok(at > 0, "polish.scss must own topic#151 打卡 mobile density block");

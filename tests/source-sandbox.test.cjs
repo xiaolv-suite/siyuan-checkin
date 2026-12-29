@@ -110,7 +110,7 @@ assert.match(settingsSource, /sandboxBlock\("yeguif", "today\.sandboxPlaceholder
 assert.match(settingsSource, /sandboxBlock\("health", "today\.sandboxPlaceholder\.health"\)/, "health card hosts the sandbox");
 assert.match(settingsSource, /sandboxBlock\("notequery", "today\.sandboxPlaceholder\.notequery"\)/, "notequery card hosts the sandbox");
 assert.match(settingsSource, /data-sandbox-run=/, "dry-run buttons render");
-const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+const indexSource = require("./helpers/plugin-source.cjs")();
 assert.match(indexSource, /private sourceSandboxOutcomes/, "host holds session-only outcomes");
 assert.match(indexSource, /runSourceSandbox\(source: SandboxSource, text: string, root\?: HTMLElement\): void/, "host exposes the root-scoped dry-run");
 assert.match(indexSource, /this\.runSourceSandbox\(source, settings\.sourceSandboxTexts\[source\] \|\| "", root\)/, "settings sandbox writes and rerenders only its owning root");

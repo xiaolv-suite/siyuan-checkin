@@ -9,7 +9,7 @@ const path = require("node:path");
 const sass = require("sass");
 
 const root = path.resolve(__dirname, "..");
-const polish = fs.readFileSync(path.join(root, "src", "ui", "polish.scss"), "utf8");
+const polish = require("./helpers/read-polish-scss.cjs")();
 const occasionsSource = fs.readFileSync(path.join(root, "src", "render", "occasions.ts"), "utf8");
 const quickDialogSource = fs.readFileSync(path.join(root, "src", "render", "quick-dialog.ts"), "utf8");
 
