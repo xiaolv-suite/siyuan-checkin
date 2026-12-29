@@ -16,7 +16,7 @@ const quickDialog = read("src", "render", "quick-dialog.ts");
 const reminderSaveStart = plugin.indexOf("data-action='save-reminder-slots'");
 const reminderSaveEnd = plugin.indexOf("/* T-1495", reminderSaveStart);
 const reminderSaveBlock = plugin.slice(reminderSaveStart, reminderSaveEnd);
-const i18n = read("src", "i18n.ts");
+const i18n = require("./i18n-dictionary-source.cjs")();
 const changeList = read("src", "features", "settings-change-list.ts");
 const registryDoc = read("docs", "settings-field-registry-2026-09-28.md");
 

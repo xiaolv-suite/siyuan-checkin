@@ -91,7 +91,7 @@ assert.match(bindSource, /data-schedule-preview/, "preview markup target exists"
 const scss = readComponentsScss();
 assert.match(scss, /\.editor-schedule-days li\.is-on \{/, "scheduled day chips styled on the accent ladder");
 assert.match(scss, /\.editor-schedule-invalid \{/, "invalid draft message styled");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["editor.schedulePreviewTitle", "editor.schedulePreviewHint", "editor.schedulePreviewSummary", "editor.scheduleQuotaWindow", "editor.scheduleReason.daily", "editor.scheduleReason.workdays", "editor.scheduleReason.weekday", "editor.scheduleReason.interval", "editor.scheduleReason.quotaFlex", "editor.scheduleReason.rest", "editor.schedulePreviewInvalid"]) {
     const count = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} must exist in both locales (${count})`);

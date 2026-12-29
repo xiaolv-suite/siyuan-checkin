@@ -119,7 +119,7 @@ try {
         assert.match(focusSource, /data-focus-mini-remaining/, "小条剩余时间同步在位");
         assert.doesNotMatch(focusSource, /document\.querySelector(?:All)?\s*\(/, "计时同步不能退回全局 document 查询而漏刷其他 surface");
         assert.match(focusSource, /function focusRootsFor[\s\S]*?host\.dockElement[\s\S]*?host\.tabElement[\s\S]*?host\.quickDialogElement/, "计时器必须按宿主 surface 收集更新范围");
-        const i18nSource = read("src", "i18n.ts");
+        const i18nSource = require("./i18n-dictionary-source.cjs")();
         for (const key of ["focus.miniAria", "focus.miniBack", "msg.focusReloadLost"]) {
             const count = i18nSource.split(`"${key}"`).length - 1;
             assert.ok(count >= 2, `${key} 必须中英双语齐备（当前 ${count}）`);

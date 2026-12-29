@@ -91,7 +91,7 @@ const makeFixture = () => {
     assert.match(componentStyles, /occasion-stats button\.is-active/, "active occasion stat has a visible selected state");
 
     /* —— 夹具 3：i18n 双语键在位。 —— */
-    const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+    const i18nSource = require("./i18n-dictionary-source.cjs")();
     for (const key of ["occ.filterMissed", "occ.statAllHint", "occ.statEnabledHint", "occ.statTodayHint", "occ.statMissedHint", "occ.statEndedHint"]) {
         assert.equal((i18nSource.match(new RegExp(`"${key}":`, "g")) || []).length, 2, `${key} exists in both dictionaries`);
     }

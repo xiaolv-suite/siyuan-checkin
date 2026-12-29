@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const fragmentsSource = fs.readFileSync(path.join(root, "src", "render", "fragments.ts"), "utf8");
 const reviewSource = fs.readFileSync(path.join(root, "src", "render", "review.ts"), "utf8");
 const bindEditorSource = fs.readFileSync(path.join(root, "src", "render", "bind-editor.ts"), "utf8");

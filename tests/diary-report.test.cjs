@@ -44,7 +44,7 @@ assert.equal(deduped[1].name, "noname", "missing content falls back to the block
 const settings = fs.readFileSync("src/render/settings.ts", "utf8");
 const indexSource = fs.readFileSync("src/index.ts", "utf8");
 const diarySearchSource = fs.readFileSync("src/features/diary-search.ts", "utf8");
-const i18nSource = fs.readFileSync("src/i18n.ts", "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const compatibility = fs.readFileSync("docs/siyuan-compatibility.md", "utf8");
 
 assert.match(settings, /data-diary-integration/, "settings must mark the diary integration group");

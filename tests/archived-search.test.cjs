@@ -7,7 +7,7 @@ const ts = require("typescript");
 
 const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
-const i18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18n = require("./i18n-dictionary-source.cjs")();
 const styles = readComponentsScss();
 /* 归档视图已外置（15.0-A）：标记断言读 render/archived.ts。 */
 const view = fs.readFileSync(path.join(root, "src", "render", "archived.ts"), "utf8");
@@ -54,7 +54,7 @@ assert.match(view, /data-archived-danger/, "危险区容器在位（与恢复批
 assert.match(view, /archived\.dangerHint/, "危险区必须说明不可撤销与恢复点");
 assert.match(bindings, /confirmArchivedRestore/, "恢复必须先经预览确认（重进今日排期数量）");
 assert.match(bindings, /isScheduledToday/, "恢复预览复用 model 排期判定单一实现");
-const archivedI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const archivedI18n = require("./i18n-dictionary-source.cjs")();
 for (const key of ["archived.detailsSummary", "archived.ruleLabel", "archived.linkedOccasion", "archived.anchorLabel", "archived.externalRecords", "archived.resumeToday", "archived.resumeOff", "archived.dangerZone", "archived.dangerHint", "msg.archivedRestoreConfirm"]) {
     const count = archivedI18n.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} 必须中英双语齐备（当前 ${count}）`);

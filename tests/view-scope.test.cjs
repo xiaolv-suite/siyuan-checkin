@@ -98,7 +98,7 @@ const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 assert.match(indexSource, /describeViewScope\(scopeNormalization\.scope, scopeResolution\)/, "index 必须构建范围描述");
 assert.match(indexSource, /resolveViewScope\(scopeNormalization\.scope,/, "index 必须解析范围（含缺失条件）");
 for (const key of ["report.scopeLabel", "report.scopeRelativeDays", "report.scopeAll", "report.scopeFilters", "report.scopeMissing", "report.scopeTruncated"]) {
-    const occurrences = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8").split(`"${key}"`).length - 1;
+    const occurrences = require("./i18n-dictionary-source.cjs")().split(`"${key}"`).length - 1;
     assert.ok(occurrences >= 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);
 }
 
@@ -120,7 +120,7 @@ const navBindSource = fs.readFileSync(path.join(root, "src", "render", "bind-pag
 assert.match(navBindSource, /data-saved-view/, "选择器必须绑定应用方法");
 assert.match(navBindSource, /deleteButton\.disabled = !select\.value/, "切换回默认视图时必须同步禁用删除按钮");
 for (const key of ["review.savedViewLabel", "review.savedViewDefault", "review.savedViewSave", "review.savedViewSavePrompt", "review.savedViewDelete", "msg.savedViewSaved", "msg.savedViewLimit"]) {
-    const occurrences = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8").split(`"${key}"`).length - 1;
+    const occurrences = require("./i18n-dictionary-source.cjs")().split(`"${key}"`).length - 1;
     assert.ok(occurrences >= 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);
 }
 
@@ -140,7 +140,7 @@ const reviewExportSource = fs.readFileSync(path.join(root, "src", "render", "rev
 assert.match(reviewExportSource, /data-export-days/, "回顾页必须提供导出范围选择器");
 const navSource = fs.readFileSync(path.join(root, "src", "render", "bind-page-navigation.ts"), "utf8");
 assert.match(navSource, /data-export-days/, "CSV 导出必须读取范围选择器");
-const i18nExportSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nExportSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["review.exportScopeLabel", "review.exportScopeAll", "review.exportScope7", "review.exportScope30", "review.exportScope90", "review.exportScope365"]) {
     const occurrences = i18nExportSource.split(`"${key}"`).length - 1;
     assert.ok(occurrences >= 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);

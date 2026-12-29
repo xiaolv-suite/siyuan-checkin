@@ -50,11 +50,11 @@
     "en": "Lv Check-in"
   },
   "description": {
-    "default": "A flexible habit and check-in workspace for SiYuan.",
-    "zh_CN": "支持分组、模板、统计与扩展集成的思源打卡工作台。",
-    "zh-CN": "支持分组、模板、统计与扩展集成的思源打卡工作台。",
-    "en_US": "A flexible habit and check-in workspace for SiYuan.",
-    "en": "A flexible habit and check-in workspace for SiYuan."
+    "default": "A flexible habit and check-in workspace for SiYuan with streaks, heatmaps, templates, and ecosystem integrations.",
+    "zh_CN": "支持每日打卡、习惯养成、分组模板、热力图统计与生态扩展的思源习惯管理插件。",
+    "zh-CN": "支持每日打卡、习惯养成、分组模板、热力图统计与生态扩展的思源习惯管理插件。",
+    "en_US": "A flexible habit and check-in workspace for SiYuan with streaks, heatmaps, templates, and ecosystem integrations.",
+    "en": "A flexible habit and check-in workspace for SiYuan with streaks, heatmaps, templates, and ecosystem integrations."
   },
   "readme": {
     "default": "README.md",
@@ -75,6 +75,19 @@
     "习惯",
     "目标",
     "check-in",
-    "habit"
+    "habit",
+    "checkin",
+    "habit tracker",
+    "streak",
+    "heatmap",
+    "routine",
+    "daily",
+    "习惯养成",
+    "打卡记录",
+    "每日打卡",
+    "热力图",
+    "连续打卡",
+    "自律",
+    "习惯管理"
   ]
 }

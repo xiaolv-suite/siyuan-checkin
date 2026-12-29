@@ -57,7 +57,7 @@ assert.match(settingsSource, /healthCandidates\(ctx\.store\.items/, "the setting
 assert.match(settingsSource, /healthItemOptions\(binding\.itemId, binding\.metric\)/, "each binding filters by its own metric");
 assert.match(settingsSource, /healthItemOptions\("", "steps"\)/, "the new-binding template defaults to steps");
 assert.match(settingsSource, /set\.healthNoMatching/, "an empty candidate list shows a placeholder instead of silence");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 assert.equal((i18nSource.match(/"set\.healthNoMatching":/g) || []).length, 2, "the placeholder exists in both dictionaries");
 const preFixSettings = tryGitShow("7e2b523:src/render/settings.ts");
 if (preFixSettings !== null) {

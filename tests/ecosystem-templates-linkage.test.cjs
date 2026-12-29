@@ -13,7 +13,7 @@ console.log("Starting ecosystem-templates-linkage tests...");
 
 const root = path.join(__dirname, "..");
 const srcCatalog = fs.readFileSync(path.join(root, "src", "catalog.ts"), "utf8");
-const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const srcI18n = require("./i18n-dictionary-source.cjs")();
 const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const srcIntegrations = fs.readFileSync(path.join(root, "src", "integrations.ts"), "utf8");
 

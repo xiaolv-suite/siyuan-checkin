@@ -104,7 +104,7 @@ const srcFragments = fs.readFileSync(path.join(root, "src", "render", "fragments
 const srcBindToday = fs.readFileSync(path.join(root, "src", "render", "bind-today.ts"), "utf8");
 const srcReview = fs.readFileSync(path.join(root, "src", "render", "review.ts"), "utf8");
 const srcComponents = readComponentsScss();
-const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const srcI18n = require("./i18n-dictionary-source.cjs")();
 
 // 1. fragments.ts 包含精确录入面板中的心流/精力选项
 assert.match(srcFragments, /lc-checkin__energy-selector/, "fragments.ts 必须渲染精力选择器容器");

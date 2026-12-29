@@ -71,7 +71,7 @@ const scss = readComponentsScss();
 assert.match(scss, /\.lc-checkin__name-inference\[hidden\]/, "inference row has a hidden-state style");
 
 /* —— i18n 双语。 —— */
-const i18nSource = read("src/i18n.ts");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["editor.nameSuggestTemplate", "editor.nameSuggestFields", "editor.nameSuggestApply", "editor.nameSuggestDismiss"]) {
     assert.equal(i18nSource.split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }

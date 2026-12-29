@@ -11,6 +11,7 @@ const reviewSource = fs.readFileSync(path.join(root, "src", "render", "review.ts
 const navigationSource = fs.readFileSync(path.join(root, "src", "render", "bind-page-navigation.ts"), "utf8");
 const reportSource = fs.readFileSync(path.join(root, "src", "features", "report.ts"), "utf8");
 const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nDictionary = require("./i18n-dictionary-source.cjs")();
 
 /* 数字快捷键覆盖主今日页 */
 assert.match(source, /private bindQuickKeyboard\(root: HTMLElement\)/);
@@ -58,15 +59,12 @@ assert.match(markdown, /36/, "report includes total events");
 assert.match(markdown, /\| 阅读 \| 7\/7 天 \| 100% \|/, "report renders per-item table rows");
 
 /* i18n 字典：第四波键位齐全且每个语言块内无重复 */
-const zhBlock = i18nSource.slice(i18nSource.indexOf("const zhCN"), i18nSource.indexOf("const enUS"));
-const enBlock = i18nSource.slice(i18nSource.indexOf("const enUS"));
-function duplicateKeys(block) {
-    const keys = [...block.matchAll(/"([a-z.A-Za-z]+)":/g)].map((match) => match[1]);
-    return keys.filter((key, index) => keys.indexOf(key) !== index);
-}
-assert.deepEqual(duplicateKeys(zhBlock), [], "zh-CN dictionary must not contain duplicate keys");
-assert.deepEqual(duplicateKeys(enBlock), [], "en-US dictionary must not contain duplicate keys");
-assert.ok(i18nSource.includes('"occasions.eyebrow": "提醒与计划"'), "occasions eyebrow key exists");
+const zhDict = JSON.parse(fs.readFileSync(path.join(root, "i18n", "zh_CN.json"), "utf8"));
+const enDict = JSON.parse(fs.readFileSync(path.join(root, "i18n", "en_US.json"), "utf8"));
+assert.equal(Object.keys(zhDict).length, new Set(Object.keys(zhDict)).size, "zh-CN dictionary must not contain duplicate keys");
+assert.equal(Object.keys(enDict).length, new Set(Object.keys(enDict)).size, "en-US dictionary must not contain duplicate keys");
+assert.equal(zhDict["occasions.eyebrow"], "提醒与计划", "occasions eyebrow key exists");
+assert.ok(i18nDictionary.includes('"occasions.eyebrow": "提醒与计划"'), "occasions eyebrow key exists in dictionary source");
 assert.ok(source.includes('t("editor.create")') && source.includes('t("editor.edit")'), "editor titles use the dictionary");
 
 /* 发布流水线与走查清单存在 */

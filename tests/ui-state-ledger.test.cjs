@@ -21,7 +21,7 @@ const bindEditor = read("src", "render", "bind-editor.ts");
 const interactionStates = read("src", "ui", "interaction-states.scss");
 const componentsDir = path.join(root, "src", "ui", "components");
 const components = readComponentsScss() + "\n" + (fs.existsSync(componentsDir) ? fs.readdirSync(componentsDir).filter(f => f.endsWith(".scss")).map(f => fs.readFileSync(path.join(componentsDir, f), "utf8")).join("\n") : "");
-const i18n = read("src", "i18n.ts");
+const i18n = require("./i18n-dictionary-source.cjs")();
 
 const bilingual = (key, note) => {
     const occurrences = i18n.split(`"${key}"`).length - 1;

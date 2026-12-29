@@ -17,7 +17,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lc-journal-"));
 fs.writeFileSync(path.join(dir, "journal-templates.js"), ts.transpileModule(read("src/features/journal-templates.ts"), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText);
 const journal = require(path.join(dir, "journal-templates.js"));
 
-const i18nSource = read("src/i18n.ts");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 /* translate 桩：直接从 i18n 源里取 zh 文案——同时验证键真实存在。 */
 const translate = (key) => {
     const match = i18nSource.match(new RegExp(`"${key.replace(/\./g, "\\.")}": "([^"]+)"`));
@@ -199,7 +199,7 @@ assert.match(builderDialogSource, /journal\.builderBoundary/, "边界说明走 i
 assert.match(builderDialogSource, /journal\.templateSummary/, "模板摘要（题数/必答）走 i18n");
 assert.match(builderDialogSource, /templateSummary\(template\)/, "摘要按模板实时生成");
 assert.match(builderDialogSource, /journal\.customInvalid/, "解析错误恢复提示既有");
-const journalI18n = read("src/i18n.ts");
+const journalI18n = require("./i18n-dictionary-source.cjs")();
 for (const key of ["journal.builderBoundary", "journal.templateSummary"]) {
     const count = journalI18n.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} 必须中英双语齐备（当前 ${count}）`);

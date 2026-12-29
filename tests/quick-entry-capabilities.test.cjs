@@ -128,7 +128,7 @@ const prefsSource = fs.readFileSync(path.join(root, "src", "view-preferences.ts"
 assert.match(prefsSource, /source\.defaultOpenMode === "tab" \? "tab" as const : "quick" as const/, "偏好归一 fail-closed 回落快捷弹窗");
 const settingsSource2 = fs.readFileSync(path.join(root, "src", "render", "settings.ts"), "utf8");
 assert.match(settingsSource2, /data-setting-open-mode/, "设置页提供默认打开方式选择行");
-const i18nSource2 = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource2 = require("./i18n-dictionary-source.cjs")();
 for (const key of ["set.openMode", "set.openModeHint", "set.openModeQuick", "set.openModeTab"]) {
     assert.equal(i18nSource2.split(`"${key}"`).length - 1, 2, `${key} 必须中英双语齐备`);
 }

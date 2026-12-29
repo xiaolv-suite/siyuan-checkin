@@ -75,7 +75,7 @@ if (preFixIndex !== null) {
 }
 
 /* —— 夹具 5：i18n 双语键在位。 —— */
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 assert.equal((i18nSource.match(/"msg\.occasionOverridesCleared":/g) || []).length, 2, "the notice exists in both dictionaries");
 
 console.log("occasion-edit: all assertions passed");

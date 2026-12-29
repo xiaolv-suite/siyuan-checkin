@@ -44,7 +44,7 @@ const bindSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "
 assert.match(bindSource, /const duplicates = findSimilarOccasions\(host\.occasionStore\.occasions, String\(data\.get\("name"\) \|\| ""\)\)/, "the submit consults the duplicate finder");
 assert.match(bindSource, /if \(!host\.editingOccasionId\) \{/, "only the create path checks duplicates");
 assert.match(bindSource, /msg\.occasionDuplicate/, "the confirm copy is bilingual-driven");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 assert.equal((i18nSource.match(/"msg\.occasionDuplicate":/g) || []).length, 2, "the duplicate copy exists in both dictionaries");
 const preFixBind = tryGitShow("f65e118:src/render/bind-occasions.ts");
 if (preFixBind !== null) {

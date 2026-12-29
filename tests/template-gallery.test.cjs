@@ -12,7 +12,7 @@ const catalog = fs.readFileSync("src/catalog.ts", "utf8");
 const editor = fs.readFileSync("src/render/editor.ts", "utf8");
 const bindEditor = fs.readFileSync("src/render/bind-editor.ts", "utf8");
 const indexSource = fs.readFileSync("src/index.ts", "utf8");
-const i18nSource = fs.readFileSync("src/i18n.ts", "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const viewPrefs = fs.readFileSync("src/view-preferences.ts", "utf8");
 
 /* 目录映射完整性：72 个内置模板的名称键与分组键不允许回退到中文原文。 */

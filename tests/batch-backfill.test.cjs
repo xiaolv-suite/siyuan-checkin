@@ -123,7 +123,7 @@ const componentsScss = require("./helpers/read-components-scss.cjs").readCompone
 assert.match(componentsScss, /\.lc-checkin__text-button\s*\{[^}]*font-size:\s*12px;/, "existing text-button remains the visual owner (no new global classes)");
 
 /* —— 5. 双语。 —— */
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["review.batchPreviewAria", "review.batchPreviewHint", "review.batchValuePlaceholder", "review.batchValueAria", "review.batchSubmit", "review.batchSubmitConfirm", "review.batchCancel", "review.batchBinaryFixed", "review.batchReasonExisting", "review.batchReasonOffSchedule", "review.batchReasonLimit", "review.batchReasonJournal", "review.batchValueMissing", "review.batchValueInvalid", "review.dayBackfill", "review.dayBackfillAria", "review.dayBackfillEmpty"]) {
     const count = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} must exist in both locales (${count})`);

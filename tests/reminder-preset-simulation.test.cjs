@@ -15,7 +15,7 @@ const root = path.join(__dirname, "..");
 const prefSource = fs.readFileSync(path.join(root, "src", "features", "reminder-preferences.ts"), "utf8");
 const settingsSource = fs.readFileSync(path.join(root, "src", "render", "settings.ts"), "utf8");
 const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 
 /* —— 断言 1：源码接线守门 —— */
 assert.match(prefSource, /export const REMINDER_PRESET_SCHEMES/, "reminder-preferences exports REMINDER_PRESET_SCHEMES");

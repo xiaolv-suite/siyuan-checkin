@@ -101,7 +101,7 @@ assert.equal(formatTimeOnly("invalid"), "00:00");
 const srcViewPref = fs.readFileSync(path.join(root, "src", "view-preferences.ts"), "utf8");
 const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const srcSettings = fs.readFileSync(path.join(root, "src", "render", "settings.ts"), "utf8");
-const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const srcI18n = require("./i18n-dictionary-source.cjs")();
 
 // 1. view-preferences 字段与归一化（OPT-02：新装默认关 + 老档 enabled 原样保留）
 assert.ok(srcViewPref.includes("lifelogJournal: {enabled: boolean; includeSkip: boolean; sectionHeader: string; choice?: \"on\" | \"off\"};"), "CheckinViewPreferences must include lifelogJournal");

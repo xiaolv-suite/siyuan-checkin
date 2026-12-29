@@ -71,7 +71,7 @@ if (preFixIndex !== null && preFixBind !== null) {
 }
 
 /* —— 夹具 4：i18n 双语键在位。 —— */
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 assert.equal((i18nSource.match(/"editor\.dirtyLeaveConfirm":/g) || []).length, 2, "the confirm copy exists in zh-CN and en-US");
 
 console.log("editor-draft: all assertions passed");

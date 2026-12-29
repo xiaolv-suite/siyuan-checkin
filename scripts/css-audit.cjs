@@ -34,8 +34,9 @@ function cssAudit(cssPath) {
     const tsBlob = readSources(path.join(__dirname, "..", "src"), /\.ts$/);
 
     /* 宿主/运行时注入类：插件只做覆盖样式，不会在自身 TS 里拼出类名。
-       protyle-content 由思源编辑器生成；lv-ai-thinking__cancel 由 lv-kit 思考卡运行时创建。 */
-    const externalRuntimeClasses = new Set(["protyle-content", "lv-ai-thinking__cancel"]);
+       protyle-content 由思源编辑器生成；lv-ai-thinking__cancel 由 lv-kit 思考卡运行时创建；
+       breathing 由 DockTomato（小驴番茄）第三方运行时挂载，本仓只做 .lc-checkin 作用域覆盖。 */
+    const externalRuntimeClasses = new Set(["protyle-content", "lv-ai-thinking__cancel", "breathing"]);
     const dead = [];
     const dynamicSuspect = [];
     for (const cls of [...classes].sort()) {

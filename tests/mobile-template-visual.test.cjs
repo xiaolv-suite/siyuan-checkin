@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
-const i18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18n = require("./i18n-dictionary-source.cjs")();
 const components = readComponentsScss();
 
 // Archive is the reversible delete operation and must have a visible, labelled action in the editor.

@@ -40,7 +40,7 @@ const analytics = require(path.join(dir, "analytics.js"));
 const srcAnalytics = fs.readFileSync(path.join(root, "src", "analytics.ts"), "utf8");
 const srcReview = fs.readFileSync(path.join(root, "src", "render", "review.ts"), "utf8");
 const srcTodayBindings = fs.readFileSync(path.join(root, "src", "render", "today-bindings.ts"), "utf8");
-const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const srcI18n = require("./i18n-dictionary-source.cjs")();
 const srcComponentsScss = readComponentsScss();
 
 // 1. analytics 导出

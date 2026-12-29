@@ -118,7 +118,7 @@ assert.match(viewPrefSource, /occasionRemindOnce: false/, "默认关闭（原逐
 assert.match(viewPrefSource, /occasionRemindOnce: source\.occasionRemindOnce === true/, "归一化必须只认布尔 true");
 
 /* —— 6. 双语键齐备 —— */
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["msg.dailyReminder", "msg.reminderDigestToday", "msg.reminderDigestOverdue", "msg.reminderDigestJoin", "msg.reminderDigestNames", "msg.reminderDigestNameJoin", "msg.reminderDigestOverflow", "set.reminderAdvanceOnce", "set.reminderAdvanceOnceHint"]) {
     const occurrences = i18nSource.split(`"${key}"`).length - 1;
     assert.equal(occurrences, 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);

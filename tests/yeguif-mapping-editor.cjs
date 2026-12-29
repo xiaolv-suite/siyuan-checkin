@@ -24,6 +24,7 @@ async function verifyMappings() {
                 for (const width of [320, 980]) {
                     const page = await browser.newPage({viewport: {width, height: 850}});
                     await page.setContent('<main id="primary" style="container-type:inline-size;container-name:lc5"></main><main id="secondary"></main>');
+                    await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
                     await page.addStyleTag({content: `body{margin:12px;font:14px Arial;--lc-checkin-border:#aaa;--lc-checkin-muted:#666;color:${theme === "dark" ? "#eee" : "#111"};background:${theme === "dark" ? "#17151c" : "#fff"}}main{max-width:100%}button,input,select{font:inherit}[data-yeguif-mapping-rows]{max-height:550px;overflow:auto}.lc-checkin__settings-inline{display:flex;flex-wrap:wrap;gap:8px}${stylesheet}`});
                     await page.evaluate(({modules, language}) => {
                         const cache = new Map();

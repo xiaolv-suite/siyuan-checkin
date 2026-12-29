@@ -45,7 +45,7 @@ assert.match(viewSource, /occ\.doneCount/, "the row surfaces the completion coun
 assert.match(viewSource, /occ\.historyCapped/, "a full window surfaces the truncation badge");
 assert.match(viewSource, /occ\.historyCappedHint/, "the badge title carries the full policy copy");
 assert.match(viewSource, /keptCompletions >= 120/, "the cap triggers exactly at the retention window");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["occ.doneCount", "occ.historyCapped", "occ.historyCappedHint"]) {
     assert.equal((i18nSource.match(new RegExp(`"${key}":`, "g")) || []).length, 2, `${key} exists in both dictionaries`);
 }

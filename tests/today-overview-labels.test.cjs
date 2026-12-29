@@ -27,7 +27,7 @@ function loadProduction(relative) {
 
 /* —— 1. 静态守门 —— */
 {
-    const i18nSource = fs.readFileSync(path.join(srcRoot, "i18n.ts"), "utf8");
+    const i18nSource = require("./i18n-dictionary-source.cjs")();
     for (const key of ["today.progressLabel", "today.progressAria", "today.bestStreakTitle", "today.focusMoment"]) {
         assert.equal(i18nSource.split(`"${key}"`).length - 1, 2, `${key} must exist in zh-CN and en-US`);
     }

@@ -71,7 +71,7 @@ const editorSource = fs.readFileSync(path.join(__dirname, "..", "src/render/edit
 assert.match(editorSource, /name="streakToleranceDays"/, "editor advanced section must expose the tolerance input");
 const modelSource = fs.readFileSync(path.join(__dirname, "..", "src/model.ts"), "utf8");
 assert.match(modelSource, /schedule\.type === "quota"\) return 0/, "quota schedules must not stack tolerance");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src/i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["editor.streakToleranceLabel", "editor.streakToleranceOff", "editor.streakToleranceHint"]) {
     assert.equal(i18nSource.split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }

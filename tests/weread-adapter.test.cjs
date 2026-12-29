@@ -273,7 +273,7 @@ const frameworkSource = fs.readFileSync(path.join(__dirname, "..", "src/features
 assert.match(frameworkSource, /"official-pull"/, "source channel enum extended with official-pull");
 const privacySource = fs.readFileSync(path.join(__dirname, "..", "src/features/privacy-scope.ts"), "utf8");
 assert.match(privacySource, /external\("weread", source\.wereadIntegration\)/, "privacy control plane wired");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src/i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["source.weread", "set.wereadIntegration", "set.wereadTitle", "set.wereadHint", "set.wereadToday", "set.wereadToggle", "set.wereadItem", "set.wereadItemHint", "set.wereadItemChoose", "set.wereadFinishItem", "set.wereadFinishItemHint", "set.wereadFinishItemChoose", "set.wereadNotesItem", "set.wereadNotesItemHint", "set.wereadNotesItemChoose", "set.wereadKey", "set.wereadKeyHint", "set.wereadKeySaved", "set.wereadClearKey", "set.wereadThreshold", "set.wereadThresholdHint", "set.wereadSave", "set.wereadPull", "set.wereadPullIdle", "set.wereadPullOk", "set.wereadPullFail", "set.wereadFinishedStatus", "set.wereadNotesSettled", "set.wereadNotesIncomplete", "set.wereadNotesIdle", "set.wereadPendingRetryable", "set.wereadUpgradeNotice", "msg.wereadNeedConfig", "msg.wereadSaved", "msg.wereadClearKeyConfirm", "msg.wereadClearKeyDone", "msg.wereadPullDone", "msg.wereadPullFail"]) {
     assert.equal(i18nSource.split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }

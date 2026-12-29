@@ -1,6 +1,8 @@
 /* 回顾页碎片渲染：近期事项 / 打卡日志。
    从 index.ts 类方法外置；依赖以显式参数传入，无插件实例状态。 */
 import {t, getPluginLocale} from "../i18n";
+import {templateName} from "../catalog";
+import {SAMPLE_HABITS} from "../features/sample-habits";
 import {daysBetweenHalfOpen} from "../date-keys";
 import {buildTodayDashboard, type TodayDashboard} from "../features/today-dashboard";
 import {buildTodayItemFact} from "../features/today-fact";
@@ -831,6 +833,10 @@ export function renderTodayView(ctx: TodayViewContext): string {
                     </ul>
                 </details>`}
                 <button class="lc-checkin__primary-button lc-checkin__onboard-start" type="button" data-action="add">${t("today.addFirst")}</button>
+                <div class="lc-checkin__empty-actions lc-checkin__sample-habits" data-sample-habits>
+                    <span class="lc-checkin__sample-habits-label">${t("today.sampleHabitsTitle")}</span>
+                    ${SAMPLE_HABITS.map((habit) => `<button class="lc-checkin__text-button lc-checkin__sample-habit" type="button" data-action="sample-habit" data-sample-habit="${escapeHtml(habit.name)}">${habit.icon} ${escapeHtml(templateName({name: habit.name}))}</button>`).join("")}
+                </div>
                 ${onboardingSkipped ? "" : `<button class="lc-checkin__text-button lc-checkin__onboard-skip" type="button" data-action="skip-onboard">${t("today.onboardSkip")}</button>`}
             </div>` : !scheduledItems.length ? `
             <div class="lc-checkin__empty">

@@ -119,7 +119,7 @@ assert.match(reportSource3, /report\.contextWeekday/, "报告必须渲染情境�
     const frozen = Object.freeze([{note: "累", localDate: "2026-09-24"}, {note: "生病", localDate: "2026-09-24"}, {note: "失眠", localDate: "2026-09-17"}]);
     assert.equal(cn.crossTabulateContextWeekdays(frozen).length, 1);
 }
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["report.contextTitle", "report.contextInsufficient", "report.contextToken.resistance", "report.contextToken.time", "report.contextToken.environment", "report.contextToken.health", "report.contextToken.mood", "report.contextToken.other", "report.contextWeekday"]) {
     const occurrences = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(occurrences >= 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);

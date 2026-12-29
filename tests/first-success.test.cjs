@@ -85,7 +85,7 @@ assert.match(fragmentsSource, /firstSuccessSkipped === true/, "被跳过时空�
 assert.match(fragmentsSource, /data-action="skip-onboard"/, "引导卡片必须提供跳过按钮");
 const bindTodaySource = fs.readFileSync(path.join(root, "src", "render", "bind-today.ts"), "utf8");
 assert.match(bindTodaySource, /data-action='skip-onboard'/, "跳过按钮必须绑定宿主方法");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const occurrences = i18nSource.split('"today.onboardSkip"').length - 1;
 assert.ok(occurrences >= 2, `today.onboardSkip 必须中英双语齐备（当前 ${occurrences} 处）`);
 

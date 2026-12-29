@@ -69,7 +69,7 @@ for (const hook of ["data-summary-resident", "data-summary-toggle", "data-summar
 }
 
 /* i18n：新键中英双语齐备（沿用 i18n-parity 的行级计数口径）。 */
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src/i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const summaryKeys = [
     "set.summaryTitle", "set.summaryHint", "set.summaryToggle", "set.summaryDoc", "set.summaryDocHint",
     "set.summaryDocPending", "set.summarySave", "set.summaryWriteNow", "set.summaryWriteNowHint",

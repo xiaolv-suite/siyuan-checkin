@@ -77,7 +77,7 @@ assert.match(editorSource, /fallback: RECOMMENDED_TEMPLATES/, "static picks rema
 assert.match(editorSource, /data-template-recommended/, "recommended row markers stay stable for walkthroughs");
 assert.match(editorSource, /localizeName: \(name: string\) => templateName\(\{name\}\)/, "exclusion compares localized display names too");
 assert.match(editorSource, /candidate\.archived/, "archived projects do not shape recommendations");
-const i18nSource = read("src/i18n.ts");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["editor.recommendedTemplates", "editor.recommendedHint"]) {
     assert.equal(i18nSource.split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }

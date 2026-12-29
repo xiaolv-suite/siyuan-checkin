@@ -54,7 +54,7 @@ assert.match(editorSource, /input name="quickSteps" type="text"/, "editor expose
 assert.match(editorSource, /data-quick-steps-field/, "editor wraps the field for conditional visibility");
 assert.match(saveFormSource, /data\.get\("quickSteps"\)/, "save reads the field");
 for (const key of ["editor.quickStepsLabel", "editor.quickStepsHint", "editor.quickStepsPlaceholder"]) {
-    const count = (read("src/i18n.ts").match(new RegExp(`"${key}"`, "g")) || []).length;
+    const count = (require("./i18n-dictionary-source.cjs")().match(new RegExp(`"${key}"`, "g")) || []).length;
     assert.equal(count, 2, `${key} exists in both locales`);
 }
 

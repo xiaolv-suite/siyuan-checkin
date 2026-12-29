@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 
@@ -92,7 +93,7 @@ function auditTranslationCalls(program, options) {
     assert.ok(moduleSymbol, "the i18n module must have a module symbol");
     const translationSymbol = checker.getExportsOfModule(moduleSymbol).find((symbol) => symbol.name === "t");
     assert.ok(translationSymbol, "the i18n module must export t");
-    const dictionaries = readDictionaries(i18nSource);
+    const dictionaries = options.dictionaries || readDictionaries(i18nSource);
     const calls = [];
     const issues = [];
     const boundaries = [];
@@ -160,7 +161,11 @@ function auditProject(root) {
     const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(configPath));
     assert.deepEqual(parsed.errors, [], "the project config must parse");
     const program = ts.createProgram(parsed.fileNames, parsed.options);
-    return auditTranslationCalls(program, {root, i18nFile: path.join(root, "src", "i18n.ts"), sourceFiles: parsed.fileNames});
+    const dictionaries = new Map([
+        ["zhCN", new Map(Object.entries(JSON.parse(fs.readFileSync(path.join(root, "i18n", "zh_CN.json"), "utf8"))))],
+        ["enUS", new Map(Object.entries(JSON.parse(fs.readFileSync(path.join(root, "i18n", "en_US.json"), "utf8"))))],
+    ]);
+    return auditTranslationCalls(program, {root, i18nFile: path.join(root, "src", "i18n.ts"), sourceFiles: parsed.fileNames, dictionaries});
 }
 
 module.exports = {auditProject, auditTranslationCalls};

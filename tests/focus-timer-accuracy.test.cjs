@@ -12,7 +12,7 @@ const sourceRoot = path.join(__dirname, "..", "src");
 
 /* 断言 1：源码静态钉 */
 const timerSource = fs.readFileSync(path.join(sourceRoot, "render", "focus-timer.ts"), "utf8");
-const i18nSource = fs.readFileSync(path.join(sourceRoot, "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 
 assert.match(
     timerSource,

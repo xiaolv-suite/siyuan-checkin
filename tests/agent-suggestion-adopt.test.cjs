@@ -82,7 +82,7 @@ assert.equal(replaced[0].target, 9);
 /* ——— 5. 宿主与 UI 接线 ——— */
 const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const srcBind = fs.readFileSync(path.join(root, "src", "render", "bind-page-navigation.ts"), "utf8");
-const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const srcI18n = require("./i18n-dictionary-source.cjs")();
 assert.match(srcIndex, /async applySuggestionRevision\(itemId: string, suggestionId: string\): Promise<boolean>/, "宿主必须暴露 applySuggestionRevision");
 assert.match(srcIndex, /catch \{ this\.store = previous; showMessage\(t\("msg\.saveFail"\)\); throw new Error\("suggestion-adopt-failed"\); \}/, "持久化失败必须回滚并抛出");
 assert.match(srcIndex, /source: "suggestion-adopt"/, "采纳动作必须留下审计条目");

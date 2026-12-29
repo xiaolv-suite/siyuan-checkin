@@ -77,7 +77,7 @@ const modelSource = fs.readFileSync(path.join(sourceRoot, "model.ts"), "utf8");
 assert.match(modelSource, /tombstonesByEventId\.set/, "墓碑写入逻辑保持单一实现未被绕过");
 
 /* —— 6. 双语键齐备 —— */
-const i18nSource = fs.readFileSync(path.join(sourceRoot, "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["trust.reasonThreshold", "trust.reasonFinish", "trust.reasonNotes", "trust.reasonInbox", "trust.reasonNoteQuery", "trust.reasonTomato", "trust.reasonYeguif"]) {
     const occurrences = i18nSource.split(`"${key}"`).length - 1;
     assert.equal(occurrences, 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);

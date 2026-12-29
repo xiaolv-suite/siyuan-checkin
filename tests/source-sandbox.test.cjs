@@ -115,7 +115,7 @@ assert.match(indexSource, /private sourceSandboxOutcomes/, "host holds session-o
 assert.match(indexSource, /runSourceSandbox\(source: SandboxSource, text: string, root\?: HTMLElement\): void/, "host exposes the root-scoped dry-run");
 assert.match(indexSource, /this\.runSourceSandbox\(source, settings\.sourceSandboxTexts\[source\] \|\| "", root\)/, "settings sandbox writes and rerenders only its owning root");
 assert.ok(!/saveData\(.*sandbox/i.test(indexSource), "sandbox payloads are never persisted");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["today.sandboxTitle", "today.sandboxHint", "today.sandboxRun", "today.sandboxPlaceholder.yeguif", "today.sandboxPlaceholder.health", "today.sandboxPlaceholder.notequery", "today.sandbox.reason.invalid", "today.sandbox.reason.unmapped", "today.sandbox.reason.future", "today.sandbox.reason.unmatched", "today.sandboxSummary", "today.sandboxTruncated", "today.sandboxNote"]) {
     const count = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} must exist in both locales (${count})`);

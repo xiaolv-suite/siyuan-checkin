@@ -6,7 +6,7 @@ const path = require("node:path");
 const ts = require("typescript");
 
 const reviewSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "review.ts"), "utf8");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const stylesSource = readComponentsScss();
 assert.match(reviewSource, /buildLocalSummaryText/);
 assert.match(reviewSource, /data-summary-source="local"/);

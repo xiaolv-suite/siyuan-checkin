@@ -25,7 +25,7 @@ const {previewTodayLifelogMarkdown, formatLifelogEntry} = mod.exports;
 
 const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const srcSettings = fs.readFileSync(path.join(root, "src", "render", "settings.ts"), "utf8");
-const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const srcI18n = require("./i18n-dictionary-source.cjs")();
 
 // 1. undo 联动 deleteBlock
 assert.ok(srcIndex.includes('channel: "lifelog-journal-reconcile"'), "index.ts must record the shared LifeLog reconcile audit entry");

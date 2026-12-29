@@ -80,7 +80,7 @@ assert.match(bindSource, /!root\.isConnected[\s\S]*isCurrentEditorSession/, "fil
 assert.match(indexSource, /root\.isConnected \? this\.rootContexts\.get\(root\) : undefined/, "async import completion never re-registers a closed root");
 assert.match(indexSource, /this\.userTemplates = previous/, "save failure rolls back to the previous templates");
 assert.match(indexSource, /templateImport: editor\.templateImportSession/, "editor ctx exposes the root-local session");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["editor.importLabel", "editor.importHint", "editor.importErrorInvalid", "editor.importErrorLimit", "editor.importErrorVersion", "editor.importInvalidCount", "editor.importNew", "editor.importSkip", "editor.importReplace", "editor.importSaveAs", "editor.importDuplicateOf", "editor.importMetaNew", "editor.importConfirm", "editor.importCancel", "msg.templateImportDone", "msg.templateImportFail"]) {
     const count = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} must exist in both locales (${count})`);

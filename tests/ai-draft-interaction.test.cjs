@@ -9,7 +9,7 @@ console.log("Starting ai-draft-interaction tests...");
 
 const editorTs = fs.readFileSync(path.join(root, "src", "render", "editor.ts"), "utf8");
 const bindEditorTs = fs.readFileSync(path.join(root, "src", "render", "bind-editor.ts"), "utf8");
-const i18nTs = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nTs = require("./i18n-dictionary-source.cjs")();
 
 // 1. 结构与状态机声明断言 (State Machine Markup)
 {

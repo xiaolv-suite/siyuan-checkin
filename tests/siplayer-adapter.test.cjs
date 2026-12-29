@@ -117,7 +117,7 @@ for (const hook of ["data-siplayer-integration", "data-siplayer-toggle", "data-s
 assert.match(settingsSource, /siplayerControllerAvailable/, "settings context must expose the host capability state");
 assert.match(settingsSource, /data-siplayer-host-state/, "settings markup must show the host capability state separately from local enablement");
 assert.match(indexSource, /detectSiplayerController\(window\)/, "settings render must probe the public SiPlayer controller");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src/i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["set.siplayerTitle", "set.siplayerHint", "set.siplayerToggle", "set.siplayerItem", "set.siplayerItemHint", "set.siplayerItemChoose", "set.siplayerThreshold", "set.siplayerThresholdHint", "set.siplayerSave", "set.siplayerHostAvailable", "set.siplayerHostMissing", "set.siplayerHostUnknown", "msg.siplayerNeedItem", "msg.siplayerSaved", "source.siplayer"]) {
     assert.equal(i18nSource.split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }

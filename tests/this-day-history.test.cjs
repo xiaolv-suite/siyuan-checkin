@@ -88,7 +88,7 @@ assert.match(indexSource, /custom-dailynote-\$\{yyyymmdd\}/, "past diaries locat
 assert.match(indexSource, /msg\.pastDiaryMissing/, "missing diaries degrade to a message (never create documents)");
 const scss = readComponentsScss();
 assert.match(scss, /\.lc-checkin__this-day /, "this-day card has styles");
-const i18nSource = read("src/i18n.ts");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["today.thisDayTitle", "today.thisDayCheckin", "today.thisDayOverflow", "today.thisDayOccasion", "today.thisDayJump", "today.thisDayJumpAria", "msg.pastDiaryMissing"]) {
     assert.equal(i18nSource.split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }

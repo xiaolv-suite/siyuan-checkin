@@ -103,7 +103,7 @@ assert.match(fragmentsSource, /data-manage-item/, "rows carry the item id");
 const bindSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "bind-today.ts"), "utf8");
 assert.match(bindSource, /\[data-manage-edit\].*?host\.showEditor\(item, (?:root|undefined, root)\)/s, "edit opens the editor on the originating root");
 assert.match(bindSource, /\[data-manage-archive\].*?host\.archiveItems\?\.\(\[id\]\)/s, "archive reuses the batch archive pipeline");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["today.manageTitle", "today.manageReasonNotStarted", "today.manageReasonPaused", "today.manageReasonOffSchedule", "today.manageNext", "today.manageEdit", "today.manageArchive"]) {
     const occurrences = (i18nSource.match(new RegExp(`"${key}":`, "g")) || []).length;
     assert.equal(occurrences, 2, `${key} exists in both zh-CN and en-US dictionaries`);

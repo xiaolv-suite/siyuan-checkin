@@ -140,7 +140,7 @@ assert.match(apiSource, /holding\?: boolean/, "API getStreaks 返回类型必须
 assert.doesNotMatch(apiSource, /directionById\.get\(itemId\) === "atMost"/, "不得回退到静态方向判定（会漏掉按日修订的方向切换）");
 const docsSource = fs.readFileSync(path.join(root, "docs", "api-v5.md"), "utf8");
 assert.match(docsSource, /milestones\?: \{achieved: number; next\?: number; progressPct: number\}/, "API 文档必须同步 milestones 字段");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["today.abstinenceDay", "today.abstinenceNext", "item.milestoneTitle"]) {
     const occurrences = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(occurrences >= 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);
@@ -193,7 +193,7 @@ assert.match(indexSource2, /aggregateMissedWeekdays\(missedWeekdaySlices\)/, "in
 assert.match(indexSource2, /aggregateMissedTimeSlots\(missedSlotSlices\)/, "index 必须聚合漏卡时段");
 assert.match(indexSource2, /interpretTargetLoad\(stalledFacts/, "index 必须从同一份事实生成目标负荷卡");
 assert.match(indexSource2, /windowStartDate = day/, "index 必须记录观察窗首日");
-const i18nSource2 = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource2 = require("./i18n-dictionary-source.cjs")();
 {
     const occurrences = i18nSource2.split('"report.missedTimeTitle"').length - 1;
     assert.ok(occurrences >= 2, `report.missedTimeTitle 必须中英双语齐备（当前 ${occurrences} 处）`);

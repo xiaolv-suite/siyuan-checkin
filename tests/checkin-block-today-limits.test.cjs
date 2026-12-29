@@ -17,7 +17,7 @@ const sourceRoot = path.join(root, "src");
 const blockSource = fs.readFileSync(path.join(sourceRoot, "features", "checkin-block.ts"), "utf8");
 const rendererSource = fs.readFileSync(path.join(sourceRoot, "render", "block-renderer.ts"), "utf8");
 const indexSource = fs.readFileSync(path.join(sourceRoot, "index.ts"), "utf8");
-const i18nSource = fs.readFileSync(path.join(sourceRoot, "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 
 assert.match(blockSource, /block\.todayTruncated/, "T-1801: checkin-block uses block.todayTruncated key");
 assert.match(blockSource, /data-jump-today/, "T-1801: checkin-block marks data-jump-today for direct navigation");

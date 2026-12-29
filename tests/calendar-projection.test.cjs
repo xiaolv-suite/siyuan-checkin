@@ -146,7 +146,7 @@ const editorSource = fs.readFileSync(path.join(__dirname, "..", "src/render/edit
 assert.ok(editorSource.includes("data-taskhorizon-visible-field") && editorSource.includes("name=\"taskHorizonVisible\""), "editor advanced section must expose the switch");
 const saveFormSource = fs.readFileSync(path.join(__dirname, "..", "src/render/save-form.ts"), "utf8");
 assert.ok(saveFormSource.includes("taskHorizonVisible") && saveFormSource.includes("taskHorizonCalendarVisible: false as const"), "save path must materialize only explicit hidden");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src/i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["editor.thVisible", "editor.thVisibleHint"]) {
     assert.equal(i18nSource.split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }

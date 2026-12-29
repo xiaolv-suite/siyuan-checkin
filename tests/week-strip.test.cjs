@@ -38,7 +38,7 @@ const cssSource = readComponentsScss();
 assert.match(cssSource, /week-strip button\.lc-checkin__day-chip:focus-visible/, "keyboard focus ring for strip buttons");
 
 /* —— i18n 双语键在位。 —— */
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["today.chipStatus.empty", "today.chipStatus.pending", "today.chipStatus.partial", "today.chipStatus.complete", "today.chipLapse"]) {
     assert.equal((i18nSource.match(new RegExp(`"${key}":`, "g")) || []).length, 2, `${key} exists in both dictionaries`);
 }

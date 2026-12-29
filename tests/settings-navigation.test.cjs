@@ -733,7 +733,7 @@ assert.equal((settingsSourceT1442.match(/lc-checkin__source-steps/g) || []).leng
 /* T-1553 来源卡动作语义统一：摄取型=立即读取、拉取型=立即拉取（唯一入口）、
    含义模糊的「立即刷新」（set.sourceRetry）全量退役；步骤+边界长文折入
    data-source-advanced（搜索过滤会自动展开命中的 details，可达性不降级）。 */
-const i18nSourceT1553 = read("src", "i18n.ts");
+const i18nSourceT1553 = require("./i18n-dictionary-source.cjs")();
 assert.equal((i18nSourceT1553.match(/"set\.sourceRetry"/g) || []).length, 0, "set.sourceRetry 键必须退役（中英词典均删除）");
 for (const key of ["set.sourceReadNow", "set.sourceAdvanced"]) {
     assert.ok((i18nSourceT1553.match(new RegExp(`"${key}"`, "g")) || []).length >= 2, `${key} 必须中英双语齐备`);
@@ -877,7 +877,7 @@ for (const className of ["lc-checkin__document-target-heading", "lc-checkin__doc
 const targetStyle = readComponentsScss();
 assert.match(targetStyle, /\.lc-checkin__document-target-card[\s\S]*min-height: 44px/, "目标卡片控件必须保留 44px 触控高度");
 assert.match(targetStyle, /\.lc-checkin__document-target-copy small[\s\S]*overflow-wrap: anywhere/, "目标说明必须允许长文案换行");
-const panelI18n = read("src", "i18n.ts");
+const panelI18n = require("./i18n-dictionary-source.cjs")();
 const stepKeys = [];
 for (const source of ["Diary", "Summary", "Sireader", "Health", "Siplayer", "Weread", "Yeguif"]) {
     for (let step = 1; step <= 4; step += 1) stepKeys.push(`set.steps${source}${step}`);

@@ -6,7 +6,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const editorSource = fs.readFileSync(path.join(root, "src", "render", "editor.ts"), "utf8");
-const i18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18n = require("./i18n-dictionary-source.cjs")();
 const liveStyles = readComponentsScss();
 
 // Built-in templates are applied through real buttons; saving stays a native form submit.

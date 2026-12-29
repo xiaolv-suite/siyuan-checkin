@@ -6,16 +6,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.join(__dirname, "..");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
-
-function dictKeys(name) {
-    const match = new RegExp(`const ${name}: Dict = \\{([\\s\\S]*?)\\n\\};`).exec(i18nSource);
-    assert.ok(match, `i18n.ts 必须声明 const ${name}: Dict`);
-    return new Set([...match[1].matchAll(/"([^"]+)"\s*:/g)].map(m => m[1]));
-}
-
-const zhKeys = dictKeys("zhCN");
-const enKeys = dictKeys("enUS");
+const zhDict = JSON.parse(fs.readFileSync(path.join(root, "i18n", "zh_CN.json"), "utf8"));
+const enDict = JSON.parse(fs.readFileSync(path.join(root, "i18n", "en_US.json"), "utf8"));
+const zhKeys = new Set(Object.keys(zhDict));
+const enKeys = new Set(Object.keys(enDict));
 
 const zhOnly = [...zhKeys].filter(k => !enKeys.has(k));
 const enOnly = [...enKeys].filter(k => !zhKeys.has(k));

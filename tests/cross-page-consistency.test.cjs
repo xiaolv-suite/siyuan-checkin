@@ -141,7 +141,7 @@ try {
     });
 
     check("visible copy goes through t() at the audit-named sites (T-1623)", () => {
-        const i18nSource = read("src", "i18n.ts");
+        const i18nSource = fs.readFileSync("src/i18n.ts", "utf8");
         /* t() 全量替换：split/join 而非单次 replace（重复占位符全替换）。 */
         assert.match(i18nSource, /text = text\.split\(`\{\$\{name\}\}`\)\.join\(String\(value\)\)/, "t() 必须全量替换占位符");
         assert.doesNotMatch(i18nSource, /text = text\.replace\(`\{\$\{name\}\}`/, "单次替换必须退役");

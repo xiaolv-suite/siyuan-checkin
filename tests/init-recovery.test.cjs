@@ -10,7 +10,7 @@ const path = require("node:path");
 
 const sourceRoot = path.join(__dirname, "..", "src");
 const indexSource = fs.readFileSync(path.join(sourceRoot, "index.ts"), "utf8");
-const i18nSource = fs.readFileSync(path.join(sourceRoot, "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 
 /* 断言 1：index.ts 渲染失败动作与焦点支持 */
 assert.match(

@@ -86,7 +86,7 @@ assert.match(styles, /\.lc-agent-suggestion-changes/);
 assert.match(styles, /\.lc-agent-suggestion-empty/);
 assert.match(styles, /\.lc-agent-compare-diff/);
 assert.match(styles, /max-height:220px/);
-const i18n = fs.readFileSync("src/i18n.ts", "utf8");
+const i18n = require("./i18n-dictionary-source.cjs")();
 assert.match(i18n, /"agent\.statusPending"/);
 assert.match(i18n, /"agent\.impactSummary"/);
 assert.match(i18n, /"agent\.changeSummary"/);

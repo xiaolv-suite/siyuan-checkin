@@ -26,7 +26,7 @@ for (const marker of [
 }
 
 /* —— 2. calm 文案禁则：用户可见 i18n 文案不得出现愧疚/惩罚措辞。 —— */
-const i18nSource = read("src/i18n.ts");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const banned of ["你落后了", "前功尽弃", "归零", "you've fallen behind", "back to zero"]) {
     assert.ok(!i18nSource.includes(banned), `user-facing copy must not contain shaming phrase: ${banned}`);
 }

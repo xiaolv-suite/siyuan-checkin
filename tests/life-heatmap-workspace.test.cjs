@@ -21,7 +21,7 @@ assert.match(reviewSrc, /lc-checkin__life-stats/, "review.ts must render life-st
 const navSrc = fs.readFileSync(path.join(__dirname, "..", "src", "render", "bind-page-navigation.ts"), "utf8");
 assert.match(navSrc, /workspace === "lifeHeatmap"/, "bind-page-navigation.ts must whitelist lifeHeatmap in review-workspace click dispatcher");
 
-const i18nSrc = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSrc = require("./i18n-dictionary-source.cjs")();
 assert.match(i18nSrc, /"review\.workspace\.lifeHeatmap": "人生热力图"/, "i18n.ts must define zh-CN label for lifeHeatmap");
 assert.match(i18nSrc, /"review\.workspace\.lifeHeatmap": "Life Heatmap"/, "i18n.ts must define en-US label for lifeHeatmap");
 

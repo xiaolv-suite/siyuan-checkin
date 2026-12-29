@@ -14,7 +14,7 @@ const index = read("src", "index.ts");
 const notice = read("src", "render", "notice.ts");
 const micro = read("src", "render", "micro-reflection-dialog.ts");
 const bindEditor = read("src", "render", "bind-editor.ts");
-const i18n = read("src", "i18n.ts");
+const i18n = require("./i18n-dictionary-source.cjs")();
 const lvUi = read("src", "render", "ui", "lv-ui.ts");
 const packageJson = JSON.parse(read("package.json"));
 

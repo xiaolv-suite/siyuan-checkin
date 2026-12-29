@@ -102,7 +102,7 @@ const reviewSource = fs.readFileSync(path.join(root, "src", "render", "review.ts
 assert.match(reviewSource, /data-reminder-action="defer"/, "提醒中心必须有延后按钮");
 const bindSource = fs.readFileSync(path.join(root, "src", "render", "bind-page-navigation.ts"), "utf8");
 assert.match(bindSource, /action !== "defer"/, "绑定层必须放行 defer 动作");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["today.reminderQuiet", "review.reminderDefer", "review.reminderDeferAria", "set.reminderQuiet", "set.reminderQuietHint", "set.reminderQuietWindow", "set.reminderQuietUntil"]) {
     const occurrences = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(occurrences >= 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);

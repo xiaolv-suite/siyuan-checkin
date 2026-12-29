@@ -169,7 +169,7 @@ const makeFixture = ({editingOccasionId, confirmResult, saveDelay}) => {
     }
 
     /* —— 夹具 6：i18n 双语键在位。 —— */
-    const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+    const i18nSource = require("./i18n-dictionary-source.cjs")();
     assert.equal((i18nSource.match(/"msg\.occasionTemplateOverwrite":/g) || []).length, 2, "the confirm copy exists in both dictionaries");
 
     console.log("occasion-form: all assertions passed");

@@ -35,7 +35,7 @@ const srcExport = fs.readFileSync(path.join(root, "src", "export.ts"), "utf8");
 const srcEnvelope = fs.readFileSync(path.join(root, "src", "backup-envelope.ts"), "utf8");
 const srcSettings = fs.readFileSync(path.join(root, "src", "render", "settings.ts"), "utf8");
 const srcPluginOps = fs.readFileSync(path.join(root, "src", "plugin-ops.ts"), "utf8");
-const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const srcI18n = require("./i18n-dictionary-source.cjs")();
 
 // 1. 关键符号与接口导出
 assert.match(srcEnvelope, /export function classifyBackupPayload/, "backup-envelope.ts 必须导出 classifyBackupPayload");

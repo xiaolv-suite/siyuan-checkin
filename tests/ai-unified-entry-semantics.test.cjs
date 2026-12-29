@@ -23,7 +23,7 @@ const nld = transpile(path.join(root, "src", "features", "natural-language-draft
 
 console.log("Starting ai-unified-entry-semantics tests...");
 
-const i18nTs = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nTs = require("./i18n-dictionary-source.cjs")();
 const bindEditorTs = fs.readFileSync(path.join(root, "src", "render", "bind-editor.ts"), "utf8");
 const bindNavTs = fs.readFileSync(path.join(root, "src", "render", "bind-page-navigation.ts"), "utf8");
 

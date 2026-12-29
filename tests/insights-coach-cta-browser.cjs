@@ -22,6 +22,7 @@ const production = ts.transpileModule(fs.readFileSync(path.join(repository, "src
                 ${actions.map(action => `<button id="${surface}-${action}-${index}" data-insight-${action}="${item}"><span>${surface} ${action} ${item || "empty"}</span></button>`).join("")}
             </div>`).join("")}
         </section>`).join(""));
+        await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
         // Unrelated imported features are never invoked by this narrow fixture.
         await page.addScriptTag({content: `(() => {
             const exports = {};

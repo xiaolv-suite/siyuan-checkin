@@ -11,17 +11,10 @@ const root = path.join(__dirname, "..");
 const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
 const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 
-function dictBody(name) {
-    const m = new RegExp(`const ${name}: Dict = \\{([\\s\\S]*?)\\n\\};`).exec(i18nSource);
-    assert.ok(m, `i18n.ts 必须声明 const ${name}: Dict`);
-    return m[1];
-}
-const zhBody = dictBody("zhCN");
-const enBody = dictBody("enUS");
-const getVal = (body, key) => {
-    const m = new RegExp(`"${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`).exec(body);
-    return m ? m[1] : null;
-};
+const zhDict = JSON.parse(fs.readFileSync(path.join(root, "i18n", "zh_CN.json"), "utf8"));
+const enDict = JSON.parse(fs.readFileSync(path.join(root, "i18n", "en_US.json"), "utf8"));
+const dictBody = (name) => name === "zhCN" ? zhDict : enDict;
+const getVal = (dict, key) => typeof dict[key] === "string" ? dict[key] : null;
 
 const REASON_KEYS = [
     "journal.reason.cross-day-sync-in-progress",
@@ -41,15 +34,15 @@ const REASON_KEYS = [
 ];
 
 for (const key of REASON_KEYS) {
-    const zh = getVal(zhBody, key);
-    const en = getVal(enBody, key);
+    const zh = getVal(zhDict, key);
+    const en = getVal(enDict, key);
     assert.ok(zh && zh.trim(), `zhCN 缺少 ${key}`);
     assert.ok(en && en.trim(), `enUS 缺少 ${key}`);
     assert.notEqual(zh, en, `${key} 英文值不得直接复制中文`);
     assert.equal(/[\u4e00-\u9fff]/.test(en), false, `${key} 英文值不得含中文`);
 }
-assert.match(getVal(zhBody, "journal.reason.cross-day-sync-in-progress"), /同步/, "同步中文案必须可读");
-assert.match(getVal(enBody, "journal.reason.cross-day-sync-in-progress"), /sync/i, "同步中英文案必须可读");
+assert.match(getVal(zhDict, "journal.reason.cross-day-sync-in-progress"), /同步/, "同步中文案必须可读");
+assert.match(getVal(enDict, "journal.reason.cross-day-sync-in-progress"), /sync/i, "同步中英文案必须可读");
 
 /* 提取 index.ts 中 showJournalTargetFailure + journalFailureReasonText 真实源码执行 */
 const start = indexSource.indexOf("    /** 用户可见的日记目标失败");

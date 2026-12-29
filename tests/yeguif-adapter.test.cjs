@@ -169,11 +169,11 @@ for (const hook of ["data-yeguif-integration", "data-yeguif-toggle", "data-choic
 }
 assert.match(settingsSource, /renderYeguifMappings\(\)/);
 assert.match(indexSource, /buildYeguifActionMoment\(entry.localDate, entry.startMinutes, entry.startSecond\)/);
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["source.yeguif", "set.yeguifIntegration", "set.yeguifTitle", "set.yeguifHint", "set.yeguifToggle", "set.yeguifItem", "set.yeguifItemHint", "set.yeguifItemChoose", "set.yeguifNotebook", "set.yeguifNotebookHint", "set.yeguifNotebookChoose", "set.yeguifNotebookLoad", "set.yeguifNotebookLoading", "set.yeguifNotebookFailed", "set.yeguifNotebookPending", "set.stepsYeguif1", "set.stepsYeguif2", "set.stepsYeguif3", "set.stepsYeguif4", "msg.yeguifNeedConfig"]) {
     const occurrences = i18nSource.split(`"${key}"`).length - 1;
     assert.equal(occurrences, 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);
 }
-const msgSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const msgSource = require("./i18n-dictionary-source.cjs")();
 assert.match(msgSource, /msg\.yeguifNeedConfig/, "缺配置提示键在位");
 console.log("yeguif adapter gates passed: unbounded mappings, source interval attribution, explicit local moments in three timezones/DST, stable block identity, parsing and host contracts.");

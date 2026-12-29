@@ -17,7 +17,7 @@ assert.match(cssSource, /is-disabled::after \{ content: none; \}/, "the disabled
 /* 渲染层停用徽章（双语）仍是唯一状态来源。 */
 const viewSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "occasions.ts"), "utf8");
 assert.match(viewSource, /occ\.statusDisabled/, "the disabled status comes from the i18n-driven badge");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 assert.equal((i18nSource.match(/"occ\.statusDisabled":/g) || []).length, 2, "statusDisabled exists in both dictionaries");
 
 /* 其余 SCSS 不再持有中文 content（全库清点）。 */

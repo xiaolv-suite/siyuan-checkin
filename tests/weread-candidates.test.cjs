@@ -56,7 +56,7 @@ assert.match(settingsSource, /wereadOptionsFor\(selectedId, "binary"\)/, "finish
 assert.match(settingsSource, /wereadOptionsFor\(selectedId, "numeric"\)/, "notes candidates filter to numeric");
 assert.match(settingsSource, /wereadCandidates\(ctx\.store\.items/, "the settings view uses the shared candidate projection");
 assert.match(settingsSource, /set\.wereadNoMatching/, "an empty candidate list shows a placeholder instead of silence");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 assert.equal((i18nSource.match(/"set.wereadNoMatching":/g) || []).length, 2, "the placeholder exists in both dictionaries");
 const preFixSettings = tryGitShow("7565de5:src/render/settings.ts");
 if (preFixSettings !== null) {

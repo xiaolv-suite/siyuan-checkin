@@ -72,7 +72,7 @@ if (preFixSettings !== null && preFixIndex !== null) {
 /* —— 夹具 5：i18n 双语键在位。 —— */
 const renderSource = fs.readFileSync(path.join(__dirname, "..", "src", "features", "recommendation-render.ts"), "utf8");
 assert.match(renderSource, /data-rec-apply=/, "the renderer emits the apply buttons");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["set.recBlockTitle", "set.recDurationItem", "set.recThreshold", "set.recApply", "set.recNeedsChoice"]) {
     assert.equal((i18nSource.match(new RegExp(`"${key}":`, "g")) || []).length, 2, `${key} exists in both dictionaries`);
 }
