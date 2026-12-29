@@ -1,16 +1,17 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-29（已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`、`v2026.12.51`、`v2026.12.54`；`v2026.12.54` Release id 501168674，Linux CI 实测资产与 sidecar 已回写；`v2026.12.51` Release id 500172651；`v2026.12.50` Release id 499498378；`v2026.12.48` Release id 499221019；本地候选已升版 `2026.12.56` 进入统一发版准备，未打 tag）。
+更新：2026-12-29（已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`、`v2026.12.51`、`v2026.12.54`、`v2026.12.56`；`v2026.12.56` Release id 501755269，Linux CI 实测资产与 sidecar 已回写；`v2026.12.54` Release id 501168674；`v2026.12.51` Release id 500172651；`v2026.12.50` Release id 499498378；`v2026.12.48` Release id 499221019）。
 
-> **发布状态口径（2026-12-29）**：最新已发布的是 `v2026.12.54`（GitHub Release，Release id 501168674；本机 live 同步状态以实际为准）。当前本地 HEAD 领先 `v2026.12.54` tag，属于**下一版本本地候选**：2026.12.56 统一发版之打卡（CSS 等价瘦身 PR #46、F5 农历 1933/2060 表修正与 AXE-CHECKIN-01/02 PR #47，发版准备中，未打 tag；v2026.12.55 未发打卡仓）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.56`；`package.zip.sha256` 已按本地构建回填（正式发布后按 `v2026.12.56` tag CI Release 实际资产回写）。
+> **发布状态口径（2026-12-29）**：最新已发布的是 `v2026.12.56`（GitHub Release，Release id 501755269；本机 live 同步状态以实际为准）。当前本地 HEAD（回写提交前为 `3d6122ca`）与 `v2026.12.56` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.56`；`package.zip.sha256` 已按 Release 实际资产回写。
 
-## v2026.12.56 候选记录（发版准备中，未发布）
+## v2026.12.56 发布记录（已发布，live 待同步）
 
-- 源码版本：`2026.12.56`（本地候选；未打 tag、未发布；`package.zip.sha256` 与发布说明已按本地构建回填，正式发布后按 Release 实际资产回写）。
-- 本地候选构建（2026-12-29，v2026.12.56 本地 Windows 构建）：`dist/index.js` 2217215 B（gzip 665557 B，ratchet 上限 679,057 B、余 13500 B、hard 700000 B 余 34443 B）、`dist/index.css` 837739 B（840 KiB 上限内，余 22421 B）、`dist/kernel.js` 53441 B、`package.zip` 1777878 B / SHA-256 `bc9f0cbf347fddf10e2a554de76875629b08fac8cd45f0869428b1ae8be79dc0`（本地快照留档；`package.zip.sha256` 与发布说明已按本地构建回填）。
+- 源码版本：`2026.12.56`（已发布；live 待同步）。
+- Release 实际构建（2026-12-29，v2026.12.56 tag CI Linux，Release id 501755269，published 2026-12-29T02:17:35Z）：`package.zip` 1777878 B / SHA-256 `24c47fbfd8ac15d05f694bd1c78027931325ad11abf09001326192af891418cd`；`package.zip.sha256` 已按 Release 实际资产回写（asset 78 B / digest `96224220f992a7e021cfc9239b1441693e03a5d9001027c46323cadb59bfe6e8`），发行校验以 GitHub Release 实际资产为准（`dist/index.js` 2217215 B / digest `42be690874989a0a972efc424a97a447f79cab16e31a576efa89050230a92618`、`dist/index.css` 837739 B / digest `01df3048e3448741c15c86c69008a26793fba7478996368666078b421d8e28c1`、`plugin.json` 1967 B / digest `1c63d931b07f09d694bf9c196538245e456985e74204343f2520cf3d334e6ce5`、`release-provenance.json` 8320 B / digest `123c8a5d4c64012cf89dd47baf6b5aba87da30ce15967cbfdfa3949555053e3a`；本地 Windows 快照 1777878 B / SHA-256 `bc9f0cbf347fddf10e2a554de76875629b08fac8cd45f0869428b1ae8be79dc0`（gzip 665557 B / dist/index.js 2217215 B），字节数相同、散列不同，内容等价）。
+- 本地候选构建（2026-12-29，v2026.12.56 本地 Windows 构建）：`dist/index.js` 2217215 B（gzip 665557 B，ratchet 上限 679,057 B、余 13500 B、hard 700000 B 余 34443 B）、`dist/index.css` 837739 B（840 KiB 上限内，余 22421 B）、`dist/kernel.js` 53441 B、`package.zip` 1777878 B / SHA-256 `bc9f0cbf347fddf10e2a554de76875629b08fac8cd45f0869428b1ae8be79dc0`（本地快照留档；Release 实际资产已回写见上行）。
 - CSS 产物等价瘦身（PR #46：`dist/index.css` 859,932 → 837,591 B，-22,341 B，20 组桌面/移动浅深计算样式 0 差异，840 KiB 硬顶余量 2,569 B）、F5 农历表 1933/2060 修正（PR #47：60 个公历日转农历错一天修复）、AXE-CHECKIN-01 移动快速弹层可访问名称与 AXE-CHECKIN-02 浅色移动顶栏日期对比度 >5.6:1。
 - 候选构建期本地验证（2026-12-29，本地 Windows 快照）：`pnpm check`（`tsc --noEmit`）✅；`pnpm run build` ✅；`pnpm run check:bundle` ⚠️ WARN 665557 B（≤ 有效上限 679057 B，hard 700000 B 余 34443 B，ratchet 余 13500 B；未改预算 JSON）；`pnpm run check:release`（本地与 `CI=true`）✅（release manifest 32 assets / rollback rehearsal 31 assets / `Release assets: v2026.12.56 checks passed`）；完整 `pnpm test` ✅；`pnpm run test:mobile` ✅；`ecosystem-reliability` ✅ 81/81；devkit `bazaar-check` ✅ **`BAZAAR_GATE_OK`**（issues 0，listed=2026.12.54，package.zip 31 entries / 1777878 B）。
-- 以上为候选记录，不代表已发布或已同步 live。
+- 以上为发布记录与本地验证记录；本机 live 同步由后续发布流程执行，公开 Release 与已安装版本须分别实查。
 
 ## v2026.12.54 发布记录（已发布，live 待同步）
 
