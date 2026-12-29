@@ -4,6 +4,20 @@
 
 ---
 
+## [v2026.12.60] - 2026-12-29
+
+### 2026.12.60 · Wave 2：运行时词库 JSON 减包、示例习惯、共享底座与农历唯一事实源（打卡）
+> 承接 `v2026.12.59`。本版将中英文 i18n 词库（约 450 KB）迁出主包为运行时按语种加载的 `i18n/zh_CN.json` / `i18n/en_US.json`，空页新增 3 个一键示例习惯（仅点击创建、失败回滚），卸载路径补对称 `onunload()`；同步 lv-kit 2026.12.60 共享底座 36 项（6 个 core 原语）并接入 `check-redlines`；`src/lunar.ts` / `src/kernel-lunar.ts` 两份农历表改复用共享 `core/lv-lunar.ts`；保持 `release.yml` 的 `browser-mode: playwright` + `install-cjk-fonts: true`；不改用户 Markdown、预算 JSON 与本地存储格式。
+
+- **运行时 i18n 词库减包（PR #57 / T-W2-09）**：`src/i18n.ts` 将中英内联词典迁出至 `i18n/zh_CN.json` / `i18n/en_US.json`，浏览器按当前语种运行时 fetch 并缓存、Node/测试同步回退；主包 raw 2132490 → 1731682 B、gzip 656109 → 524336 B（低于 660 KB 告警线）。
+- **示例习惯与卸载收口（PR #57）**：空 Today 页新增 3 个一键示例习惯（喝水 / 阅读 / 拉伸，含近两周示例记录；仅用户显式点击写入，失败回滚 store、已存在不重复创建）；`src/index.ts` 卸载路径补调用 `await this.onunload()`；`plugin.json` 补强中英描述与长尾关键词。
+- **共享底座与红线门禁（PR #58 / Stage B）**：`sync-kit` 36 项，新增 `src/render/core/lv-sync-safe-persist.ts`、`lv-concurrency.ts`、`lv-storage-layers.ts`、`lv-ime.ts`、`lv-lunar.ts`、`lv-kernel-readonly.ts`；同步 `lv-encrypted-notebook` / `lv-notice-kit` 共享资产；4 个 GitHub Action 固定 SHA 并统一 `linux-zip-preflight.yml` Node 24 预检；接入 `scripts/check-redlines.mjs`。
+- **农历表唯一事实源（PR #59）**：`src/lunar.ts`（15 行）与 `src/kernel-lunar.ts`（27 行兼容壳）改复用 `src/render/core/lv-lunar.ts`，删除两份重复表并修复 kernel-lunar 残留 1933/2060 漂移；保留 1933/2060 共 60+4 天权威断言，新增 `tests/helpers/shared-lunar-resolver.cjs` 适配 57 个历史测试，236 测试文件全绿。
+- **文档与验证**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.60-change-log.md` / `docs/releases/release-notes-2026.12.60.md` 同步 2026.12.60；README 仅最新版本直显，历史版本并入唯一折叠区；发布说明不写死 Windows 构建散列，以 GitHub Release 实际资产 / `package.zip.sha256` 为准。
+- **本地构建（2026-12-29）**：`dist/index.js` 1731682 B（gzip 524336 B，ratchet 上限 679057 B、余 154721 B，hard 700000 B 余 175664 B，warn 660000 B 余 135664 B）、`dist/index.css` 837739 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2465 B、`package.zip` 1904719 B（本地 Windows 快照留档；`package.zip.sha256` 保留 `v2026.12.59` 官方侧车不动，不写死 Windows 构建散列）；`check:bundle` PASS（524336 ≤ 679057）。
+- **本地验证（2026-12-29）**：`pnpm check` PASS；`pnpm build` PASS；`check:bundle` PASS（524336 B ≤ 有效上限 679057 B，余 154721 B）；`node scripts/check-redlines.mjs` 0 违规；`pnpm run check:release` PASS（release manifest 32 assets / rollback rehearsal 31 assets / `Release assets: v2026.12.60 checks passed`）；完整 `pnpm test` PASS（236 个测试文件，280.68s）；`bazaar-release-preflight --tag v2026.12.60` `BAZAAR_PREFLIGHT_OK`（listed=2026.12.59，zip=1904719B）；devkit `bazaar-check` `BAZAAR_GATE_OK`（issues 0，entries 31）；`package.zip.sha256` 保留 v2026.12.59 官方侧车不动；`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true` 未改。
+- **发布口径**：`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true` 不变；`package.zip.sha256` 保留 `v2026.12.59` 官方侧车不动；最终发行资产以 `v2026.12.60` tag CI Release 及其 `package.zip.sha256` 为准，发布后回写。
+
 ## [v2026.12.59] - 2026-12-29
 
 ### 2026.12.59 · Release 工作流对齐 `browser-mode: playwright` + `install-cjk-fonts: true` 启用 Noto CJK 字体（打卡）

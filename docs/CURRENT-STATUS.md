@@ -1,8 +1,16 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-29（已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`、`v2026.12.51`、`v2026.12.54`、`v2026.12.56`、`v2026.12.59`；`v2026.12.59` Release id 502254546，Linux CI 实测资产与 sidecar 已回写；`v2026.12.56` Release id 501755269；`v2026.12.54` Release id 501168674；`v2026.12.51` Release id 500172651；`v2026.12.50` Release id 499498378；`v2026.12.48` Release id 499221019）。
+更新：2026-12-29（v2026.12.60 发版准备中（本地候选，未打 tag）；已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`、`v2026.12.51`、`v2026.12.54`、`v2026.12.56`、`v2026.12.59`；`v2026.12.59` Release id 502254546，Linux CI 实测资产与 sidecar 已回写；`v2026.12.56` Release id 501755269；`v2026.12.54` Release id 501168674；`v2026.12.51` Release id 500172651；`v2026.12.50` Release id 499498378；`v2026.12.48` Release id 499221019）。
 
-> **发布状态口径（2026-12-29）**：最新已发布的是 `v2026.12.59`（GitHub Release，Release id 502254546 / `RE_kwDOVo4uJ84d78vS`；本机 live 同步状态以实际为准）。`v2026.12.57` / `v2026.12.58` tag Release 失败（`browser-mode: none` 分别导致系统 Chrome 漏传 `executablePath` 与跳过 Noto CJK 字体安装），两枚旧 tag 保持不动，按集市铁律以 `v2026.12.59` 补发覆盖。`release.yml` 已对齐 `browser-mode: playwright` + `install-cjk-fonts: true`；当前本地 HEAD（回写提交前为 `85a53761`）与 `v2026.12.59` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.59`；`package.zip.sha256` 已按 Release 实际资产回写。
+> **发布状态口径（2026-12-29）**：最新已发布的是 `v2026.12.59`（GitHub Release，Release id 502254546 / `RE_kwDOVo4uJ84d78vS`；本机 live 同步状态以实际为准）。`v2026.12.57` / `v2026.12.58` tag Release 失败（`browser-mode: none` 分别导致系统 Chrome 漏传 `executablePath` 与跳过 Noto CJK 字体安装），两枚旧 tag 保持不动，按集市铁律以 `v2026.12.59` 补发覆盖。`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true`；当前本地 HEAD 属于 **`v2026.12.60` 本地候选**：`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.60`；`package.zip.sha256` 保留 `v2026.12.59` 官方 Release 侧车，发布说明不写死 Windows 构建散列（正式发布后按 `v2026.12.60` tag CI Release 实际资产回写）。
+
+## v2026.12.60 候选记录（发版准备中，未发布）
+
+- 源码版本：`2026.12.60`（本地候选；未打 tag、未发布；`package.zip.sha256` 保留 `v2026.12.59` 官方侧车，正式发布后按 Release 实际资产回写）。
+- 变更范围：PR #57（T-W2-09 运行时 i18n JSON 词库迁出主包、3 个一键示例习惯、卸载路径补 `onunload()`、发布元数据补强）、PR #58（Stage B `sync-kit` 36 项 / 6 个 core 原语、`check-redlines`、Action SHA 固定与 Node 24 预检对齐）、PR #59（`lunar.ts` / `kernel-lunar.ts` 改复用共享 `core/lv-lunar.ts`，修复 1933/2060 残留漂移）已合入；`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true` 不变；不改用户 Markdown、预算 JSON 与本地存储格式。
+- 本地候选构建（2026-12-29，v2026.12.60 本地 Windows 构建）：`dist/index.js` 1731682 B（gzip 524336 B，ratchet 上限 679057 B、余 154721 B，hard 700000 B 余 175664 B，warn 660000 B 余 135664 B）、`dist/index.css` 837739 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2465 B、`package.zip` 1904719 B（本地 Windows 快照留档；`package.zip.sha256` 保留 `v2026.12.59` 官方侧车不动，不写死 Windows 构建散列）；`check:bundle` PASS（524336 ≤ 679057）。
+- 候选构建期本地验证（2026-12-29）：`pnpm check` PASS；`pnpm build` PASS；`check:bundle` PASS（524336 B ≤ 有效上限 679057 B，余 154721 B）；`node scripts/check-redlines.mjs` 0 违规；`pnpm run check:release` PASS（release manifest 32 assets / rollback rehearsal 31 assets / `Release assets: v2026.12.60 checks passed`）；完整 `pnpm test` PASS（236 个测试文件，280.68s）；`bazaar-release-preflight --tag v2026.12.60` `BAZAAR_PREFLIGHT_OK`（listed=2026.12.59，zip=1904719B）；devkit `bazaar-check` `BAZAAR_GATE_OK`（issues 0，entries 31）；`package.zip.sha256` 保留 v2026.12.59 官方侧车不动；`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true` 未改。
+- 以上为候选记录，不代表已发布或已同步 live。
 
 ## v2026.12.59 发布记录（已发布，live 待同步）
 
