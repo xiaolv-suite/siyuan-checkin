@@ -26,6 +26,7 @@ jobs:
       plugin-name: siyuan-checkin
       node-version: "24"
       browser-mode: playwright
+      install-cjk-fonts: true
       build-command: pnpm run build
       zip-from-dist: false
       checksum-mode: sidecar

@@ -26,12 +26,12 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.59 · Release 工作流对齐：`browser-mode: playwright` 启用 Noto CJK 字体）
+## 🚀 本次更新要点（v2026.12.59 · Release 工作流对齐：`browser-mode: playwright` + `install-cjk-fonts: true` 启用 Noto CJK 字体）
 
-> 承接上一已发布版本 v2026.12.56（`v2026.12.57` / `v2026.12.58` tag 均已推送但 Release 阶段失败；按集市铁律不回滚已推 tag，以 `v2026.12.59` 补发覆盖）。`v2026.12.58` 已修齐 10 处 `chromium.launch` 漏传 `executablePath`；但 `release.yml` 仍写 `browser-mode: none`，导致模板跳过 `Install Noto CJK fonts (GH5 browser font parity)`，`tests/topic83-mobile-density.test.cjs` 实测中文卡片高度 61px（要求 64–88px）。本版仅将 `release.yml` 一行 `browser-mode: none` 改为 `browser-mode: playwright`，与 `ci.yml` 对齐；不改业务源码、用户 Markdown、预算 JSON 与本地存储格式。
+> 承接上一已发布版本 v2026.12.56（`v2026.12.57` / `v2026.12.58` tag 均已推送但 Release 阶段失败；按集市铁律不回滚已推 tag，以 `v2026.12.59` 补发覆盖）。`v2026.12.58` 已修齐 10 处 `chromium.launch` 漏传 `executablePath`；但 `release.yml` 仍写 `browser-mode: none`，模板跳过 `Install Noto CJK fonts (GH5 browser font parity)`，`tests/topic83-mobile-density.test.cjs` 实测中文卡片高度 61px（要求 64–88px）。本版将 `release.yml` 的 `browser-mode: none` 改为 `browser-mode: playwright` 并补 `install-cjk-fonts: true`，与 `ci.yml`/模板对齐；不改业务源码、用户 Markdown、预算 JSON 与本地存储格式。
 
-- **Release 工作流对齐**：`.github/workflows/release.yml` 的 `browser-mode: none` → `browser-mode: playwright`，与 `ci.yml` 对齐，启用 Playwright Chromium 与 Noto CJK 字体安装步骤，修复 `topic83-mobile-density` 字体缺失导致的 61px vs 64–88px 失败。
-- **dry-run 实证**：`workflow_dispatch` dry-run 在分支实跑核验 `Install Noto CJK fonts` 执行、完整测试（含 `topic83-mobile-density`）通过；PR CI 亦须全绿后才申请 `v2026.12.59` 打标授权，不再以 tag 试错。
+- **Release 工作流对齐**：`.github/workflows/release.yml` 的 `browser-mode: none` → `browser-mode: playwright` 并补 `install-cjk-fonts: true`（与 `ci.yml`/模板对齐），启用 Playwright Chromium 与 Noto CJK 字体安装步骤，修复 `topic83-mobile-density` 字体缺失导致的 61px vs 64–88px 失败。
+- **dry-run 实证**：`workflow_dispatch` dry-run 在分支实跑核验 `Install Noto CJK fonts` 实际执行（非 skipped）、完整测试（含 `topic83-mobile-density`）通过；PR CI 亦须全绿后才申请 `v2026.12.59` 打标授权，不再以 tag 试错。
 - **文档与验证**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.59-change-log.md` / `docs/releases/release-notes-2026.12.59.md` 同步 2026.12.59；README 仅最新版本直显、历史版本并入唯一折叠区；最终发行资产以 `v2026.12.59` tag CI Release 及 `package.zip.sha256` 为准（发布说明不写死 Windows 构建散列）。
 
 <details>

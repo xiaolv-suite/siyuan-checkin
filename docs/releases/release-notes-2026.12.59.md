@@ -7,7 +7,7 @@
 
 ## 本版说明
 
-`v2026.12.58` 已修齐全部 10 处 `chromium.launch` 漏传 `executablePath`，但 `release.yml` 仍为 `browser-mode: none`，模板跳过 `Install Noto CJK fonts (GH5 browser font parity)`，`tests/topic83-mobile-density.test.cjs` 实测中文卡片高度 61px（要求 64–88px）导致 Release 失败。本版仅将 `.github/workflows/release.yml` 一行 `browser-mode: none` 改为 `browser-mode: playwright` 对齐 `ci.yml`，启用 Playwright Chromium 与 Noto CJK 字体安装；不改业务源码、用户 Markdown、预算 JSON 与本地存储格式。
+`v2026.12.58` 已修齐全部 10 处 `chromium.launch` 漏传 `executablePath`，但 `release.yml` 仍为 `browser-mode: none`，模板跳过 `Install Noto CJK fonts (GH5 browser font parity)`，`tests/topic83-mobile-density.test.cjs` 实测中文卡片高度 61px（要求 64–88px）导致 Release 失败。本版将 `.github/workflows/release.yml` 的 `browser-mode: none` 改为 `browser-mode: playwright` 并补 `install-cjk-fonts: true` 对齐 `ci.yml`/模板，启用 Playwright Chromium 与 Noto CJK 字体安装；不改业务源码、用户 Markdown、预算 JSON 与本地存储格式。
 
 ## 产物
 
