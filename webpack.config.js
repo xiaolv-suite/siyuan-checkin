@@ -6,6 +6,7 @@ const MiniCssExtractPlugin = require("mini-css-extract-plugin");
 const CopyPlugin = require("copy-webpack-plugin");
 const yazl = require("yazl");
 const pluginManifest = require("./plugin.json");
+const {slimCss} = require("./scripts/css-slim.cjs");
 
 // Clean stale chunks and obsolete build artifacts before compilation
 if (fs.existsSync(path.join(__dirname, "dist"))) {
@@ -13,6 +14,26 @@ if (fs.existsSync(path.join(__dirname, "dist"))) {
         if (file.endsWith(".js") || file.endsWith(".map") || file.endsWith(".css")) {
             try { fs.unlinkSync(path.join(__dirname, "dist", file)); } catch { /* ignore */ }
         }
+    }
+}
+
+class CssSlimPlugin {
+    apply(compiler) {
+        compiler.hooks.thisCompilation.tap("CssSlimPlugin", (compilation) => {
+            compilation.hooks.processAssets.tap(
+                {
+                    name: "CssSlimPlugin",
+                    // esbuild 已在该阶段之前完成 CSS 压缩；随后 PackageZipPlugin 在 REPORT 阶段收拢产物。
+                    stage: webpack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_INLINE,
+                },
+                () => {
+                    const asset = compilation.getAsset("index.css");
+                    if (!asset) return;
+                    const next = slimCss(asset.source.source().toString());
+                    compilation.updateAsset("index.css", new webpack.sources.RawSource(next));
+                },
+            );
+        });
     }
 }
 
@@ -97,6 +118,7 @@ module.exports = (env, argv) => {
             }),
         );
         // Validation builds share production output without creating an installable archive.
+        plugins.push(new CssSlimPlugin());
         if (!env?.noPackage) plugins.push(new PackageZipPlugin());
     }
 
