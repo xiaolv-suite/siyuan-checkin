@@ -13,7 +13,7 @@
 - **F5 农历表修正（PR #47）**：`src/lunar.ts` 1933 `0x06e95 → 0x16a95`、2060 `0x0a2e0 → 0x092e0`，修复 1933-07-22..08-20 与 2060-04-30..05-29 共 60 个公历日转农历错一天；新增 `tests/lunar-authoritative-1256.test.cjs` 权威表 60 天 + 4 边界日双向回归并注册进 `pnpm test`。
 - **无障碍与对比度（PR #47）**：AXE-CHECKIN-01 移动快速弹层 `.b3-dialog__container` 补本地化 `aria-label`（`app.quickDialogAria`）；AXE-CHECKIN-02 浅色移动顶栏日期颜色改为 `color-mix(in srgb, var(--lc-checkin-text) 72%, var(--lc-checkin-bg))`，对比度 >5.6:1（原 4.46:1）；回归断言补入 `tests/mobile-dialog.test.cjs`。
 - **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.56-change-log.md` / `docs/releases/release-notes-2026.12.56.md` 同步 2026.12.56；README 仅最新版本直显、`v2026.12.54` 及历史并入唯一折叠区；预算 JSON、测试门禁与本地存储格式未改。
-- **本地构建（2026-12-29）**：待构建回填。
+- **本地构建（2026-12-29）**：`dist/index.js` 2217215 B（gzip 665557 B，ratchet 上限 679,057 B、余 13500 B，hard 700000 B 余 34443 B）、`dist/index.css` 837739 B（840 KiB/860160 B 上限内，余 22421 B）、`dist/kernel.js` 53441 B、`package.zip` 1777878 B / SHA-256 `bc9f0cbf347fddf10e2a554de76875629b08fac8cd45f0869428b1ae8be79dc0`（本地 Windows 构建快照留档；`package.zip.sha256` 与 `docs/releases/release-notes-2026.12.56.md` 已按本地构建回填，正式发布后按 Linux CI 实际资产回写；`check:bundle` 位于 WARN：index.js gzip 665557 B 高于 660,000 B 告警线，低于有效上限 679,057 B）。
 - **发布口径**：最终发行资产以 `v2026.12.56` tag CI Release 为准；本版发布后由发版负责人回写 `docs/releases/release-notes-2026.12.56.md`、`docs/CURRENT-STATUS.md` 与 sidecar。
 
 ## [v2026.12.54] - 2026-12-28
