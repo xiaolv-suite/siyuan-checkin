@@ -83,7 +83,7 @@ const typesSource = fs.readFileSync(path.join(root, "src", "types.ts"), "utf8");
 assert.ok(!typesSource.includes('"api:health"'), "public source enum stays untouched by UI filter values");
 
 /* —— 5. 双语。 —— */
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["review.filterChannel.health", "review.filterChannel.noteQuery", "review.filterChannel.taskHorizon", "review.filterChannel.apiOther", "review.filterMetering.all", "review.filterMetering.session", "review.filterMetering.daily", "review.filterMetering.other", "review.meteringLabel", "review.meteringAria"]) {
     const count = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} must exist in both locales (${count})`);

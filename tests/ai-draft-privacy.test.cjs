@@ -97,7 +97,7 @@ console.log("Starting ai-draft-privacy tests...");
 {
     const editorTs = fs.readFileSync(path.join(root, "src", "render", "editor.ts"), "utf8");
     const bindEditorTs = fs.readFileSync(path.join(root, "src", "render", "bind-editor.ts"), "utf8");
-    const i18nTs = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+    const i18nTs = require("./i18n-dictionary-source.cjs")();
 
     assert.ok(editorTs.includes("data-ai-draft-privacy"), "editor.ts must render privacy container");
     assert.ok(editorTs.includes('editor.aiDraftPrivacy'), "editor.ts must cite aiDraftPrivacy token");

@@ -78,6 +78,7 @@ async function boot(page, storage, width = 980) {
             }, getFrontend: () => "desktop", openTab: async () => ({close() {}}), showMessage(message) { window.__messages.push(String(message)); }, fetchSyncPost: async () => ({code: 0, data: []})};
         };
     }, storage);
+    await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
     await page.addScriptTag({path: path.join(projectRoot, "dist/index.js")});
     await page.evaluate(async () => {
         const Plugin = window.module.exports.default || window.module.exports;

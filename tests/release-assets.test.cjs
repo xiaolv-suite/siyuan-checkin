@@ -103,7 +103,10 @@ for (const filename of ["zh_CN.json", "en_US.json"]) {
     const i18nPath = path.join(root, "dist", "i18n", filename);
     assert.ok(fs.existsSync(i18nPath), `dist i18n asset missing: ${filename}`);
     /* T-1416：新增渲染块一键插入预设命令的 4 个 langKey（命令面板标题）。 */
-    assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(i18nPath, "utf8"))).sort(), ["dock.title", "entry.topBar", "openCheckin", "openCheckinTab", "blockPresetSummary", "blockPresetMonth", "blockPresetHeatmap", "blockPresetGroups"].sort(), `dist i18n keys must stay complete: ${filename}`);
+    const i18nKeys = Object.keys(JSON.parse(fs.readFileSync(i18nPath, "utf8")));
+    for (const requiredKey of ["dock.title", "entry.topBar", "openCheckin", "openCheckinTab", "blockPresetSummary", "blockPresetMonth", "blockPresetHeatmap", "blockPresetGroups"]) {
+        assert.ok(i18nKeys.includes(requiredKey), `${filename} must keep host manifest key: ${requiredKey}`);
+    }
 }
 const builtCss = fs.readFileSync(path.join(root, "dist", "index.css"), "utf8");
 /* T-1526：表面清单与 TS 实际施加的 8 个 lc-checkin--* 表面类对齐（"summary" 只是

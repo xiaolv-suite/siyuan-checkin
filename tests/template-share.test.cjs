@@ -90,7 +90,7 @@ assert.match(bindSource, /shareSelection.delete\(id\)/, "deselection updates the
 const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 assert.match(indexSource, /downloadTemplateShare\(content: string\): void/, "host implements the save channel");
 assert.match(indexSource, /siyuan-checkin-template-share-/, "export file name is declared");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["editor.shareDetails", "editor.shareHint", "editor.sharePreviewAria", "editor.shareExport", "editor.shareExported", "editor.shareErrorEmpty", "editor.shareErrorLimit"]) {
     const count = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} must exist in both locales (${count})`);

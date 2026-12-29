@@ -7,7 +7,7 @@ const preferences = fs.readFileSync("src/view-preferences.ts", "utf8");
 const settings = fs.readFileSync("src/render/settings.ts", "utf8");
 const focus = fs.readFileSync("src/render/focus-adapter.ts", "utf8");
 const today = fs.readFileSync("src/render/bind-today.ts", "utf8");
-const i18n = fs.readFileSync("src/i18n.ts", "utf8");
+const i18n = require("./i18n-dictionary-source.cjs")();
 const plugin = fs.readFileSync("src/index.ts", "utf8");
 const storageStore = fs.readFileSync("src/storage/store.ts", "utf8");
 

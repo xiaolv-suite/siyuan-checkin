@@ -59,7 +59,7 @@ const reviewView = fs.readFileSync("src/render/review.ts", "utf8");
 const bindNav = fs.readFileSync("src/render/bind-page-navigation.ts", "utf8");
 const bindEditor = fs.readFileSync("src/render/bind-editor.ts", "utf8");
 const indexSource = fs.readFileSync("src/index.ts", "utf8");
-const i18nSource = fs.readFileSync("src/i18n.ts", "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const agentSource = fs.readFileSync("src/agent-suggestions.ts", "utf8");
 
 assert.match(reviewView, /data-project-drafts/, "review must render the drafts block");

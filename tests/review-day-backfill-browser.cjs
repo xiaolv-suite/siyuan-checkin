@@ -139,6 +139,7 @@ async function bootPage(browser, server, {width, height, theme, mobile}) {
         };
         return window.__fixture;
     }, {isMobile: mobile, isDark: theme === "dark"});
+    await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
     await page.addScriptTag({path: path.join(distDir, "index.js")});
     await page.evaluate(async ({isDark}) => {
         const Plugin = window.module.exports.default || window.module.exports;

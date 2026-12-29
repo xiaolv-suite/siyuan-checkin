@@ -102,7 +102,7 @@ for (const key of ["today.streakMilestone", "review.exportShareCard", "review.ex
 }
 
 function i18nSourceFor(root) {
-    return fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+    return require("./i18n-dictionary-source.cjs")();
 }
 
 /* —— 5. R-18.4 退役词表不复流（权威断言在 ui-state-ledger，此处防本批回潮）。 —— */

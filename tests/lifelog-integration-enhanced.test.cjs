@@ -39,7 +39,7 @@ const srcViewPref = fs.readFileSync(path.join(root, "src", "view-preferences.ts"
 const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const srcSettings = fs.readFileSync(path.join(root, "src", "render", "settings.ts"), "utf8");
 const srcReview = fs.readFileSync(path.join(root, "src", "render", "review.ts"), "utf8");
-const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const srcI18n = require("./i18n-dictionary-source.cjs")();
 
 // 1. view-preferences 字段与归一化
 assert.ok(srcViewPref.includes("sectionHeader: string"), "view-preferences must define sectionHeader for lifelogJournal");

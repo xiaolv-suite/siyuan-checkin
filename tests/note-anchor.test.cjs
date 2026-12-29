@@ -104,7 +104,7 @@ assert.equal(
     assert.match(indexSource, /this\.anchorDocCache\.delete\(blockId\)/, "failed resolution must invalidate the stale cache entry");
     assert.match(indexSource, /msg\.anchorUnreachable/, "unreachable anchors degrade to insights with a readable message");
     for (const key of ["msg.anchorUnreachable"]) {
-        assert.equal(fs.readFileSync(path.join(__dirname, "..", "src/i18n.ts"), "utf8").split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
+        assert.equal(require("./i18n-dictionary-source.cjs")().split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
     }
 
     /* 有界重试：首败重试一次，两败返回最后原因。 */

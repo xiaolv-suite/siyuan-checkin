@@ -10,7 +10,7 @@ const fragmentsSource = fs.readFileSync(path.join(sourceRoot, "render", "fragmen
 const todayBindSource = fs.readFileSync(path.join(sourceRoot, "render", "bind-today.ts"), "utf8");
 const indexSource = fs.readFileSync(path.join(sourceRoot, "index.ts"), "utf8");
 const stylesSource = readComponentsScss();
-const i18nSource = fs.readFileSync(path.join(sourceRoot, "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 assert.match(fragmentsSource, /renderPriorityReminderView/);
 assert.match(fragmentsSource, /selectPriorityReminders\(projectReminderCenter/);
 assert.match(fragmentsSource, /data-priority-reminder/);

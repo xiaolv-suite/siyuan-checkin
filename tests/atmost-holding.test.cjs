@@ -29,7 +29,7 @@ const model = require(path.join(outputRoot, "model.js"));
 const {buildHabitInsights} = require(path.join(outputRoot, "features", "insights.js"));
 
 /* 断言 1：i18n 双语完整性 */
-const i18nSource = fs.readFileSync(path.join(sourceRoot, "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const expectedKeys = [
     ["today.atMostHoldingTitle", "目前守住的项目", "Items holding today"],
     ["today.completedHolding", "{done} 项完成 · {holding} 项守住中", "{done} completed · {holding} holding"],

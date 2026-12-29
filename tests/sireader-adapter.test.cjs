@@ -140,7 +140,7 @@ for (const hook of ["data-sireader-integration", "data-sireader-toggle", "data-s
 }
 
 /* i18n 双语。 */
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src/i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["set.sireaderTitle", "set.sireaderHint", "set.sireaderToggle", "set.sireaderItem", "set.sireaderItemHint", "set.sireaderItemChoose", "set.sireaderThreshold", "set.sireaderThresholdHint", "set.sireaderSave", "msg.sireaderNeedItem", "msg.sireaderSaved", "source.sireader"]) {
     assert.equal(i18nSource.split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }

@@ -153,7 +153,7 @@ assert.match(indexSource, /this\.agentCapabilityError = safeUserErrorDetail\(err
 assert.match(indexSource, /if \(this\.agentCapabilityState !== "pending"/, "重复调用不得二次注册");
 
 /* 字典双语齐全，且旧键彻底退役。 */
-const i18nSource = read("src/i18n.ts");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const keys = ["set.agentOn", "set.agentOnUnknown", "set.agentUnsupported", "set.agentFailed", "set.agentPending", "set.agentWhere"];
 for (const key of keys) {
     assert.equal([...i18nSource.matchAll(new RegExp(`"${key}":`, "g"))].length, 2, `${key} 必须在中英字典各出现一次`);

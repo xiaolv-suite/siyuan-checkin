@@ -80,7 +80,7 @@ assert.match(bindSource, /ruleChangeHost\.hidden = false/, "the comparison panel
 assert.match(bindSource, /readRuleSideFromForm\(data, submittedAt\.localDate\)/, "the after side reads the current form");
 const editorSource = fs.readFileSync(path.join(root, "src", "render", "editor.ts"), "utf8");
 assert.match(editorSource, /data-rule-change hidden/, "editor hosts a hidden comparison panel");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["editor.ruleChangeTitle", "editor.ruleChangeNote", "editor.ruleChangeKind", "editor.ruleChangeTarget", "editor.ruleChangeUnit", "editor.ruleChangeFrequency", "editor.ruleChangeDetailChanged", "editor.ruleChangeAddedDays", "editor.ruleChangeRemovedDays", "editor.ruleChangeConfirm"]) {
     const count = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} must exist in both locales (${count})`);

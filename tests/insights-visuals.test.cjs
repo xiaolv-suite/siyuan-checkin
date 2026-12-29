@@ -73,7 +73,7 @@ const zSeries = {id: "z", name: "喝水", days: [1, 2, 3, 4, 5, 6].map((n) => ({
 }
 
 /* —— 5. 报告接线：三键双语 + report.ts 渲染（同向/滞后 + 免责说明）。 —— */
-const i18nSource = read("src/i18n.ts");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["report.correlationTitle", "report.correlationSame", "report.correlationLag", "report.correlationNote", "block.overageTag", "block.slotMorning", "block.slotAfternoon", "block.slotEvening", "block.todaySlotsAria"]) {
     const count = i18nSource.split(`"${key}"`).length - 1;
     assert.equal(count, 2, `${key} must exist in both locales (${count})`);

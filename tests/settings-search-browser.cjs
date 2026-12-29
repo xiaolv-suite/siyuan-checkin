@@ -44,7 +44,8 @@ async function verifySettingsSearch() {
                 await page.route("**/*", route => route.abort());
                 await page.setContent('<main id="primary" style="height:880px"></main><main id="secondary" style="height:880px"></main>');
                 await page.addStyleTag({path: path.join(projectRoot, "dist", "index.css")});
-                await page.evaluate(({modules, language}) => {
+                await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
+    await page.evaluate(({modules, language}) => {
                     const cache = new Map();
                     const load = filename => {
                         if (cache.has(filename)) return cache.get(filename).exports;

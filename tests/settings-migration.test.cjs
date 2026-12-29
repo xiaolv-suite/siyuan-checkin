@@ -18,7 +18,7 @@ const settings = read("src", "render", "settings.ts");
 const indexSource = read("src", "index.ts");
 const changeList = read("src", "features", "settings-change-list.ts");
 const navigation = read("src", "render", "settings-navigation.ts");
-const i18nSource = read("src", "i18n.ts");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 
 let checks = 0;
 function check(name, run) {

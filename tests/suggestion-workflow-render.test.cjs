@@ -3,7 +3,7 @@ const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const render = fs.readFileSync("src/render/suggestion-workflow.ts", "utf8");
 const styles = readComponentsScss();
-const i18n = fs.readFileSync("src/i18n.ts", "utf8");
+const i18n = require("./i18n-dictionary-source.cjs")();
 assert.match(render, /renderSuggestionWorkflowPanel/);
 assert.match(render, /data-suggestion-workflow/);
 assert.match(render, /data-suggestion-decision/);

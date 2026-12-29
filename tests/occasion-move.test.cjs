@@ -66,7 +66,7 @@ if (preFixBind !== null) {
 }
 
 /* —— 夹具 6：i18n 双语键在位。 —— */
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["occ.moveFrom", "occ.moveTo", "occ.moveUndo", "msg.occasionMoveClash", "msg.occasionMoveUndoConfirm"]) {
     assert.equal((i18nSource.match(new RegExp(`"${key}":`, "g")) || []).length, 2, `${key} exists in both dictionaries`);
 }

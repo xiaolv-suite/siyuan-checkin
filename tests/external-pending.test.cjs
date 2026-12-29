@@ -150,7 +150,7 @@ assert.match(settingsSource, /data-pending-discard=/, "pending entries expose di
 assert.match(settingsSource, /pendingState\.count > 0 \|\| pendingState\.saveFailed \|\| pendingState\.recovery/, "empty box stays hidden");
 
 /* i18n 双语对齐。 */
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["set.externalPendingTitle", "set.externalPendingHint", "set.externalPendingCapacity", "set.externalPendingEmpty", "set.externalPendingSaveFailed", "set.externalPendingRecovered", "set.externalPendingFull", "set.externalPendingRetry", "set.externalPendingRetryDone", "set.externalPendingRetryFail", "set.externalPendingDiscard", "set.externalPendingDiscarded", "set.externalPendingDiscardConfirm", "set.externalPendingReasonStorage", "set.externalPendingRefuseTarget", "set.externalPendingRefuseSource", "set.externalPendingRefuseTombstone", "set.externalPendingRefuseUnit", "set.externalPendingRefuseFuture"]) {
     const count = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} must exist in both locales (${count})`);

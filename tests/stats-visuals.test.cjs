@@ -10,7 +10,7 @@ const path = require("node:path");
 
 const fragmentsSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "fragments.ts"), "utf8");
 const chartsSource = fs.readFileSync(path.join(__dirname, "..", "src", "charts.ts"), "utf8");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const scss = readComponentsScss();
 const workbench = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "workbench.scss"), "utf8");
 

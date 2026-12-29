@@ -15,7 +15,7 @@ const srcCharts = read("src", "charts.ts");
 const srcTokens = read("src", "ui", "tokens.scss");
 const srcWorkspaceScss = read("src", "ui", "review-workspace.scss");
 const srcBaseScss = read("src", "ui", "components", "_base.scss");
-const srcI18n = read("src", "i18n.ts");
+const srcI18n = require("./i18n-dictionary-source.cjs")();
 
 /* 1. 无多色板下拉与秋日暖阳覆盖 */
 assert.doesNotMatch(srcReview, /data-action="change-heatmap-theme"/, "review.ts 不得再输出热力图多色板切换下拉框");

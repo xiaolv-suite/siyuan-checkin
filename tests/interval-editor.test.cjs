@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "src", "index.ts"), "utf8");
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const editorSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "editor.ts"), "utf8");
 const bindEditorSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "bind-editor.ts"), "utf8");
 const sharedSource = fs.readFileSync(path.join(__dirname, "..", "src", "shared.ts"), "utf8");

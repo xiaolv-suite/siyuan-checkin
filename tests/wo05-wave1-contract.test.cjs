@@ -227,7 +227,7 @@ function makePost(overrides = {}) {
     assert.match(editorSource, /fetch\(url, \{credentials: "omit", signal: controller\?\.signal\}\)/, "下载 fetch 必须传入 abort signal");
     assert.match(editorSource, /\} finally \{\s*if \(timer !== undefined\) clearTimeout\(timer\);\s*\}/, "下载计时器必须在 finally 中清理");
     assert.match(editorSource, /controller\?\.signal\.aborted \? t\("msg\.iconDownloadTimeout"\)/, "超时中止必须展示专属可读提示");
-    const i18nText = fs.readFileSync(path.join(sourceRoot, "i18n.ts"), "utf8");
+    const i18nText = require("./i18n-dictionary-source.cjs")();
     assert.equal(i18nText.split(`"msg.iconDownloadTimeout"`).length - 1, 2, "msg.iconDownloadTimeout 必须在 zh/en 双字典存在");
 
     /* C-04 polish.scss 粗指针/窄屏 40→44px 静态契约（浏览器仿真不触发 pointer:coarse，见 v1 §7.4-A4） */

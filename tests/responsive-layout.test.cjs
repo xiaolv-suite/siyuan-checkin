@@ -101,7 +101,7 @@ assert.match(tokens, /--b3-theme-background:\s*var\(--lc-checkin-bg\);/,
 assert.ok(!components.includes("--b3-"), "component layer must not reference host variables");
 
 /* Kept behaviours from the 4.0 line. */
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 assert.match(i18nSource, /"today\.pendingEmpty": "没有待处理的匹配项"/, "pending-only empty state must explain when nothing matches");
 assert.match(i18nSource, /"today\.queryCompleted": "匹配的项目都已完成"/, "search state must distinguish completed matches");
 assertEffectiveStyle(".lc-checkin__item-tag", {"max-width": /32%|42%|100%/},
@@ -190,7 +190,7 @@ assert.match(baseScss, /\.lc-checkin__topbar-date\s*\{[^}]*white-space:\s*nowrap
     "mobile topbar date stays single-line");
 assert.match(baseScss, /\.lc-checkin__topbar-date\s*\{[^}]*text-overflow:\s*ellipsis;/,
     "mobile topbar date ellipsizes instead of overflowing on narrow widths");
-const ux1239I18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const ux1239I18nSource = require("./i18n-dictionary-source.cjs")();
 assert.equal((ux1239I18nSource.match(/"today\.mobileDateLine":/g) || []).length, 2,
     "today.mobileDateLine must be registered in both zh-CN and en-US dictionaries");
 

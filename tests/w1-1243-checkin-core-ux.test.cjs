@@ -15,7 +15,7 @@ const bindTodaySource = read("src", "render", "bind-today.ts");
 const noticeSource = read("src", "render", "notice.ts");
 const navigationSource = read("src", "navigation.ts");
 const undoWindowSource = read("src", "features", "undo-window.ts");
-const i18nSource = read("src", "i18n.ts");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 
 /* 1. 撤销窗口 6s + 悬停暂停 */
 assert.match(undoWindowSource, /RECENT_RECORD_UNDO_MS\s*=\s*6000;/, "undo window must be 6000ms");

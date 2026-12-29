@@ -84,7 +84,7 @@ assert.match(settingsSource, /data-binding-status/, "status column renders per r
 assert.match(settingsSource, /noteBindings\?/, "settings context carries the rows");
 
 /* —— 4. i18n 双语。 —— */
-const i18nSource = read("src/i18n.ts");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const keys = [...new Set(i18nSource.match(/"bind\.[a-zA-Z0-9.]+"/g) || [])];
 assert.ok(keys.length >= 20, `bind.* keys present (${keys.length})`);
 for (const key of keys) {

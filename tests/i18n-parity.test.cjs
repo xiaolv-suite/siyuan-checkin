@@ -4,20 +4,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 const source = fs.readFileSync("src/i18n.ts", "utf8");
-const zhBlock = source.slice(source.indexOf("const zhCN"), source.indexOf("const enUS"));
-const enBlock = source.slice(source.indexOf("const enUS"));
-
-const parseKeys = (block) => {
-    const keys = new Map();
-    for (const match of block.matchAll(/"((?:[^"\\]|\\.)*)":\s*(?:"((?:[^"\\]|\\.)*)"|`([^`]*)`)/g)) {
-        const key = match[1];
-        assert.ok(!keys.has(key), `duplicate key in dict: ${key}`);
-        keys.set(key, match[2] ?? match[3] ?? "");
-    }
-    return keys;
-};
-const zh = parseKeys(zhBlock);
-const en = parseKeys(enBlock);
+const zh = new Map(Object.entries(JSON.parse(fs.readFileSync("i18n/zh_CN.json", "utf8"))));
+const en = new Map(Object.entries(JSON.parse(fs.readFileSync("i18n/en_US.json", "utf8"))));
+for (const [name, dict] of [["zh_CN", zh], ["en_US", en]]) {
+    assert.ok(dict.size > 3000, `${name}.json must contain the full runtime dictionary`);
+}
 
 const zhOnly = [...zh.keys()].filter((key) => !en.has(key));
 const enOnly = [...en.keys()].filter((key) => !zh.has(key));

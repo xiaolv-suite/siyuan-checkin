@@ -91,6 +91,7 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
                 };
             };
         }, {mode: dark ? 1 : 0, frontend, store});
+        await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
         await page.addScriptTag({path: path.join(projectRoot, "dist", "index.js")});
         await page.evaluate(async () => {
             const PluginClass = window.module.exports.default || window.module.exports;

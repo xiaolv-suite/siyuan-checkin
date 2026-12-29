@@ -34,7 +34,7 @@ const srcReview = fs.readFileSync(path.join(root, "src", "render", "review.ts"),
 const srcBindNav = fs.readFileSync(path.join(root, "src", "render", "bind-page-navigation.ts"), "utf8");
 const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const srcWorkspaceScss = fs.readFileSync(path.join(root, "src", "ui", "review-workspace.scss"), "utf8");
-const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const srcI18n = require("./i18n-dictionary-source.cjs")();
 
 // 1. 上下文协议字段
 assert.match(srcPageShell, /analysisFilterGroupId\?: string;/, "ReviewRootContext 必须包含 analysisFilterGroupId");

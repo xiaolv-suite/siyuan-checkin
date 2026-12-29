@@ -95,6 +95,7 @@ assert.ok(fs.existsSync(distCss) && fs.existsSync(distJs), "run pnpm run build b
         const kitPath = path.join(projectRoot, "dist", kitFile);
         if (fs.existsSync(kitPath)) await page.addScriptTag({path: kitPath});
     }
+    await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
     await page.addScriptTag({path: distJs});
     const renderTiming = await page.evaluate(async () => {
         const PluginClass = window.module.exports.default || window.module.exports;

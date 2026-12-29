@@ -63,6 +63,7 @@ async function boot(page, options) {
             };
         };
     }, options);
+    await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
     await page.addScriptTag({path: path.join(root, "dist", "index.js")});
     await page.evaluate(async () => {
         const Plugin = window.module.exports.default ?? window.module.exports;

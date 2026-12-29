@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 
 const settings = fs.readFileSync("src/render/settings.ts", "utf8");
-const i18nSource = fs.readFileSync("src/i18n.ts", "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 
 /* 三类依赖全部使用统一钩子，且各自保留旧专属钩子兼容既有测试与用户脚本。 */
 assert.match(settings, /data-focus-provider-state="\$\{diagnosticState\}" data-dependency="docktomato" data-dependency-state="\$\{tomatoDependencyState\}"/, "tomato row must carry the unified hook and keep its legacy hook");

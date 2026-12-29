@@ -102,7 +102,7 @@ for (const hook of ["data-pack-heading", "data-pack-chip", "data-pack-preview"])
 const bindSource = fs.readFileSync(path.join(root, "src", "render", "bind-editor.ts"), "utf8");
 assert.match(bindSource, /buildTemplatePackPreview\(/, "绑定层必须经纯函数构建预览");
 assert.match(bindSource, /data-template-apply="\$\{index\}"/, "预览条目必须复用既有应用通道");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["editor.packs", "editor.packsHint", "editor.packCount", "editor.packNew", "editor.packDuplicate", "editor.packEmpty", "pack.morning", "pack.study", "pack.sport", "pack.winddown", "pack.creative", "pack.awakening"]) {
     const occurrences = i18nSource.split(`"${key}"`).length - 1;
     assert.equal(occurrences, 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);

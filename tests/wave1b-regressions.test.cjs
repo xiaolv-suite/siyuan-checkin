@@ -522,7 +522,7 @@ try {
         const noticeSrc = fs.readFileSync(path.join(srcDir, "render/notice.ts"), "utf8");
         assert.doesNotMatch(noticeSrc, /siyuan\?\.showMessage/);
 
-        const i18nSrc = fs.readFileSync(path.join(srcDir, "i18n.ts"), "utf8");
+        const i18nSrc = require("./i18n-dictionary-source.cjs")();
         assert.doesNotMatch(i18nSrc, /"msg\.reminderDigestOverflow":\s*"等 \{n\} 项"/);
         assert.match(i18nSrc, /"msg\.reminderDigestIncluding":\s*"含"/);
         assert.match(i18nSrc, /"msg\.reminderDigestOverflow":\s*"等"/);

@@ -104,7 +104,7 @@ assert.match(indexSource, /buildLoopImportPreview\(plan, this\.store\.items/, "L
 assert.match(indexSource, /buildObsidianImportPreview\(plan, this\.store\.items/, "Obsidian 导入必须构建应用前预览");
 assert.match(indexSource, /summarizeImportPreview/, "预览必须汇总进确认文案");
 assert.match(indexSource, /msg\.importUnknownColumns/, "T-1463：未知列名必须在确认弹窗点名");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["msg.importConflictsWarn", "msg.importLossyNote", "msg.importUnknownColumns"]) {
     const occurrences = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(occurrences >= 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { readComponentsScss } = require("./helpers/read-components-scss.cjs");
 const fs = require("node:fs");
 const source = fs.readFileSync("src/index.ts", "utf8");
-const i18n = fs.readFileSync("src/i18n.ts", "utf8");
+const i18n = require("./i18n-dictionary-source.cjs")();
 assert.match(source, /lc-checkin lc-checkin--history lc-checkin--insights[\s\S]*t\("insights\.empty"\)/);
 assert.match(i18n, /"insights\.empty": "没有可复盘的打卡项"/);
 assert.match(source, /role="group" aria-label="\$\{t\("insights\.window"\)\}"/);

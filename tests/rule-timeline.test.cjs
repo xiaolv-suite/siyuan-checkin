@@ -96,7 +96,7 @@ const projectionSource = fs.readFileSync(path.join(__dirname, "..", "src", "feat
 for (const field of ["kind", "target", "unit", "direction", "scheduleType", "scheduleDetail"]) {
     assert.match(projectionSource, new RegExp(`${field}: "editor\\.timelineExplain`), `the ${field} change maps to its statistics explanation`);
 }
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["editor.timelineTitle", "editor.timelineUntil", "editor.timelineCurrent", "editor.timelineInitial", "editor.timelineUnknown", "editor.timelineHint", "editor.timelineField.kind", "editor.timelineField.target", "editor.timelineField.unit", "editor.timelineField.direction", "editor.timelineField.scheduleType", "editor.timelineField.scheduleDetail", "editor.timelineDirectionAtLeast", "editor.timelineExplainKind", "editor.timelineExplainTarget", "editor.timelineExplainUnit", "editor.timelineExplainDirection", "editor.timelineExplainSchedule", "editor.timelineExplainScheduleDetail"]) {
     assert.equal((i18nSource.match(new RegExp(`"${key}":`, "g")) || []).length, 2, `${key} exists in both dictionaries`);
 }

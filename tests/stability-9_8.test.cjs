@@ -9,7 +9,7 @@ const plugin = read("src", "index.ts");
 const settings = read("src", "render", "settings.ts");
 const components = readComponentsScss();
 const roadmap = read("docs", "archive", "development-roadmap.md");
-const i18n = read("src", "i18n.ts");
+const i18n = require("./i18n-dictionary-source.cjs")();
 const occasions = read("src", "render", "occasions.ts");
 const packageJson = JSON.parse(read("package.json"));
 

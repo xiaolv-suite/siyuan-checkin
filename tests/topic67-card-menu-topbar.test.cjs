@@ -36,7 +36,7 @@ const ops = read("src", "plugin-ops.ts");
 const baseCss = read("src", "ui", "components", "_base.scss");
 const todayCss = read("src", "ui", "components", "_today.scss");
 const workbenchCss = read("src", "ui", "workbench.scss");
-const i18n = read("src", "i18n.ts");
+const i18n = require("./i18n-dictionary-source.cjs")();
 
 /* 1. 卡片菜单按钮始终渲染，拖拽把手只在手动排序出现且图标不再复用 more。 */
 assert.match(fragments, /class="lc-checkin__menu-btn" type="button" data-card-menu-trigger aria-haspopup="menu" aria-expanded="false"/,

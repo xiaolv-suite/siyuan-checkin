@@ -23,7 +23,7 @@ assert.match(settingsSource, /set\.wereadKeyNone/, "a missing Key shows as not-s
 assert.match(settingsSource, /set\.wereadKeySaved/, "a saved Key shows as saved");
 
 /* —— 夹具 2：阈值 hint 明示 30 分钟默认来源。 —— */
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 assert.match(i18nSource, /30 分钟为通用默认值，并非依据个人阅读历史计算/, "zh threshold hint states the default origin");
 assert.match(i18nSource, /general convention, not derived from your reading history/, "en threshold hint states the default origin");
 

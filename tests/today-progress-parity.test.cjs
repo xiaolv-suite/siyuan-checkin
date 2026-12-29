@@ -406,6 +406,7 @@ test("打卡-01 返工：真实 Chrome 记录后 patchItemCard 路径的顶栏/�
                 };
             };
         });
+        await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
         await page.addScriptTag({path: distIndex});
         for (const file of fs.readdirSync(path.join(root, "dist"))) {
             if (file.endsWith(".chunk.js")) await page.addScriptTag({path: path.join(root, "dist", file)});

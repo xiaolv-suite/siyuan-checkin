@@ -195,6 +195,7 @@ export class Plugin {}
         const page = await browser.newPage({viewport: {width: 1280, height: 800}});
         await page.route("http://ux.test/", (route) => route.fulfill({contentType: "text/html", body: '<!doctype html><html><body><div id="root" class="lc-checkin lc-checkin--today" style="position:relative;width:360px;height:700px"></div><div id="root2"></div><div id="root3"></div></body></html>'}));
         await page.goto("http://ux.test/");
+        await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
         await page.addScriptTag({content: fs.readFileSync(outfile, "utf8")});
         const result = await page.evaluate(async () => {
             const X = window.__x;

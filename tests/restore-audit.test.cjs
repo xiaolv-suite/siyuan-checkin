@@ -81,7 +81,7 @@ assert.match(source, /const outcome = await downloadSnapshotHistoryFor\(raw\);\s
 assert.match(source, /runSettingsAction\(control, \(\) => this\.clearSnapshotHistory\(\)/, "snapshot clear must use the settings busy and focus lifecycle");
 assert.match(source, /await this\.withStorageLock\(\(\) => this\.saveData\(BACKUP_STORAGE_NAME, createEmptyStoreSnapshotHistory\(\)\)\);\s*this\.snapshotHistory = \[\];/, "snapshot clear must update memory only after persistence succeeds");
 assert.match(source, /this\.snapshotHistory = previous;\s*this\.recordDiagnostic\("save-failed", "snapshot-clear-persist-failed"\);\s*throw new Error\(t\("msg\.clearSnapshotsFail"\)\)/, "snapshot clear must retain the previous list and diagnose persistence failure");
-const i18n = fs.readFileSync("src/i18n.ts", "utf8");
+const i18n = require("./i18n-dictionary-source.cjs")();
 assert.equal(i18n.split('"msg.jsonRestoreValidationFail"').length - 1, 2, "restore validation feedback must have both locales");
 const exportSource = fs.readFileSync("src/export.ts", "utf8");
 assert.match(exportSource, /export function classifyJsonRecoveryError/);

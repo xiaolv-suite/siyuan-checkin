@@ -70,7 +70,8 @@ function compiledCss() {
             .frame .b3-dialog__content{flex:1;min-height:0;overflow:hidden}
         </style></head><body><div id="stage"></div></body></html>`);
         await page.addStyleTag({content: css});
-        await page.evaluate(({modules}) => {
+        await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
+    await page.evaluate(({modules}) => {
             const cache = new Map();
             const resolve = (from, name) => {
                 const parts = from.split("/").slice(0, -1);

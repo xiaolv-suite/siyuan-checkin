@@ -27,7 +27,7 @@ assert.ok(normalizedScss.includes(".tomato-focus-mode"), "必须声明 tomato-fo
 assert.ok(normalizedScss.includes(".lc-checkin__focus-button") && normalizedScss.includes("is-focusing"), "CSS 必须包含专注中 is-focusing 激活样式");
 assert.ok(fragmentsTs.includes("tomato-keep-opaque"), "Today 容器必须带有 tomato-keep-opaque 类以免疫番茄暗化");
 assert.ok(fragmentsTs.includes('t("item.focusingTapEnd")'), "专注中条目按钮必须引用 i18n 键 item.focusingTapEnd");
-const i18nTs = fs.readFileSync("src/i18n.ts", "utf8");
+const i18nTs = require("./i18n-dictionary-source.cjs")();
 assert.ok(i18nTs.includes('"item.focusingTapEnd": "🍅 专注中 · 点击结束"'), "专注中条目按钮中文文案必须为「🍅 专注中 · 点击结束」");
 assert.ok(i18nTs.includes('"item.focusingTapEnd": "🍅 Focusing · Tap to end"'), "专注中条目按钮英文文案必须本地化");
 

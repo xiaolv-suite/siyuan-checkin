@@ -258,7 +258,7 @@ function check(name, run) {
     });
 
     await check("CK-O1/CK-O2: today overview uses 已完成/应做 wording across card, topbar and list header, with compact first-screen CSS", () => {
-        const i18nSource = fs.readFileSync(path.join(srcDir, "i18n.ts"), "utf8");
+        const i18nSource = require("./i18n-dictionary-source.cjs")();
         const fragmentsSource = fs.readFileSync(path.join(srcDir, "render", "fragments.ts"), "utf8");
         const indexSource = fs.readFileSync(path.join(srcDir, "index.ts"), "utf8");
         const polishSource = fs.readFileSync(path.join(srcDir, "ui", "polish.scss"), "utf8");

@@ -97,7 +97,7 @@ const makeFixture = (presets = []) => {
     assert.match(kitIconsSource, /play: /, "the play icon exists");
 
     /* —— 夹具 4：i18n 双语键在位。 —— */
-    const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+    const i18nSource = require("./i18n-dictionary-source.cjs")();
     for (const key of ["occ.markDone", "occ.undoDone", "occ.doneThisTime"]) {
         assert.equal((i18nSource.match(new RegExp(`"${key}":`, "g")) || []).length, 2, `${key} exists in both dictionaries`);
     }

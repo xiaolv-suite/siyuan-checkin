@@ -41,7 +41,7 @@ assert.ok(!Number.isNaN(Date.parse(fallbackTime.exportedAt)), "invalid exportedA
 const settings = fs.readFileSync("src/render/settings.ts", "utf8");
 const pluginOps = fs.readFileSync("src/plugin-ops.ts", "utf8");
 const indexSource = fs.readFileSync("src/index.ts", "utf8");
-const i18nSource = fs.readFileSync("src/i18n.ts", "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 
 assert.match(settings, /data-action="export-agent-audit"/, "settings must expose the audit export entry");
 assert.match(settings, /ctx\.suggestionWorkflowAudits \? "" : "disabled"/, "export stays disabled without audit records");

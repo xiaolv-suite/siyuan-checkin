@@ -31,7 +31,7 @@ for (const key of ["occ.agendaToday", "occ.agendaMissed", "occ.agendaUpcoming", 
 assert.match(bindSource, /\[data-occasion-form-drawer\]/, "revealOccasionForm 必须展开抽屉");
 assert.match(indexSource, /msg\.occasionToItemConfirm/, "转打卡必须先经预览确认弹窗");
 assert.match(indexSource, /msg\.alreadyGenerated/, "重复转换拦截前置");
-const i18nSourceT1578 = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSourceT1578 = require("./i18n-dictionary-source.cjs")();
 for (const key of ["occ.agendaToday", "occ.agendaMissed", "occ.agendaUpcoming", "occ.agendaEnded", "occ.agendaDisabled", "msg.occasionToItemConfirm"]) {
     const count = i18nSourceT1578.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} 必须中英双语齐备（当前 ${count}）`);
@@ -363,15 +363,15 @@ const indexSource2 = fs.readFileSync("src/index.ts", "utf8");
 assert.match(indexSource2, /private saveOccasionOverride\(id: string, originalDate: string, newDate\?: string, root\?: HTMLElement\): Promise<void>/, "host returns the override persistence task for busy-state coordination; T-1718 undo still passes undefined");
 assert.match(indexSource2, /setOccasionOverride\(previous, id, originalDate, newDate\)/, "host delegates to the pure override writer");
 for (const key of ["occ.lateHint", "occ.lateComplete", "occ.moveOccurrence", "occ.moveConfirm", "occ.moveDone", "occ.moveInvalid"]) {
-    assert.equal(fs.readFileSync("src/i18n.ts", "utf8").split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
+    assert.equal(require("./i18n-dictionary-source.cjs")().split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }
 for (const key of ["occ.spanYear", "occ.spanMonth", "occ.spanDay", "occ.cycleProgress"]) {
-    assert.equal(fs.readFileSync("src/i18n.ts", "utf8").split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
+    assert.equal(require("./i18n-dictionary-source.cjs")().split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }
 const fragmentsSource = fs.readFileSync("src/render/fragments.ts", "utf8");
 assert.match(fragmentsSource, /is-milestone/, "today banner marks milestone-day chips");
 assert.match(fragmentsSource, /describeOccasionMilestone\(item, milestone\)/, "banner copy goes through the shared formatter");
-const i18nSource = fs.readFileSync("src/i18n.ts", "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["occ.milestoneDays", "occ.milestoneMonthly", "occ.milestoneYearly", "occ.milestoneAge", "occ.milestoneToday", "occ.milestoneUpcoming"]) {
     assert.equal(i18nSource.split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }

@@ -78,7 +78,7 @@ import type {OccasionDraft} from "./features/natural-language-draft";
 import type {ShareCardCanvas} from "./features/share-card";
 import {saveGeneratedFile, setDownloadNotifier, type SaveOutcome} from "./download";
 import {formatLunar, solarToLunar} from "./lunar";
-import {getPluginLocale, setPluginLanguage, t} from "./i18n";
+import {getPluginLocale, isPluginDictionaryLoaded, loadPluginLanguage, setPluginLanguage, t} from "./i18n";
 import {uiIcon, type UiIconName} from "./ui/icons";
 import {PRIORITY_LABELS, TIME_SLOT_LABELS, SORT_LABELS, SCHEDULE_LABELS, KIND_LABELS} from "./ui/labels";
 import {escapeHtml, normalizeCustomIconLibrary, withTimeout, renderIconMarkup, formatNumber, captureActionMoment, nextItemUpdatedAt, currentCalendarDate, calendarDateFromKey, isValidLocalDateInput, storeNeedsMigration, getRecordStep, formatHistoryDate, type ActionMoment} from "./shared";
@@ -178,6 +178,7 @@ import {LIFELOG_DAILY_QUOTA_STORAGE_NAME, formatDailyAchievementCardMarkdown, fo
 import {enqueuePendingLifelogWrite} from "./features/lifelog-queue";
 import {CHECKIN_TEMPLATES, TEMPLATE_PACKS, templateName, templateNameAliases} from "./catalog";
 import {buildTemplatePackApplicationPlan} from "./features/template-packs";
+import {SAMPLE_HABIT_HISTORY_OFFSETS, isSampleHabitName} from "./features/sample-habits";
 import {SiplayerPlaybackTracker, buildSiplayerExternalRef, detectSiplayerController, extractSiplayerMediaTitle, type SiplayerSegment} from "./features/siplayer-adapter";
 import {HEALTH_INGEST_INTERVAL_MS, HEALTH_INBOX_MAX_ROWS, parseHealthInboxLine, parseHealthInboxRows, addHealthMetricBinding, normalizeHealthInboxPreference, getHealthInboxFingerprint, type HealthInboxMetric} from "./features/health-inbox";
 import {isTemplateLinkagePlan, type LinkageBindingState} from "./features/template-linkage";
@@ -4903,6 +4904,13 @@ private reviewCompatibilitySnapshot?: {
             }
             this.lastPersistedStore = this.cloneStore(this.store);
             this.lastPersistedPreferences = normalizeViewPreferences(preferences);
+            /* T-W2-09：词库已迁出主包，首屏渲染前按当前语种运行时载入 JSON 词库。 */
+            try {
+                await loadPluginLanguage(this.resolveEffectivePluginLanguage(preferences.pluginLanguage));
+            } catch (error) {
+                console.warn("[siyuan-checkin] runtime i18n load failed:", error);
+            }
+            if (this.disposed || this.disposing || attemptId !== this.initAttemptSeq || this.initTimedOutAttempt === attemptId) return;
             this.applyViewPreferences(preferences);
             this.storageReady = true;
             this.traceInitStage("store-ready");
@@ -5442,6 +5450,8 @@ private reviewCompatibilitySnapshot?: {
                 // 尽力而为；卸载流程不因单个失败中断。
             }
         }
+        /* T-W2-15：宿主卸载路径也必须对称调用 onunload()，释放监听/定时器/协作者并幂等收尾。 */
+        await this.onunload();
     }
 
     async onunload() {
@@ -9541,7 +9551,20 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         root.querySelector<HTMLInputElement>("[data-setting-completed]")?.addEventListener("change", (event) => { this.applyPreference(() => { this.completedCollapsed = !(event.currentTarget as HTMLInputElement).checked; }); });
         root.querySelector<HTMLInputElement>("[data-setting-weekstrip]")?.addEventListener("change", (event) => { this.applyPreference(() => { this.weekStripVisible = (event.currentTarget as HTMLInputElement).checked; }); this.render(); });
         root.querySelector<HTMLSelectElement>("[data-setting-appearance]")?.addEventListener("change", (event) => { const value = (event.currentTarget as HTMLSelectElement).value; if (value === "system" || value === "light" || value === "dark") { this.applyPreference(() => { this.appearance = value; }); this.render(); } });
-        root.querySelector<HTMLSelectElement>("[data-setting-language]")?.addEventListener("change", (event) => { const value = (event.currentTarget as HTMLSelectElement).value; if (value === "zh-CN" || value === "en-US" || value === "follow") { this.applyPreference(() => { this.pluginLanguageSetting = value; this.syncPluginLanguage(); }); this.render(); } });
+        root.querySelector<HTMLSelectElement>("[data-setting-language]")?.addEventListener("change", (event) => {
+            const value = (event.currentTarget as HTMLSelectElement).value;
+            if (value !== "zh-CN" && value !== "en-US" && value !== "follow") return;
+            const apply = () => {
+                this.applyPreference(() => { this.pluginLanguageSetting = value; this.syncPluginLanguage(); });
+                this.render();
+            };
+            const resolved = this.resolveEffectivePluginLanguage(value);
+            if (isPluginDictionaryLoaded(resolved)) {
+                apply();
+                return;
+            }
+            void loadPluginLanguage(resolved).then(apply).catch(apply);
+        });
         root.querySelector<HTMLSelectElement>("[data-setting-open-mode]")?.addEventListener("change", (event) => { const value = (event.currentTarget as HTMLSelectElement).value; if (value === "quick" || value === "tab") { this.applyPreference(() => { this.defaultOpenMode = value; }); } });
         root.querySelector<HTMLInputElement>("[data-setting-quick-entry-nlp]")?.addEventListener("change", (event) => { this.applyPreference(() => { this.quickEntryNlp = (event.currentTarget as HTMLInputElement).checked; }); this.render(); });
         root.querySelector<HTMLInputElement>("[data-setting-motion]")?.addEventListener("change", (event) => { this.applyPreference(() => { this.reducedMotion = (event.currentTarget as HTMLInputElement).checked; }); this.render(); });
@@ -13410,6 +13433,73 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.invalidateSummary();
         this.advanceFirstSuccess("item-created");
         return created.length;
+    }
+
+    /* T-W2-09：空页一键示例习惯——创建 1 个示例习惯 + 近两周示例记录，立即在热力图可见；
+       仅在用户显式点击时执行，失败回滚旧 store，同名示例已存在时不重复创建。 */
+    async applySampleHabit(name: string): Promise<number> {
+        if (!isSampleHabitName(name)) return 0;
+        const template = CHECKIN_TEMPLATES.find((candidate) => candidate.name === name);
+        if (!template) return 0;
+        const activeItems = this.store.items.filter((entry) => !entry.archived);
+        const existing = activeItems.some((entry) => entry.templateAnchor === template.name || entry.name === templateName(template));
+        if (existing) {
+            showMessage(t("msg.sampleHabitExists", {name: templateName(template)}));
+            return 0;
+        }
+        const today = currentCalendarDate();
+        const todayKey = dateKey(today);
+        const oldestOffset = Math.max(...SAMPLE_HABIT_HISTORY_OFFSETS);
+        const createdDate = addDays(todayKey, -oldestOffset) || todayKey;
+        const createdAt = new Date(`${createdDate}T09:00:00`).toISOString();
+        const now = new Date().toISOString();
+        const item = normalizeCheckinItem({
+            id: makeId("item"),
+            name: templateName(template),
+            templateAnchor: template.name,
+            icon: template.icon,
+            kind: template.kind,
+            target: template.target,
+            unit: template.unit,
+            ...(template.recordStep ? {recordStep: template.recordStep} : {}),
+            schedule: {...template.schedule, weekdays: template.schedule.weekdays ? [...template.schedule.weekdays] : undefined},
+            group: template.group,
+            priority: template.priority,
+            ...(template.timeSlot ? {timeSlot: template.timeSlot} : {}),
+            ...(template.completionSource ? {completionSource: template.completionSource} : {}),
+            ...(template.tomatoMode ? {tomatoMode: template.tomatoMode} : {}),
+            ...(template.direction ? {direction: template.direction} : {}),
+            createdDate,
+            createdAt,
+            updatedAt: now,
+        });
+        if (!item) return 0;
+        const events = SAMPLE_HABIT_HISTORY_OFFSETS.map((offset) => {
+            const localDate = addDays(todayKey, -offset) || todayKey;
+            const occurredAt = new Date(`${localDate}T12:00:00`).toISOString();
+            return makeEventValue(item, template.target, "manual", template.unit, t("today.sampleHabitRecordNote"), undefined, {occurredAt, localDate});
+        });
+        const previous = this.store;
+        this.store = appendEvents({...this.store, items: [...this.store.items, item]}, events);
+        try {
+            await this.persist();
+        } catch (err) {
+            if (isLvSyncLockError(err)) {
+                showMessage(t("msg.syncLockItemStaged"), 4000, "info");
+                this.broadcast({type: "item-created", item});
+                this.invalidateSummary();
+                return 1;
+            }
+            this.store = previous;
+            showMessage(t("msg.createCheckinFail"));
+            return 0;
+        }
+        this.broadcast({type: "item-created", item});
+        for (const event of events) this.broadcast({type: "event-recorded", item, event});
+        this.invalidateSummary();
+        this.advanceFirstSuccess("item-created");
+        showMessage(t("msg.sampleHabitAdded", {name: item.name}));
+        return 1;
     }
 
     /* T-1632：组合包部分应用。调用方在 enqueueMutation 内触发，方法本身在锁内
@@ -18167,15 +18257,24 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         return typeof mem === "number" && mem <= 4;
     }
 
-    /* T-1346：解析语言设置并应用；仅在实际变化时切换，避免无谓的全量重渲染。 */
-    private syncPluginLanguage(): void {
+    private resolveEffectivePluginLanguage(setting: PluginLanguageSetting): "zh-CN" | "en-US" {
         const hostLang = (window as {siyuan?: {config?: {lang?: string}}}).siyuan?.config?.lang;
-        const resolved = this.pluginLanguageSetting === "follow"
+        return setting === "follow"
             ? (typeof hostLang === "string" && hostLang.toLowerCase().startsWith("en") ? "en-US" : "zh-CN")
-            : this.pluginLanguageSetting;
+            : setting;
+    }
+
+    /* T-1346/T-W2-09：解析语言设置并应用；词库按语种运行时载入，仅在实际变化时切换。 */
+    private syncPluginLanguage(): void {
+        const resolved = this.resolveEffectivePluginLanguage(this.pluginLanguageSetting);
         if (resolved === this.lastResolvedPluginLanguage) return;
         this.lastResolvedPluginLanguage = resolved;
         setPluginLanguage(resolved);
+        if (!isPluginDictionaryLoaded(resolved)) {
+            void loadPluginLanguage(resolved).catch((error) => {
+                console.warn("[siyuan-checkin] runtime i18n load failed:", error);
+            });
+        }
     }
 
     /* T-1349：模板套用后更新「最近使用」并随界面偏好持久化。 */

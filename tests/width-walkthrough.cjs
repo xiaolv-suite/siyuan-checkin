@@ -117,11 +117,13 @@ if (widthFilter) {
             };
         };
     }, {frontend: qaFrontend, language: process.env.CHECKIN_QA_LANG || ""});
+    await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
     await page.addScriptTag({path: path.join(projectRoot, "dist", "index.js")});
     // S8 动态分包支持：在无独立 HTTP 服务的 about:blank 靶场中，同步载入 dist 下的全部动态 chunk 脚本
     const distFiles = fs.readdirSync(path.join(projectRoot, "dist"));
     for (const file of distFiles) {
         if (file.endsWith(".chunk.js")) {
+            await page.evaluate(dicts => { globalThis.__LV_CHECKIN_I18N__ = dicts; }, require("./i18n-browser-bootstrap.cjs")());
             await page.addScriptTag({path: path.join(projectRoot, "dist", file)});
         }
     }

@@ -12,7 +12,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const settingsSource = fs.readFileSync(path.join(root, "src", "render", "settings.ts"), "utf8");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 
 console.log("Starting integration-usability-acceptance tests...");
 

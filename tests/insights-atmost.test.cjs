@@ -34,7 +34,7 @@ const insightsSource = fs.readFileSync(path.join(sourceRoot, "features", "insigh
 assert.match(insightsSource, /evaluateDayCompletion\(/, "insights delegate completion to the shared model formula");
 assert.doesNotMatch(insightsSource, /progress > 0 && effectiveTarget > 0/, "the old inverted completion expression is gone");
 
-const i18nSource = fs.readFileSync(path.join(sourceRoot, "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const [key, zh, en] of [
     ["insights.atMostKept", "守住", "Kept"],
     ["insights.atMostBreach", "破戒", "Lapsed"],

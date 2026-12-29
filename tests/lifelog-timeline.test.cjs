@@ -74,7 +74,7 @@ assert.match(review, /review\.lifelogEmpty/, "empty ranges must show an explicit
 const index = read("src", "index.ts");
 assert.match(index, /buildLifelogTimeline\(/, "the host feeds the projection from range events");
 assert.match(index, /event\.source === "yeguif"/, "only yeguif events feed the timeline (pure rendering, zero writes)");
-const i18n = read("src", "i18n.ts");
+const i18n = require("./i18n-dictionary-source.cjs")();
 for (const key of ["review.lifelogTitle", "review.lifelogEmpty", "review.lifelogMinutes"]) {
     const count = i18n.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} must exist in both dictionaries (found ${count})`);

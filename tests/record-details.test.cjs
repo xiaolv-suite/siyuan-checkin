@@ -90,7 +90,7 @@ const scss = readComponentsScss();
 assert.match(scss, /\.lc-checkin__record-details \{/, "details panel styles exist");
 assertEffectiveStyle(".lc-checkin__record-details[hidden]", {display: /none/}, "collapsed details panels stay non-interactive outside the main surface");
 assert.match(scss, /\.lc-checkin__record-details-row > \.is-unknown\b/, "unknown state is styled");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["review.detailsAction", "review.detailsActionAria", "review.detailsPanelAria", "review.detailsRow.date", "review.detailsRow.time", "review.detailsRow.value", "review.detailsRow.metering", "review.detailsRow.revision", "review.detailsRow.attribution", "review.detailsValue.unknown", "review.detailsValue.skip", "review.detailsValue.revision", "review.detailsValue.itemGone", "review.detailsMetering.wereadDaily", "review.detailsMetering.wereadFinish", "review.detailsMetering.healthSteps", "review.detailsMetering.manual"]) {
     const count = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} must exist in both locales (${count})`);

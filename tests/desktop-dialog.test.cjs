@@ -14,7 +14,7 @@ const components = readComponentsScss();
 const quickDialog = read("src", "render", "quick-dialog.ts");
 const preferences = read("src", "view-preferences.ts");
 const settings = read("src", "render", "settings.ts");
-const i18n = read("src", "i18n.ts");
+const i18n = require("./i18n-dictionary-source.cjs")();
 assert.ok(!scss.includes("container: lc-dialog / inline-size"),
     "dialog host width ownership must not return to legacy index.scss");
 assert.ok(!scss.includes("width: min(100%, 700px)"),

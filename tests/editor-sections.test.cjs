@@ -17,7 +17,7 @@ const read = (...parts) => fs.readFileSync(path.join(root, ...parts), "utf8");
 const editor = read("src", "render", "editor.ts");
 const bindEditor = read("src", "render", "bind-editor.ts");
 const saveForm = read("src", "render", "save-form.ts");
-const i18nSource = read("src", "i18n.ts");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 const indexSource = read("src", "index.ts");
 
 let checks = 0;

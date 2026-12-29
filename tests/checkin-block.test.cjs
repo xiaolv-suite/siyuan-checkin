@@ -122,7 +122,7 @@ assert.match(manyTodayHtml, /data-item-id="today-0"/);
 assert.match(manyTodayHtml, /data-item-id="today-4"/);
 assert.doesNotMatch(manyTodayHtml, /data-item-id="today-5"/);
 assert.match(manyTodayHtml, /role="status"[^>]*aria-live="polite"[^>]*>[^<]*5[^<]*2[^<]*/, "truncation must be announced with shown and hidden counts");
-assert.match(read("i18n.ts"), /"block\.todayTruncated":/);
+assert.match(require("./i18n-dictionary-source.cjs")(), /"block\.todayTruncated":/);
 assert.match(readComponentsScss(), /\.lc-checkin__renderblock-today-truncated/);
 /* 接线：胶水节流 + 宿主回调 + i18n。 */
 assert.match(glueSource, /data-block-record/, "glue routes today record buttons");
@@ -136,7 +136,7 @@ assert.match(readComponentsScss(), /\[tabindex="0"\]:focus-visible/, "render-blo
 assert.match(read("index.ts"), /onBlockTodayRecord: \(itemId: string, amount\?: number\) => this\.recordBlockToday\(itemId, amount\)/, "host must wire the block record callback (T-1462: optional chip amount)");
 assert.match(read("index.ts"), /private async recordBlockToday/, "host implements the block record path via recordEvent");
 for (const key of ["block.todayDone", "block.todayStreak", "block.todayLastMissed", "block.todayCongrats", "block.todayRecord", "block.todayTruncated"]) {
-    assert.equal(read("i18n.ts").split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
+    assert.equal(require("./i18n-dictionary-source.cjs")().split(`"${key}"`).length - 1, 2, `${key} must exist in both zh and en`);
 }
 
 /* 热力视图：today 标记；跳过日混有真实完成时不标中性。 */

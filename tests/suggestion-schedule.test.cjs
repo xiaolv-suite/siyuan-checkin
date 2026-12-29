@@ -73,7 +73,7 @@ fs.rmSync(outputRoot, {recursive: true, force: true});
 
 const bind = fs.readFileSync("src/render/bind-page-navigation.ts", "utf8");
 const reviewView = fs.readFileSync("src/render/review.ts", "utf8");
-const i18nSource = fs.readFileSync("src/i18n.ts", "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 
 assert.match(bind, /data-action='preview-agent-schedule-suggestion'/, "schedule suggestion entry must be bound");
 assert.match(bind, /item\.schedule\.type !== "daily" \|\| item\.direction === "atMost"/, "schedule suggestions stay daily-only and never touch at-most items");

@@ -127,7 +127,7 @@ assert.equal(noopPlan.toDeleteEventIds.length, 0);
 const srcIndex = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 const srcReview = fs.readFileSync(path.join(root, "src", "render", "review.ts"), "utf8");
 const srcBind = fs.readFileSync(path.join(root, "src", "render", "bind-page-navigation.ts"), "utf8");
-const srcI18n = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const srcI18n = require("./i18n-dictionary-source.cjs")();
 const srcComponents = readComponentsScss();
 
 // 原子提交：失败写回 previous 并抛错，用户草稿保留

@@ -69,7 +69,7 @@ const indexSource = fs.readFileSync("src/index.ts", "utf8");
 const apiSource = fs.readFileSync("src/api.ts", "utf8");
 const settings = fs.readFileSync("src/render/settings.ts", "utf8");
 const pluginOps = fs.readFileSync("src/plugin-ops.ts", "utf8");
-const i18nSource = fs.readFileSync("src/i18n.ts", "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 
 /* 公开能力：源码 ↔ manifest ↔ 文档三方一致（只增不删，since 5）。 */
 assert.ok(contract.includes('"diagnostics.read"'), "contract must declare diagnostics.read");
@@ -157,7 +157,7 @@ assert.match(diagnosticsIndexSource, /summarizeDiagnosticsPreview\(this\.diagnos
 assert.match(diagnosticsIndexSource, /data-diagnostics-detail-preview/, "导出确认框必须展示有界脱敏 detail 预览");
 assert.match(diagnosticsIndexSource, /data-diag-copy/, "导出确认框必须提供复制诊断按钮");
 assert.match(diagnosticsIndexSource, /navigator\.clipboard\.writeText/, "诊断复制必须写入剪贴板");
-const diagnosticsI18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const diagnosticsI18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["msg.diagnosticsPreview", "msg.diagnosticsEmpty"]) {
     const occurrences = diagnosticsI18nSource.split(`"${key}"`).length - 1;
     assert.ok(occurrences >= 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);

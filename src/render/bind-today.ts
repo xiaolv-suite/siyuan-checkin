@@ -92,6 +92,8 @@ export interface BindTodayHost {
     revisionFingerprint(item: CheckinItem, date: Date): string;
     /** T-1424 用户跳过新手引导（粘性，偏好持久化）。 */
     firstSuccessSkipGuidance(): void;
+    /** T-W2-09 空页一键示例习惯：创建示例习惯与近两周示例记录，供立即体验热力图。 */
+    applySampleHabit?(name: string): Promise<number>;
     /** T-1465（D-273）问卷日记：打开绑定模板的问卷弹窗（宿主负责事实层与旁路写入）。 */
     openJournalEntry?(itemId: string): void;
     /** T-1493：打开往年今天的日记文档（只读定位 custom-dailynote ial，找不到提示不创建）。 */
@@ -656,6 +658,17 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
         host.render();
     }));
     root.querySelectorAll<HTMLElement>("[data-action='add']").forEach((element) => element.addEventListener("click", () => host.showEditor(undefined, undefined, root)));
+    root.querySelectorAll<HTMLElement>("[data-action='sample-habit']").forEach((element) => element.addEventListener("click", () => {
+        const name = element.dataset.sampleHabit || "";
+        if (!name || !host.applySampleHabit) return;
+        if (element.dataset.actionBusy === "true") return;
+        element.dataset.actionBusy = "true";
+        void host.enqueueMutation(() => Promise.resolve(host.applySampleHabit!(name))).then((created) => {
+            if (created > 0) host.render(root);
+        }).finally(() => {
+            delete element.dataset.actionBusy;
+        });
+    }));
     root.querySelectorAll<HTMLElement>("[data-item-id]").forEach((element) => {
         const itemId = element.dataset.itemId;
         if (!itemId) {

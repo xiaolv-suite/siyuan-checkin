@@ -69,7 +69,7 @@ const scss = readComponentsScss();
 assert.match(scss, /\.lc-checkin__change-list\b/, "change list styles exist");
 
 /* —— 4. 双语。 —— */
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["set.changeTitle", "set.changeNone", "set.changeDraftHint", "set.changeRevertOne", "set.changeRevertSection", "set.changeRevertConfirm", "set.changeSectionConfirm", "set.change.section.journal", "set.change.section.docs", "set.change.section.health", "set.change.section.reminders", "set.change.section.weread", "set.change.journalCustom", "set.change.journalMode", "set.change.journalNotebook", "set.change.journalTargetDoc", "set.change.diaryDoc", "set.change.summaryDoc", "set.change.healthDoc", "set.change.reminderSlots", "set.change.wereadThreshold", "set.change.wereadKey"]) {
     const count = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(count >= 2, `${key} must exist in both locales (${count})`);

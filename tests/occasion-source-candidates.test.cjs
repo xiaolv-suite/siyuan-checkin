@@ -25,7 +25,7 @@ assert.match(settingsSource, /data-siplayer-host-state=/, "siplayer keeps its th
 assert.match(settingsSource, /readingConflictItem/, "the existing reading-duration conflict detection stays");
 
 /* —— 夹具 4：i18n 双语键在位。 —— */
-const i18nSource = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 assert.equal((i18nSource.match(/"set\.sireaderProbeWait":/g) || []).length, 2, "the wait copy exists in both dictionaries");
 
 /* —— 夹具 5：红证对照——修复前（09786ca）思阅/思播复用未过滤 projectOptions、无等待说明。 —— */

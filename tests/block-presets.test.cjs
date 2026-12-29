@@ -32,7 +32,7 @@ for (const key of langKeys) {
     assert.ok(key in distContract, `langKey ${key} 必须登记进 i18n/zh_CN.json（dist 契约）`);
 }
 /* toast 提示键走 src/i18n 全量字典（非 dist 契约），必须双语齐备。 */
-const i18nSource = read("src", "i18n.ts");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["blockPresetInserted", "blockPresetNoEditor"]) {
     const occurrences = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(occurrences >= 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);

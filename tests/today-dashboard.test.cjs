@@ -157,7 +157,7 @@ assert.match(fragmentsSource, /renderTodayDashboardStrip/, "摘要条渲染函�
 for (const key of ["today.consoleNextAria", "today.consoleNext", "today.consoleAllDone", "today.consoleSkipped", "today.consoleFocusMissing"]) {
     assert.match(fragmentsSource, new RegExp(key.replace(/\./, "\\.")), `fragments 使用 ${key}`);
 }
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["today.consoleNextAria", "today.consoleNext", "today.consoleAllDone", "today.consoleSkipped", "today.consoleFocusMissing"]) {
     const occurrences = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(occurrences >= 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);

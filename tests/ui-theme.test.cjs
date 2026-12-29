@@ -10,7 +10,7 @@ const tokens = fs.readFileSync(path.join(__dirname, "..", "src", "ui", "tokens.s
 const source = fs.readFileSync(path.join(__dirname, "..", "src", "index.ts"), "utf8");
 const reviewSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "review.ts"), "utf8");
 const archivedSource = fs.readFileSync(path.join(__dirname, "..", "src", "render", "archived.ts"), "utf8");
-const i18n = fs.readFileSync(path.join(__dirname, "..", "src", "i18n.ts"), "utf8");
+const i18n = require("./i18n-dictionary-source.cjs")();
 assert.ok(!styles.includes("2.0 visual foundation"), "visual foundation must not return to legacy index.scss");
 assert.match(liveStyles, /Semantic state tokens[\s\S]*data-status="missed"[\s\S]*data-status="partial"/,
     "semantic completion states belong to the live component layer");

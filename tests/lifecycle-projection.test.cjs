@@ -96,7 +96,7 @@ assert.match(indexSource, /projectLifecycleImpact\(collectLifecycleFacts\(item, 
 assert.match(indexSource, /editor\.deleteImpactExtra/, "确认文案必须包含影响补充说明");
 assert.match(indexSource, /projectLifecycleBatch\(items\.map\(\(item\) => collectLifecycleFacts\(item, this\.store\.events\)\), "delete"\)/, "归档页批量删除必须消费批量影响汇总");
 assert.match(indexSource, /archived\.bulkDeleteImpact/, "批量删除确认必须包含影响补充说明");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["editor.deleteImpactExtra", "archived.bulkDeleteImpact"]) {
     const occurrences = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(occurrences >= 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);

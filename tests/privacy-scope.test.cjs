@@ -99,7 +99,7 @@ const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
 assert.match(indexSource, /planSourceDisconnect\("sireader", this\.store\.events\)/, "思阅断开必须披露保留规则");
 assert.match(indexSource, /planSourceDisconnect\("siplayer", this\.store\.events\)/, "思播断开必须披露保留规则");
 assert.match(indexSource, /planSourceDisconnect\("health", this\.store\.events\)/, "健康断开必须披露保留规则");
-const i18nSource = fs.readFileSync(path.join(root, "src", "i18n.ts"), "utf8");
+const i18nSource = require("./i18n-dictionary-source.cjs")();
 for (const key of ["msg.exportSensitiveAudit", "msg.sourceDisconnectRetained"]) {
     const occurrences = i18nSource.split(`"${key}"`).length - 1;
     assert.ok(occurrences >= 2, `${key} 必须中英双语齐备（当前 ${occurrences} 处）`);
