@@ -1,8 +1,16 @@
 # 当前状态与开放待办指针
 
-更新：2026-12-29（已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`、`v2026.12.51`、`v2026.12.54`、`v2026.12.56`；`v2026.12.56` Release id 501755269，Linux CI 实测资产与 sidecar 已回写；`v2026.12.54` Release id 501168674；`v2026.12.51` Release id 500172651；`v2026.12.50` Release id 499498378；`v2026.12.48` Release id 499221019）。
+更新：2026-12-29（已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`、`v2026.12.51`、`v2026.12.54`、`v2026.12.56`；`v2026.12.56` Release id 501755269，Linux CI 实测资产与 sidecar 已回写；`v2026.12.54` Release id 501168674；`v2026.12.51` Release id 500172651；`v2026.12.50` Release id 499498378；`v2026.12.48` Release id 499221019；本地候选已升版 `2026.12.57` 进入统一发版准备，未打 tag）。
 
-> **发布状态口径（2026-12-29）**：最新已发布的是 `v2026.12.56`（GitHub Release，Release id 501755269；本机 live 同步状态以实际为准）。当前本地 HEAD（回写提交前为 `3d6122ca`）与 `v2026.12.56` tag 对齐；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.56`；`package.zip.sha256` 已按 Release 实际资产回写。
+> **发布状态口径（2026-12-29）**：最新已发布的是 `v2026.12.56`（GitHub Release，Release id 501755269；本机 live 同步状态以实际为准）。当前本地 HEAD 领先 `v2026.12.56` tag，属于**下一版本本地候选**：2026.12.57 统一发版之打卡（动态测试清单与安全存储 PR #50、清除动态代码/收紧 CI PR #51、lv-kit 同步与 check-redlines PR #52，发版准备中，未打 tag）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.57`；`package.zip.sha256` 保留 v2026.12.56 官方 Release 侧车，发布说明不写死 Windows 构建散列（正式发布后按 `v2026.12.57` tag CI Release 实际资产回写）。
+
+## v2026.12.57 候选记录（发版准备中，未发布）
+
+- 源码版本：`2026.12.57`（本地候选；未打 tag、未发布；`package.zip.sha256` 保留 v2026.12.56 官方侧车，正式发布后按 Release 实际资产回写）。
+- 本地候选构建（2026-12-29，v2026.12.57 本地 Windows 构建）：`dist/index.js` 2132490 B（gzip 656109 B，ratchet 上限 679,057 B、余 22948 B，hard 700000 B 余 43891 B，warn 660000 B 余 3891 B）、`dist/index.css` 837739 B（840 KiB/860160 B 上限内，余 22421 B）、`dist/kernel.js` 53441 B、`package.zip` 1769567 B / SHA-256 `01c072296e10a9f996616d49e66d2f26a722c2fe762a7bd11f56728f5031faa4`（本地 Windows 快照留档；`package.zip.sha256` 保留 v2026.12.56 官方侧车不动）；`check:bundle` WARN（656109 B ≤ 有效上限 679,057 B）。
+- 变更范围：PR #50 动态测试运行器与孤儿测试纳回、安全存储封装与高危空 catch 日志；PR #51 移除 `model.ts` / `occasions.ts` 的 `eval` / `new Function`、新增 no-eval 静态守门、CI 显式运行 ecosystem-reliability 与 Node 24；PR #52 同步 lv-kit 2026.12.57（`lv-encrypted-notebook` 共享 SQL 分页助手与 fail-closed、`lv-ui` 清理、`lv-kit-vault.js`）并接入 `scripts/check-redlines.mjs`。
+- 候选构建期本地验证（2026-12-29）：`pnpm check` PASS；完整 `pnpm test` PASS（235 个测试文件全部通过，478.56s）；`pnpm build` PASS；`check:bundle` WARN（656109 B ≤ 有效上限 679,057 B）；`pnpm run test:mobile` PASS；`test:ecosystem:reliability` 81/81；`node scripts/check-redlines.mjs` 0 违规；`pnpm run check:release` PASS（release manifest 32 assets / rollback rehearsal 31 assets / `Release assets: v2026.12.57 checks passed`）；`bazaar-release-preflight --tag v2026.12.57` `BAZAAR_PREFLIGHT_OK`（listed=2026.12.56，zip=1769567B）；devkit `bazaar-check` `BAZAAR_GATE_OK`（issues 0，entries 31）。
+- 以上为候选记录，不代表已发布或已同步 live。
 
 ## v2026.12.56 发布记录（已发布，live 待同步）
 

@@ -4,6 +4,20 @@
 
 ---
 
+## [v2026.12.57] - 2026-12-29
+
+### 2026.12.57 · Wave 1 安全/数据加固、动态测试清单与 lv-kit/红线门禁（打卡）
+> 承接 v2026.12.56。本版为 2026.12.57 统一发版之打卡仓：主测试切换为动态清单并纳回孤儿测试；清除 `model.ts` / `occasions.ts` 的 `eval` / `new Function` 动态代码，收口安全存储与高危空 catch，同步 lv-kit 2026.12.57 与 `check-redlines` 门禁；不改用户 Markdown、预算 JSON 与本地存储格式。
+
+- **动态测试运行器与孤儿测试纳回（PR #50）**：`package.json` 的 `test` 改走 `scripts/run-tests.cjs`；无参数时自动发现 `tests/` 下未被专项脚本认领的主测试文件并保留 `CORE_PRIMARY_TESTS` 跨切面核心测试，先执行 `tsc --noEmit` 再逐文件运行；新增 `tests/w1-1257-runner-and-storage-hardening.test.cjs`。
+- **安全存储与高危空 catch 收口（PR #50）**：`src/index.ts` 新增 `readSafeClientStorage` / `writeSafeClientStorage` 统一客户端读写；恢复、日记、数据源、启动台与绑定健康等高危空 catch 补 `console.warn` 诊断日志，保持行为语义与本地存储格式不变。
+- **清除动态代码并收紧 CI（PR #51）**：`src/model.ts` / `src/occasions.ts` 改为静态 require 领域模块并使用安全 `Module._compile` 测试兜底，移除 `eval` / `new Function`；新增 `tests/w1-1257-no-eval-guard.test.cjs` 扫描全部 `src/**/*.ts`；`ci.yml` 显式运行 `test:ecosystem:reliability`，`linux-zip-preflight.yml` Node 版本改为 `"24"`。
+- **lv-kit 同步与 check-redlines（PR #52）**：同步 `.lv-kit.lock.json`、`public/lv-kit-vault.js`、`src/render/lv-encrypted-notebook.ts`（共享 `sqlAll` / `sqlChunked` 显式 LIMIT ≤64 分页，存在加密本时块归属查询失败 fail-closed 为 `unverified_block`）、`src/render/ui/lv-ui.ts` / `lv-ui.css` 并接入 `scripts/check-redlines.mjs`；预算 JSON 与本地存储格式未改。
+- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.57-change-log.md` / `docs/releases/release-notes-2026.12.57.md` 同步 2026.12.57；README 仅最新版本直显、`v2026.12.56` 及历史并入唯一折叠区；发布说明不写死 Windows 构建散列，以 GitHub Release 资产 / `package.zip.sha256` 为准。
+- **本地构建（2026-12-29）**：`dist/index.js` 2132490 B（gzip 656109 B，ratchet 上限 679,057 B、余 22948 B，hard 700000 B 余 43891 B，warn 660000 B 余 3891 B）、`dist/index.css` 837739 B（840 KiB/860160 B 上限内，余 22421 B）、`dist/kernel.js` 53441 B、`package.zip` 1769567 B / SHA-256 `01c072296e10a9f996616d49e66d2f26a722c2fe762a7bd11f56728f5031faa4`（本地 Windows 快照留档；`package.zip.sha256` 保留 v2026.12.56 官方侧车不动）；`check:bundle` WARN（656109 B ≤ 有效上限 679,057 B）。
+- **本地验证（2026-12-29）**：`pnpm check` PASS；完整 `pnpm test` PASS（235 个测试文件全部通过，478.56s）；`pnpm build` PASS；`check:bundle` WARN（656109 B ≤ 有效上限 679,057 B）；`pnpm run test:mobile` PASS；`test:ecosystem:reliability` 81/81；`node scripts/check-redlines.mjs` 0 违规；`pnpm run check:release` PASS（release manifest 32 assets / rollback rehearsal 31 assets / `Release assets: v2026.12.57 checks passed`）；`bazaar-release-preflight --tag v2026.12.57` `BAZAAR_PREFLIGHT_OK`（listed=2026.12.56，zip=1769567B）；devkit `bazaar-check` `BAZAAR_GATE_OK`（issues 0，entries 31）。
+- **发布口径**：最终发行资产以 `v2026.12.57` tag CI Release 及其 `package.zip.sha256` 为准；发布后回写 `docs/releases/release-notes-2026.12.57.md`、`docs/v2026.12.57-change-log.md`、`docs/CURRENT-STATUS.md` 与 sidecar。
+
 ## [v2026.12.56] - 2026-12-29
 
 ### 2026.12.56 · CSS 等价瘦身、农历 1933/2060 表修正与移动无障碍/对比度收口（打卡）

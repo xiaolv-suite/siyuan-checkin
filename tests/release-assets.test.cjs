@@ -39,17 +39,28 @@ assert.deepEqual(rootReleaseNotes, [], "release notes must stay under docs/relea
 const releaseNotes = readText(releaseNotesFilename);
 assert.match(releaseNotes, new RegExp(`\\bv${escapedReleaseVersion}\\b`), "release notes must identify the current version");
 const releaseHash = releaseNotes.match(/SHA-256(?:\*\*)?\s*[:：]\s*`([a-f0-9]{64})`/i)?.[1];
-assert.ok(releaseHash, "release notes must include a 64-character SHA-256 digest");
-assert.notEqual(releaseHash, "0".repeat(64), "release notes must not retain the zero digest placeholder");
 const packageHash = require("node:crypto").createHash("sha256")
     .update(fs.readFileSync(path.join(root, "package.zip")))
     .digest("hex");
-/* T-1368：SHA-256 一致性只在"持有发布产物的机器"上断言。CI 是全新检出+就地重建——
-   行尾/构建时间/工具链差异注定重建 zip 与开发机产物字节不同，比对必然失败
-   （17.2.1 起每次 push 的 verify 红灯皆因此，非产品缺陷）。CI 上降级为：
-   校验 dist/plugin.json 版本一致（上方断言已覆盖）并跳过摘要比对。 */
-if (process.env.CI !== "true") {
-    assert.equal(releaseHash, packageHash, "release notes SHA-256 must match the current package.zip");
+if (releaseHash) {
+    assert.notEqual(releaseHash, "0".repeat(64), "release notes must not retain the zero digest placeholder");
+    /* T-1368：SHA-256 一致性只在"持有发布产物的机器"上断言。CI 是全新检出+就地重建——
+       行尾/构建时间/工具链差异注定重建 zip 与开发机产物字节不同，比对必然失败
+       （17.2.1 起每次 push 的 verify 红灯皆因此，非产品缺陷）。CI 上降级为：
+       校验 dist/plugin.json 版本一致（上方断言已覆盖）并跳过摘要比对。 */
+    if (process.env.CI !== "true") {
+        assert.equal(releaseHash, packageHash, "release notes SHA-256 must match the current package.zip");
+    }
+} else {
+    /* 2026.12.57 起允许发布说明不写死 Windows 构建散列：只声明以 GitHub Release
+       实际资产 / package.zip.sha256 为准，并保留可核验的 sidecar 文件格式。 */
+    assert.match(
+        releaseNotes,
+        /SHA-256[^\n]*(?:GitHub Release|package\.zip\.sha256)[^\n]*(?:为准|authoritative)|SHA-256[^\n]*(?:GitHub Release|package\.zip\.sha256)[^\n]*\n?[^\n]*(?:回写|writeback)/i,
+        "release notes without a hardcoded digest must declare GitHub Release / package.zip.sha256 as authoritative",
+    );
+    const sidecarRaw = fs.readFileSync(path.join(root, "package.zip.sha256"), "utf8");
+    assert.match(sidecarRaw, /^[0-9a-f]{64}  package\.zip\n$/, "package.zip.sha256 must stay in valid sidecar format");
 }
 assert.match(packageManifest.scripts["test:quality"], /test:legacy-style/, "quality chain must include legacy style audit");
 assert.equal(packageManifest.description, "SiYuan plugin: 小驴打卡", "package metadata must use readable UTF-8 Chinese");
