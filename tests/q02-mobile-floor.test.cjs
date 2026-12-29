@@ -197,7 +197,7 @@ test("Q-02 真实计算：390×844 移动宿主触控 ≥44、字号 ≥12", {ti
         return;
     }
     const { chromium } = require("playwright");
-    const browser = await chromium.launch({ headless: true });
+    const browser = await chromium.launch({ headless: true, executablePath: chrome });
     try {
         const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
         const page = await context.newPage();

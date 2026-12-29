@@ -9,6 +9,18 @@ const Module = require("node:module");
 
 const root = path.join(__dirname, "..");
 
+function systemChrome() {
+    return [
+        process.env.CHROME_PATH,
+        "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+        "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+        process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe") : "",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+    ].filter(Boolean).find((candidate) => fs.existsSync(candidate));
+}
+
 function resolveEsbuild() {
     const base = path.join(root, "node_modules", ".pnpm");
     for (const dir of fs.readdirSync(base).filter((name) => name.startsWith("esbuild@"))) {
@@ -133,6 +145,11 @@ async function pluginBatchUndoChecks() {
 }
 
 async function browserUChecks() {
+    const chrome = systemChrome();
+    if (!chrome) {
+        console.log("UX1238 browser checks skipped: 本机未安装系统 Chrome");
+        return;
+    }
     const esbuild = resolveEsbuild();
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "siyuan-ux1238-u-browser-"));
     const stub = path.join(tmp, "siyuan-stub.js");
@@ -173,7 +190,7 @@ export class Plugin {}
         logLevel: "error",
     });
     const {chromium} = require("playwright");
-    const browser = await chromium.launch({headless: true});
+    const browser = await chromium.launch({headless: true, executablePath: chrome});
     try {
         const page = await browser.newPage({viewport: {width: 1280, height: 800}});
         await page.route("http://ux.test/", (route) => route.fulfill({contentType: "text/html", body: '<!doctype html><html><body><div id="root" class="lc-checkin lc-checkin--today" style="position:relative;width:360px;height:700px"></div><div id="root2"></div><div id="root3"></div></body></html>'}));

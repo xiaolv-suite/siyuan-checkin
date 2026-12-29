@@ -126,7 +126,7 @@ test("打卡-04 真实计算：390 概览标签不换行、1440 三卡标签行�
     }
     const {chromium} = require("playwright");
     const css = compiledUiCss();
-    const browser = await chromium.launch({headless: true});
+    const browser = await chromium.launch({headless: true, executablePath: chrome});
     try {
         for (const entry of [
             {label: "mobile-390", width: 390, mobile: true},

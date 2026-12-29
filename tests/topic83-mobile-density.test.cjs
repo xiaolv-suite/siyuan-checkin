@@ -69,7 +69,7 @@ test("打卡 390 今日卡片 64–88px、操作同排且触控 ≥44px", {timeo
         style: "expanded",
         loadPaths: [path.join(root, "src", "ui"), path.join(root, "src", "ui", "components")],
     }).css).join("\n");
-    const browser = await chromium.launch({headless: true});
+    const browser = await chromium.launch({headless: true, executablePath: chrome});
     try {
         const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2});
         const page = await context.newPage();

@@ -199,7 +199,7 @@ test("打卡-02 真实计算：首屏横幅 <=2 层、任务名仅出现一次�
     }
     const css = compiledUiCss();
     const {chromium} = require("playwright");
-    const browser = await chromium.launch({headless: true});
+    const browser = await chromium.launch({headless: true, executablePath: chrome});
     try {
         const cases = [
             {scenario: "rich", mobile: false, task: "晨间阅读", maxCardTop: 500, minLayers: 2},
