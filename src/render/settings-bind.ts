@@ -51,6 +51,7 @@ import type {ReminderUserAction} from "../reminders";
 import {deserializeSuggestionWorkflow, normalizeSuggestionWorkflow, mergeSuggestionWorkflows, serializeSuggestionWorkflow} from "../features/suggestion-workflow";
 import {mergeAnalysisSnapshots, AGENT_ANALYSIS_CACHE_KEY} from "../agent-suggestions";
 import type {AgentAnalysisSnapshot} from "../agent-suggestions";
+import {loadCheckinLocalValue, saveCheckinLocalValue} from "../storage/l0-local";
 import {saveGeneratedFile} from "../download";
 import {summarizeImportPreview, buildLoopImportPreview, buildObsidianImportPreview} from "../features/import-preview";
 function safeUserErrorDetail(error: unknown): string {
@@ -1850,7 +1851,10 @@ const settings = host.settingsStateForRoot(root);
             await host.ensureTier2Loaded();
             const [reminderDeliveryRaw, focusDiagnosticsRaw] = await Promise.all([
                 host.loadData(REMINDER_DELIVERY_STORAGE_NAME).catch(() => undefined),
-                host.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME).catch(() => undefined),
+                loadCheckinLocalValue(
+                    FOCUS_DIAGNOSTICS_STORAGE_NAME,
+                    () => host.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME),
+                ).catch(() => undefined),
             ]);
             const envelope = settingsMod.createBackupEnvelopeFromBuckets({
                 pluginVersion: PLUGIN_VERSION,
@@ -1973,7 +1977,10 @@ const settings = host.settingsStateForRoot(root);
                     const previousAuditEntries = [...host.auditEntries];
                     const previousAnalysisHistory = [...host.analysisHistory];
                     const previousDeliveryRaw = await host.loadData(REMINDER_DELIVERY_STORAGE_NAME).catch(() => undefined);
-                    const previousFocusDiagRaw = await host.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME).catch(() => undefined);
+                    const previousFocusDiagRaw = await loadCheckinLocalValue(
+                        FOCUS_DIAGNOSTICS_STORAGE_NAME,
+                        () => host.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME),
+                    ).catch(() => undefined);
                     await withPreMigrationSnapshot(
                         {host: lvSnapshotVault, pluginId: "siyuan-checkin", reason: "备份导入"},
                         async () => {
@@ -2085,7 +2092,7 @@ const settings = host.settingsStateForRoot(root);
                                     const rawDiag = typeof focusDiagBucket.data === "string"
                                         ? focusDiagBucket.data
                                         : JSON.stringify(focusDiagBucket.data);
-                                    await host.saveData(FOCUS_DIAGNOSTICS_STORAGE_NAME, rawDiag);
+                                    await saveCheckinLocalValue(FOCUS_DIAGNOSTICS_STORAGE_NAME, rawDiag);
                                 }
 
                                 const deliveryBucket = buckets["checkin-reminder-delivery"];
@@ -2100,7 +2107,7 @@ const settings = host.settingsStateForRoot(root);
                                 const analysisBucket = buckets["agent-analysis-cache"];
                                 if (analysisBucket && analysisBucket.data && !analysisBucket.masked && Array.isArray(analysisBucket.data)) {
                                     const nextAnalysis = mergeAnalysisSnapshots(host.analysisHistory, analysisBucket.data as AgentAnalysisSnapshot[]);
-                                    await host.saveData(AGENT_ANALYSIS_CACHE_KEY, nextAnalysis);
+                                    await saveCheckinLocalValue(AGENT_ANALYSIS_CACHE_KEY, nextAnalysis);
                                     host.analysisHistory = nextAnalysis;
                                 }
 
@@ -2137,9 +2144,9 @@ const settings = host.settingsStateForRoot(root);
                                 await host.saveData(REMINDER_ACTIONS_NAME, serializeReminderUserActions(previousReminderActions));
                                 if (previousSuggestionWorkflow) await host.saveData(SUGGESTION_WORKFLOW_STORAGE_NAME, serializeSuggestionWorkflow(previousSuggestionWorkflow));
                                 await host.saveData(AUDIT_STORAGE_NAME, previousAuditEntries);
-                                await host.saveData(AGENT_ANALYSIS_CACHE_KEY, previousAnalysisHistory);
+                                await saveCheckinLocalValue(AGENT_ANALYSIS_CACHE_KEY, previousAnalysisHistory);
                                 if (previousDeliveryRaw !== undefined) await host.saveData(REMINDER_DELIVERY_STORAGE_NAME, previousDeliveryRaw);
-                                if (previousFocusDiagRaw !== undefined) await host.saveData(FOCUS_DIAGNOSTICS_STORAGE_NAME, previousFocusDiagRaw);
+                                if (previousFocusDiagRaw !== undefined) await saveCheckinLocalValue(FOCUS_DIAGNOSTICS_STORAGE_NAME, previousFocusDiagRaw);
                                 await host.saveData(VIEW_PREFERENCES_NAME, stripWereadSecretFromPreferences(previousPreferences));
                             } catch {
                                 // best-effort disk rollback

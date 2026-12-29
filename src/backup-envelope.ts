@@ -70,6 +70,7 @@ export const DEFAULT_BACKUP_BUCKETS: readonly BackupBucketDescriptor[] = [
     {key: "checkin-custom-icon-library", category: "mutation", defaultIncluded: false},
     {key: "checkin-journal-data", category: "mutation", defaultIncluded: false},
     {key: "checkin-audit", category: "append", defaultIncluded: false, sensitive: true},
+    /* Wave 4：以下两桶运行时已迁至 L0 本地层，但保留旧同步盘键名/桶键以兼容旧备份还原。 */
     {key: "checkin-focus-diagnostics", category: "append", defaultIncluded: false, sensitive: true},
     {key: "checkin-reminder-actions", category: "overwrite", defaultIncluded: false, sensitive: true},
     {key: "checkin-suggestion-workflow", category: "mutation", defaultIncluded: false},
