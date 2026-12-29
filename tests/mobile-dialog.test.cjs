@@ -18,6 +18,10 @@ const contentResponsive = fs.readFileSync(path.join(root, "src", "ui", "content-
 
 assert.match(quickDialogSource, /hostClass = mobile \? "lc-checkin-dialog-host lc-checkin-dialog-host--mobile lc-mobile"/,
     "mobile dialog styling must be present in the initial Dialog content");
+assert.match(quickDialogSource, /dialogContainer\?\.setAttribute\?\.\("aria-label", t\("app\.quickDialogAria"\)\)/,
+    "quick dialog container must expose a localized accessible name (AXE-CHECKIN-01)");
+assert.match(v5Components, /\.lc-checkin__mobile-topbar\[data-appearance="light"\] \.lc-checkin__topbar-date\s*\{\s*color:\s*color-mix\(in srgb,\s*var\(--lc-checkin-text\)\s*72%,\s*var\(--lc-checkin-bg\)\)/,
+    "light mobile topbar date must use a mix that keeps AA contrast (AXE-CHECKIN-02)");
 assert.match(quickDialogSource, /destroyCallback: \(\) => \{\s*if \(dialog\) handleQuickDialogDestroyedFor\(host, dialog\);/,
     "the native dialog close button must use the shared cleanup path");
 assert.match(quickDialogSource, /dialog\.destroy\(\);[\s\S]*handleQuickDialogDestroyedFor\(host, dialog\);/,
