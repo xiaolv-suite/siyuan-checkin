@@ -49,7 +49,7 @@ test("打卡手机端底栏 44、chip 视觉 36 且伪元素补到 44 热区", {
         style: "expanded",
         loadPaths: [path.join(root, "src", "ui"), path.join(root, "src", "ui", "components")],
     }).css;
-    const browser = await chromium.launch({headless: true});
+    const browser = await chromium.launch({headless: true, executablePath: chrome});
     try {
         const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2});
         const page = await context.newPage();

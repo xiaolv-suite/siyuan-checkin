@@ -11,6 +11,18 @@ const {chromium} = require("playwright");
 
 const sourceRoot = path.join(__dirname, "..", "src");
 
+function systemChrome() {
+    return [
+        process.env.CHROME_PATH,
+        "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+        "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+        process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe") : "",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+    ].filter(Boolean).find((candidate) => fs.existsSync(candidate));
+}
+
 /* 断言 1：源码静态契约断言 */
 const indexSource = fs.readFileSync(path.join(sourceRoot, "index.ts"), "utf8");
 const bindTodaySource = fs.readFileSync(path.join(sourceRoot, "render", "bind-today.ts"), "utf8");
@@ -46,7 +58,12 @@ assert.match(
 
 /* 断言 2：真实浏览器内 CSS.escape 特殊字符与多 root 焦点还原回归 */
 (async () => {
-    const browser = await chromium.launch({headless: true});
+    const chrome = systemChrome();
+    if (!chrome) {
+        console.log("Special ID selector browser checks skipped: 本机未安装系统 Chrome");
+        return;
+    }
+    const browser = await chromium.launch({headless: true, executablePath: chrome});
     try {
         const page = await browser.newPage();
         const testFixtures = [

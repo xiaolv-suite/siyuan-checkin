@@ -1,7 +1,7 @@
 /* topic#151 移动端空间与密度规范 v1（打卡）静态 + 真实计算门禁。
    1) 静态：polish.scss 末尾仅 @media (max-width:640px) 覆盖块、手机根作用域 token、字号 ≥12、
       34px 补卡按钮显式 ::after 44px 命中盒、无全局根选择器；不改旧契约原句。
-   2) 计算（Playwright 自带 headless shell）：390×844 概览/补卡横幅/分组头/条目/操作按钮高度，
+   2) 计算（系统 Chrome）：390×844 概览/补卡横幅/分组头/条目/操作按钮高度，
       9 点 ±21.5px elementFromPoint 命中矩阵（读 ::after 真实 computed 尺寸），无横向溢出；
       320×568 与字体 130% 不溢出；1440×900 不命中移动 token。 */
 const assert = require("node:assert/strict");
@@ -12,6 +12,18 @@ const {chromium} = require("playwright");
 
 const root = path.resolve(__dirname, "..");
 const srcRoot = path.join(root, "src");
+
+function systemChrome() {
+    return [
+        process.env.CHROME_PATH,
+        "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+        "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+        process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe") : "",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+    ].filter(Boolean).find((candidate) => fs.existsSync(candidate));
+}
 const polish = fs.readFileSync(path.join(srcRoot, "ui", "polish.scss"), "utf8");
 const marker = "topic#151 移动端空间与密度规范 v1（打卡）";
 const at = polish.indexOf(marker);
@@ -125,8 +137,13 @@ const assertHits = (hits, label) => {
 };
 
 const test = require("node:test");
-test("topic#151 打卡移动端密度 v1：390/320/字体130/深色计算与桌面零回归", {timeout: 120000}, async () => {
-    const browser = await chromium.launch({headless: true});
+test("topic#151 打卡移动端密度 v1：390/320/字体130/深色计算与桌面零回归", {timeout: 120000}, async (t) => {
+    const chrome = systemChrome();
+    if (!chrome) {
+        t.skip("本机未安装系统 Chrome，跳过真实计算回归");
+        return;
+    }
+    const browser = await chromium.launch({headless: true, executablePath: chrome});
     try {
         const light = await measure(browser, {width: 390, height: 844});
         assert.equal(light.rootToken, "44px", "mobile root must expose --lv-m-hit");

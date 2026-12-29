@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：2026.12.57** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：2026.12.58** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,19 +26,18 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.57 · Wave 1 安全/数据加固、动态测试清单与红线门禁）
+## 🚀 本次更新要点（v2026.12.58 · release CI `browser-mode: none` 热修：Playwright 启动统一使用系统 Chrome）
 
-> 承接上一已发布版本 v2026.12.56。本版为 2026.12.57 统一发版之打卡仓：纳入动态主测试清单、清除源码 `eval` / `new Function` 动态代码、收口安全存储与高危空 catch，并同步 lv-kit 2026.12.57 与 `check-redlines` 门禁。不改用户 Markdown、预算 JSON 与本地存储格式。
+> 承接上一已发布版本 v2026.12.56（`v2026.12.57` tag 因 Release 阶段 `browser-mode: none` 测试环境未安装 Playwright 自带 Chromium 失败，按集市铁律不回滚 tag，以 `v2026.12.58` 补发覆盖）。本版仅修测试启动方式：所有 `tests/` 中 `chromium.launch(...)` 统一传入系统 Chrome `executablePath`，未找到系统 Chrome 时安全跳过或返回；不改业务源码、用户 Markdown、预算 JSON 与本地存储格式。
 
-- **动态测试运行器（PR #50）**：`pnpm test` 改由 `scripts/run-tests.cjs` 动态发现主测试清单并纳回孤儿测试，先执行 `tsc --noEmit` 再逐文件运行；保留跨切面核心测试，新增 `tests/w1-1257-runner-and-storage-hardening.test.cjs` 覆盖清单完整性与安全存储。
-- **安全存储与空 catch 收口（PR #50）**：`src/index.ts` 客户端本地存储读写统一走安全封装（`readSafeClientStorage` / `writeSafeClientStorage`），高危空 `catch` 补 `console.warn` 诊断日志，不改变本地存储格式与行为语义。
-- **清除动态代码（PR #51）**：`src/model.ts` / `src/occasions.ts` 移除 `eval` / `new Function`，改静态 require 领域模块并保留安全 `Module._compile` 测试兜底；新增 `tests/w1-1257-no-eval-guard.test.cjs` 全量扫描 `src/**/*.ts`；CI 显式运行 `test:ecosystem:reliability`，`linux-zip-preflight.yml` 统一 Node `"24"`。
-- **lv-kit 同步与红线门禁（PR #52）**：同步 `lv-kit` 托管文件与锁（`lv-encrypted-notebook` 共享 `sqlAll` / `sqlChunked` 显式 LIMIT ≤64 分页、存在加密本时块归属查询失败 fail-closed 为 `unverified_block`、`lv-ui` 清理与 `lv-kit-vault.js` 同步），接入 `scripts/check-redlines.mjs`；不改预算 JSON 与用户数据。
-- **文档与验证**：`src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.57-change-log.md` / `docs/releases/release-notes-2026.12.57.md` 同步 2026.12.57；README 仅最新版本直显、历史版本并入唯一折叠区；最终发行资产以 `v2026.12.57` tag CI Release 及 `package.zip.sha256` 为准（发布说明不写死 Windows 构建散列）。
+- **release 根因修复**：`tests/today-first-screen-layers.test.cjs` 的 `chromium.launch({headless: true})` 补 `executablePath: chrome`；`release.yml`（`browser-mode: none`）运行完整 `pnpm test` 不再尝试启动 Playwright 自带 Chromium。
+- **全仓同类排查**：`tests/q02-mobile-floor.test.cjs`、`today-overview-labels.test.cjs`、`today-progress-parity.test.cjs`（2 处）、`topic67-editor-filter-hit.test.cjs`、`topic75-mobile-scale.test.cjs`、`topic83-mobile-density.test.cjs` 同步补 `executablePath: chrome`；`special-id-selector.test.cjs`、`topic151-mobile-density.test.cjs`、`ux1238-checkin-u.test.cjs` 增加 `systemChrome()` 解析与无系统 Chrome 时安全跳过；`tests/` 全部 `chromium.launch(` 已清零漏传。
+- **文档与验证**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.58-change-log.md` / `docs/releases/release-notes-2026.12.58.md` 同步 2026.12.58；README 仅最新版本直显、历史版本并入唯一折叠区；最终发行资产以 `v2026.12.58` tag CI Release 及 `package.zip.sha256` 为准（发布说明不写死 Windows 构建散列）。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.57（2026-12-29）**：Wave 1 安全/数据加固——动态主测试清单纳回孤儿测试与安全存储封装/空 catch 日志（PR #50）、移除 `model.ts` / `occasions.ts` 的 `eval` / `new Function` 并收紧 CI（PR #51）、同步 lv-kit 2026.12.57 与 `check-redlines` 门禁（PR #52）；不改用户 Markdown、预算 JSON 与本地存储格式。
 - **v2026.12.56（2026-12-29）**：构建期 CSS 产物等价瘦身（`dist/index.css` 859,932 → 837,591 B，-22,341 B，20 组桌面/移动浅深计算样式 0 差异）；F5 农历表 1933/2060 修正（两段共 60 个公历日转农历错一天）；移动无障碍与对比度收口（AXE-CHECKIN-01 快速弹层补本地化 `aria-label`、AXE-CHECKIN-02 浅色移动顶栏日期对比度 >5.6:1）；预算 JSON、lv-kit 与本地存储格式未改。
 - **v2026.12.54（2026-12-28）**：日历选中日旁补卡直达（回顾日历选中日旁 44×44「补卡」按钮预选当日可补项目并展开既有批量补记预览，复用补卡/批量补卡/矩阵/撤销链路）与 siyuan 1.3.0 适配（FormData 与 openTab 可空返回类型）。
 - **v2026.12.51（2026-12-28）**：移动端走查修复（390×844 单行回执、标签/顶部瘦身、回执撤销 44×44 热区与移动审计项清零）、只读内核 MCP `lv_checkin`（stats/list_items/get_item_history/list_occasions，只读 SQL 守卫与 goja 内核包加固）、同步 lv-kit 2026.12.51 加固（PR #10）。

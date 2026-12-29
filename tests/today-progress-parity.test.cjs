@@ -227,7 +227,7 @@ test("打卡-01 真实计算：390×844 移动端守住口径说明可见且 >=1
 </div></body></html>`;
 
     const {chromium} = require("playwright");
-    const browser = await chromium.launch({headless: true});
+    const browser = await chromium.launch({headless: true, executablePath: chrome});
     try {
         const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 3});
         const page = await context.newPage();
@@ -362,7 +362,7 @@ test("打卡-01 返工：真实 Chrome 记录后 patchItemCard 路径的顶栏/�
     }
     const {installMemoryKernelFs} = require("./helpers/qa-kernel-fs.cjs");
     const {chromium} = require("playwright");
-    const browser = await chromium.launch({headless: true});
+    const browser = await chromium.launch({headless: true, executablePath: chrome});
     try {
         const page = await browser.newPage({viewport: {width: 390, height: 844}, deviceScaleFactor: 2});
         const pageErrors = [];

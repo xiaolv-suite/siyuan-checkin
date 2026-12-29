@@ -2,7 +2,15 @@
 
 更新：2026-12-29（已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`、`v2026.12.51`、`v2026.12.54`、`v2026.12.56`；`v2026.12.56` Release id 501755269，Linux CI 实测资产与 sidecar 已回写；`v2026.12.54` Release id 501168674；`v2026.12.51` Release id 500172651；`v2026.12.50` Release id 499498378；`v2026.12.48` Release id 499221019；本地候选已升版 `2026.12.57` 进入统一发版准备，未打 tag）。
 
-> **发布状态口径（2026-12-29）**：最新已发布的是 `v2026.12.56`（GitHub Release，Release id 501755269；本机 live 同步状态以实际为准）。当前本地 HEAD 领先 `v2026.12.56` tag，属于**下一版本本地候选**：2026.12.57 统一发版之打卡（动态测试清单与安全存储 PR #50、清除动态代码/收紧 CI PR #51、lv-kit 同步与 check-redlines PR #52，发版准备中，未打 tag）；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.57`；`package.zip.sha256` 保留 v2026.12.56 官方 Release 侧车，发布说明不写死 Windows 构建散列（正式发布后按 `v2026.12.57` tag CI Release 实际资产回写）。
+> **发布状态口径（2026-12-29）**：最新已发布的是 `v2026.12.56`（GitHub Release，Release id 501755269；本机 live 同步状态以实际为准）。`v2026.12.57` tag 已推送但 Release 阶段失败（`release.yml` `browser-mode: none` 下动态发现测试 `tests/today-first-screen-layers.test.cjs` 启动 Playwright 自带 Chromium 失败），tag 保持不动，按集市铁律补发 `v2026.12.58`。当前本地 HEAD 属于 **`v2026.12.58` 本地候选**：修复全仓 `tests/` 的 `chromium.launch(...)` 统一传系统 Chrome `executablePath` 并补齐无系统 Chrome 安全跳过；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.58`；`package.zip.sha256` 保留 v2026.12.56 官方 Release 侧车，发布说明不写死 Windows 构建散列（正式发布后按 `v2026.12.58` tag CI Release 实际资产回写）。
+
+## v2026.12.58 候选记录（发版准备中，未发布）
+
+- 源码版本：`2026.12.58`（本地候选；未打 tag、未发布；`package.zip.sha256` 保留 v2026.12.56 官方侧车，正式发布后按 Release 实际资产回写）。
+- 变更范围：修复 `tests/today-first-screen-layers.test.cjs:202` 漏传 `executablePath`；全仓 `tests/` 排查 `chromium.launch(` 并修齐同款漏传（`q02-mobile-floor` / `today-overview-labels` / `today-progress-parity` ×2 / `topic67-editor-filter-hit` / `topic75-mobile-scale` / `topic83-mobile-density` 补 `executablePath: chrome`；`special-id-selector` / `topic151-mobile-density` / `ux1238-checkin-u` 增加 `systemChrome()` 与无系统 Chrome 安全跳过）；`v2026.12.57` tag 保持不动。
+- 本地候选构建（2026-12-29，v2026.12.58 本地 Windows 构建）：`dist/index.js` 2132490 B（gzip 656108 B，ratchet 上限 679,057 B、余 22949 B，hard 700000 B 余 43892 B，warn 660000 B 余 3892 B）、`dist/index.css` 837739 B（840 KiB/860160 B 上限内，余 22421 B）、`dist/kernel.js` 53441 B、`package.zip` 1769476 B / SHA-256 `77cf23365c6cf81b16dd80d02304554af766704aa98a885de3a8f4b252ff6761`（本地 Windows 快照留档；`package.zip.sha256` 保留 v2026.12.56 官方侧车不动）；`check:bundle` WARN（656108 B ≤ 有效上限 679,057 B）。
+- 候选构建期本地验证（2026-12-29）：`pnpm check` PASS；完整 `pnpm test` PASS（235 个测试文件全部通过，315.74s；以空 `PLAYWRIGHT_BROWSERS_PATH` 隔离复验，仅使用系统 Chrome、零 Playwright 自带浏览器依赖）；`pnpm build` PASS；`check:bundle` WARN（656108 B ≤ 有效上限 679,057 B）；`pnpm run test:mobile` PASS（含 `q02-mobile-floor` / `topic151-mobile-density` 在隔离环境下通过）；`test:ecosystem:reliability` 81/81；`node scripts/check-redlines.mjs` 0 违规；`pnpm run check:release` PASS（release manifest 32 assets / rollback rehearsal 31 assets / `Release assets: v2026.12.58 checks passed`）；`bazaar-release-preflight --tag v2026.12.58` `BAZAAR_PREFLIGHT_OK`（listed=2026.12.56，zip=1769476B）；devkit `bazaar-check` `BAZAAR_GATE_OK`（issues 0，entries 31）。
+- 以上为候选记录，不代表已发布或已同步 live。
 
 ## v2026.12.57 候选记录（发版准备中，未发布）
 

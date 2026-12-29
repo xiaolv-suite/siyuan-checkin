@@ -4,6 +4,18 @@
 
 ---
 
+## [v2026.12.58] - 2026-12-29
+
+### 2026.12.58 · Release CI browser-mode:none 热修：Playwright 启动统一使用系统 Chrome（打卡）
+> 承接 v2026.12.56（`v2026.12.57` tag 因 Release 阶段 `browser-mode: none` 环境未安装 Playwright 自带 Chromium 失败，按集市铁律不回滚已有 tag，以 2026.12.58 补发覆盖）。本版仅修测试浏览器启动方式：`tests/` 中所有 `chromium.launch(...)` 统一传系统 Chrome `executablePath` 并在无系统 Chrome 时安全跳过/返回；不改业务源码、用户 Markdown、预算 JSON 与本地存储格式。
+
+- **Release 根因修复**：`tests/today-first-screen-layers.test.cjs` 的 `chromium.launch({headless: true})` 补 `executablePath: chrome`，消除 `release.yml`（`browser-mode: none`）运行完整 `pnpm test` 时尝试启动 Playwright 自带 Chromium 失败；本地以隔离/空 `PLAYWRIGHT_BROWSERS_PATH` 实测该测试通过（仅依赖系统 Chrome）。
+- **全仓同类排查**：`tests/q02-mobile-floor.test.cjs`、`today-overview-labels.test.cjs`、`today-progress-parity.test.cjs`（2 处）、`topic67-editor-filter-hit.test.cjs`、`topic75-mobile-scale.test.cjs`、`topic83-mobile-density.test.cjs` 补 `executablePath: chrome`；`special-id-selector.test.cjs`、`topic151-mobile-density.test.cjs`、`ux1238-checkin-u.test.cjs` 补 `systemChrome()` 解析与无系统 Chrome 时安全跳过；`tests/` 全部 `chromium.launch(` 已无漏传。
+- **文档与验证**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.58-change-log.md` / `docs/releases/release-notes-2026.12.58.md` 同步 2026.12.58；README 仅最新版本直显、`v2026.12.57` 及历史并入唯一折叠区；发布说明不写死 Windows 构建散列，以 GitHub Release 资产 / `package.zip.sha256` 为准。
+- **本地构建（2026-12-29）**：`dist/index.js` 2132490 B（gzip 656108 B，ratchet 上限 679,057 B、余 22949 B，hard 700000 B 余 43892 B，warn 660000 B 余 3892 B）、`dist/index.css` 837739 B（840 KiB/860160 B 上限内，余 22421 B）、`dist/kernel.js` 53441 B、`package.zip` 1769476 B / SHA-256 `77cf23365c6cf81b16dd80d02304554af766704aa98a885de3a8f4b252ff6761`（本地 Windows 快照留档；`package.zip.sha256` 保留 v2026.12.56 官方侧车不动）；`check:bundle` WARN（656108 B ≤ 有效上限 679,057 B）。
+- **本地验证（2026-12-29）**：`pnpm check` PASS；完整 `pnpm test` PASS（235 个测试文件全部通过，315.74s；以空 `PLAYWRIGHT_BROWSERS_PATH` 隔离复验，仅使用系统 Chrome、零 Playwright 自带浏览器依赖）；`pnpm build` PASS；`check:bundle` WARN（656108 B ≤ 有效上限 679,057 B）；`pnpm run test:mobile` PASS（含 `q02-mobile-floor` / `topic151-mobile-density` 在隔离环境下通过）；`test:ecosystem:reliability` 81/81；`node scripts/check-redlines.mjs` 0 违规；`pnpm run check:release` PASS（release manifest 32 assets / rollback rehearsal 31 assets / `Release assets: v2026.12.58 checks passed`）；`bazaar-release-preflight --tag v2026.12.58` `BAZAAR_PREFLIGHT_OK`（listed=2026.12.56，zip=1769476B）；devkit `bazaar-check` `BAZAAR_GATE_OK`（issues 0，entries 31）。
+- **发布口径**：`v2026.12.57` tag 保持不动；最终发行资产以 `v2026.12.58` tag CI Release 及其 `package.zip.sha256` 为准；发布后回写 `docs/releases/release-notes-2026.12.58.md`、`docs/v2026.12.58-change-log.md`、`docs/CURRENT-STATUS.md` 与 sidecar。
+
 ## [v2026.12.57] - 2026-12-29
 
 ### 2026.12.57 · Wave 1 安全/数据加固、动态测试清单与 lv-kit/红线门禁（打卡）
