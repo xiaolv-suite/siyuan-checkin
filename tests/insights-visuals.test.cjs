@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* R-A17（2026-09-26）第 3 批守门：
    R-17.1 相关性洞察——Pearson 计算、最小样本纪律（≥4 天且 |r|≥0.4）、滞后一天检测、
    确定性排序、报告接线与 calm 免责文案；

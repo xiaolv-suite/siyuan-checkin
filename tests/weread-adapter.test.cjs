@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1402 微信读书适配器守门：网关请求信封（扁平 api_name/skill_version）、
    响应解析容错与 fail-closed（errcode/upgrade_info/data 解包/数组行/别名/unix 日期/
    对象映射/未来日丢弃/封顶 62）、写入身份、偏好归一（Key 门控）、结算组合幂等、

@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* Wave 1B 回归测试（小驴打卡：events[] 写月分片 + occasions 单通道 + lifelogJournal 治理 + 3项高ROI修补） */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

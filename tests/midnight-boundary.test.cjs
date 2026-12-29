@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1463 · R-A15 跨午夜双日归账边界守门（证据补强，streak v2.0 参照场景）：
    时长来源在午夜边界的切段与「双日都计数」、恰好零点结束、yeguif 开放末条不记、
    身份含 localDate 使双日计数天然幂等。纯函数回放，不触宿主。 */

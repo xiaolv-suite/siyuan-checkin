@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1726 专项守门测试：
    事项与提醒动作的多桶备份迁移与 ICS 导出研究（D-634）。
    1. RFC 5545 文本转义与全天日期格式；

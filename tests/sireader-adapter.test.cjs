@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1384 思阅适配器守门：焦点状态机（open/focus/blur/close 配对、忽略与倒流守卫）、
    跨日预切分、分钟取整、重载丢弃、写入身份格式、偏好归一（opt-in 默认关）、
    框架结算组合幂等、宿主/设置/防伪接线与 i18n 双语。 */

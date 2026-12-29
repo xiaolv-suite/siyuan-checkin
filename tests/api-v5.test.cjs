@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* API v5 边界守门（T-1275/T-1278,D-240）：
    v5-1 事件范围读/项目投影的限量与截断;v5-2 幂等批量写的规划纪律
    （rejected/duplicate/discarded/blocked/recorded,批内去重,时钟注入标注），

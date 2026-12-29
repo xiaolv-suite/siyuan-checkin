@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1409 容错连续计数（maxGap）守门：缺省严格断链回归、容错桥接、缺口上限、缺口重置、
    SKIP 独立、at-most/quota 不叠加、归一化钳制、当前连续与历史最长同口径。 */
 const assert = require("node:assert/strict");

@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1390/T-1391 守门：项目级 Task Horizon 日历可见性（仅物化 false）与
    calendar.read 有界只读投影（服务端过滤、状态单一路径、有界截断、无隐私字段）。 */
 const assert = require("node:assert/strict");

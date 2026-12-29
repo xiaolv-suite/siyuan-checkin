@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1700 专项测试：新建页问 AI 八大维度全景验收门禁矩阵
    1. 双语与本地化对齐 (i18n & Localization)
    2. 输入净化与抗逆载荷 (Sanitization & Parsing)

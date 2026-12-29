@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1717 守门：事项重复与相似项提示（D-360）。
    风险路径（防误建）：新建/模板套用保存前无查重——同名或相似事项可静默重复建立。
    契约：findSimilarOccasions——exact=同名（trim 后精确、大小写不敏感），similar=双向

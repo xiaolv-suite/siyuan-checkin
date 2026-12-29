@@ -28,6 +28,8 @@ const RENDER_UI_IMPORTERS_ALLOWED = new Set([
     "src/shared.ts", // 声明依赖 ui/labels 的跨页文案表（既有事实）
     "src/features/encrypted-notebook.ts", // doc#139 v2 契约 A：唯一事实源按 WO-01 落在 src/render/lv-encrypted-notebook.ts
     "src/kernel.ts", // 内核只读 MCP 组合入口：必须导入 sync-kit 托管在 src/render/lv-kernel-mcp.ts 的共享运行时（非渲染逻辑）
+    "src/lunar.ts", // 农历兼容壳：复用 sync-kit 托管在 src/render/core/lv-lunar.ts 的共享唯一事实源
+    "src/kernel-lunar.ts", // 内核农历兼容壳：复用 sync-kit 托管在 src/render/core/lv-lunar.ts 的共享唯一事实源
 ]);
 
 function listTsFiles(dir) {

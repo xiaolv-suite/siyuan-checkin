@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1770 守门：提醒跳过动作的容量分账与长期有效性（D-339）。
    风险路径（2026-09-30 审计）：normalizeReminderUserActions 声明 skip 对实例持续生效，
    却对全部动作 slice(-200)——201 条较新 snooze 即可把旧一次性逾期事项的 skip 挤出，

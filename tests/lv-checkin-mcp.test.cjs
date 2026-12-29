@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* B2 (v2026.12.51) 小驴打卡只读内核 MCP lv_checkin 回归。
    覆盖：注册/生命周期、内联与分片事件、manifest 读取失败 dataPartial、墓碑过滤、
    图片附件零泄露、备注 ≤200 截断+脱敏、lsNotebooks + blocks.box fail-closed 守卫、

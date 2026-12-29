@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* TASK-20261031-github-benchmark-fusion
    对标 Loop Habit Tracker (uhabits), Habitica, My-GitHub-Contributions:
    1. 基于 EMA 的 0~100% 习惯强度指数 (Habit Strength) 与韧性进度条

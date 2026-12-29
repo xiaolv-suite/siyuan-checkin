@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1625 守门：动态用户内容的安全渲染边界（四类：HTML 文本 / 属性 / ARIA / URL）。
    - safeAttachmentUrl：协议白名单（data:image/、blob:、https:、http:、相对路径）+ 转义，
      敌意 URL（javascript:、data:text/html、属性逃逸引号）不得进入 src；

@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1705 守门：改期实例的错过提示与完成状态（D-351）。
    风险路径（静态缺口）：getMissedOccurrence 逆推原周期日期后只查 completedDates
    是否含原日——9/15 改到 9/20 且在新日完成，9/21 仍提示原日漏记（误报）；

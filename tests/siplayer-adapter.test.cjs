@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1385 思播适配器守门：采样状态机（在播累计/暂停断段/断档丢弃/重载丢弃）、
    写入身份、偏好归一（opt-in 默认关）、结算组合幂等、source 枚举全套触点、
    facade 防伪、注册表、设置结构、i18n 双语。 */

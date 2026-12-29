@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1622 守门：跨窗口三桶（提醒动作 / 事项完成 / 外部失败箱）的确定性合并。
    - 提醒动作：按 (id,action,at) 身份并集，两窗口动作互不覆盖，交换律成立；
    - 事项完成：共享 id 的 completedDates 并集，不采用远端独有事项（不复活删除）；

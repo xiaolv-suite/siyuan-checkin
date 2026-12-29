@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1698 专项测试：多候选追问评估、习惯与事项边界判定及统一意图 Envelope 门禁 */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

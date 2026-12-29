@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1716 守门：创建/编辑的规则预览与内联校验（D-358）。
    风险路径（表单增量）：七种周期/公历农历/第 N 周可选，但保存前看不到未来发生日
    与提醒出现时间。契约：buildOccurrencePreview 纯投影（getOccurrenceDate 单一实现

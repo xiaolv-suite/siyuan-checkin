@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1771 守门：长期周期事项的最近错过记录有界准确性（D-338）。
    风险路径（2026-09-30 审计）：projectOverdueOccurrenceHistory 从最早锚点向前枚举并在
    1000 次停止——超过 1000 次发生的稠密事项（如 interval:1）永远枚举不到近期，回顾

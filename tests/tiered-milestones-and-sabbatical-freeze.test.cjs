@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* Station 5: 多阶打卡里程碑目标与休假防断签冷冻模式专项单元测试
    涵盖 evaluateTieredMilestone 评价引擎、isDateInFreezePeriods 冷冻期匹配以及 calculateFlexibleStreak 连击守护 */
 const assert = require("node:assert/strict");
