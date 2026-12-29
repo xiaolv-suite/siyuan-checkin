@@ -2,7 +2,15 @@
 
 更新：2026-12-29（已发布 `v2026.12.43`、`v2026.12.48`、`v2026.12.50`、`v2026.12.51`、`v2026.12.54`、`v2026.12.56`；`v2026.12.56` Release id 501755269，Linux CI 实测资产与 sidecar 已回写；`v2026.12.54` Release id 501168674；`v2026.12.51` Release id 500172651；`v2026.12.50` Release id 499498378；`v2026.12.48` Release id 499221019；本地候选已升版 `2026.12.57` 进入统一发版准备，未打 tag）。
 
-> **发布状态口径（2026-12-29）**：最新已发布的是 `v2026.12.56`（GitHub Release，Release id 501755269；本机 live 同步状态以实际为准）。`v2026.12.57` tag 已推送但 Release 阶段失败（`release.yml` `browser-mode: none` 下动态发现测试 `tests/today-first-screen-layers.test.cjs` 启动 Playwright 自带 Chromium 失败），tag 保持不动，按集市铁律补发 `v2026.12.58`。当前本地 HEAD 属于 **`v2026.12.58` 本地候选**：修复全仓 `tests/` 的 `chromium.launch(...)` 统一传系统 Chrome `executablePath` 并补齐无系统 Chrome 安全跳过；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.58`；`package.zip.sha256` 保留 v2026.12.56 官方 Release 侧车，发布说明不写死 Windows 构建散列（正式发布后按 `v2026.12.58` tag CI Release 实际资产回写）。
+> **发布状态口径（2026-12-29）**：最新已发布的是 `v2026.12.56`（GitHub Release，Release id 501755269；本机 live 同步状态以实际为准）。`v2026.12.57` tag Release 失败（`browser-mode: none` 下系统 Chrome 漏传 `executablePath`），`v2026.12.58` tag Release 失败（`browser-mode: none` 跳过 Noto CJK 字体安装，`topic83-mobile-density` 实测 61px vs 64–88px）；两枚旧 tag 均保持不动，按集市铁律以 `v2026.12.59` 补发覆盖。当前本地 HEAD 属于 **`v2026.12.59` 本地候选**：仅将 `release.yml` 的 `browser-mode: none` 改为 `browser-mode: playwright` 对齐 `ci.yml`，启用 Playwright Chromium 与 Noto CJK 字体安装；`package.json` / `plugin.json` / `src/version.ts` 与 README/CHANGELOG 均为 `2026.12.59`；`package.zip.sha256` 保留 v2026.12.56 官方 Release 侧车，发布说明不写死 Windows 构建散列（正式发布后按 `v2026.12.59` tag CI Release 实际资产回写）。
+
+## v2026.12.59 候选记录（发版准备中，未发布）
+
+- 源码版本：`2026.12.59`（本地候选；未打 tag、未发布；`package.zip.sha256` 保留 v2026.12.56 官方侧车，正式发布后按 Release 实际资产回写）。
+- 变更范围：`release.yml` 一行 `browser-mode: none` → `browser-mode: playwright` 对齐 `ci.yml`，模板启用 Playwright Chromium 与 `Install Noto CJK fonts (GH5 browser font parity)`，修复 `v2026.12.58` Release 中 `tests/topic83-mobile-density.test.cjs` 缺字体导致的 61px（要求 64–88px）失败；`v2026.12.57` / `v2026.12.58` tag 保持不动；不改业务源码、预算 JSON 与本地存储格式。
+- 本地候选构建（2026-12-29，v2026.12.59 本地 Windows 构建）：`dist/index.js` 2132490 B（gzip 656109 B，ratchet 上限 679,057 B、余 22948 B，hard 700000 B 余 43891 B，warn 660000 B 余 3891 B）、`dist/index.css` 837739 B（840 KiB/860160 B 上限内，余 22421 B）、`dist/kernel.js` 53441 B、`package.zip` 1769800 B / SHA-256 `3af3a583f9ab0052050c05238089ddebc9cc78fdcbc8624455da1d00a25eb052`（本地 Windows 快照留档；`package.zip.sha256` 保留 v2026.12.56 官方侧车不动）；`check:bundle` WARN（656109 B ≤ 有效上限 679,057 B）。
+- 候选构建期本地验证（2026-12-29）：`pnpm check` PASS；`pnpm build` PASS；`check:bundle` WARN（656109 B ≤ 有效上限 679,057 B）；`node scripts/check-redlines.mjs` 0 违规；`pnpm run check:release` PASS（release manifest 32 assets / rollback rehearsal 31 assets / `Release assets: v2026.12.59 checks passed`）；`bazaar-release-preflight --tag v2026.12.59` `BAZAAR_PREFLIGHT_OK`（listed=2026.12.56，zip=1769800B）；devkit `bazaar-check` `BAZAAR_GATE_OK`（issues 0，entries 31）；并在 PR 分支实跑 `release.yml` `workflow_dispatch` dry-run 与 PR CI 双 `success`（dry-run 确认 `Install Noto CJK fonts` 执行且 `topic83-mobile-density` 通过）。
+- 以上为候选记录，不代表已发布或已同步 live。
 
 ## v2026.12.58 候选记录（发版准备中，未发布）
 

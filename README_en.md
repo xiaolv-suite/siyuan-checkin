@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: 2026.12.58** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: 2026.12.59** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,17 +26,18 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.58 (Release CI `browser-mode: none` Hotfix: Playwright Launches Use System Chrome)
+## 🚀 What's New in v2026.12.59 (Release Workflow Alignment: `browser-mode: playwright` Enables Noto CJK Fonts)
 
-> Follows the last released version v2026.12.56 (the `v2026.12.57` tag failed at the Release stage under `browser-mode: none` because Playwright's bundled Chromium is not installed; per bazaar rules the tag is immutable and `v2026.12.58` re-releases over it). This release only fixes test launch wiring: every `chromium.launch(...)` under `tests/` passes the system Chrome `executablePath`, and safely skips/returns when no system Chrome exists. Business source, user Markdown, budget JSON and local storage formats are unchanged.
+> Follows the last released version v2026.12.56 (the `v2026.12.57` and `v2026.12.58` tags were pushed but failed at the Release stage; per bazaar rules pushed tags are immutable and `v2026.12.59` re-releases over them). `v2026.12.58` fixed all 10 `chromium.launch` call sites missing `executablePath`, but `release.yml` still declared `browser-mode: none`, so the template skipped `Install Noto CJK fonts (GH5 browser font parity)` and `tests/topic83-mobile-density.test.cjs` measured 61px Chinese card height (required 64–88px). This release changes only one line in `release.yml`: `browser-mode: none` → `browser-mode: playwright`, aligning with `ci.yml`. Business source, user Markdown, budget JSON and local storage formats are unchanged.
 
-- **Release root-cause fix**: `tests/today-first-screen-layers.test.cjs` now passes `executablePath: chrome` to `chromium.launch({headless: true})`, so the full `pnpm test` run in `release.yml` (`browser-mode: none`) no longer tries to launch Playwright's bundled Chromium.
-- **Repo-wide same-class audit**: `tests/q02-mobile-floor.test.cjs`, `today-overview-labels.test.cjs`, `today-progress-parity.test.cjs` (2 call sites), `topic67-editor-filter-hit.test.cjs`, `topic75-mobile-scale.test.cjs` and `topic83-mobile-density.test.cjs` add `executablePath: chrome`; `special-id-selector.test.cjs`, `topic151-mobile-density.test.cjs` and `ux1238-checkin-u.test.cjs` add `systemChrome()` resolution and safe skip when no system Chrome exists; no `chromium.launch(` in `tests/` omits `executablePath` anymore.
-- **Docs & verification**: `package.json` / `plugin.json` / `src/version.ts`, both READMEs, `CHANGELOG.md`, `docs/CURRENT-STATUS.md` and the new `docs/v2026.12.58-change-log.md` / `docs/releases/release-notes-2026.12.58.md` move to 2026.12.58; the README shows only the latest release directly and folds history into the single collapsible; final release artifacts follow the actual `v2026.12.58` tag CI Release and `package.zip.sha256` (release notes do not hardcode a Windows build digest).
+- **Release workflow alignment**: `.github/workflows/release.yml` changes `browser-mode: none` → `browser-mode: playwright` to match `ci.yml`, enabling Playwright Chromium and the Noto CJK font installation step, fixing the `topic83-mobile-density` 61px vs 64–88px font-related failure.
+- **Dry-run proof**: a `workflow_dispatch` dry-run on the branch verifies that `Install Noto CJK fonts` runs and the full test suite (including `topic83-mobile-density`) passes; `v2026.12.59` tagging authorization is requested only after both PR CI and dry-run are green, so tags are no longer used as test runs.
+- **Docs & verification**: `package.json` / `plugin.json` / `src/version.ts`, both READMEs, `CHANGELOG.md`, `docs/CURRENT-STATUS.md` and the new `docs/v2026.12.59-change-log.md` / `docs/releases/release-notes-2026.12.59.md` move to 2026.12.59; the README shows only the latest release directly and folds history into the single collapsible; final release artifacts follow the actual `v2026.12.59` tag CI Release and `package.zip.sha256` (release notes do not hardcode a Windows build digest).
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.58 (2026-12-29)**: fixed all 10 `chromium.launch` call sites in `tests/` missing `executablePath` and added safe skip when no system Chrome exists (`today-first-screen-layers` / `q02-mobile-floor` / `today-overview-labels` / `today-progress-parity` / `topic67-editor-filter-hit` / `topic75-mobile-scale` / `topic83-mobile-density` / `special-id-selector` / `topic151-mobile-density` / `ux1238-checkin-u`); business source, budget JSON and local storage formats unchanged.
 - **v2026.12.57 (2026-12-29)**: Wave 1 security/data hardening — dynamic primary test list with orphan tests and safe-storage/empty-catch logging (PR #50), removal of `eval` / `new Function` from `model.ts` / `occasions.ts` with tighter CI (PR #51), and lv-kit 2026.12.57 sync plus the `check-redlines` gate (PR #52); user Markdown, budget JSON and local storage formats unchanged.
 - **v2026.12.56 (2026-12-29)**: production CSS equivalent slimming (`dist/index.css` 859,932 → 837,591 B, -22,341 B; zero diffs across 20 desktop/mobile light/dark computed-style groups), F5 lunar table fix for 1933/2060 (60 solar days off by one day), and mobile accessibility/contrast close-out (AXE-CHECKIN-01 quick-dialog localized `aria-label`, AXE-CHECKIN-02 light mobile topbar date >5.6:1); budget JSON, lv-kit and local storage formats unchanged.
 - **v2026.12.54 (2026-12-28)**: Direct Backfill button beside the selected day in the review calendar (44×44 button preselects fillable items and opens the existing batch-backfill preview, reusing single/batch backfill, matrix backfill and undo flows) and siyuan 1.3.0 compatibility (`FormData` and nullable `openTab` return types).

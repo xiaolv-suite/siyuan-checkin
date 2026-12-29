@@ -25,7 +25,7 @@ jobs:
     with:
       plugin-name: siyuan-checkin
       node-version: "24"
-      browser-mode: none
+      browser-mode: playwright
       build-command: pnpm run build
       zip-from-dist: false
       checksum-mode: sidecar
