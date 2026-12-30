@@ -50,7 +50,7 @@ export function bindSettingsNavigationFor(root: HTMLElement, options: SettingsNa
     const search = root.querySelector<HTMLInputElement>("[data-settings-search]");
     const searchStatus = root.querySelector<HTMLElement>("[data-settings-search-status]");
     const panelStates = new Map<HTMLDetailsElement, boolean>();
-    const rowStates = new Map<HTMLElement, boolean>();
+    const rowStates = new Map<HTMLElement, HTMLElement["hidden"]>();
     /* T-1563：匹配行集合与当前选择（onSearch 重建；↑/↓ 移动；Enter 聚焦当前项）。 */
     /* RootContext 负责生命周期与隔离；旧测试/外部桩未传入时使用一次性会话，
        不再在模块级 WeakMap 中保留已销毁 surface 的状态。 */
