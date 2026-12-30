@@ -2532,9 +2532,9 @@ $lc-mobile-a: ":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .l
             }
             .lc-checkin__item-action > .lc-checkin__reflection-action { width: 44px; min-width: 44px; padding: 0; }
             .lc-checkin__item-action > .lc-checkin__skip-action { width: auto; min-width: 44px; padding: 0 10px; }
-            .lc-checkin__item:hover .lc-checkin__item-action > :is(.lc-checkin__reflection-action, .lc-checkin__skip-action),
-            .lc-checkin__item:focus-within .lc-checkin__item-action > :is(.lc-checkin__reflection-action, .lc-checkin__skip-action) { display: inline-flex !important; }
-            .lc-checkin__item-action > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .lc-checkin__item.is-skip .lc-checkin__item-action > .lc-checkin__skip-action { display: inline-flex !important; }
+            .lc-checkin__item-action > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { order: 10; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .lc-checkin__item-action > .lc-checkin__focus-button.lc-checkin__focus-primary { order: 10; }
             .lc-checkin__item-name { min-width: 0; min-height: 44px !important; }
         }
     }
@@ -2979,7 +2979,7 @@ $lc151-hi: ".lc-mobile.lc-mobile.lc-mobile.lc-mobile.lc-mobile .lc-checkin.lc-ch
         .lc-checkin__item--multi-action.lc-checkin__item--has-quick-chips > .lc-checkin__item-action { flex-wrap: wrap !important; width: 100% !important; align-self: stretch !important; }
         .lc-checkin__item-action--focus-primary { width: auto !important; max-width: none !important; margin-top: 0 !important; flex-wrap: nowrap !important; }
         .lc-checkin__item-action > :is(.lc-checkin__record-button, .lc-checkin__quick-button) {
-            order: 3 !important;
+            order: 10 !important;
             position: relative !important;
             flex: 0 0 auto !important;
             width: auto !important;
@@ -2993,7 +2993,7 @@ $lc151-hi: ".lc-mobile.lc-mobile.lc-mobile.lc-mobile.lc-mobile .lc-checkin.lc-ch
             box-sizing: border-box !important;
             overflow: visible !important;
         }
-        .lc-checkin__item--multi-action > .lc-checkin__item-action > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { order: 0 !important; min-width: 44px !important; padding-inline: 8px !important; }
+        .lc-checkin__item--multi-action > .lc-checkin__item-action > :is(.lc-checkin__quick-button, .lc-checkin__record-button) { order: 10 !important; min-width: 44px !important; padding-inline: 8px !important; }
         .lc-checkin__item-action > :is(.lc-checkin__focus-button, .lc-checkin__more-button, .lc-checkin__menu-btn, .lc-checkin__bulk-check) {
             position: relative !important;
             flex: 0 0 44px !important;
@@ -3005,7 +3005,7 @@ $lc151-hi: ".lc-mobile.lc-mobile.lc-mobile.lc-mobile.lc-mobile .lc-checkin.lc-ch
             box-sizing: border-box !important;
             overflow: visible !important;
         }
-        .lc-checkin__item-action > .lc-checkin__focus-button.lc-checkin__focus-primary { flex: 0 0 44px !important; width: 44px !important; min-width: 44px !important; padding: 0 !important; gap: 2px !important; border-radius: var(--lv-m-r-ctl, 10px) !important; font-size: 12px !important; overflow: visible !important; }
+        .lc-checkin__item-action > .lc-checkin__focus-button.lc-checkin__focus-primary { order: 10; flex: 0 0 44px !important; width: 44px !important; min-width: 44px !important; padding: 0 !important; gap: 2px !important; border-radius: var(--lv-m-r-ctl, 10px) !important; font-size: 12px !important; overflow: visible !important; }
         .lc-checkin__focus-primary > svg { width: 16px !important; height: 16px !important; }
         .lc-checkin__item-action > :is(.lc-checkin__record-button, .lc-checkin__quick-button, .lc-checkin__focus-button, .lc-checkin__more-button, .lc-checkin__menu-btn, .lc-checkin__bulk-check)::after {
             content: "";

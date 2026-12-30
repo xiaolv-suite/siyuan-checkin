@@ -43,6 +43,7 @@ const BROWSER_STANDALONE_HARNESSES = new Set([
     "insights-coach-cta-browser.cjs",
     "reminder-density-browser.cjs",
     "render-hostile-content.cjs",
+    "mobile-touch-main-action.cjs",
     "settings-search-browser.cjs",
     "template-pack-browser.cjs",
     "occasion-tools-browser.cjs",

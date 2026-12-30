@@ -38,8 +38,14 @@ assert.match(mobileA, /\.lc-checkin__item-action\s*\{[^}]*flex-wrap:\s*wrap !imp
     "mobile item action rail must wrap instead of overflowing left");
 assert.match(mobileA, /\.lc-checkin__item-action > :is\(\.lc-checkin__reflection-action, \.lc-checkin__skip-action\)\s*\{[^}]*order:\s*4 !important;[^}]*display:\s*none !important/s,
     "reflection/skip should occupy the wrapped second row only when revealed");
-assert.match(mobileA, /\.lc-checkin__item:hover \.lc-checkin__item-action > :is\(\.lc-checkin__reflection-action, \.lc-checkin__skip-action\),\s*\.lc-checkin__item:focus-within/,
-    "reflection/skip must reveal on hover/focus-within like the previous opacity affordance");
+assert.doesNotMatch(mobileA, /\.lc-checkin__item:hover \.lc-checkin__item-action > :is\(\.lc-checkin__reflection-action, \.lc-checkin__skip-action\)/,
+    "mobile hover must not reveal hidden reflection/skip actions");
+assert.match(mobileA, /\.lc-checkin__item\.is-skip \.lc-checkin__item-action > \.lc-checkin__skip-action\s*\{\s*display:\s*inline-flex !important;\s*\}/,
+    "skipped card must always show 恢复 without relying on hover/focus");
+assert.match(mobileA, /\.lc-checkin__item-action > :is\(\.lc-checkin__quick-button, \.lc-checkin__record-button\)\s*\{\s*order:\s*10;/,
+    "primary record/quick action must keep the highest order at the right edge");
+assert.match(mobileA, /\.lc-checkin__item-action > \.lc-checkin__focus-button\.lc-checkin__focus-primary\s*\{\s*order:\s*10;\s*\}/,
+    "focus primary action must keep the highest order at the right edge");
 assert.match(mobileA, /\.lc-checkin__item-name\s*\{\s*min-width:\s*0;\s*min-height:\s*44px !important;/,
     "mobile item title button must expose a 44px touch height");
 
