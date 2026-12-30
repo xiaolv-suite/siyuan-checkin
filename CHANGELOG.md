@@ -14,7 +14,9 @@
 - **设置台 a11y 与门禁（root #48/#49/#51）**：设置台与 Doctor 区补齐 ARIA label 与 WCAG AA 语义颜色 token（随 `lv-kit-compass-settings.js` 同步）；根仓 experience-gate 修复 44px 伪元素热区静态误报并接入 root-governance CI（不改插件运行时代码）。
 - **W5-A3 属性回归（PR #88）**：`package.json` 增 `devDependencies.fast-check: ^4.11.1`（`pnpm-lock.yaml` 同步），新增 `tests/w5-a3-fast-check.test.cjs`（135 行，固定 seed `20261231`，覆盖日期/时区属性不变量）。
 - **版本与文档**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.67-change-log.md` / `docs/releases/release-notes-2026.12.67.md` 同步 `2026.12.67`；README 仅最新 `v2026.12.67` 直显，`v2026.12.66` 及历史并入唯一折叠区。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.67` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+
+- **发布回执**：v2026.12.67 已由 tag CI 发布 GitHub Release（release id 504363001，published 2026-12-30T18:37:42Z）；Linux CI 构建 `package.zip` 1930018 B / SHA-256 `6558934172b6e894e49fbc4f24f8f6521080903dde790e626c07d571849fb6f1`；`package.zip.sha256` 已按 Release 实际资产回写（78 B，asset digest `2f3f3695dddb1bdd012f7f959404665d9f6acd3a30a78a3892111885e74a19b5`）；Release 另含 `release-provenance.json` 9948 B / SHA-256 `6039a24c934483579248f025d53ec408f29e31d766c9eb467018d2af8aa39071`。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；发布资产以 `v2026.12.67` tag CI Release 实际资产为准。
 
 ## [v2026.12.66] - 2026-12-30
 
