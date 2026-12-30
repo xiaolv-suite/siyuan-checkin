@@ -12,7 +12,9 @@
 - **微核 shim 金丝雀接入（PR #84 / W5-B1）**：新增 `src/libs/lv-kit-shim.ts`（471 行）、`src/libs/wave4-canary-shim.ts`（210 行）与 `public/lv-kit-runtime.js`（11,618 B raw / 3,766 B gzip，`plugin.json` publish.resources 登记）；`src/index.ts` 在 onload 接入 `initWave4CanaryShim`、卸载接入 `disposeWave4CanaryShim`；`tests/architecture-boundaries.test.cjs` 允许新 shim 路径；新增 `tests/wave4-canary-shim.test.cjs` 6 tests（共享接入/轻壳降级/卸载退任/legacy 只读桥）。
 - **Stage B sync-kit（PR #85，根仓 `88387c20`）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass-settings.js` 同步 T-W4-08 新 chunk（129,884 B raw / 40,170 B gzip，SHA-256 `1e2f4ff6f63d303b6d23d59dd1e4b7fad57e3c8a2b3248b0a0d421bc6dfe25dc`）：8 仓 SLA 映射与 4 类 Bug 模板直达、URL 控长 ≤3800、白名单 Fail-Closed、0-Key/0-正文脱敏、390×844 反馈行纵向铺满与 axe 对比度修复；其余 41 项 lock 不变。
 - **版本与文档**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.66-change-log.md` / `docs/releases/release-notes-2026.12.66.md` 同步 `2026.12.66`；README 仅最新 `v2026.12.66` 直显，`v2026.12.65` 及历史并入唯一折叠区。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.66` tag CI Release 实际资产为准（本轮不改预算 JSON、基线、本地存储格式或 tracked sidecar，不预写未发布散列）。
+
+- **发布回执**：v2026.12.66 已由 tag CI 发布 GitHub Release（release id 504113172，published 2026-12-30T15:17:08Z）；Linux CI 构建 `package.zip` 1928444 B / SHA-256 `0dc0939152a0955e2746eb38a5ad0452cbcab0fa700a61f919719778aeee2473`；`package.zip.sha256` 已按 Release 实际资产回写（78 B，asset digest `59a390b582304666b480c7e56bce8bdf87804a5f2033ad81542d4863b0684e57`）；Release 另含 `release-provenance.json` 9948 B / SHA-256 `ec0c97ffcd990b3287bf7c65bcb651fd984ef7de532493cb950bcdaca870f899`。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；发布资产以 `v2026.12.66` tag CI Release 实际资产为准。
 
 ## [v2026.12.65] - 2026-12-30
 
