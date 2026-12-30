@@ -2444,7 +2444,7 @@ $lc-mobile-a: ":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .l
 
         /* CK-5：关键操作触控 ≥44px */
         :is(
-            .lc-checkin__text-button:not([data-swipe-tip-close]):not(.lc-checkin__preset-chip), .lc-checkin__primary-button, .lc-checkin__secondary-button,
+            .lc-checkin__text-button:not([data-swipe-tip-close]):where(:not(.lc-checkin__preset-chip)), .lc-checkin__primary-button, .lc-checkin__secondary-button,
             .lc-checkin__save-button, .lc-checkin__small-button, .lc-checkin__streak-freeze-btn,
             .lc-checkin__streak-repair-btn, .lc-checkin__occasion-chip,
             .lc-checkin__today-filters > summary, .lc-checkin__filter-toggle
@@ -2530,7 +2530,7 @@ $lc-mobile-a: ":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .l
             .lc-checkin__binding-row :is(span, small, em), .lc-checkin__document-target-field > span,
             .lc-checkin__reminder-simulation code { font-size: 12px !important; }
             :is(.lc-checkin__settings-nav button, .lc-checkin__source-panel-head, .lc-checkin__settings-group > summary, .lc-checkin__sandbox > summary) { min-height: 44px !important; }
-            .lc-checkin__settings-inline > :is(input[type="text"], input[type="file"], button:not(.lc-checkin__preset-chip)) { min-height: 44px !important; }
+            .lc-checkin__settings-inline > :is(input[type="text"], input[type="file"], button:where(:not(.lc-checkin__preset-chip))) { min-height: 44px !important; }
             /* 设置行内普通复选（LifeLog 子选项）统一为 44×44 开关热区 */
             .lc-checkin__settings-row > input[type="checkbox"]:not(.lc-checkin__switch) {
                 flex: none; width: 44px; min-width: 44px; max-width: 44px; height: 44px; min-height: 44px; max-height: 44px;
