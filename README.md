@@ -10,6 +10,8 @@
 
 **当前版本：v2026.12.64** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
+**MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
+
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
 [![思源笔记](https://img.shields.io/badge/思源笔记-%3E%3D%203.8.4-brightgreen.svg)](https://b3log.org/siyuan)
