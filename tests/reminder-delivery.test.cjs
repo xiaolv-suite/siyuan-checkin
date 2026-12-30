@@ -628,5 +628,92 @@ function inlineBanner(layout) {
         delivery.syncInlineDailyDigestFor(host, surface);
         assert.equal(inlineBanner(layout), null, "day-one inline digest must not be reinserted on redraw");
     });
+    await check("T-W4-06 explicit Asia/Shanghai timeZone drives delivery date, quiet hours, snooze, mute and preview across UTC midnight", async () => {
+        const fixture = harness();
+        const host = fixture.makeHost();
+        host.timeZone = "Asia/Shanghai";
+        host.store.items = [];
+        host.occasionStore.occasions = [{id: "nye-overdue", name: "跨年账单", kind: "scheduled", date: "2026-12-31", recurrence: "once", enabled: true, remindBeforeDays: 0, completedDates: []}];
+        /* 2026-12-31T16:30:00Z = Shanghai 2027-01-01 00:30+08:00 (UTC date is still 2026-12-31). */
+        const shMidnightInstant = new Date("2026-12-31T16:30:00.000Z");
+        host.reminderQuietHours = {enabled: true, start: "22:00", end: "07:00"};
+        await fixture.delivery.maybeSendDailyReminderFor(host, "launch", shMidnightInstant);
+        assert.equal(fixture.notices().length, 0, "quiet hours must evaluate Shanghai 00:30, not UTC 16:30");
+        assert.equal(fixture.shared.writes.length, 0);
+        assert.equal(fixture.delivery.getDailyReminderPlanPreviewFor(host, shMidnightInstant).inQuietHours, true);
+
+        host.reminderQuietHours = {enabled: false, start: "22:00", end: "07:00"};
+        /* Snooze recorded at Shanghai 2027-01-01 00:05+08:00 (UTC 2026-12-31T16:05Z) suppresses the overdue item on 2027-01-01. */
+        host.reminderUserActions = [{id: "occasion:nye-overdue:2026-12-31", action: "snooze", at: "2026-12-31T16:05:00.000Z"}];
+        await fixture.delivery.maybeSendDailyReminderFor(host, "launch", shMidnightInstant);
+        assert.equal(fixture.notices().length, 0, "cross-midnight Shanghai snooze must suppress the digest on 2027-01-01");
+        assert.deepEqual(fixture.persisted().delivered, [{localDate: "2027-01-01", slot: "launch", context: "workspace"}]);
+
+        /* Mute/unmute keys off Shanghai local date 2027-01-01. */
+        assert.equal(await fixture.delivery.muteDailyReminderTodayFor(host, shMidnightInstant), true);
+        assert.deepEqual(fixture.persisted().mutedDates, ["2027-01-01"]);
+        assert.equal(fixture.delivery.isDailyReminderMutedTodayFor(host, shMidnightInstant), true);
+        assert.equal(fixture.delivery.shouldAnnouncePriorityRemindersFor(host, shMidnightInstant), false);
+        assert.equal(await fixture.delivery.unmuteDailyReminderTodayFor(host, shMidnightInstant), true);
+        assert.deepEqual(fixture.persisted().mutedDates, []);
+    });
+    await check("T-W4-06 America/New_York DST spring-forward and h23 midnight keep delivery slots exact", async () => {
+        const fixture = harness();
+        const host = fixture.makeHost();
+        host.timeZone = "America/New_York";
+        host.dailyReminder.slots = ["03:00"];
+        host.store.items[0].createdAt = "2026-01-01T00:00:00.000Z";
+        /* 2026-03-08T04:30Z = 2026-03-07 23:30 EST; 05:00Z = 2026-03-08 00:00 EST; 06:30Z = 01:30 EST; 07:30Z = 03:30 EDT. */
+        const preMidnight = new Date("2026-03-08T04:30:00.000Z");
+        const midnight = new Date("2026-03-08T05:00:00.000Z");
+        const beforeJump = new Date("2026-03-08T06:30:00.000Z");
+        const afterJump = new Date("2026-03-08T07:30:00.000Z");
+        host.reminderQuietHours = {enabled: true, start: "00:00", end: "01:00"};
+        assert.equal(fixture.delivery.getDailyReminderPlanPreviewFor(host, midnight).inQuietHours, true, "midnight must normalize to 00:00 (0 min), never 24:00");
+        host.reminderQuietHours = {enabled: false, start: "22:00", end: "07:00"};
+        await fixture.delivery.maybeSendDailyReminderFor(host, "slot", preMidnight);
+        assert.equal(fixture.notices().length, 1, "2026-03-07 23:30 EST triggers the 2026-03-07 03:00 slot (not 2026-03-08)");
+        assert.deepEqual(fixture.persisted().delivered, [{localDate: "2026-03-07", slot: "03:00", context: "workspace"}]);
+        await fixture.delivery.maybeSendDailyReminderFor(host, "slot", beforeJump);
+        assert.equal(fixture.shared.writes.length, 1, "2026-03-08 01:30 EST before jump does not trigger 2026-03-08 03:00 slot");
+        await fixture.delivery.maybeSendDailyReminderFor(host, "slot", afterJump);
+        assert.equal(fixture.shared.writes.length, 2, "2026-03-08 03:30 EDT triggers 2026-03-08 03:00 slot once");
+        assert.equal(fixture.notices().length, 1);
+        assert.deepEqual(fixture.persisted().delivered, [
+            {localDate: "2026-03-07", slot: "03:00", context: "workspace"},
+            {localDate: "2026-03-08", slot: "03:00", context: "workspace"},
+        ]);
+    });
+    await check("T-W4-06 America/New_York DST fall-back delivers a repeated wall-clock slot exactly once", async () => {
+        const fixture = harness();
+        const host = fixture.makeHost();
+        host.timeZone = "America/New_York";
+        host.dailyReminder.slots = ["01:00"];
+        const firstOneThirty = new Date("2026-11-01T05:30:00.000Z"); // 01:30 EDT
+        const secondOneThirty = new Date("2026-11-01T06:30:00.000Z"); // 01:30 EST
+        await fixture.delivery.maybeSendDailyReminderFor(host, "slot", firstOneThirty);
+        assert.equal(fixture.notices().length, 1);
+        await fixture.delivery.maybeSendDailyReminderFor(host, "slot", secondOneThirty);
+        assert.equal(fixture.notices().length, 1, "repeated 01:30 after fall-back must not deliver a second time");
+        assert.equal(fixture.shared.writes.length, 1);
+        assert.deepEqual(fixture.persisted().delivered, [{localDate: "2026-11-01", slot: "01:00", context: "workspace"}]);
+    });
+    await check("T-W4-06 narrow inline digest invalidation honors explicit timeZone and invalid timeZone fails closed", async () => {
+        const narrow = setupNarrowReminder();
+        const {host, surface, layout, delivery} = narrow;
+        host.timeZone = "Asia/Shanghai";
+        const shDay1 = new Date("2026-12-31T15:30:00.000Z"); // 2026-12-31 23:30+08:00
+        const shDay2 = new Date("2026-12-31T16:30:00.000Z"); // 2027-01-01 00:30+08:00
+        await delivery.maybeSendDailyReminderFor(host, "launch", shDay1);
+        assert.ok(inlineBanner(layout), "day-1 Shanghai inline digest mounts");
+        delivery.syncInlineDailyDigestFor(host, surface, shDay2);
+        assert.equal(inlineBanner(layout), null, "Shanghai midnight must clear day-1 inline digest even while UTC date is unchanged");
+
+        const invalidFixture = harness();
+        const invalidHost = invalidFixture.makeHost();
+        invalidHost.timeZone = "Not/AZone";
+        await invalidFixture.delivery.maybeSendDailyReminderFor(invalidHost, "launch", invalidFixture.now());
+        assert.equal(invalidFixture.notices().length, 1, "invalid timeZone must fail closed to host local clock without throwing");
+    });
     console.log(`Reminder delivery: ${checks} behavior checks passed.`);
 })().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -291,8 +291,8 @@ export function projectReminderCenter(store: CheckinStore, occasions: OccasionSt
             note: occasion.note,
         });
     }
-    const entries = [...occasionEntries, ...projectCheckinReminders(store, effectiveDate)];
-    return applyReminderActions(sortReminderEntries(entries), userActions, today, date.toISOString());
+    const entries = [...occasionEntries, ...projectCheckinReminders(store, date, timeZone)];
+    return applyReminderActions(sortReminderEntries(entries), userActions, today, date.toISOString(), timeZone);
 }
 
 function differenceInLocalDays(from: string, to: string): number {
@@ -385,8 +385,11 @@ export function mergeReminderUserActions(local: readonly ReminderUserAction[], r
 }
 
 /** 应用用户动作。now 为显式 ISO 时间（由调用方从投影日期取得），用于防抖到期判定；
-    缺省空串时仅当日语义生效（与旧调用兼容）。 */
-export function applyReminderActions(entries: readonly ReminderEntry[], actions: readonly ReminderUserAction[], today: string, now = ""): ReminderEntry[] {
+    缺省空串时仅当日语义生效（与旧调用兼容）。
+    T-W4-06：timeZone 为可选 IANA 时区，传入时按目标时区把 action.at 换算为本地日历日，
+    避免跨午夜/DST 下 action.at.slice(0, 10) 的 UTC 日期导致 snooze 当日失效或串日。 */
+export function applyReminderActions(entries: readonly ReminderEntry[], actions: readonly ReminderUserAction[], today: string, now = "", timeZone?: string): ReminderEntry[] {
+    const resolvedTimeZone = resolveReminderTimeZone(timeZone);
     const latest = new Map<string, ReminderUserAction>();
     for (const action of actions) latest.set(action.id, action);
     return entries.map((entry) => {
@@ -400,6 +403,11 @@ export function applyReminderActions(entries: readonly ReminderEntry[], actions:
             const expiry = Date.parse(action.expiresAt);
             const currentTime = now === "" ? Number.NaN : Date.parse(now);
             return Number.isFinite(expiry) && Number.isFinite(currentTime) && currentTime <= expiry ? {...entry, status: "snoozed"} : entry;
+        }
+        if (resolvedTimeZone) {
+            const recordedAt = Date.parse(action.at);
+            const actionDay = Number.isFinite(recordedAt) ? reminderDateKey(new Date(recordedAt), resolvedTimeZone) : action.at.slice(0, 10);
+            return actionDay === today ? {...entry, status: "snoozed"} : entry;
         }
         return action.at.slice(0, 10) === today ? {...entry, status: "snoozed"} : entry;
     });

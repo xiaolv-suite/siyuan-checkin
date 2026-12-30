@@ -123,6 +123,8 @@ export interface ReviewViewContext {
     reminderUserActions: ReminderUserAction[];
     /** T-1495 事项提前提醒「仅一次」（可选：旧桩缺省按关闭处理）。 */
     reminderAdvanceOnce?: boolean;
+    /** T-W4-06：可选 IANA 时区，透传给提醒中心与逾期历史投影。 */
+    timeZone?: string;
     /** T-1490 信任层：仍生效的时长结算绑定（当前偏好快照，缺省不派生阈值原因）。 */
     trustThresholds?: Array<{source: string; itemId: string; value: number}>;
     /** T-1510 展开中的记录事实详情（事件 id，会话态；可选：旧桩缺省按全收起）。 */
@@ -733,7 +735,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         return `<label class="review-analysis-trend">${t("review.trendMetric")}<select data-review-trend>${(["weekly", "monthly", "daily", "yearly"] as const).map(name => `<option value="${name}" ${key === name ? "selected" : ""}>${escapeHtml(presentTrend(name).title)}</option>`).join("")}</select></label><p class="review-scope-note">${t("review.trendScope")}</p><div class="lc-checkin__trend-grid">${trendCard(series, chart, key === "daily" ? t("review.trendDailyHint") : t("review.trendCompared"))}</div>${dataTable}`;
     };
     const renderReminders = (): string => {
-    const rawReminders = filterReminderEntries(projectReminderCenter(ctx.store, ctx.occasionStore, asOf, ctx.reminderUserActions, {advanceOnce: ctx.reminderAdvanceOnce === true}), ctx.reminderFilter);
+    const rawReminders = filterReminderEntries(projectReminderCenter(ctx.store, ctx.occasionStore, asOf, ctx.reminderUserActions, {advanceOnce: ctx.reminderAdvanceOnce === true, timeZone: ctx.timeZone}), ctx.reminderFilter);
     /* 同一打卡只保留最新实例，累计次数以内联摘要展示，避免提醒列表纵向膨胀。 */
     const reminderByTitle = new Map<string, (typeof rawReminders)[number] & {occurrenceCount?: number}>();
     rawReminders.forEach((entry) => {
@@ -767,7 +769,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
         return `<article class="lc-checkin__reminder-row is-${entry.status}" data-reminder-id="${escapeHtml(entry.id)}"><div class="lc-checkin__reminder-content"><span class="lc-checkin__reminder-source">${escapeHtml(source)}</span><strong title="${escapeHtml(entry.title)}">${escapeHtml(entry.title)}</strong>${entry.note ? `<small>${escapeHtml(entry.note)}</small>` : ""}</div><span class="lc-checkin__reminder-timing"><time datetime="${escapeHtml(entry.dueDate)}">${escapeHtml(dueLabel)}</time><span>${escapeHtml(timing)}${count}</span></span>${reminderActionButtons(entry)}</article>`;
     }).join("") : `<div class="lc-checkin__empty-description">${t("review.remindersEmpty")}</div>`;
     /* 逾期历史：过去发生、从未补记的日期（T-100 投影），可一键补记。 */
-    const overdueHistory = (ctx.reminderFilter === "all" || ctx.reminderFilter === "overdue" ? projectOverdueOccurrenceHistory(ctx.occasionStore, asOf) : []).slice(0, 12);
+    const overdueHistory = (ctx.reminderFilter === "all" || ctx.reminderFilter === "overdue" ? projectOverdueOccurrenceHistory(ctx.occasionStore, asOf, ctx.timeZone) : []).slice(0, 12);
     /* 逾期历史折叠（T-117）：默认只展示前 4 条，其余折叠进「展开全部」。 */
     const OVERDUE_VISIBLE = 4;
     const overdueRow = (entry: {occasionId: string; occurrenceDate: string; name: string; overdueDays: number}) => `<article class="lc-checkin__reminder-row is-overdue" data-overdue-occasion="${escapeHtml(entry.occasionId)}" data-overdue-date="${escapeHtml(entry.occurrenceDate)}"><div class="lc-checkin__reminder-content"><span class="lc-checkin__reminder-source">${escapeHtml(t("review.remindersOccasion"))}</span><strong title="${escapeHtml(entry.name)}">${escapeHtml(entry.name)}</strong></div><span class="lc-checkin__reminder-timing">${escapeHtml(entry.occurrenceDate)} · ${t("review.overdueDays", {n: entry.overdueDays})}</span><button class="lc-checkin__reminder-action" type="button" data-occasion-complete data-occasion-id="${escapeHtml(entry.occasionId)}" data-occasion-date="${escapeHtml(entry.occurrenceDate)}" aria-label="${escapeHtml(t("review.catchUpAria", {name: entry.name, date: entry.occurrenceDate}))}">${t("review.catchUp")}</button></article>`;

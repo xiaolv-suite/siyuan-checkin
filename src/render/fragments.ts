@@ -3,7 +3,7 @@
 import {t, getPluginLocale} from "../i18n";
 import {templateName} from "../catalog";
 import {SAMPLE_HABITS} from "../features/sample-habits";
-import {daysBetweenHalfOpen} from "../date-keys";
+import {daysBetweenHalfOpen, formatDateKey} from "../date-keys";
 import {buildTodayDashboard, type TodayDashboard} from "../features/today-dashboard";
 import {buildTodayItemFact} from "../features/today-fact";
 import {summarizeTodayProgress} from "../features/today-progress";
@@ -77,6 +77,8 @@ export interface TodayViewContext extends TodayItemContext {
     focusAvailable?: boolean;
     /** T-1421 安静时段生效中：优先提醒条降级为页内安静呈现。 */
     reminderQuiet?: boolean;
+    /** T-W4-06：可选 IANA 时区，透传给提醒中心投影与横幅覆盖判定。 */
+    timeZone?: string;
     /** T-1424 用户已跳过新手引导：空态不再显示三步引导。 */
     firstSuccessSkipped?: boolean;
     /** T-1496：快速录入提示开关与当前会话内取消的解析片段。 */
@@ -252,16 +254,27 @@ export function renderWeekLoadView(store: CheckinStore, now: Date): string {
     return `<details class="lc-checkin__week-load" data-week-load><summary><span>${t("today.weekLoadTitle")}</span><small>${t("today.weekLoadHint")}</small></summary><div class="lc-checkin__week-load-body"><div class="lc-checkin__week-load-head"><span></span>${head}</div>${rows || emptySkeleton}${quotaRows ? `<div class="lc-checkin__week-load-quota-title">${escapeHtml(t("today.weekLoadQuotaTitle"))}</div>${quotaRows}` : ""}</div></details>`;
 }
 
+function safeReminderDateKey(date: Date, timeZone?: string): string {
+    const trimmed = typeof timeZone === "string" ? timeZone.trim() : "";
+    if (!trimmed) return dateKey(date);
+    try {
+        return formatDateKey(date, trimmed);
+    } catch {
+        return dateKey(date);
+    }
+}
+
 /* T-1495 降噪：今日页事项横幅已聚合的当日事项，不在优先卡与行动台计数中重复弹出
    （与每日推送摘要共用 isBannerCoveredReminder 判定，口径一致）。 */
-function selectTodayPriorityEntries(store: CheckinStore, occasionStore: OccasionStore, date: Date, userActions: readonly ReminderUserAction[] = []) {
-    const todayKey = dateKey(date);
-    return selectPriorityReminders(projectReminderCenter(store, occasionStore, date, userActions))
+function selectTodayPriorityEntries(store: CheckinStore, occasionStore: OccasionStore, date: Date, userActions: readonly ReminderUserAction[] = [], timeZone?: string) {
+    const trimmed = typeof timeZone === "string" ? timeZone.trim() : "";
+    const todayKey = safeReminderDateKey(date, trimmed || undefined);
+    return selectPriorityReminders(projectReminderCenter(store, occasionStore, date, userActions, trimmed ? {timeZone: trimmed} : undefined))
         .filter((entry) => !isBannerCoveredReminder(entry, todayKey));
 }
 
-export function renderPriorityReminderView(store: CheckinStore, occasionStore: OccasionStore, date: Date, userActions: readonly ReminderUserAction[] = [], expanded = false, quiet = false, precomputedEntries?: ReturnType<typeof selectTodayPriorityEntries>): string {
-    const entries = precomputedEntries ?? selectTodayPriorityEntries(store, occasionStore, date, userActions);
+export function renderPriorityReminderView(store: CheckinStore, occasionStore: OccasionStore, date: Date, userActions: readonly ReminderUserAction[] = [], expanded = false, quiet = false, precomputedEntries?: ReturnType<typeof selectTodayPriorityEntries>, timeZone?: string): string {
+    const entries = precomputedEntries ?? selectTodayPriorityEntries(store, occasionStore, date, userActions, timeZone);
     const entry = entries[0];
     if (!entry) return "";
     const overdue = entry.status === "overdue";
@@ -736,7 +749,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
     const completionRate = todayProgress.percent;
     /* T-1420 今日行动台投影：事实经 model 单一实现计算，编排排序委托投影层。
        T-1610：单项目切片经 today-fact 取当日生效修订的目标/单位/类型，不再混用 item 级现值。 */
-    const priorityEntries = /* contract anchor: attention: selectTodayPriorityEntries */ selectTodayPriorityEntries(ctx.store, ctx.occasionStore, now, ctx.reminderUserActions || []);
+    const priorityEntries = /* contract anchor: attention: selectTodayPriorityEntries */ selectTodayPriorityEntries(ctx.store, ctx.occasionStore, now, ctx.reminderUserActions || [], ctx.timeZone);
     const dashboard = buildTodayDashboard({
         today: dateKey(now),
         items: scheduledItems.map((item) => buildTodayItemFact({item, date: now, store: ctx.store, streak: ctx.currentStreaks.get(item.id)})),
@@ -865,7 +878,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
     const occasionBanner = renderOccasionBannerView(ctx.occasionStore, now, thTasksForToday, Boolean(ctx.taskHorizonTodayMixed && ctx.taskHorizonAvailable), ctx.federatedOccasions);
     const priorityReminder = foldPriorityIntoHero
         ? ""
-        : renderPriorityReminderView(ctx.store, ctx.occasionStore, now, ctx.reminderUserActions || [], ctx.priorityReminderExpanded === true, ctx.reminderQuiet === true, displayPriorityEntries);
+        : renderPriorityReminderView(ctx.store, ctx.occasionStore, now, ctx.reminderUserActions || [], ctx.priorityReminderExpanded === true, ctx.reminderQuiet === true, displayPriorityEntries, ctx.timeZone);
     /* 打卡-02：首屏只保留「概览」与「今日重点」两层。下一步 hero（需要时）、
        优先提醒与重要日子横幅统一收进同一重点层；移动端 hero 由 CSS 隐藏，不再生成空层。 */
     const heroStripVisible = Boolean(dashboardStrip) && !(ctx.isMobile && dashboardStrip.includes("lc-checkin__next-hero"));

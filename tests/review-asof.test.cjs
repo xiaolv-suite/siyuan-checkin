@@ -16,9 +16,9 @@ assert.match(reviewSource, /buildCustomSummaryContext\(ctx\.store, ctx\.summaryC
     "custom summaries must use the shared cutoff");
 assert.match(reviewSource, /buildAchievements\(ctx\.store, asOf\)/,
     "achievements must use the shared cutoff");
-assert.match(reviewSource, /projectReminderCenter\(ctx\.store, ctx\.occasionStore, asOf, ctx\.reminderUserActions(, \{advanceOnce: ctx\.reminderAdvanceOnce === true\})?\)/,
+assert.match(reviewSource, /projectReminderCenter\(ctx\.store, ctx\.occasionStore, asOf, ctx\.reminderUserActions(, \{advanceOnce: ctx\.reminderAdvanceOnce === true(, timeZone: ctx\.timeZone)?\})?\)/,
     "reminders must use the shared cutoff");
-assert.match(reviewSource, /projectOverdueOccurrenceHistory\(ctx\.occasionStore, asOf\)/,
+assert.match(reviewSource, /projectOverdueOccurrenceHistory\(ctx\.occasionStore, asOf(, ctx\.timeZone)?\)/,
     "overdue history must use the shared cutoff");
 
 const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), "siyuan-review-asof-"));
