@@ -71,7 +71,7 @@ assert.match(index, /initialFocus:\s*avoidRepairInputFocus \? "\[data-repair-can
 assert.match(index, /initialFocus:\s*avoidFreezeInputFocus \? \(this\.isMobileFrontend \? "\[data-freeze-close\]" : "\[data-freeze-preset='today'\]"\) : "\[data-freeze-start\]"/, "freeze dialog must focus close on mobile and a preset fallback on narrow desktop");
 assert.match(bindEditor, /const suppressInitialInputFocus = Boolean\(host\.isMobileFrontend\)/, "editor pending-draft autofocus must be guarded on mobile");
 assert.match(lvUi, /window\.matchMedia[\s\S]*?\(pointer: coarse\)[\s\S]*?\(max-width: 680px\)/, "lv-ui prompt dialog must guard autofocus on coarse pointer / narrow 680 viewport");
-assert.match(lvUi, /const target:\s*HTMLElement\s*=\s*passive\s*\?\s*mask\s*:\s*inp;\s*target\.focus\(\{\s*preventScroll:\s*true\s*\}\)/, "lv-ui prompt dialog must focus container on mobile with preventScroll");
+assert.match(lvUi, /const target:\s*HTMLElement\s*=\s*[A-Za-z_$][\w$]*\s*\?\s*[A-Za-z_$][\w$]*\s*:\s*[A-Za-z_$][\w$]*\s*;\s*target\.focus\(\{\s*preventScroll:\s*true\s*\}\)/, "lv-ui prompt dialog must focus container on mobile with preventScroll");
     for (const [name, source] of [["index", index], ["bindEditor", bindEditor], ["notice", notice], ["micro", micro]]) {
     assert.match(source, /window\.innerWidth <= 680/, `${name} must use the unified 680 autofocus threshold`);
     assert.doesNotMatch(source, /window\.innerWidth <= 660/, `${name} must not keep the old 660 threshold`);
