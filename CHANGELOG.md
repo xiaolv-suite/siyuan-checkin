@@ -4,6 +4,19 @@
 
 ---
 
+## [v2026.12.62] - 2026-12-30
+
+### 2026.12.62 · Wave 4：L0 本机层迁移、确定性打包、移动主操作防跳与 Stage B 基线（打卡）
+> 承接 `v2026.12.61`。本版为 2026.12.62 统一发版之打卡仓（Wave 4）：专注诊断与 AI 分析缓存迁移至 `lv-storage-layers` L0b 本机层（IndexedDB/memory 优先、旧 petal 回退与一次性迁移，备份导出/恢复显式读写 L0）；`webpack.config.js` CalVer mtime 改为标准单调公式；修复移动端触摸主操作偶发跳入「跳过」；升级 TypeScript 6.0.3；同步 Wave 4 Stage A0/B 共享 `lv-kit`（42 项 lock：罗盘主区默认都显示/可分标签、记事页紧凑胶囊与 × 修复、移动磁贴 CSS 回归修复、通知配置 `compassMainLayout`）。`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true`；不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+
+- **L0 本机层与确定性 mtime（PR #67）**：新增 `src/storage/l0-local.ts`（`lv-storage-layers` L0b，pluginId `siyuan-checkin`，20MB，IndexedDB/memory 降级）；`FOCUS_DIAGNOSTICS_STORAGE_NAME` / `AGENT_ANALYSIS_CACHE_KEY` 本地优先 + 旧 petal 回退/一次性迁移；`settings-bind` 备份导出/恢复/回滚显式读写 L0 并兼容旧备份键；`webpack.config.js` 改为 `lastDay + (patch-lastDay)*2s` 单调 CalVer mtime；新增 `tests/wave4-l0-local-and-mtime.test.cjs` 并登记架构边界。
+- **移动端触摸主操作防跳（PR #70）**：`src/ui/components/_polish-main.scss` 修正触摸按下时主操作与「跳过」的几何/命中隔离；新增 `tests/mobile-touch-main-action.cjs` 390×844 触控回归并接入 CI 覆盖。
+- **工具链升级（PR #69）**：TypeScript 6.0.3（单变量），同步 `pnpm-lock.yaml`、`tsconfig.json` 与相关类型/测试适配。
+- **Stage A0/B 共享底座（PR #68 / #71）**：`sync-kit --emit-lock` 42 项生成资产与 lock；`lv-storage-layers` / `lv-sync-safe-persist` / `lv-notice-kit`（`compassMainLayout` 默认 `both`）与 `public/lv-kit-compass.js`（300,102 B）、`public/lv-kit-compass-settings.js`（121,535 B）、`public/lv-kit-capture.js`（57,473 B）更新。
+- **文档与验证**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.62-change-log.md` / `docs/releases/release-notes-2026.12.62.md` 同步 2026.12.62；README 仅最新 `v2026.12.62` 直显，`v2026.12.61` 及历史并入唯一折叠区；本地 Windows 构建摘要与验证结果见 `docs/CURRENT-STATUS.md` 与 `docs/v2026.12.62-change-log.md`。
+
+- **本地构建（2026-12-30）**：`dist/index.js` 1664297 B（gzip 510954 B，ratchet 679057 B 余 168103 B，hard 700000 B 余 189046 B）、`dist/index.css` 701415 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2569 B（version 2026.12.62）、`package.zip` 1918186 B / SHA-256 `c3682da60676f6308cc2a34a12d78ce057c4dfe4eca5996e02e2ec2a7db72f44`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.61 官方 sidecar 等 Linux Release 回写）；`pnpm check` PASS、`pnpm build` PASS、`pnpm run check:bundle` PASS（510954 ≤ 679057）、`CI=true pnpm run check:release` PASS（release manifest 37 assets / rollback 4 steps 36 assets，css 701415 bytes）、`node scripts/check-redlines.mjs` 全绿 0 新增违规、`bazaar-release-preflight --tag v2026.12.62`（BAZAAR_PREFLIGHT_OK 1918186 B）与 devkit `bazaar-check --version 2026.12.62`（BAZAAR_GATE_OK，issues=0，entries=37）通过
+
 ## [v2026.12.61] - 2026-12-30
 
 ### 2026.12.61 · Wave 3：CSS 拆层 701 KB、--lqNN 退役、bindSettings 入分包、提醒 timeZone 与 Stage B 基线（打卡）
