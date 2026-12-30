@@ -21,6 +21,8 @@ function loadPlaywright() {
 }
 const {chromium} = loadPlaywright();
 const projectRoot = process.env.CHECKIN_QA_PROJECT_ROOT || path.resolve(__dirname, "..");
+const AXE_PATH = require.resolve("axe-core/axe.min.js");
+const AXE_BLOCKING_IMPACTS = new Set(["critical", "serious"]);
 
 /* T-1600 走查重构：桌面/移动共用一个启动器——桌面保持原有 1280 视口 + 8px 页边距，
    移动 320px 视口全宽（触控目标实测需要窄容器与 mobile 前端语义）；store 参数化
@@ -106,6 +108,7 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
         /* 启动提醒卡是独立浮层，且占据 surface stack 的 Esc 优先级；先关掉，
            免得“关闭页内提醒”冒充“关闭卡片菜单”等交互断言的结果。 */
         await page.evaluate(() => document.querySelectorAll("#lv-notice-host .lv-notice-close-btn").forEach((button) => button.click()));
+        await page.addScriptTag({path: AXE_PATH});
     return page;
 }
 
@@ -114,6 +117,42 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
     const violations = [];
     const smallTargets = new Map();
     let checkedPairs = 0;
+    const axeBlockingViolations = [];
+    const axeNonBlockingViolations = [];
+    let axeScanned = 0;
+
+    /* W5-A2：复用现有真实生产 dist + Playwright 走查，每个已审计表面追加
+       axe-core 扫描；只将 critical/serious 作为阻塞门禁，其余影响仅报告。 */
+    const auditAxe = async (page, surfaceName) => {
+        const result = await page.evaluate(async () => {
+            const container = document.querySelector(".lc-checkin");
+            if (!container) return {fatal: "no .lc-checkin root", violations: []};
+            if (!window.axe || typeof window.axe.run !== "function") {
+                return {fatal: "axe-core was not loaded", violations: []};
+            }
+            const axeResult = await window.axe.run(container, {resultTypes: ["violations"]});
+            return {
+                violations: axeResult.violations.map((violation) => ({
+                    id: violation.id,
+                    impact: violation.impact || "unknown",
+                    help: violation.help,
+                    helpUrl: violation.helpUrl,
+                    nodes: violation.nodes.map((node) => ({
+                        target: Array.isArray(node.target) ? node.target.join(" ") : String(node.target || ""),
+                        html: String(node.html || "").slice(0, 240),
+                        failureSummary: String(node.failureSummary || "").slice(0, 400),
+                    })),
+                })),
+            };
+        });
+        if (result.fatal) throw new Error(`axe audit failed on ${surfaceName}: ${result.fatal}`);
+        axeScanned++;
+        for (const violation of result.violations) {
+            const entry = {surface: surfaceName, ...violation};
+            if (AXE_BLOCKING_IMPACTS.has(violation.impact)) axeBlockingViolations.push(entry);
+            else axeNonBlockingViolations.push(entry);
+        }
+    };
 
     /* 三遍走查：亮/暗主题全表面 + 空态（无项目无事件）全表面（T-1600 空态路径）。 */
     const passes = [
@@ -128,8 +167,8 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
         const auditName = (label) => `${surfaceName}: ${label}`;
 
         /* 收集当前 DOM 的可访问性违规。 */
-        const auditDom = (surface) => {
-            return page.evaluate((surfaceName) => {
+        const auditDom = async (surface) => {
+            await page.evaluate((surfaceName) => {
                 const container = document.querySelector(".lc-checkin");
                 if (!container) return [{kind: "fatal", detail: "no .lc-checkin root"}];
                 const visible = (el) => {
@@ -244,6 +283,7 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
                 for (const target of small) smallTargets.set(target, (smallTargets.get(target) || 0) + 1);
                 for (const problem of found) violations.push({...problem, surface: auditName(problem.surface || surface)});
             });
+            await auditAxe(page, auditName(surface));
         };
 
         const clickNav = async (target) => {
@@ -334,12 +374,12 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
        下限）仅报告不拦截——实测数据登记验收台账，不做像素级一刀切。 */
     {
         const page = await bootHost({browser, projectRoot, dark: false, frontend: "mobile", width: 320, height: 640});
-        const clickNavMobile = async (target) => {
+        const clickNavMobile = async (page, target) => {
             /* Settings lives under More on mobile as well.  Keep this helper
                aligned with the desktop audit path and the production entry
                contract. */
             if (target === "settings") {
-                await clickNavMobile("more");
+                await clickNavMobile(page, "more");
                 await page.waitForTimeout(120);
                 const appearance = page.locator('[data-more-action="appearance"]').first();
                 if (!await appearance.count()) throw new Error("mobile More appearance destination missing");
@@ -347,7 +387,7 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
                 return;
             }
             if (target === "archived") {
-                await clickNavMobile("more");
+                await clickNavMobile(page, "more");
                 await page.waitForTimeout(120);
                 const archDest = page.locator('[data-more-action="archived"]').first();
                 if (!await archDest.count()) throw new Error("mobile More archived destination missing");
@@ -371,9 +411,9 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
         const tapShortfalls = [];
         const tapReport = [];
         for (const guard of surfaceGuards) {
-            if (guard.nav === "archived") { await clickNavMobile("review"); await page.waitForTimeout(120); await clickNavMobile("archived"); }
-            else if (guard.nav === "editor") { await clickNavMobile("today"); await page.waitForTimeout(120); await clickNavMobile("add"); }
-            else await clickNavMobile(guard.nav);
+            if (guard.nav === "archived") { await clickNavMobile(page, "review"); await page.waitForTimeout(120); await clickNavMobile(page, "archived"); }
+            else if (guard.nav === "editor") { await clickNavMobile(page, "today"); await page.waitForTimeout(120); await clickNavMobile(page, "add"); }
+            else await clickNavMobile(page, guard.nav);
             await page.waitForTimeout(180);
             for (const selector of guard.selectors) {
                 const box = await page.evaluate((selector) => {
@@ -436,8 +476,36 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
                 }, {navTop: navRect.top, navLeft: navRect.left, navRight: navRect.right});
                 assert.equal(occluded.length, 0, `${guard.surface}: controls covered by the fixed bottom bar (T-1605): ${occluded.slice(0, 4).join("; ")}`);
             }
+            await auditAxe(page, `mobile-320-light: ${guard.surface}`);
         }
         await page.close();
+        /* W5-A2：移动端 390×844 深浅主题 axe 走查（与 320 触控走查互不改写）。 */
+        for (const pass of [{key: "mobile-390-light", dark: false}, {key: "mobile-390-dark", dark: true}]) {
+            const mobilePage = await bootHost({browser, projectRoot, dark: pass.dark, frontend: "mobile", width: 390, height: 844});
+            for (const target of ["today", "review", "occasions", "settings"]) {
+                await clickNavMobile(mobilePage, target);
+                await mobilePage.waitForTimeout(160);
+                await auditAxe(mobilePage, `${pass.key}: ${target}`);
+            }
+            await clickNavMobile(mobilePage, "review");
+            await mobilePage.waitForTimeout(120);
+            await clickNavMobile(mobilePage, "archived");
+            await mobilePage.waitForTimeout(160);
+            await auditAxe(mobilePage, `${pass.key}: archived`);
+            await clickNavMobile(mobilePage, "today");
+            await mobilePage.waitForTimeout(120);
+            if (await mobilePage.locator("[data-action='insights']").count()) {
+                await mobilePage.locator("[data-action='insights']").first().evaluate((button) => button.click());
+                await mobilePage.waitForTimeout(160);
+                await auditAxe(mobilePage, `${pass.key}: insights`);
+            }
+            if (await mobilePage.locator("[data-action='add']").count()) {
+                await mobilePage.locator("[data-action='add']").first().evaluate((button) => button.click());
+                await mobilePage.waitForTimeout(160);
+                await auditAxe(mobilePage, `${pass.key}: editor`);
+            }
+            await mobilePage.close();
+        }
         console.log(`tap-target audit: ${tapShortfalls.length} guarded controls below 44px, ${tapReport.length} dense-list controls measured below 44px (24px AA floor enforced elsewhere)`);
         for (const line of tapReport.slice(0, 12)) console.log(`  [tap-report] ${line}`);
         assert.equal(tapShortfalls.length, 0, `T-1600 guarded touch targets below 44px: ${tapShortfalls.join("; ")}`);
@@ -469,5 +537,16 @@ async function bootHost({browser, projectRoot, dark, frontend = "desktop", width
     assert.equal(smallTargets.size, 0, `rendered controls below 24px without an enclosing label target: ${smallTargets.size}`);
     assert.ok(contrast.length <= Number(process.env.CHECKIN_A11Y_CONTRAST_BUDGET || 0),
         `contrast violations ${contrast.length} exceed budget`);
+    console.log(`axe-core audit: ${axeBlockingViolations.length} critical/serious, ${axeNonBlockingViolations.length} non-blocking across ${axeScanned} surfaces`);
+    assert.ok(axeScanned > 0, "axe-core audit must scan rendered surfaces");
+    for (const item of axeBlockingViolations.slice(0, 40)) {
+        console.log(`  [axe:${item.impact}] ${item.surface} ${item.id}: ${item.help} (${item.nodes.length} node(s))`);
+        for (const node of item.nodes.slice(0, 4)) {
+            console.log(`      target: ${node.target}`);
+            console.log(`      html: ${node.html.slice(0, 160)}`);
+        }
+    }
+    assert.equal(axeBlockingViolations.length, 0,
+        `axe-core critical/serious violations: ${axeBlockingViolations.length} (must be 0)`);
     console.log("Accessibility audit passed.");
 })().catch((error) => { console.error(String(error && error.message || error)); process.exit(1); });

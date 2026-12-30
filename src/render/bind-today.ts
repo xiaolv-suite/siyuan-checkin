@@ -643,7 +643,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
         const section = toggle.closest<HTMLElement>(".lc-checkin__completed-section");
         const items = section?.querySelector<HTMLElement>(":scope > .lc-checkin__group-items");
         toggle.setAttribute("aria-expanded", String(!host.completedCollapsed));
-        section?.setAttribute("aria-expanded", String(!host.completedCollapsed));
+        section?.setAttribute("data-expanded", String(!host.completedCollapsed));
         items?.toggleAttribute("hidden", host.completedCollapsed);
         const chevron = toggle.querySelector<HTMLElement>(".lc-checkin__chevron");
         if (chevron) chevron.textContent = host.completedCollapsed ? "⌄" : "⌃";
