@@ -28,6 +28,8 @@ export interface ReminderDeliveryHost {
     quickDialogElement?: HTMLElement;
     /** 当前交互表面；仅用于在移动端选择提醒的挂载位置。 */
     activeRoot?: HTMLElement;
+    /** T-W4-06：可选 IANA 时区；缺省或非法时 fail-closed 回落宿主本地日期与挂钟分钟。 */
+    timeZone?: string;
     withStorageLock<T>(operation: () => Promise<T>): Promise<T>;
     loadData(name: string): Promise<unknown>;
     saveData(name: string, value: unknown): Promise<unknown>;
@@ -52,6 +54,45 @@ interface ReminderRuntime {
 }
 
 const runtimes = new WeakMap<object, ReminderRuntime>();
+
+function resolveReminderLocalClock(now: Date, rawTimeZone?: string): {today: string; minutesOfDay: number} {
+    const fallback = () => ({today: dateKey(now), minutesOfDay: now.getHours() * 60 + now.getMinutes()});
+    const timeZone = typeof rawTimeZone === "string" ? rawTimeZone.trim() : "";
+    if (!timeZone) return fallback();
+    try {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+            timeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+        }).formatToParts(now);
+        const lookup = (type: string): number => {
+            const found = parts.find((part) => part.type === type);
+            return found ? Number(found.value) : Number.NaN;
+        };
+        const year = lookup("year");
+        const month = lookup("month");
+        const day = lookup("day");
+        const rawHour = lookup("hour");
+        const hour = rawHour === 24 ? 0 : rawHour;
+        const minute = lookup("minute");
+        if (!Number.isInteger(year) || year <= 0
+            || !Number.isInteger(month) || month < 1 || month > 12
+            || !Number.isInteger(day) || day < 1 || day > 31
+            || !Number.isInteger(hour) || hour < 0 || hour > 23
+            || !Number.isInteger(minute) || minute < 0 || minute > 59) {
+            return fallback();
+        }
+        const today = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        return {today, minutesOfDay: hour * 60 + minute};
+    } catch {
+        /* 非法时区 fail-closed 回落到宿主本地日期与挂钟分钟，不抛异常打断提醒调度。 */
+        return fallback();
+    }
+}
 
 function runtimeFor(host: object): ReminderRuntime {
     let runtime = runtimes.get(host);
@@ -114,7 +155,7 @@ function isEditorSurfaceForInlineDigest(target: HTMLElement, layout: HTMLElement
 }
 
 /** 窄屏会话内嵌摘要：置于当前页面布局流顶部，不压住顶栏/概览/编辑器输入。 */
-export function syncInlineDailyDigestFor(host: ReminderDeliveryHost, root?: HTMLElement | null): void {
+export function syncInlineDailyDigestFor(host: ReminderDeliveryHost, root?: HTMLElement | null, now = new Date()): void {
     const runtime = runtimeFor(host);
     const target = root || host.activeRoot;
     if (!target || target.isConnected === false) return;
@@ -132,7 +173,7 @@ export function syncInlineDailyDigestFor(host: ReminderDeliveryHost, root?: HTML
         runtime.inlineDigestElement = undefined;
         return;
     }
-    if (digest.date !== dateKey(new Date())) {
+    if (digest.date !== resolveReminderLocalClock(now, host.timeZone).today) {
         clearInlineDigest(host);
         existing?.remove();
         return;
@@ -191,8 +232,9 @@ export function syncPriorityReminderAnnouncementFor(host: ReminderDeliveryHost, 
         runtime.announcer.setAttribute("aria-atomic", "true");
         document.body.appendChild(runtime.announcer);
     }
-    if (!host.dailyReminder.enabled || runtime.state?.mutedDates.includes(dateKey(now))
-        || isWithinQuietHours(now.getHours() * 60 + now.getMinutes(), host.reminderQuietHours)) closeReminderNotice(host);
+    const {today, minutesOfDay} = resolveReminderLocalClock(now, host.timeZone);
+    if (!host.dailyReminder.enabled || runtime.state?.mutedDates.includes(today)
+        || isWithinQuietHours(minutesOfDay, host.reminderQuietHours)) closeReminderNotice(host);
     const surfaces = root ? [root] : [host.dockElement, host.tabElement, host.quickDialogElement];
     const card = surfaces.filter((surface) => surface?.isConnected).map((surface) => surface?.querySelector<HTMLElement>("[data-priority-reminder]")).find(Boolean);
     if (!runtime.state || !card) return;
@@ -203,14 +245,16 @@ export function syncPriorityReminderAnnouncementFor(host: ReminderDeliveryHost, 
     runtime.announcer.textContent = card.dataset.priorityAnnouncement ?? "";
 }
 
-export function shouldAnnouncePriorityRemindersFor(host: Pick<ReminderDeliveryHost, "dailyReminder" | "reminderQuietHours">, now = new Date()): boolean {
+export function shouldAnnouncePriorityRemindersFor(host: Pick<ReminderDeliveryHost, "dailyReminder" | "reminderQuietHours" | "timeZone">, now = new Date()): boolean {
     const runtime = runtimeFor(host);
-    return Boolean(runtime.state && host.dailyReminder.enabled && !runtime.state.mutedDates.includes(dateKey(now))
-        && !isWithinQuietHours(now.getHours() * 60 + now.getMinutes(), host.reminderQuietHours));
+    const {today, minutesOfDay} = resolveReminderLocalClock(now, host.timeZone);
+    return Boolean(runtime.state && host.dailyReminder.enabled && !runtime.state.mutedDates.includes(today)
+        && !isWithinQuietHours(minutesOfDay, host.reminderQuietHours));
 }
 
 async function readReminderDeliveryState(host: ReminderDeliveryHost, now: Date): Promise<ReminderDeliveryState> {
-    const state = deserializeReminderDeliveryState(await host.loadData(REMINDER_DELIVERY_STORAGE_NAME), dateKey(now));
+    const {today} = resolveReminderLocalClock(now, host.timeZone);
+    const state = deserializeReminderDeliveryState(await host.loadData(REMINDER_DELIVERY_STORAGE_NAME), today);
     if (!state) throw new Error("Invalid reminder delivery state");
     runtimeFor(host).state = state;
     return state;
@@ -223,7 +267,8 @@ export async function refreshReminderDeliveryStateFor(host: ReminderDeliveryHost
         const state = await readReminderDeliveryState(host, now);
         /* 读取可能跨过切页/卸载；迟到状态不能复活 runtime、关闭新提示或触发 detached render。 */
         if (host.disposed || host.disposing || !host.storageReady) return;
-        if (state.mutedDates.includes(dateKey(now)) || !host.dailyReminder.enabled) closeReminderNotice(host);
+        const {today} = resolveReminderLocalClock(now, host.timeZone);
+        if (state.mutedDates.includes(today) || !host.dailyReminder.enabled) closeReminderNotice(host);
         if (previous !== shouldAnnouncePriorityRemindersFor(host, now) && !host.disposed && !host.disposing) host.render();
         syncPriorityReminderAnnouncementFor(host, undefined, now);
     } catch {
@@ -233,7 +278,7 @@ export async function refreshReminderDeliveryStateFor(host: ReminderDeliveryHost
 
 function recordDeliveryFailure(host: ReminderDeliveryHost, now: Date): void {
     const runtime = runtimeFor(host);
-    const today = dateKey(now);
+    const {today} = resolveReminderLocalClock(now, host.timeZone);
     if (runtime.failureDate !== today) runtime.failures = 0;
     runtime.failureDate = today;
     runtime.failures += 1;
@@ -267,7 +312,7 @@ export async function muteDailyReminderTodayFor(host: ReminderDeliveryHost, now 
         await host.withStorageLock(async () => {
             if (host.disposed || host.disposing) throw new Error("Reminder host closed");
             const state = await readReminderDeliveryState(host, now);
-            const next = muteReminderDeliveryToday(state, dateKey(now));
+            const next = muteReminderDeliveryToday(state, resolveReminderLocalClock(now, host.timeZone).today);
             await host.saveData(REMINDER_DELIVERY_STORAGE_NAME, JSON.stringify(next));
             runtimeFor(host).state = next;
         });
@@ -288,7 +333,7 @@ export async function unmuteDailyReminderTodayFor(host: ReminderDeliveryHost, no
         await host.withStorageLock(async () => {
             if (host.disposed || host.disposing) throw new Error("Reminder host closed");
             const state = await readReminderDeliveryState(host, now);
-            const next = unmuteReminderDeliveryToday(state, dateKey(now));
+            const next = unmuteReminderDeliveryToday(state, resolveReminderLocalClock(now, host.timeZone).today);
             await host.saveData(REMINDER_DELIVERY_STORAGE_NAME, JSON.stringify(next));
             runtimeFor(host).state = next;
         });
@@ -304,7 +349,7 @@ export async function unmuteDailyReminderTodayFor(host: ReminderDeliveryHost, no
 /** T-1662：查询今日是否处于静音状态（供设置页展示与恢复交互）。 */
 export function isDailyReminderMutedTodayFor(host: ReminderDeliveryHost, now = new Date()): boolean {
     const runtime = runtimeFor(host);
-    const storeMuted = Boolean(runtime.state?.mutedDates.includes(dateKey(now)));
+    const storeMuted = Boolean(runtime.state?.mutedDates.includes(resolveReminderLocalClock(now, host.timeZone).today));
     const lvMuted = lvNotify.isMutedToday("daily-reminder");
     return storeMuted || lvMuted;
 }
@@ -313,10 +358,11 @@ export function isDailyReminderMutedTodayFor(host: ReminderDeliveryHost, now = n
 export function getDailyReminderPlanPreviewFor(host: ReminderDeliveryHost, now = new Date()): ReminderPlanPreview {
     const runtime = runtimeFor(host);
     const state = runtime.state ?? emptyReminderDeliveryState();
+    const {today, minutesOfDay} = resolveReminderLocalClock(now, host.timeZone);
     return buildReminderPlanPreview(
         state,
-        dateKey(now),
-        now.getHours() * 60 + now.getMinutes(),
+        today,
+        minutesOfDay,
         host.dailyReminder,
         host.reminderQuietHours,
     );
@@ -324,7 +370,7 @@ export function getDailyReminderPlanPreviewFor(host: ReminderDeliveryHost, now =
 
 export async function maybeSendDailyReminderFor(host: ReminderDeliveryHost, trigger: "launch" | "slot" = "launch", now = new Date()): Promise<void> {
     if (host.disposed || host.disposing || !host.storageReady) return;
-    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const {today, minutesOfDay: nowMinutes} = resolveReminderLocalClock(now, host.timeZone);
     if (!host.dailyReminder.enabled || isWithinQuietHours(nowMinutes, host.reminderQuietHours)) {
         closeReminderNotice(host);
         return;
@@ -334,7 +380,6 @@ export async function maybeSendDailyReminderFor(host: ReminderDeliveryHost, trig
         return;
     }
     const runtime = runtimeFor(host);
-    const today = dateKey(now);
     if (runtime.failureDate !== today) runtime.retryAt = 0;
     if (runtime.noticeCardDate && runtime.noticeCardDate !== today) closeReminderNotice(host);
     if (now.getTime() < runtime.retryAt) return;
@@ -351,7 +396,7 @@ export async function maybeSendDailyReminderFor(host: ReminderDeliveryHost, trig
             }
             const slots = dueReminderDeliverySlots(state, today, nowMinutes, host.dailyReminder);
             if (!slots.length) return;
-            const entries = projectReminderCenter(host.store, host.occasionStore, now, host.reminderUserActions, {advanceOnce: host.occasionRemindOnce});
+            const entries = projectReminderCenter(host.store, host.occasionStore, now, host.reminderUserActions, {advanceOnce: host.occasionRemindOnce, timeZone: host.timeZone});
             const actionable = entries.filter((entry) => entry.status === "overdue" || (entry.status === "today" && !isBannerCoveredReminder(entry, today)));
             const digest = buildReminderDigest(actionable, {today});
             const next = markReminderDelivered(state, today, slots);
@@ -381,7 +426,7 @@ export async function maybeSendDailyReminderFor(host: ReminderDeliveryHost, trig
                     runtime.inlineDigest = {date: today, title: titleText, body: messageText, overdue: isOverdue};
                     runtime.noticeCardId = undefined;
                     runtime.noticeCardDate = today;
-                    syncInlineDailyDigestFor(host);
+                    syncInlineDailyDigestFor(host, undefined, now);
                     return;
                 }
                 const cardOptions: CardNoticeOptions & {allowMute?: boolean; startupDigest?: boolean} = {

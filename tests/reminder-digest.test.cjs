@@ -102,7 +102,7 @@ const indexSource = require("./helpers/plugin-source.cjs")();
 const deliverySource = fs.readFileSync(path.join(root, "src", "render", "reminder-delivery.ts"), "utf8");
 assert.match(deliverySource, /buildReminderDigest\(actionable, \{today\}\)/, "投递必须经摘要纯函数聚合");
 assert.match(deliverySource, /entry\.status === "today" && !isBannerCoveredReminder\(entry, today\)/, "投递必须排除横幅已聚合的当日事项");
-assert.match(deliverySource, /projectReminderCenter\(host\.store, host\.occasionStore, now, host\.reminderUserActions, \{advanceOnce: host\.occasionRemindOnce\}\)/, "投递投影必须透传仅一次偏好");
+assert.match(deliverySource, /projectReminderCenter\(host\.store, host\.occasionStore, now, host\.reminderUserActions, \{advanceOnce: host\.occasionRemindOnce, timeZone: host\.timeZone\}\)/, "投递投影必须透传仅一次偏好与可选时区");
 assert.equal((indexSource.match(/\/api\/notification\/pushMsg/g) || []).length, 0, "可关闭的插件通知替代原生推送，不增加第二通知通道");
 assert.match(indexSource, /data-setting-occasion-once/, "宿主必须绑定仅一次开关");
 assert.match(indexSource, /this\.occasionRemindOnce = preferences\.occasionRemindOnce/, "偏好恢复必须读仅一次字段");

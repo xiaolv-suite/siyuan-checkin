@@ -113,4 +113,52 @@ const entriesOf = (entries) => new Map(entries.map((entry) => [entry.id, entry])
     assert.equal(reminders.projectOverdueOccurrenceHistory(occasionStore, instant, "UTC").length, 0, "UTC 12-31 has no past occurrence yet");
 }
 
-console.log("reminder timezone semantics passed: UTC / Asia/Shanghai / America/New_York cross-midnight projections");
+/* 9. T-W4-06：applyReminderActions 跨午夜/DST snooze 按目标时区本地日比对，不用 action.at.slice(0, 10) UTC 日期。 */
+{
+    const shSnoozeEntry = [{id: "occasion:nye:2026-12-31", source: "occasion", sourceId: "nye", title: "跨年夜", dueDate: "2026-12-31", daysUntil: -1, status: "overdue", note: ""}];
+    /* 2026-12-29T16:30:00Z = Asia/Shanghai 2026-12-30 00:30+08:00（UTC 仍为 2026-12-29）。 */
+    const shMidnightSnooze = [{id: "occasion:nye:2026-12-31", action: "snooze", at: "2026-12-29T16:30:00.000Z"}];
+    assert.equal(reminders.applyReminderActions(shSnoozeEntry, shMidnightSnooze, "2026-12-30", "", "Asia/Shanghai")[0].status, "snoozed", "Shanghai 00:30 snooze must apply to 2026-12-30");
+    assert.equal(reminders.applyReminderActions(shSnoozeEntry, shMidnightSnooze, "2026-12-29", "", "Asia/Shanghai")[0].status, "overdue", "Shanghai 00:30 snooze must not leak onto 2026-12-29");
+    assert.equal(reminders.applyReminderActions(shSnoozeEntry, shMidnightSnooze, "2026-12-30", "", "UTC")[0].status, "overdue", "UTC 2026-12-29 snooze must not apply on UTC 2026-12-30");
+
+    /* 2026-03-08T04:30:00Z = America/New_York 2026-03-07 23:30 EST（UTC 已是夏令时跳变日 2026-03-08）。 */
+    const nyEntry = [{id: "checkin:daily:2026-03-07", source: "checkin", sourceId: "daily", title: "喝水", dueDate: "2026-03-07", daysUntil: 0, status: "today", note: ""}];
+    const nyBeforeDstSnooze = [{id: "checkin:daily:2026-03-07", action: "snooze", at: "2026-03-08T04:30:00.000Z"}];
+    assert.equal(reminders.applyReminderActions(nyEntry, nyBeforeDstSnooze, "2026-03-07", "", "America/New_York")[0].status, "snoozed", "NY 23:30 EST snooze must apply to 2026-03-07");
+    assert.equal(reminders.applyReminderActions(nyEntry, nyBeforeDstSnooze, "2026-03-08", "", "America/New_York")[0].status, "today", "NY 23:30 EST snooze must not bleed into spring-forward day 2026-03-08");
+
+    /* 端到端 projectReminderCenter：2026-12-31T16:05Z = Shanghai 2027-01-01 00:05+08:00（UTC 2026-12-31 16:05Z）。 */
+    const shCrossMidnightAction = {id: "occasion:newday:2027-01-01", action: "snooze", at: "2026-12-31T16:05:00.000Z"};
+    const shEndToEnd = entriesOf(reminders.projectReminderCenter(emptyCheckinStore, occasionStore, instant, [shCrossMidnightAction], {timeZone: "Asia/Shanghai", advanceOnce: true}));
+    assert.equal(shEndToEnd.get("occasion:newday:2027-01-01")?.status, "snoozed", "projectReminderCenter must honor Shanghai local snooze date across UTC midnight");
+    /* 次日 UTC 01:00（Shanghai 2027-01-01 09:00）：Shanghai 仍为 snoozed，UTC 已跨日过期回到 today。 */
+    const nextUtcMorning = new Date("2027-01-01T01:00:00.000Z");
+    const shStillToday = entriesOf(reminders.projectReminderCenter(emptyCheckinStore, occasionStore, nextUtcMorning, [shCrossMidnightAction], {timeZone: "Asia/Shanghai"}));
+    assert.equal(shStillToday.get("occasion:newday:2027-01-01")?.status, "snoozed", "at 2027-01-01T01:00Z Shanghai is still on 2027-01-01 so snooze persists");
+    const utcExpired = entriesOf(reminders.projectReminderCenter(emptyCheckinStore, occasionStore, nextUtcMorning, [shCrossMidnightAction], {timeZone: "UTC"}));
+    assert.equal(utcExpired.get("occasion:newday:2027-01-01")?.status, "today", "at 2027-01-01T01:00Z UTC crossed midnight so the 2026-12-31 snooze expired");
+    const utcAdvanceOnce = entriesOf(reminders.projectReminderCenter(emptyCheckinStore, occasionStore, instant, [shCrossMidnightAction], {timeZone: "UTC", advanceOnce: true}));
+    assert.equal(utcAdvanceOnce.has("occasion:newday:2027-01-01"), false, "advanceOnce hides mid-window upcoming entry in UTC while Shanghai sees daysUntil === 0");
+
+    /* 非法时区与不可解析时间 fail-closed，不抛异常。 */
+    assert.equal(reminders.applyReminderActions(shSnoozeEntry, [{id: "occasion:nye:2026-12-31", action: "snooze", at: "not-a-date"}], "2026-12-30", "", "Asia/Shanghai")[0].status, "overdue");
+    assert.doesNotThrow(() => reminders.applyReminderActions(shSnoozeEntry, shMidnightSnooze, "2026-12-30", "", "Not/AZone"));
+}
+
+/* 10. T-W4-06：渲染与宿主透传守门（保持缺省行为向后兼容）。 */
+{
+    const fragmentsSrc = fs.readFileSync(path.join(root, "src", "render", "fragments.ts"), "utf8");
+    const reviewSrc = fs.readFileSync(path.join(root, "src", "render", "review.ts"), "utf8");
+    const deliverySrc = fs.readFileSync(path.join(root, "src", "render", "reminder-delivery.ts"), "utf8");
+    const indexSrc = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
+    assert.match(fragmentsSrc, /safeReminderDateKey\(date, trimmed \|\| undefined\)/, "fragments priority banner coverage must use resolved timeZone date key");
+    assert.match(fragmentsSrc, /selectTodayPriorityEntries\(ctx\.store, ctx\.occasionStore, now, ctx\.reminderUserActions \|\| \[\], ctx\.timeZone\)/);
+    assert.match(reviewSrc, /projectReminderCenter\(ctx\.store, ctx\.occasionStore, asOf, ctx\.reminderUserActions, \{advanceOnce: ctx\.reminderAdvanceOnce === true, timeZone: ctx\.timeZone\}\)/);
+    assert.match(reviewSrc, /projectOverdueOccurrenceHistory\(ctx\.occasionStore, asOf, ctx\.timeZone\)/);
+    assert.match(deliverySrc, /projectReminderCenter\(host\.store, host\.occasionStore, now, host\.reminderUserActions, \{advanceOnce: host\.occasionRemindOnce, timeZone: host\.timeZone\}\)/);
+    assert.match(indexSrc, /private get timeZone\(\): string \| undefined/);
+    assert.match(indexSrc, /projectReminderCenter\(this\.store, this\.occasionStore, new Date\(\), this\.reminderUserActions, \{advanceOnce: this\.occasionRemindOnce, timeZone: this\.timeZone\}\)/);
+}
+
+console.log("reminder timezone semantics passed: UTC / Asia/Shanghai / America/New_York cross-midnight projections + DST snooze and delivery pass-through");

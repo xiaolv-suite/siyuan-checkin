@@ -9607,6 +9607,16 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
         }
     }
 
+    /** T-W4-06：解析宿主当前 IANA 时区（动态读取以兼容跨时区旅行），失败时回落 undefined。 */
+    private get timeZone(): string | undefined {
+        try {
+            const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            return typeof resolved === "string" && resolved.trim() ? resolved.trim() : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
     /** T-1421 安静时段判定：由当前时间与偏好窗口决定；只影响呈现强度。 */
     private isReminderQuietNow(): boolean {
         const now = new Date();
@@ -9675,6 +9685,7 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
             priorityReminderExpanded: today?.priorityReminderExpanded ?? this.priorityReminderExpanded,
             focusAvailable: Boolean(this.focusTimerProvider),
             reminderQuiet: this.isReminderQuietNow(),
+            timeZone: this.timeZone,
             firstSuccessSkipped: isFirstSuccessSuppressed(this.firstSuccessState),
             quickEntryNlp: this.quickEntryNlp,
             quickEntryCancelled: [...(today?.quickEntryCancelled ?? this.quickEntryCancelled)],
@@ -9878,6 +9889,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             reminderFilter: review.reminderFilter,
             reminderUserActions: this.reminderUserActions,
             reminderAdvanceOnce: this.occasionRemindOnce,
+            timeZone: this.timeZone,
             /* T-1490 信任层：仍生效的时长结算绑定快照（事件项目不匹配则不派生阈值原因）。 */
             trustThresholds: ([
                 {source: "weread", itemId: this.wereadIntegration?.itemId, value: this.wereadIntegration?.thresholdMinutes},
@@ -14862,7 +14874,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.render();
                 return;
             }
-            const name = projectReminderCenter(this.store, this.occasionStore, new Date(), this.reminderUserActions, {advanceOnce: this.occasionRemindOnce}).find((entry) => entry.id === id)?.title;
+            const name = projectReminderCenter(this.store, this.occasionStore, new Date(), this.reminderUserActions, {advanceOnce: this.occasionRemindOnce, timeZone: this.timeZone}).find((entry) => entry.id === id)?.title;
             if (name) showMessage(t("review.reminderActionToast", {name}), 2200);
         });
     }
