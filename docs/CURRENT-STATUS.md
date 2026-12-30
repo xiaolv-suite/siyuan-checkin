@@ -1,5 +1,11 @@
 # 当前状态与开放待办指针
 
+## v2026.12.64 发版准备记录（未发布）
+
+- 源码版本：`2026.12.64`（发版准备中，未发布）。
+- 变更范围：PR #75（移动端 44px 预设胶囊视觉收 30px + 透明热区）、PR #76（Stage B sync-kit：根仓 30d1624d，lv-kit 44px 罗盘/胶囊/触钮与 lv-ui，lock generated=42，并修正旧测试压缩变量名硬匹配）；不改用户 Markdown、预算 JSON、本地存储格式；tracked `package.zip.sha256` 保持 v2026.12.62 官方 sidecar 等 Linux Release 回写。
+- 候选构建期本地验证（2026-12-30）：`pnpm check` PASS、`pnpm build` PASS、`pnpm run check:bundle` PASS（511866 ≤ 679057）、`CI=true pnpm run check:release` PASS、完整 `pnpm test`、`pnpm test:mobile`、`pnpm test:ecosystem:reliability` 81/81、`node scripts/check-redlines.mjs` 0 违规、`bazaar-release-preflight --tag v2026.12.64` 与 devkit `bazaar-check --version 2026.12.64` 见实际结果；`dist/index.js` 1665827 B（gzip 511866 B）、`dist/index.css` 702336 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2569 B（version 2026.12.64）、`package.zip` 1920441 B / SHA-256 `1ca3571bdf01251b95e50c2f78832d5a53732fb8889ea4cf5fca9b632a59b2a0`（本地 Windows 快照留档）。
+
 ## v2026.12.62 发布记录（已发布 GitHub Release id `503386775`）
 
 - 源码版本：`2026.12.62`（已发布 GitHub Release id `503386775`，published `2026-12-30T03:44:01Z`）。

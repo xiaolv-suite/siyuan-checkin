@@ -4,6 +4,16 @@
 
 ---
 
+## [v2026.12.64] - 2026-12-30
+
+### 2026.12.64 · 移动端 44px 预设胶囊收紧与 Stage B 共享底座 44px（打卡）
+> 承接 `v2026.12.62`。本版为 v2026.12.64 统一发版之打卡仓：移动端提醒预设胶囊/次级芯片视觉收 30px + 透明 44px 热区；同步根仓 `30d1624d`（lv-kit 44px）的罗盘/胶囊/触钮与 `lv-ui` 托管资产（`.lv-kit.lock.json generated=42`）；`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true`；不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+
+- **移动端 44px 调优（PR #75）**：移动预设/次级胶囊视觉收 30px，透明 `::after` 保留 44px 热区；主按钮/输入保持 ≥44px。
+- **Stage B sync-kit（PR #76，根仓 30d1624d）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass{-dock,-settings}.js`、`src/render/ui/lv-ui.{css,ts}` 同步 lv-kit 44px；旧测试对压缩变量名 `passive/mask/inp` 的硬匹配改为语义正则（仍断言移动端 focus container + preventScroll）。
+- **文档与验证**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.64-change-log.md` / `docs/releases/release-notes-2026.12.64.md` 同步 2026.12.64；README 仅最新 `v2026.12.64` 直显，`v2026.12.62` 及历史并入唯一折叠区。
+- **本地构建（2026-12-30）**：`dist/index.js` 1665827 B（gzip 511866 B，ratchet 679057 B 余 167191 B，hard 700000 B 余 188134 B）、`dist/index.css` 702336 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2569 B（version 2026.12.64）、`package.zip` 1920441 B / SHA-256 `1ca3571bdf01251b95e50c2f78832d5a53732fb8889ea4cf5fca9b632a59b2a0`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.62 官方 sidecar 等 Linux Release 回写）；`pnpm check` PASS、`pnpm build` PASS、`pnpm run check:bundle` PASS（511866 ≤ 679057）、`CI=true pnpm run check:release` PASS、`node scripts/check-redlines.mjs` 0 违规、`bazaar-release-preflight --tag v2026.12.64` 与 devkit `bazaar-check --version 2026.12.64` 见 `docs/CURRENT-STATUS.md`。
+
 ## [v2026.12.62] - 2026-12-30
 
 ### 2026.12.62 · Wave 4：L0 本机层迁移、确定性打包、移动主操作防跳与 Stage B 基线（打卡）
