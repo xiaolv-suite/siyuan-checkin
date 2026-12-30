@@ -2444,11 +2444,32 @@ $lc-mobile-a: ":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .l
 
         /* CK-5：关键操作触控 ≥44px */
         :is(
-            .lc-checkin__text-button:not([data-swipe-tip-close]), .lc-checkin__primary-button, .lc-checkin__secondary-button,
+            .lc-checkin__text-button:not([data-swipe-tip-close]):not(.lc-checkin__preset-chip), .lc-checkin__primary-button, .lc-checkin__secondary-button,
             .lc-checkin__save-button, .lc-checkin__small-button, .lc-checkin__streak-freeze-btn,
-            .lc-checkin__streak-repair-btn, .lc-checkin__occasion-chip, .lc-checkin__quick-note-chip,
+            .lc-checkin__streak-repair-btn, .lc-checkin__occasion-chip,
             .lc-checkin__today-filters > summary, .lc-checkin__filter-toggle
         ) { min-height: 44px !important; }
+        /* topic#203 · 孙堃 msg#23143：快捷备注小胶囊收紧为 32px 视觉 + 44px 透明 ::after 热区（row-gap 12px 防跨行重叠，桌面不变） */
+        .lc-checkin__quick-note-chips { gap: 12px 6px; }
+        .lc-checkin__quick-note-chip {
+            position: relative;
+            justify-content: center;
+            min-width: 44px;
+            height: 32px;
+            min-height: 32px;
+            padding: 0 10px;
+            border-radius: 999px;
+        }
+        .lc-checkin__quick-note-chip::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 50%;
+            height: 44px;
+            transform: translateY(-50%);
+            border-radius: inherit;
+        }
         .lc-checkin__item-action :is(.lc-checkin__record-button, .lc-checkin__quick-button, .lc-checkin__more-button, .lc-checkin__menu-btn, .lc-checkin__focus-button, .lc-checkin__reflection-action, .lc-checkin__skip-action) { min-height: 44px !important; }
         .lc-checkin__item-action :is(.lc-checkin__menu-btn, .lc-checkin__more-button, .lc-checkin__focus-button, .lc-checkin__reflection-action) { min-width: 44px !important; }
         select, textarea, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]) { min-height: 44px !important; }
@@ -2509,7 +2530,7 @@ $lc-mobile-a: ":is(.lc-checkin-host--mobile, .lc-checkin-dialog-host--mobile, .l
             .lc-checkin__binding-row :is(span, small, em), .lc-checkin__document-target-field > span,
             .lc-checkin__reminder-simulation code { font-size: 12px !important; }
             :is(.lc-checkin__settings-nav button, .lc-checkin__source-panel-head, .lc-checkin__settings-group > summary, .lc-checkin__sandbox > summary) { min-height: 44px !important; }
-            .lc-checkin__settings-inline > :is(input[type="text"], input[type="file"], button) { min-height: 44px !important; }
+            .lc-checkin__settings-inline > :is(input[type="text"], input[type="file"], button:not(.lc-checkin__preset-chip)) { min-height: 44px !important; }
             /* 设置行内普通复选（LifeLog 子选项）统一为 44×44 开关热区 */
             .lc-checkin__settings-row > input[type="checkbox"]:not(.lc-checkin__switch) {
                 flex: none; width: 44px; min-width: 44px; max-width: 44px; height: 44px; min-height: 44px; max-height: 44px;

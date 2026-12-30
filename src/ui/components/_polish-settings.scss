@@ -120,11 +120,14 @@
             display: flex !important;
             flex-flow: row wrap !important;
             align-items: center !important;
-            gap: 8px !important;
             justify-content: flex-start !important;
             width: 100% !important;
 
-            > :is(input, select, button, .lc-checkin__text-button) {
+            &:not(.lc-checkin__reminder-preset-chips) {
+                gap: 8px !important;
+            }
+
+            > :is(input, select, button, .lc-checkin__text-button):not(.lc-checkin__preset-chip) {
                 flex: 1 1 auto !important;
                 min-width: 0 !important;
                 max-width: 100% !important;
@@ -132,7 +135,43 @@
             }
         }
 
-        .lc-checkin__text-button,
+        /* topic#203 · 孙堃 msg#23143：提醒预设胶囊在移动端收紧为 32px 视觉 + 44px 透明 ::after 热区（row-gap 12px 防跨行重叠，桌面不变） */
+        .lc-checkin__reminder-preset-chips {
+            gap: 12px 8px;
+        }
+        .lc-checkin__reminder-preset-chips > .lc-checkin__preset-chip {
+            position: relative;
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: auto;
+            max-width: 100%;
+            min-width: 44px;
+            height: 32px;
+            min-height: 32px;
+            margin: 0;
+            padding: 0 12px;
+            border: 1px solid var(--lc-checkin-border);
+            border-radius: 999px;
+            background: var(--lc-checkin-card-bg);
+            color: var(--lc-checkin-text);
+            font-size: 12px;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+        .lc-checkin__reminder-preset-chips > .lc-checkin__preset-chip::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 50%;
+            height: 44px;
+            transform: translateY(-50%);
+            border-radius: inherit;
+        }
+
+        .lc-checkin__text-button:not(.lc-checkin__preset-chip),
         .lc-checkin__file-button {
             margin: 0 !important;
             min-height: 40px !important;
