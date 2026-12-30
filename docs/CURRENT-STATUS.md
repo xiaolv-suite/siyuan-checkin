@@ -1,5 +1,12 @@
 # 当前状态与开放待办指针
 
+## v2026.12.65 发版准备记录（未发布）
+
+- 源码版本：`2026.12.65`（发版准备中，未发布）。
+- 变更范围：PR #80（axe-core@^4.14.1 接入 production dist + Playwright 无障碍审计，35 个表面 critical/serious=0；.lc-checkin__completed-section 改 data-expanded 修复 aria-allowed-attr；新增 w5-checkin-axe-contract）、PR #79（README MCP 互链）、PR #81（Stage B sync-kit：根仓 11d555b8，public/lv-kit-compass.js 与 lock 同步，动作坞恢复到磁贴上方）；承接 v2026.12.64 移动端 44px 预设胶囊/次级芯片调优；不改用户 Markdown、预算 JSON、本地存储格式；tracked `package.zip.sha256` 保持 v2026.12.64 官方 sidecar 等 Linux Release 回写。
+- 候选构建期本地验证（2026-12-30）：`pnpm check` PASS、`pnpm build` PASS、`pnpm run check:bundle` PASS（511872 ≤ 679057）、`node tests/accessibility-audit.test.cjs` PASS（0 critical/serious、76 non-blocking、35 表面）、`node tests/w5-checkin-axe-contract.test.cjs` PASS、`node scripts/check-redlines.mjs` 0 违规（!important 1177/1177、position:fixed 10/10）、`CI=true pnpm run check:release` PASS（37 assets / 36 rollback assets）、`pnpm test:ecosystem:reliability` 81/81；`dist/index.js` 1665827 B（gzip 511872 B）、`dist/index.css` 702336 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2569 B（version 2026.12.65）、`package.zip` 1919393 B / SHA-256 `a74979432a3114f4a8d14414d2fc6526dd1ce2e1c280f8cfe71fe374e559635f`（本地 Windows 快照留档）。
+
+
 ## v2026.12.64 发布记录（已发布 GitHub Release id `503616952`）
 
 - 源码版本：`2026.12.64`（已发布 GitHub Release id `503616952`，published `2026-12-30T08:12:49Z`）。
