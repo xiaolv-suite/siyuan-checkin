@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：v2026.12.64** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.65** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,18 +28,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.64 · 移动端 44px 预设胶囊收紧与 Stage B 共享底座 44px）
+## 🚀 本次更新要点（v2026.12.65 · axe-core 无障碍门禁、README MCP 互链与 Stage B 动作坞顺序修复）
 
-> 本版为 2026.12.64 统一发版之打卡仓：移动端提醒预设胶囊/次级芯片按「视觉 30px + 透明 ::after 44px 热区」收紧；同步根仓 `30d1624d`（lv-kit 44px）的罗盘/胶囊/触钮与 `lv-ui` 托管资产（`.lv-kit.lock.json generated=42`）。`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true`；不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+> 本版为 2026.12.65 统一发版之打卡仓：承接 v2026.12.64 移动端 44px 预设胶囊/次级芯片调优，在既有 production dist + Playwright 无障碍审计中接入 `axe-core@^4.14.1`（35 个渲染表面，critical/serious=0）；修复 `.lc-checkin__completed-section` 非交互 `aria-expanded` 违规（改 `data-expanded`）；中英文 README 顶部互链根仓 MCP 指南；同步根仓 `11d555b8`（PR #43）Stage B 的 `public/lv-kit-compass.js`（快捷动作坞恢复到磁贴上方）。不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
 
-- **移动端 44px 调优（PR #75 / topic#203）**：提醒预设胶囊等次级芯片视觉收 30px，借透明 `::after` 保留 44px 触控热区；主按钮/输入保持 ≥44px。
-- **Stage B sync-kit（PR #76，根仓 30d1624d）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass{-dock,-settings}.js`、`src/render/ui/lv-ui.{css,ts}` 同步 lv-kit 44px；compass `d699580c…` / compass-dock `3d175846…` / compass-settings `d6c3e4bc…` / lv-ui.css `c8699879…` / lv-ui.ts `c0dca306…`；同步将旧测试对压缩变量名的硬匹配改成语义断言。
-- **本地构建与验证（2026-12-30，Windows，v2026.12.64 发版准备）**：`dist/index.js` 1665827 B（gzip 511866 B，ratchet 679057 B 余 167191 B，hard 700000 B 余 188134 B）、`dist/index.css` 702336 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2569 B（version 2026.12.64）、`package.zip` 1920441 B / SHA-256 `1ca3571bdf01251b95e50c2f78832d5a53732fb8889ea4cf5fca9b632a59b2a0`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.62 官方 sidecar 等 Linux Release 回写）；`pnpm check` PASS、`pnpm build` PASS、`pnpm run check:bundle` PASS（511866 ≤ 679057）。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm run check:bundle`、`CI=true pnpm run check:release`、完整 `pnpm test`、`pnpm test:mobile`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs` 0 违规、`bazaar-release-preflight --tag v2026.12.64` 与 devkit `bazaar-check --version 2026.12.64` 结果见 `docs/CURRENT-STATUS.md`；最终发行资产以 `v2026.12.64` tag CI Release 及 `package.zip.sha256` 为准。
-
+- **axe-core 无障碍门禁（PR #80 / W5-A2 示范）**：新增 `devDependencies.axe-core: ^4.14.1`；`tests/accessibility-audit.test.cjs` 对桌面 light/dark/empty 与移动 320/390 light/dark 共 35 个表面跑 axe-core，critical/serious 即失败（实测 0 critical/serious、76 non-blocking）；`src/render/fragments.ts`、`src/render/bind-today.ts`、`src/ui/components/_editor.scss` 把 `.lc-checkin__completed-section` 状态属性改为 `data-expanded`（保留真实切换按钮的合法 `aria-expanded`/`aria-controls`）；新增 `tests/w5-checkin-axe-contract.test.cjs` 契约守卫。
+- **README MCP 互链（PR #79）**：中英文 README 顶部新增根仓 `docs/MCP-GUIDE.md` 统一指南链接。
+- **Stage B sync-kit（PR #81，根仓 `11d555b8`）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass.js` 同步新 compass chunk（raw 301239 B / SHA-256 `513df13b…`）：桌面 popover dock 回到磁贴上方、移动 sheet dock 回到 grid 上方；tabs 模式与其余 41 项 lock 不变。
+- **本地构建与验证（2026-12-30，Windows，v2026.12.65 发版准备）**：`dist/index.js` 1665827 B（gzip 511872 B，ratchet 679057 B 余 167185 B，hard 700000 B 余 188128 B）、`dist/index.css` 702336 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2569 B（version 2026.12.65）、`package.zip` 1919393 B / SHA-256 `a74979432a3114f4a8d14414d2fc6526dd1ce2e1c280f8cfe71fe374e559635f`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.64 官方 sidecar 等 Linux Release 回写）；`pnpm check` PASS、`pnpm build` PASS、`pnpm run check:bundle` PASS（511872 ≤ 679057）、`node tests/accessibility-audit.test.cjs` PASS（0 critical/serious，35 表面）、`node tests/w5-checkin-axe-contract.test.cjs` PASS、`node scripts/check-redlines.mjs` 0 违规。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm run check:bundle`、完整 `pnpm test`、`pnpm test:mobile`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs` 0 违规、`bazaar-release-preflight --tag v2026.12.65` 与 devkit `bazaar-check --version 2026.12.65` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.65` tag CI Release 为准。
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.64**：移动端 44px 预设胶囊/次级芯片视觉收 30px + 透明热区、Stage B lv-kit 44px 同步与旧测试语义正则修正（PR #75/#76）。
 - **v2026.12.62**：Wave 4——专注诊断/AI 分析缓存迁移 L0 本机层、CalVer 单调 zip mtime、移动触摸主操作防跳、TypeScript 6.0.3 与 Stage A0/B 42 项 lv-kit；不改用户 Markdown、预算与存储格式。
 - **v2026.12.61**：Wave 3——`dist/index.css` 837,739 → 701,460 B（<740 KB 预算帽）、表面样式懒加载与 `--lqNN` 别名退役；`bindSettings` 2.4K 行迁入 `settings-view.chunk.js`；`reminders.ts` 补 IANA `timeZone`；同步 Stage B 42 项 lv-kit 与 `check-redlines`/`important-baseline`。
 - **v2026.12.60**：Wave 2 运行时 i18n JSON 词库迁出主包（gzip 524,336 B）、3 个一键示例习惯与卸载 `onunload()`；Stage B 共享底座 36 项/6 个 core 原语与 `check-redlines`；`lunar.ts` / `kernel-lunar.ts` 复用共享 `core/lv-lunar.ts` 并修复 1933/2060 漂移。

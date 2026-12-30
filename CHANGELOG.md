@@ -4,6 +4,17 @@
 
 ---
 
+## [v2026.12.65] - 2026-12-30
+
+### 2026.12.65 · axe-core 无障碍门禁、README MCP 互链与 Stage B 动作坞顺序修复（打卡）
+> 承接 `v2026.12.64`（移动端 44px 预设胶囊/次级芯片收紧）。本版为 v2026.12.65 统一发版之打卡仓：在既有 production dist + Playwright 无障碍审计中接入 `axe-core@^4.14.1`，覆盖 35 个渲染表面（桌面浅/深/空 + 移动 320/390 浅/深），critical/serious 必须为 0；`.lc-checkin__completed-section` 非交互区块的 `aria-expanded` 迁移为 `data-expanded`（内部切换按钮保留合法 aria-expanded/aria-controls）；中英文 README 顶部互链根仓 MCP 指南；同步根仓 `11d555b8`（PR #43）Stage B 的 `public/lv-kit-compass.js`（罗盘快捷动作坞恢复到磁贴上方）。不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+
+- **axe-core 无障碍门禁（PR #80 / W5-A2 示范）**：`package.json` 增 `devDependencies.axe-core: ^4.14.1`（锁文件同步）；`tests/accessibility-audit.test.cjs` 加载 axe-core 审视桌面 light/dark/empty 与移动 320/390 light/dark 共 35 个表面，critical/serious 违规即非零退出（实测 0 critical/serious、76 non-blocking）；`src/render/fragments.ts` / `bind-today.ts` / `src/ui/components/_editor.scss` 将 `.lc-checkin__completed-section` 的 `aria-expanded` 改为 `data-expanded`（修复 `aria-allowed-attr`，视觉与 CSS 体积不变）；新增 `tests/w5-checkin-axe-contract.test.cjs` 守卫依赖/阈值/CI 接线，并同步 `tests/checkin-toast.test.cjs` 静态断言。
+- **README MCP 互链（PR #79 / T-W4-04）**：`README.md` / `README_en.md` 顶部版本行下方新增根仓 `docs/MCP-GUIDE.md` 指南链接，中英文对齐。
+- **Stage B sync-kit（PR #81，根仓 `11d555b8`）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass.js` 同步新 compass chunk（SHA-256 `513df13b23f3f502b76d5ce5a630e8ed7fd50369e344737098e70f6820fc528e`，raw 301239 B）：桌面 popover 动作坞恢复到磁贴上方、移动 sheet 动作坞恢复到 grid 上方；其余 41 项 lock 不变。
+- **文档与验证**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.65-change-log.md` / `docs/releases/release-notes-2026.12.65.md` 同步 2026.12.65；README 仅最新 `v2026.12.65` 直显，`v2026.12.64` 及历史并入唯一折叠区。
+- **本地构建（2026-12-30）**：`dist/index.js` 1665827 B（gzip 511872 B，ratchet 679057 B 余 167185 B，hard 700000 B 余 188128 B）、`dist/index.css` 702336 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2569 B（version 2026.12.65）、`package.zip` 1919393 B / SHA-256 `a74979432a3114f4a8d14414d2fc6526dd1ce2e1c280f8cfe71fe374e559635f`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.64 官方 sidecar `e6334b42…` 等 Linux Release 回写）；`pnpm check` PASS、`pnpm build` PASS、`pnpm run check:bundle` PASS（511872 ≤ 679057）、`node tests/accessibility-audit.test.cjs` PASS（0 critical/serious，35 表面）、`node tests/w5-checkin-axe-contract.test.cjs` PASS、`node scripts/check-redlines.mjs` 0 违规（!important 1177/1177、position:fixed 10/10）。
+
 ## [v2026.12.64] - 2026-12-30
 
 ### 2026.12.64 · 移动端 44px 预设胶囊收紧与 Stage B 共享底座 44px（打卡）
