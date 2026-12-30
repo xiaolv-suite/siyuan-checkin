@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: v2026.12.65** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: v2026.12.66** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,18 +28,17 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.65 (axe-core accessibility gate, README MCP interlink & Stage B dock order fix)
+## 🚀 What's New in v2026.12.66 (microkernel shim canary & Stage B Doctor feedback loop)
 
-> This 2026.12.65 unified release for Lv Check-in carries forward the v2026.12.64 mobile 44px preset-chip tuning and adds an `axe-core@^4.14.1` gate to the existing dist + Playwright accessibility audit (35 rendered surfaces, zero critical/serious); fixes the non-interactive `aria-expanded` on `.lc-checkin__completed-section` by moving visual state to `data-expanded`; links the root `docs/MCP-GUIDE.md` guide from both READMEs; and syncs the Stage B `public/lv-kit-compass.js` from root `11d555b8` (PR #43: quick-action dock restored above plugin tiles). User Markdown, budget JSON, local storage format and tracked `package.zip.sha256` are unchanged.
+> This 2026.12.66 unified release for Lv Check-in adds the shared microkernel shim canary (`lv-kit-shim.ts` / `wave4-canary-shim.ts` + external `public/lv-kit-runtime.js`), wiring `initWave4CanaryShim` on load and `disposeWave4CanaryShim` on unload with 6 canary tests; syncs the Stage B `public/lv-kit-compass-settings.js` from root `88387c20` (PR #45 / T-W4-08: 8-repo SLA feedback loop, 390×844 layout and contrast fixes). User Markdown, budget JSON, local storage format and tracked `package.zip.sha256` are unchanged.
 
-- **axe-core accessibility gate (PR #80 / W5-A2 pilot)**: adds `devDependencies.axe-core: ^4.14.1`; `tests/accessibility-audit.test.cjs` runs axe-core across desktop light/dark/empty and mobile 320/390 light/dark surfaces (35 total) and fails on any critical/serious violation (measured 0 critical/serious, 76 non-blocking); `src/render/fragments.ts`, `src/render/bind-today.ts` and `src/ui/components/_editor.scss` switch `.lc-checkin__completed-section` visual state to `data-expanded` while keeping valid `aria-expanded`/`aria-controls` on the real toggle button; adds `tests/w5-checkin-axe-contract.test.cjs`.
-- **README MCP interlink (PR #79)**: both READMEs link the root `docs/MCP-GUIDE.md` unified guide below the version line.
-- **Stage B sync-kit (PR #81, root `11d555b8`)**: `.lv-kit.lock.json` (generated=42) and `public/lv-kit-compass.js` move to the new compass chunk (raw 301239 B / SHA-256 `513df13b…`): desktop popover dock returns above tiles and the mobile sheet dock returns above the grid; tabs mode and the other 41 lock entries are unchanged.
-- **Local build & verification (2026-12-30, Windows, v2026.12.65 release prep)**: `dist/index.js` 1,665,827 B (gzip 511,872 B; ratchet 679,057 B / hard 700,000 B), `dist/index.css` 702,336 B, `dist/kernel.js` 53,676 B, `dist/plugin.json` 2,569 B (version 2026.12.65), `package.zip` 1,919,393 B / SHA-256 `a74979432a3114f4a8d14414d2fc6526dd1ce2e1c280f8cfe71fe374e559635f` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.64 official sidecar until Linux Release writeback); `pnpm check`, `pnpm build`, `pnpm run check:bundle` (511,872 ≤ 679,057), `node tests/accessibility-audit.test.cjs` (0 critical/serious, 35 surfaces), `node tests/w5-checkin-axe-contract.test.cjs` and `node scripts/check-redlines.mjs` (0 violations) pass.
-- **Verification**: `pnpm check`, `pnpm build`, `pnpm run check:bundle`, full `pnpm test`, `pnpm test:mobile`, `pnpm test:ecosystem:reliability`, `node scripts/check-redlines.mjs` 0 violations, `bazaar-release-preflight --tag v2026.12.65` and devkit `bazaar-check --version 2026.12.65` results are recorded in `docs/CURRENT-STATUS.md`; release artifacts follow the actual `v2026.12.65` tag CI Release.
+- **Microkernel shim canary (PR #84 / W5-B1)**: adds `src/libs/lv-kit-shim.ts` (471 lines), `src/libs/wave4-canary-shim.ts` (210 lines) and `public/lv-kit-runtime.js` (11,618 B raw / 3,766 B gzip, declared in `plugin.json` publish.resources); `src/index.ts` wires `initWave4CanaryShim` / `disposeWave4CanaryShim`; allows the new shim path in `tests/architecture-boundaries.test.cjs`; adds 6 tests in `tests/wave4-canary-shim.test.cjs`.
+- **Stage B sync-kit (PR #85, root `88387c20`)**: `.lv-kit.lock.json` (generated=42) and `public/lv-kit-compass-settings.js` move to the T-W4-08 chunk (129,884 B raw / 40,170 B gzip / SHA-256 `1e2f4ff6…`): 8-repo SLA mapping, four bug-template modes, URL cap ≤3800, allow-list fail-closed, 0-key/0-body redaction, 390×844 feedback-row layout and axe contrast fixes; the other 41 lock entries stay unchanged.
+- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release` and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.66` tag CI Release (no budget/baseline/sidecar changes in this bump).
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.65**: axe-core accessibility gate (35 surfaces), README MCP interlinks and Stage B compass dock order fix (PR #79/#80/#81).
 - **v2026.12.64**: mobile 44px reminder preset pills/secondary chips at 30px visual with transparent 44px hit areas, Stage B lv-kit 44px sync and semantic test assertion updates (PR #75/#76).
 - **v2026.12.62**: Wave 4 — focus diagnostics/AI analysis cache migrated to L0 local layer, monotonic CalVer zip mtime, mobile main-action touch guard, TypeScript 6.0.3 and Stage A0/B 42-entry lv-kit; user Markdown, budget and storage formats unchanged.
 - **v2026.12.61**: Wave 3 — `dist/index.css` 837,739 → 701,460 B (<740 KB budget), lazy surface styles and `--lqNN` alias retirement; 2.4K-line `bindSettings` moved into `settings-view.chunk.js`; explicit IANA `timeZone` in `reminders.ts`; Stage B 42 lv-kit lock entries plus `check-redlines`/`important-baseline`.

@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：v2026.12.65** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.66** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,18 +28,17 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.65 · axe-core 无障碍门禁、README MCP 互链与 Stage B 动作坞顺序修复）
+## 🚀 本次更新要点（v2026.12.66 · 微核 shim 金丝雀接入与 Stage B 罗盘设置 Doctor 反馈闭环）
 
-> 本版为 2026.12.65 统一发版之打卡仓：承接 v2026.12.64 移动端 44px 预设胶囊/次级芯片调优，在既有 production dist + Playwright 无障碍审计中接入 `axe-core@^4.14.1`（35 个渲染表面，critical/serious=0）；修复 `.lc-checkin__completed-section` 非交互 `aria-expanded` 违规（改 `data-expanded`）；中英文 README 顶部互链根仓 MCP 指南；同步根仓 `11d555b8`（PR #43）Stage B 的 `public/lv-kit-compass.js`（快捷动作坞恢复到磁贴上方）。不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+> 本版为 2026.12.66 统一发版之打卡仓：接入共享微核 shim 金丝雀（`lv-kit-shim.ts` / `wave4-canary-shim.ts` + 外置 `public/lv-kit-runtime.js`），onload 接入 `initWave4CanaryShim`、卸载接入 `disposeWave4CanaryShim` 并加 6 项金丝雀测试；同步根仓 `88387c20`（PR #45 / T-W4-08）Stage B 的 `public/lv-kit-compass-settings.js`（8 仓 SLA 反馈闭环、390×844 移动适配与对比度修复）。不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
 
-- **axe-core 无障碍门禁（PR #80 / W5-A2 示范）**：新增 `devDependencies.axe-core: ^4.14.1`；`tests/accessibility-audit.test.cjs` 对桌面 light/dark/empty 与移动 320/390 light/dark 共 35 个表面跑 axe-core，critical/serious 即失败（实测 0 critical/serious、76 non-blocking）；`src/render/fragments.ts`、`src/render/bind-today.ts`、`src/ui/components/_editor.scss` 把 `.lc-checkin__completed-section` 状态属性改为 `data-expanded`（保留真实切换按钮的合法 `aria-expanded`/`aria-controls`）；新增 `tests/w5-checkin-axe-contract.test.cjs` 契约守卫。
-- **README MCP 互链（PR #79）**：中英文 README 顶部新增根仓 `docs/MCP-GUIDE.md` 统一指南链接。
-- **Stage B sync-kit（PR #81，根仓 `11d555b8`）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass.js` 同步新 compass chunk（raw 301239 B / SHA-256 `513df13b…`）：桌面 popover dock 回到磁贴上方、移动 sheet dock 回到 grid 上方；tabs 模式与其余 41 项 lock 不变。
-- **本地构建与验证（2026-12-30，Windows，v2026.12.65 发版准备）**：`dist/index.js` 1665827 B（gzip 511872 B，ratchet 679057 B 余 167185 B，hard 700000 B 余 188128 B）、`dist/index.css` 702336 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2569 B（version 2026.12.65）、`package.zip` 1919393 B / SHA-256 `a74979432a3114f4a8d14414d2fc6526dd1ce2e1c280f8cfe71fe374e559635f`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.64 官方 sidecar 等 Linux Release 回写）；`pnpm check` PASS、`pnpm build` PASS、`pnpm run check:bundle` PASS（511872 ≤ 679057）、`node tests/accessibility-audit.test.cjs` PASS（0 critical/serious，35 表面）、`node tests/w5-checkin-axe-contract.test.cjs` PASS、`node scripts/check-redlines.mjs` 0 违规。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm run check:bundle`、完整 `pnpm test`、`pnpm test:mobile`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs` 0 违规、`bazaar-release-preflight --tag v2026.12.65` 与 devkit `bazaar-check --version 2026.12.65` 结果见 `docs/CURRENT-STATUS.md`；发布资产以 `v2026.12.65` tag CI Release 为准。
+- **微核 shim 金丝雀接入（PR #84 / W5-B1）**：新增 `src/libs/lv-kit-shim.ts`（471 行）、`src/libs/wave4-canary-shim.ts`（210 行）与 `public/lv-kit-runtime.js`（11,618 B raw / 3,766 B gzip；`plugin.json` publish.resources 登记）；`src/index.ts` 接入 `initWave4CanaryShim` / `disposeWave4CanaryShim`；`tests/architecture-boundaries.test.cjs` 允许新 shim 路径；新增 `tests/wave4-canary-shim.test.cjs` 6 tests。
+- **Stage B sync-kit（PR #85，根仓 `88387c20`）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass-settings.js` 同步 T-W4-08 新 chunk（129,884 B raw / 40,170 B gzip / SHA-256 `1e2f4ff6…`）：8 仓 SLA 映射、4 类 Bug 模板直达、URL 控长 ≤3800、白名单 Fail-Closed、0-Key/0-正文脱敏、390×844 反馈行纵向铺满与 axe 对比度修复；其余 41 项 lock 不变。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.66` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.65**：axe-core 无障碍门禁（35 表面）、README MCP 互链与 Stage B compass 动作坞顺序修复（PR #79/#80/#81）。
 - **v2026.12.64**：移动端 44px 预设胶囊/次级芯片视觉收 30px + 透明热区、Stage B lv-kit 44px 同步与旧测试语义正则修正（PR #75/#76）。
 - **v2026.12.62**：Wave 4——专注诊断/AI 分析缓存迁移 L0 本机层、CalVer 单调 zip mtime、移动触摸主操作防跳、TypeScript 6.0.3 与 Stage A0/B 42 项 lv-kit；不改用户 Markdown、预算与存储格式。
 - **v2026.12.61**：Wave 3——`dist/index.css` 837,739 → 701,460 B（<740 KB 预算帽）、表面样式懒加载与 `--lqNN` 别名退役；`bindSettings` 2.4K 行迁入 `settings-view.chunk.js`；`reminders.ts` 补 IANA `timeZone`；同步 Stage B 42 项 lv-kit 与 `check-redlines`/`important-baseline`。
