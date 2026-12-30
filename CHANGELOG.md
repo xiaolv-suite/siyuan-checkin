@@ -4,6 +4,16 @@
 
 ---
 
+## [v2026.12.66] - 2026-12-30
+
+### 2026.12.66 · 微核 shim 金丝雀接入与 Stage B 罗盘设置 Doctor 反馈闭环（打卡）
+> 承接 `v2026.12.65`（axe-core 无障碍门禁 35 表面与 `data-expanded` 修复）。本版为 v2026.12.66 统一发版之打卡仓：接入共享微核 shim 金丝雀（`lv-kit-shim.ts` / `wave4-canary-shim.ts` + 外置 `public/lv-kit-runtime.js`），在 onload 接入 `initWave4CanaryShim`、卸载接入 `disposeWave4CanaryShim` 并加 6 项金丝雀测试；同步根仓 `88387c20`（PR #45 / T-W4-08）Stage B 的 `public/lv-kit-compass-settings.js`（8 仓 SLA 反馈闭环、390×844 移动适配与对比度修复）。不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+
+- **微核 shim 金丝雀接入（PR #84 / W5-B1）**：新增 `src/libs/lv-kit-shim.ts`（471 行）、`src/libs/wave4-canary-shim.ts`（210 行）与 `public/lv-kit-runtime.js`（11,618 B raw / 3,766 B gzip，`plugin.json` publish.resources 登记）；`src/index.ts` 在 onload 接入 `initWave4CanaryShim`、卸载接入 `disposeWave4CanaryShim`；`tests/architecture-boundaries.test.cjs` 允许新 shim 路径；新增 `tests/wave4-canary-shim.test.cjs` 6 tests（共享接入/轻壳降级/卸载退任/legacy 只读桥）。
+- **Stage B sync-kit（PR #85，根仓 `88387c20`）**：`.lv-kit.lock.json`（generated=42）与 `public/lv-kit-compass-settings.js` 同步 T-W4-08 新 chunk（129,884 B raw / 40,170 B gzip，SHA-256 `1e2f4ff6f63d303b6d23d59dd1e4b7fad57e3c8a2b3248b0a0d421bc6dfe25dc`）：8 仓 SLA 映射与 4 类 Bug 模板直达、URL 控长 ≤3800、白名单 Fail-Closed、0-Key/0-正文脱敏、390×844 反馈行纵向铺满与 axe 对比度修复；其余 41 项 lock 不变。
+- **版本与文档**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.66-change-log.md` / `docs/releases/release-notes-2026.12.66.md` 同步 `2026.12.66`；README 仅最新 `v2026.12.66` 直显，`v2026.12.65` 及历史并入唯一折叠区。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.66` tag CI Release 实际资产为准（本轮不改预算 JSON、基线、本地存储格式或 tracked sidecar，不预写未发布散列）。
+
 ## [v2026.12.65] - 2026-12-30
 
 ### 2026.12.65 · axe-core 无障碍门禁、README MCP 互链与 Stage B 动作坞顺序修复（打卡）

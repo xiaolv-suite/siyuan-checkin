@@ -1,5 +1,12 @@
 # 当前状态与开放待办指针
 
+## v2026.12.66 发版准备记录（未发布）
+
+- 源码版本：`2026.12.66`（发版准备中，未发布）。
+- 变更范围：PR #84（W5-B1 微核 shim 金丝雀接入：`lv-kit-shim.ts` / `wave4-canary-shim.ts` + 外置 `public/lv-kit-runtime.js`，onload `initWave4CanaryShim` / 卸载 `disposeWave4CanaryShim`，6 项金丝雀测试）、PR #85（Stage B sync-kit：根仓 88387c20，T-W4-08 `public/lv-kit-compass-settings.js` 与 lock 同步）；不改用户 Markdown、预算 JSON、本地存储格式；tracked `package.zip.sha256` 保持 v2026.12.65 官方 sidecar 等 Linux Release 回写。
+- 版本与验证：`package.json` / `plugin.json` / `src/version.ts` 同步 `2026.12.66`；`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.66` tag CI Release 实际资产为准（本轮不改预算/基线/sidecar，不预写未发布散列）。
+
+
 ## v2026.12.65 发布记录（已发布 GitHub Release id `503823327`）
 
 - 源码版本：`2026.12.65`（已发布 GitHub Release id `503823327`，published `2026-12-30T11:22:21Z`）。
