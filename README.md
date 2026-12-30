@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：v2026.12.61** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.62** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 [![最新 Release](https://img.shields.io/github/v/release/xiaolv-suite/siyuan-checkin?display_name=tag&sort=semver)](https://github.com/xiaolv-suite/siyuan-checkin/releases/latest)
 [![CI](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xiaolv-suite/siyuan-checkin/actions/workflows/ci.yml)
@@ -26,17 +26,21 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.61 · Wave 3：CSS 拆层瘦身 701 KB、--lqNN 退役、bindSettings 入分包、提醒时区与 Stage B 基线）
+## 🚀 本次更新要点（v2026.12.62 · Wave 4：L0 本机层迁移、确定性打包、移动主操作防跳与 Stage B 基线）
 
-> 本版为 2026.12.61 统一发版之打卡仓：dist/index.css 由 837,739 B 压降至 701,460 B（<740 KB 预算帽），表面样式进入懒加载 chunk 并彻底退役 `--lqNN` 别名；`bindSettings` 2.4K 行迁入 `settings-view.chunk.js`（主包 gzip 507,783 B）；`reminders.ts` 补 `timeZone` 语义（跨午夜/DST 与 snooze 当日语义）；同步 Wave 3 Stage B lv-kit 42 项 lock、`check-redlines.mjs` 与 `important-baseline.json`（`!important` 1177/1177 ≤ 基线）。`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true`；不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+> 本版为 2026.12.62 统一发版之打卡仓（Wave 4）：专注诊断与 AI 分析缓存迁移到 L0 本机层（`lv-storage-layers` IndexedDB/memory 优先、旧 petal 回退与一次性迁移，备份导出/恢复显式读写 L0）；`webpack.config.js` CalVer mtime 升级为标准单调公式（`SOURCE_DATE_EPOCH` 优先，超月天数锚定当月最后一日 12:00Z + DOS 2 秒步进）；修复移动端触摸主操作偶发跳入「跳过」的问题；升级 TypeScript 6.0.3；同步 Wave 4 Stage A0/B 共享 `lv-kit`（42 项 lock：罗盘主区默认都显示/可分标签、记事页紧凑胶囊与 × 修复、移动磁贴 CSS 回归修复、通知配置 `compassMainLayout`）。`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true`；不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
 
-- **CSS 拆层与预算帽（T-W3-01 / PR #63）**：`dist/index.css` 837,739 → 701,460 B（−136,279 B）；polish 拆分至 components 源头，表面专属样式随 review/settings/occasions/editor/archived chunk 懒加载；`scripts/css-slim.cjs` 删除 `--lqNN` 别名生成与 var 改写，`src/index.ts` 删除宿主别名复制；预算帽锁死 740 KB。
-- **bindSettings 与 reminders timeZone（PR #63）**：`bindSettings` 2.4K 行外迁到 `src/render/settings-bind.ts` 并进入 `settings-view.chunk.js`，主包 gzip 507,783 B（check:bundle PASS）；`reminders.ts` 的 `projectReminderCenter`/独立投影支持显式 IANA `timeZone` 与跨午夜/纽约/上海用例，新增 `tests/reminder-timezone.test.cjs`。
-- **Stage B 共享底座（PR #64）**：根仓 b42e9a1b 执行 `sync-kit --emit-lock` 42 项，原样同步 `scripts/check-redlines.mjs` 与 `scripts/important-baseline.json`（SHA-256 一致）；`check-kit checkin` 全绿、`check-redlines` 0 违规、`!important 1177/1177`、position:fixed 10/10，不改版本外的预算 JSON 与 lv-kit 手写源码。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release`、完整 `pnpm test`（237 files）、`test:mobile`、`test:ecosystem:reliability`、`node scripts/check-redlines.mjs` 0 违规、bazaar preflight/check 与 GH CI 结果见 `docs/CURRENT-STATUS.md`；最终发行资产以 `v2026.12.61` tag CI Release 及 `package.zip.sha256` 为准（发布说明不写死 Windows 构建散列）。
+- **L0 本机层与确定性 mtime（PR #67）**：新增 `src/storage/l0-local.ts`（基于 `lv-storage-layers` L0b，pluginId `siyuan-checkin`，20MB，IndexedDB/memory 降级）；`FOCUS_DIAGNOSTICS_STORAGE_NAME` 与 `AGENT_ANALYSIS_CACHE_KEY` 改走本地优先并保留旧 petal 回退/一次性迁移；`settings-bind` 备份导出/恢复/回滚显式读写 L0 并保持旧备份键兼容；`webpack.config.js` 改为 `lastDay + (patch-lastDay)*2s` 单调 CalVer mtime；新增 `tests/wave4-l0-local-and-mtime.test.cjs` 并登记架构边界白名单。
+- **移动端触摸主操作防跳（PR #70）**：`_polish-main.scss` 修正移动触摸按下时主操作与「跳过」的几何/命中隔离，杜绝点打卡变成已跳过；新增 `tests/mobile-touch-main-action.cjs` 390×844 触控回归并接入 CI 覆盖。
+- **工具链升级（PR #69）**：TypeScript 升级到 6.0.3（单变量）并同步 `pnpm-lock.yaml`、`tsconfig.json` 与相关类型/测试适配。
+- **Stage A0/B 共享底座（PR #68 / #71）**：`sync-kit --emit-lock` 42 项生成资产与 lock 同步；`lv-storage-layers` / `lv-sync-safe-persist` / `lv-notice-kit`（`compassMainLayout` 默认 `both`）与 `public/lv-kit-compass.js`（300,102 B）、`public/lv-kit-compass-settings.js`（121,535 B）、`public/lv-kit-capture.js`（57,473 B）更新。
+- **本地构建与验证（2026-12-30，Windows，v2026.12.62 发版准备）**：`dist/index.js` 1664297 B（gzip 510954 B，ratchet 679057 B 余 168103 B，hard 700000 B 余 189046 B）、`dist/index.css` 701415 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2569 B（version 2026.12.62）、`package.zip` 1918186 B / SHA-256 `c3682da60676f6308cc2a34a12d78ce057c4dfe4eca5996e02e2ec2a7db72f44`（本地 Windows 快照留档；tracked `package.zip.sha256` 保持 v2026.12.61 官方 sidecar 等 Linux Release 回写）；`pnpm check` PASS、`pnpm build` PASS、`pnpm run check:bundle` PASS（510954 ≤ 679057）、`CI=true pnpm run check:release` PASS（release manifest 37 assets / rollback 4 steps 36 assets，css 701415 bytes）、`node scripts/check-redlines.mjs` 全绿 0 新增违规、`bazaar-release-preflight --tag v2026.12.62`（BAZAAR_PREFLIGHT_OK 1918186 B）与 devkit `bazaar-check --version 2026.12.62`（BAZAAR_GATE_OK，issues=0，entries=37）通过
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm run check:bundle`、`pnpm run check:release`、完整 `pnpm test`、`pnpm test:mobile`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs` 0 违规、`bazaar-release-preflight --tag v2026.12.62` 与 devkit `bazaar-check --version 2026.12.62` 结果见 `docs/CURRENT-STATUS.md`；最终发行资产以 `v2026.12.62` tag CI Release 及 `package.zip.sha256` 为准。
+
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.61**：Wave 3——`dist/index.css` 837,739 → 701,460 B（<740 KB 预算帽）、表面样式懒加载与 `--lqNN` 别名退役；`bindSettings` 2.4K 行迁入 `settings-view.chunk.js`；`reminders.ts` 补 IANA `timeZone`；同步 Stage B 42 项 lv-kit 与 `check-redlines`/`important-baseline`。
 - **v2026.12.60**：Wave 2 运行时 i18n JSON 词库迁出主包（gzip 524,336 B）、3 个一键示例习惯与卸载 `onunload()`；Stage B 共享底座 36 项/6 个 core 原语与 `check-redlines`；`lunar.ts` / `kernel-lunar.ts` 复用共享 `core/lv-lunar.ts` 并修复 1933/2060 漂移。
 - **v2026.12.59（2026-12-29）**：Release 工作流对齐——`release.yml` 的 `browser-mode: none` → `browser-mode: playwright` 并补 `install-cjk-fonts: true` 启用 Playwright Chromium 与 Noto CJK 字体，修复 `topic83-mobile-density` 61px vs 64–88px 失败；不改业务源码、预算 JSON 与本地存储格式。
 - **v2026.12.58（2026-12-29）**：修齐 `tests/` 10 处 `chromium.launch` 漏传 `executablePath` 并补无系统 Chrome 安全跳过（`today-first-screen-layers` / `q02-mobile-floor` / `today-overview-labels` / `today-progress-parity` / `topic67-editor-filter-hit` / `topic75-mobile-scale` / `topic83-mobile-density` / `special-id-selector` / `topic151-mobile-density` / `ux1238-checkin-u`）；不改业务源码、预算 JSON 与本地存储格式。

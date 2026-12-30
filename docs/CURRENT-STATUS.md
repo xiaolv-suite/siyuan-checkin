@@ -1,5 +1,11 @@
 # 当前状态与开放待办指针
 
+## v2026.12.62 发版准备记录（未发布）
+
+- 源码版本：`2026.12.62`（发版准备中，未发布）。
+- 变更范围：PR #67（L0 本机层迁移 + 确定性 CalVer mtime）、PR #68（Stage A0 sync-kit）、PR #69（TypeScript 6.0.3）、PR #70（移动触摸主操作防跳）、PR #71（Stage B sync-kit 42 项 + 罗盘显示方式/记事紧凑/移动磁贴修复）已合入；`release.yml` 保持 `browser-mode: playwright` + `install-cjk-fonts: true`；不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`（保持 v2026.12.61 官方 sidecar 等 Linux Release 回写）。
+- 候选构建期本地验证（2026-12-30）：`pnpm check`、`pnpm build`、`pnpm run check:bundle`（PASS 510954 ≤ 679057）、`CI=true pnpm run check:release`（PASS，37 assets / 36 rollback assets）、`node scripts/check-redlines.mjs`（全绿 0 新增违规）、`bazaar-release-preflight --tag v2026.12.62`（BAZAAR_PREFLIGHT_OK 1918186 B）、devkit `bazaar-check --version 2026.12.62`（BAZAAR_GATE_OK issues=0 entries=37）；全量 `pnpm test` 238 个测试文件全部通过（299.68s）、`pnpm test:mobile` PASS（15 个移动契约文件）、`pnpm test:ecosystem:reliability` 81/81 PASS。
+
 ## v2026.12.61 发布记录（已发布，live 待同步）
 
 - 源码版本：`2026.12.61`（已发布；live 待同步）。
