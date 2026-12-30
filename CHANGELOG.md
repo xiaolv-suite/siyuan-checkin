@@ -4,6 +4,18 @@
 
 ---
 
+## [v2026.12.68] - 2026-12-31
+
+### 2026.12.68 · 分包导出全局泄漏修复、Doctor 结果卡片对比度与 Stage B sync-kit（打卡）
+> 承接 `v2026.12.67`（微核版本注入与 runtime 去重、设置台 a11y 与 W5-A3 日期属性回归）。本版为 v2026.12.68 统一发版之打卡仓：同步根仓 `526bf5dc`（W5-B3 P0 8 个 `public/lv-kit-*.js` 外层 IIFE 去 `__LV_KIT_CHUNK_EXPORT__` 全局泄漏；#53 Doctor 结果卡片对比度；`lv-notice-kit.ts` 顶栏哨兵改名）；Stage B 同步 `.lv-kit.lock.json`、8 个分包与 notice-kit 投影（PR #92）。不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+
+- **Stage B sync-kit（PR #92，根仓 `526bf5dc`）**：`.lv-kit.lock.json`（generated=42）同步 8 个分包：compass 301,535 B / 85,944 B gzip、compass-settings 130,956 / 40,411（含 #53 Doctor 对比度 token）、dock 132,075 / 38,016、capture 57,461 / 16,425、vault 84,628 / 30,857、ai-hub 92,237 / 29,619、ba-store 213,288 / 60,655、reconcile 157,105 / 40,161；同步 `src/render/lv-notice-kit.ts` 投影；根仓 `check-kit --lock` 4/4 通过。
+- **分包导出去全局泄漏（W5-B3 P0 / root #54）**：`build-chunks.mjs` 改为外层 `;(function(){ ... })();` IIFE 包裹 + 局部 `lvKitChunkExport`，footer 在函数作用域内回填 `window.__LV_KIT_CHUNKS__[name]` 与 Node `module.exports`，产物不再出现全局 `var __LV_KIT_CHUNK_EXPORT__`；保留分包加载器与 Node `require` 契约并补 root 契约测试。
+- **Doctor 结果卡片对比度（root #53）**：浅色 `--lv-lp-text-sub` #64748b→#475569、`--lv-lp-warn` #b45309→#92400e；Doctor 状态胶囊、摘要/详情/结论行与体检失败提示改走语义 token（随 `lv-kit-compass.js` / `lv-kit-compass-settings.js` 同步）。
+- **非全局噪音清理（root #54）**：顶栏瞬态哨兵 `__LV_NONE__`→`lv-topbar-display-none`、`__LV_ABSENT__`→`lv-topbar-pinned-absent`（仅 DOM 属性内部值，非全局键）；运行时共享键本轮未改。
+- **版本与文档**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.68-change-log.md` / `docs/releases/release-notes-2026.12.68.md` 同步 `2026.12.68`；README 仅最新 `v2026.12.68` 直显，`v2026.12.67` 及历史并入唯一折叠区。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.68` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+
 ## [v2026.12.67] - 2026-12-31
 
 ### 2026.12.67 · 微核版本注入与 runtime 去重、设置台 a11y 与 W5-A3 日期属性回归（打卡）

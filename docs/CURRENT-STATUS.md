@@ -1,5 +1,12 @@
 # 当前状态与开放待办指针
 
+## v2026.12.68 发版准备记录（未发布）
+
+- 源码版本：`2026.12.68`（发版准备中，未发布）。
+- 变更范围：PR #92（Stage B sync-kit：根仓 `526bf5dc`，同步 `.lv-kit.lock.json` / 8 个 `public/lv-kit-*.js` / `src/render/lv-notice-kit.ts` 投影）；含 W5-B3 P0 分包导出去全局泄漏、#53 Doctor 结果卡片对比度、lv-notice-kit 顶栏哨兵改名；不改用户 Markdown、预算 JSON、本地存储格式；tracked `package.zip.sha256` 保持 v2026.12.67 官方 sidecar 等 Linux Release 回写。
+- 版本与验证：`package.json` / `plugin.json` / `src/version.ts` 同步 `2026.12.68`；`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.68` tag CI Release 实际资产为准（本轮不改预算/基线/sidecar，不预写未发布散列）。
+
+
 ## v2026.12.67 发布记录（已发布 GitHub Release id `504363001`）
 
 - 源码版本：`2026.12.67`（已发布 GitHub Release id `504363001`，published `2026-12-30T18:37:42Z`）。

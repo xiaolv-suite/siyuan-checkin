@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: v2026.12.67** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: v2026.12.68** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,18 +28,19 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.67 (microkernel version injection & runtime dedupe, settings a11y and W5-A3 date property regression)
+## 🚀 What's New in v2026.12.68 (chunk export global-leak fix, Doctor result-card contrast and Stage B sync-kit)
 
-> This 2026.12.67 unified release for Lv Check-in syncs root `794fb398` (12.67-A real version injection for Doctor/About plus microkernel runtime injection dedupe; 12.67-B settings/Doctor a11y fixes; experience-gate 44px pseudo hit-area static false-positive fix); Stage B syncs `public/lv-kit-compass-settings.js` (130,844 B raw / 40,400 B gzip), `public/lv-kit-compass.js`, `.lv-kit.lock.json` and the vendored `lv-kit-shim.ts` / `wave4-canary-shim.ts` plus `public/lv-kit-runtime.js` (11,839 B raw / 3,823 B gzip); adds `fast-check@^4.11.1` date/timezone property tests with fixed seed `20261231`. User Markdown, budget JSON, local storage format and tracked `package.zip.sha256` are unchanged.
+> This 2026.12.68 unified release for Lv Check-in syncs root `526bf5dc` (W5-B3 P0: all 8 `public/lv-kit-*.js` wrap exports in an outer IIFE to remove the `__LV_KIT_CHUNK_EXPORT__` global leak; #53 Doctor result-card contrast; `lv-notice-kit.ts` topbar sentinel rename); Stage B syncs `.lv-kit.lock.json`, all 8 chunks and the notice-kit projection (PR #92). User Markdown, budget JSON, local storage format and tracked `package.zip.sha256` are unchanged.
 
-- **Stage B sync-kit (PR #89, root `794fb398`)**: `.lv-kit.lock.json` (generated=42) syncs `public/lv-kit-compass-settings.js` (130,844 B raw / 40,400 B gzip, SHA-256 `de9a25c7…`, including 12.67-A version resolution and 12.67-B settings/Doctor a11y) and `public/lv-kit-compass.js` (301,547 B, SHA-256 `de6f3fdc…`), plus `tests/ecosystem-reliability.test.cjs`.
-- **Microkernel version injection & runtime dedupe (12.67-A / root #50)**: updates vendored `src/libs/lv-kit-shim.ts` (`Symbol.for("xiaolv.kit.version")` real-version publishing, readable in light-shell) and `src/libs/wave4-canary-shim.ts` (DOM `script#lv-kit-runtime-script` + host Symbol Promise singleton dedupe, one script for 8 concurrent injectors); updates `public/lv-kit-runtime.js` (11,839 B raw / 3,823 B gzip, SHA-256 `2f1c60c6…`); updates runtime SHA/bytes constants in `tests/wave4-canary-shim.test.cjs`.
-- **Settings a11y & gates (root #48/#49/#51)**: settings and Doctor areas now carry ARIA labels and WCAG AA semantic color tokens (synced via `lv-kit-compass-settings.js`); root experience-gate fixes the 44px pseudo hit-area false positive and wires it into root-governance CI (no plugin runtime code change).
-- **W5-A3 property regression (PR #88)**: adds `devDependencies.fast-check: ^4.11.1` to `package.json` (with `pnpm-lock.yaml`) and `tests/w5-a3-fast-check.test.cjs` (135 lines, fixed seed `20261231`, covering date/timezone property invariants).
-- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release` and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.67` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
+- **Stage B sync-kit (PR #92, root `526bf5dc`)**: `.lv-kit.lock.json` (generated=42) syncs all 8 `public/lv-kit-*.js` (compass 301,535 B / 85,944 B gzip, compass-settings 130,956 / 40,411, dock 132,075 / 38,016, capture 57,461 / 16,425, vault 84,628 / 30,857, ai-hub 92,237 / 29,619, ba-store 213,288 / 60,655, reconcile 157,105 / 40,161) and the `src/render/lv-notice-kit.ts` projection.
+- **Chunk export global leak fix (W5-B3 P0 / root #54)**: `build-chunks.mjs` wraps each chunk in an outer `;(function(){ ... })();` IIFE with local `lvKitChunkExport`; the footer fills `window.__LV_KIT_CHUNKS__[name]` and Node `module.exports` from inside the closure, so no global `var __LV_KIT_CHUNK_EXPORT__` is created; root contract tests cover VM isolation and require compatibility.
+- **Doctor result-card contrast (root #53)**: light `--lv-lp-text-sub` #64748b→#475569 and `--lv-lp-warn` #b45309→#92400e; Doctor status pills and summary/detail/verdict rows use semantic tokens (synced via `lv-kit-compass.js` / `lv-kit-compass-settings.js`).
+- **Non-global noise cleanup (root #54)**: topbar transient sentinels `__LV_NONE__`→`lv-topbar-display-none` and `__LV_ABSENT__`→`lv-topbar-pinned-absent` (internal DOM attribute values only); shared runtime keys are unchanged.
+- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release` and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.68` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.67**: microkernel version injection & runtime dedupe, settings a11y and W5-A3 date property regression (PR #88/#89).
 - **v2026.12.66**: microkernel shim canary, Stage B Doctor feedback loop and axe gate carry-over (PR #84/#85).
 - **v2026.12.65**: axe-core accessibility gate (35 surfaces), README MCP interlinks and Stage B compass dock order fix (PR #79/#80/#81).
 - **v2026.12.64**: mobile 44px reminder preset pills/secondary chips at 30px visual with transparent 44px hit areas, Stage B lv-kit 44px sync and semantic test assertion updates (PR #75/#76).
