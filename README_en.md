@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: v2026.12.66** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: v2026.12.67** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,16 +28,19 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.66 (microkernel shim canary & Stage B Doctor feedback loop)
+## 🚀 What's New in v2026.12.67 (microkernel version injection & runtime dedupe, settings a11y and W5-A3 date property regression)
 
-> This 2026.12.66 unified release for Lv Check-in adds the shared microkernel shim canary (`lv-kit-shim.ts` / `wave4-canary-shim.ts` + external `public/lv-kit-runtime.js`), wiring `initWave4CanaryShim` on load and `disposeWave4CanaryShim` on unload with 6 canary tests; syncs the Stage B `public/lv-kit-compass-settings.js` from root `88387c20` (PR #45 / T-W4-08: 8-repo SLA feedback loop, 390×844 layout and contrast fixes). User Markdown, budget JSON, local storage format and tracked `package.zip.sha256` are unchanged.
+> This 2026.12.67 unified release for Lv Check-in syncs root `794fb398` (12.67-A real version injection for Doctor/About plus microkernel runtime injection dedupe; 12.67-B settings/Doctor a11y fixes; experience-gate 44px pseudo hit-area static false-positive fix); Stage B syncs `public/lv-kit-compass-settings.js` (130,844 B raw / 40,400 B gzip), `public/lv-kit-compass.js`, `.lv-kit.lock.json` and the vendored `lv-kit-shim.ts` / `wave4-canary-shim.ts` plus `public/lv-kit-runtime.js` (11,839 B raw / 3,823 B gzip); adds `fast-check@^4.11.1` date/timezone property tests with fixed seed `20261231`. User Markdown, budget JSON, local storage format and tracked `package.zip.sha256` are unchanged.
 
-- **Microkernel shim canary (PR #84 / W5-B1)**: adds `src/libs/lv-kit-shim.ts` (471 lines), `src/libs/wave4-canary-shim.ts` (210 lines) and `public/lv-kit-runtime.js` (11,618 B raw / 3,766 B gzip, declared in `plugin.json` publish.resources); `src/index.ts` wires `initWave4CanaryShim` / `disposeWave4CanaryShim`; allows the new shim path in `tests/architecture-boundaries.test.cjs`; adds 6 tests in `tests/wave4-canary-shim.test.cjs`.
-- **Stage B sync-kit (PR #85, root `88387c20`)**: `.lv-kit.lock.json` (generated=42) and `public/lv-kit-compass-settings.js` move to the T-W4-08 chunk (129,884 B raw / 40,170 B gzip / SHA-256 `1e2f4ff6…`): 8-repo SLA mapping, four bug-template modes, URL cap ≤3800, allow-list fail-closed, 0-key/0-body redaction, 390×844 feedback-row layout and axe contrast fixes; the other 41 lock entries stay unchanged.
-- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release` and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.66` tag CI Release (no budget/baseline/sidecar changes in this bump).
+- **Stage B sync-kit (PR #89, root `794fb398`)**: `.lv-kit.lock.json` (generated=42) syncs `public/lv-kit-compass-settings.js` (130,844 B raw / 40,400 B gzip, SHA-256 `de9a25c7…`, including 12.67-A version resolution and 12.67-B settings/Doctor a11y) and `public/lv-kit-compass.js` (301,547 B, SHA-256 `de6f3fdc…`), plus `tests/ecosystem-reliability.test.cjs`.
+- **Microkernel version injection & runtime dedupe (12.67-A / root #50)**: updates vendored `src/libs/lv-kit-shim.ts` (`Symbol.for("xiaolv.kit.version")` real-version publishing, readable in light-shell) and `src/libs/wave4-canary-shim.ts` (DOM `script#lv-kit-runtime-script` + host Symbol Promise singleton dedupe, one script for 8 concurrent injectors); updates `public/lv-kit-runtime.js` (11,839 B raw / 3,823 B gzip, SHA-256 `2f1c60c6…`); updates runtime SHA/bytes constants in `tests/wave4-canary-shim.test.cjs`.
+- **Settings a11y & gates (root #48/#49/#51)**: settings and Doctor areas now carry ARIA labels and WCAG AA semantic color tokens (synced via `lv-kit-compass-settings.js`); root experience-gate fixes the 44px pseudo hit-area false positive and wires it into root-governance CI (no plugin runtime code change).
+- **W5-A3 property regression (PR #88)**: adds `devDependencies.fast-check: ^4.11.1` to `package.json` (with `pnpm-lock.yaml`) and `tests/w5-a3-fast-check.test.cjs` (135 lines, fixed seed `20261231`, covering date/timezone property invariants).
+- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release` and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.67` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.66**: microkernel shim canary, Stage B Doctor feedback loop and axe gate carry-over (PR #84/#85).
 - **v2026.12.65**: axe-core accessibility gate (35 surfaces), README MCP interlinks and Stage B compass dock order fix (PR #79/#80/#81).
 - **v2026.12.64**: mobile 44px reminder preset pills/secondary chips at 30px visual with transparent 44px hit areas, Stage B lv-kit 44px sync and semantic test assertion updates (PR #75/#76).
 - **v2026.12.62**: Wave 4 — focus diagnostics/AI analysis cache migrated to L0 local layer, monotonic CalVer zip mtime, mobile main-action touch guard, TypeScript 6.0.3 and Stage A0/B 42-entry lv-kit; user Markdown, budget and storage formats unchanged.
