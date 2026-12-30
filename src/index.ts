@@ -459,6 +459,7 @@ import {isTaskHorizonExternalRef, TASK_HORIZON_CONTRACT} from "./ecosystem";
 import {FocusSessionStateMachine} from "./features/focus";
 import {summarizeTodayProgress} from "./features/today-progress";
 import {CompositeDisposer} from "./lifecycle/disposer";
+import {disposeWave4CanaryShim, initWave4CanaryShim} from "./libs/wave4-canary-shim";
 import {SurfaceRegistry, type SurfaceKind} from "./surface";
 import {patchCardNode, patchItemInRoots, patchTodaySurface, type CardPatchData} from "./render/patcher";
 
@@ -4457,6 +4458,13 @@ private reviewCompatibilitySnapshot?: {
         this.disposer.add(installLvAiRouterRuntime("siyuan-checkin"));
         this.disposer.add(installLvUiPrefsRuntime("siyuan-checkin"));
         this.disposer.add(installLvNoticeRuntime("siyuan-checkin"));
+        // 启动接入不阻塞 onload：有 runtime 共享、缺失/异常静默降级。
+        void initWave4CanaryShim({
+            pluginId: this.name || "siyuan-checkin",
+            pluginVersion: PLUGIN_VERSION,
+            kitVersion: PLUGIN_VERSION,
+        }).catch(() => undefined);
+        this.disposer.add(() => disposeWave4CanaryShim());
         this.currentPage = "today";
         this.disposed = false;
         this.disposing = false;
@@ -5490,6 +5498,7 @@ private reviewCompatibilitySnapshot?: {
     }
 
     async onunload() {
+        try { disposeWave4CanaryShim(); } catch { /* ignore */ }
         unbindTrustedBridgeCaller(this);
         bindCheckinEncryptedNotebookGuard(null);
         bindAnchorWriteGuard(null);

@@ -72,6 +72,7 @@ const HOST_API_ALLOWLIST = new Set([
     "src/storage/locks.ts", // WebLocks 跨窗口排他存储锁与降级调度
     "src/storage/init-guard.ts", // 初始化读取超时/看门狗：有界 setTimeout 与 stage trace 时间戳（时钟仅用于诊断）
     "src/lifecycle/disposer.ts", // 树状级联 CompositeDisposer 定时器与事件监听治理
+    "src/libs/wave4-canary-shim.ts", // W5-B1/T-W4-01 微核金丝雀接入层：按需注入外置 lv-kit-runtime.js 的 document/host 桥与 3s 有界加载超时（setTimeout），异常静默降级只读轻壳
 ]);
 for (const file of allFiles) {
     if (file.startsWith("src/render/")) continue; // 渲染层本身允许宿主访问
