@@ -65,9 +65,12 @@ for (const hostSel of [".lc-checkin-dialog-host", ".lc-checkin-tab-host", ".lc-c
 assert.match(components, /\.lc-checkin__recent-record \{[\s\S]*?position: absolute;[\s\S]*?bottom: 18px;[\s\S]*?width: min\(360px, calc\(100% - 24px\)\);[\s\S]*?animation: lc-checkin-toast-in 120ms ease-out both;/, "check-in feedback should be a compact toast bounded by the plugin window");
 assert.match(components, /@keyframes lc-checkin-toast-in[\s\S]*?translate\(-50%, 4px\)[\s\S]*?translate\(-50%, 0\)/, "check-in feedback animation should be subtle");
 assert.match(components, /prefers-reduced-motion: reduce[\s\S]*?animation: none;/, "check-in feedback must respect reduced motion");
-assert.match(fragments, /completed-section" aria-expanded="\$\{!ctx\.completedCollapsed\}"/, "completed section must expose its expanded state");
+assert.match(fragments, /completed-section" data-expanded="\$\{!ctx\.completedCollapsed\}"/, "completed section must expose its visual expanded state without invalid ARIA on a non-interactive section");
+assert.match(fragments, /data-action="toggle-completed" aria-expanded="\$\{!ctx\.completedCollapsed\}" aria-controls="lc-completed-items-section"/, "completed toggle must expose its accessible expanded state");
+assert.doesNotMatch(fragments, /lc-checkin__completed-section" aria-expanded=/, "non-interactive completed section must not carry aria-expanded");
 assert.match(todayBindings, /items\?\.toggleAttribute\("hidden", host\.completedCollapsed\)/, "completed cards must collapse immediately on the active mobile surface");
 assert.match(todayBindings, /toggle\.setAttribute\("aria-expanded", String\(!host\.completedCollapsed\)\)/, "completed toggle accessibility state must update without a full render");
+assert.match(todayBindings, /section\?\.setAttribute\("data-expanded", String\(!host\.completedCollapsed\)\)/, "completed section visual state must update without a full render");
 assert.doesNotMatch(todayBindings, /toggle-completed'[\s\S]{0,700}host\.render\(\)/, "completed collapse must not depend on a layout-shifting full render");
 assert.match(components, /\.lc-checkin-dialog-host--mobile \.lc-checkin--today \.lc-checkin__group-items\[hidden\][\s\S]*?display: none !important;/, "mobile completed groups must stay hidden after the inline toggle");
 assert.doesNotMatch(fragments, /revision\.recordStep\s*\?\?\s*item\.recordStep/, "historical cards must not borrow the current quick-record amount");

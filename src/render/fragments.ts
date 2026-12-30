@@ -864,7 +864,7 @@ export function renderTodayView(ctx: TodayViewContext): string {
             </div>` : `${pendingItems.length
             ? renderTodayGroupsView(pendingItems, now, ctx)
             : `<div class="lc-checkin__all-done"><span>${uiIcon("check")}</span><strong>${emptyProgressTitle}</strong></div>`}
-            ${completedItems.length ? `<section class="lc-checkin__completed-section" aria-expanded="${!ctx.completedCollapsed}">
+            ${completedItems.length ? `<section class="lc-checkin__completed-section" data-expanded="${!ctx.completedCollapsed}">
                 <button class="lc-checkin__section-toggle" type="button" data-action="toggle-completed" aria-expanded="${!ctx.completedCollapsed}" aria-controls="lc-completed-items-section">
                     <span class="lc-checkin__section-title"><i>${uiIcon("check")}</i> ${completedSectionTitle}</span>
                     <span class="lc-checkin__section-count">${completedSectionCount}</span>

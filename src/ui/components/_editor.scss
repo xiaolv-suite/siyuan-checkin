@@ -202,7 +202,7 @@ summary::-webkit-details-marker, .lc-checkin-dialog--fullscreen .lc-checkin-dial
   .lc-checkin__header > div:first-child,
     .lc-checkin__editor-header > div { min-width: 0; flex: 1 1 auto; }
   .lc-checkin--editor .lc-checkin__field--name, .lc-checkin--editor .lc-checkin__kind-field, .lc-checkin--today .lc-checkin__group-items + .lc-checkin__group-header { margin-top: 0; }
-  .lc-checkin--today .lc-checkin__completed-section[aria-expanded="false"], .lc-checkin--editor .lc-checkin__editor-actions + * { margin-bottom: 0; }
+  .lc-checkin--today .lc-checkin__completed-section[data-expanded="false"], .lc-checkin--editor .lc-checkin__editor-actions + * { margin-bottom: 0; }
 }
 
 @media (max-width: 600px) and (max-height: 620px) {
