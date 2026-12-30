@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：v2026.12.67** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.68** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,18 +28,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.67 · 微核版本注入与 runtime 去重、设置台 a11y 与 W5-A3 日期属性回归）
+## 🚀 本次更新要点（v2026.12.68 · 分包导出全局泄漏修复、Doctor 结果卡片对比度与 Stage B sync-kit）
 
-> 本版为 2026.12.67 统一发版之打卡仓：同步根仓 `794fb398`（12.67-A 真实版本注入 Doctor/关于页 + 微核 runtime 注入去重；12.67-B 设置台与 Doctor 区 a11y 修复；experience-gate 44px 伪元素热区静态门禁修复）；Stage B 同步 `public/lv-kit-compass-settings.js`（130,844 B raw / 40,400 B gzip）、`public/lv-kit-compass.js`、`.lv-kit.lock.json` 与 vendored `lv-kit-shim.ts` / `wave4-canary-shim.ts`、`public/lv-kit-runtime.js`（11,839 B raw / 3,823 B gzip）；新增 `fast-check@^4.11.1` 日期/时区属性回归（固定 seed `20261231`）。不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+> 本版为 2026.12.68 统一发版之打卡仓：同步根仓 `526bf5dc`（W5-B3 P0：8 个 `public/lv-kit-*.js` 外层 IIFE 去 `__LV_KIT_CHUNK_EXPORT__` 全局泄漏；#53 Doctor 结果卡片对比度；`lv-notice-kit.ts` 顶栏哨兵改名）；Stage B 同步 `.lv-kit.lock.json`、8 个分包与 notice-kit 投影（PR #92）。不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
 
-- **Stage B sync-kit（PR #89，根仓 `794fb398`）**：`.lv-kit.lock.json`（generated=42）同步 `public/lv-kit-compass-settings.js`（130,844 B raw / 40,400 B gzip，SHA-256 `de9a25c7…`，含 12.67-A 版本解析与 12.67-B 设置台/Doctor a11y）与 `public/lv-kit-compass.js`（301,547 B，SHA-256 `de6f3fdc…`），并同步 `tests/ecosystem-reliability.test.cjs`。
-- **微核版本注入与注入去重（12.67-A / root #50）**：更新 vendored `src/libs/lv-kit-shim.ts`（`Symbol.for("xiaolv.kit.version")` 真实版本发布、轻壳可读）与 `src/libs/wave4-canary-shim.ts`（DOM `script#lv-kit-runtime-script` + 宿主 Symbol Promise 单例去重，8 并发仅 1 script）；更新 `public/lv-kit-runtime.js`（11,839 B raw / 3,823 B gzip，SHA-256 `2f1c60c6…`）；`tests/wave4-canary-shim.test.cjs` runtime SHA/bytes 常量同步实测。
-- **设置台 a11y 与门禁（root #48/#49/#51）**：设置台与 Doctor 区补齐 ARIA label 与 WCAG AA 语义颜色 token（随 `lv-kit-compass-settings.js` 同步）；根仓 experience-gate 修复 44px 伪元素热区静态误报并接入 root-governance CI（不改插件运行时代码）。
-- **W5-A3 属性回归（PR #88）**：`package.json` 增 `devDependencies.fast-check: ^4.11.1`（`pnpm-lock.yaml` 同步），新增 `tests/w5-a3-fast-check.test.cjs`（135 行，固定 seed `20261231`，覆盖日期/时区属性不变量）。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.67` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+- **Stage B sync-kit（PR #92，根仓 `526bf5dc`）**：`.lv-kit.lock.json`（generated=42）同步 8 个 `public/lv-kit-*.js`（compass 301,535 B / 85,944 B gzip、compass-settings 130,956 / 40,411、dock 132,075 / 38,016、capture 57,461 / 16,425、vault 84,628 / 30,857、ai-hub 92,237 / 29,619、ba-store 213,288 / 60,655、reconcile 157,105 / 40,161）与 `src/render/lv-notice-kit.ts` 投影；根仓 `check-kit --lock` 4/4 通过。
+- **分包导出去全局泄漏（W5-B3 P0 / root #54）**：`build-chunks.mjs` 改为外层 `;(function(){ ... })();` IIFE 包裹 + 局部 `lvKitChunkExport`，footer 在函数作用域内回填 `window.__LV_KIT_CHUNKS__[name]` 与 Node `module.exports`，不再产生全局 `var __LV_KIT_CHUNK_EXPORT__`；保留各分包加载器与 Node `require` 契约并补 root 契约测试。
+- **Doctor 结果卡片对比度（root #53）**：浅色 `--lv-lp-text-sub` #64748b→#475569、`--lv-lp-warn` #b45309→#92400e；Doctor 状态胶囊、摘要/详情/结论行与体检失败提示改走语义 token（随 `lv-kit-compass.js` / `lv-kit-compass-settings.js` 同步）。
+- **非全局噪音清理（root #54）**：顶栏瞬态哨兵 `__LV_NONE__`→`lv-topbar-display-none`、`__LV_ABSENT__`→`lv-topbar-pinned-absent`（仅 DOM 属性内部值，非全局键）；运行时共享键本轮未改。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.68` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.67**：微核版本注入与 runtime 去重、设置台 a11y 与 W5-A3 日期属性回归（PR #88/#89）。
 - **v2026.12.66**：微核 shim 金丝雀接入、Stage B 罗盘设置 Doctor 反馈闭环与 axe 门禁承接（PR #84/#85）。
 - **v2026.12.65**：axe-core 无障碍门禁（35 表面）、README MCP 互链与 Stage B compass 动作坞顺序修复（PR #79/#80/#81）。
 - **v2026.12.64**：移动端 44px 预设胶囊/次级芯片视觉收 30px + 透明热区、Stage B lv-kit 44px 同步与旧测试语义正则修正（PR #75/#76）。
