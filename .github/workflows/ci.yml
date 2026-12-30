@@ -36,3 +36,4 @@ jobs:
       ui-regression-commands: |-
         node tests/accessibility-audit.test.cjs
         node tests/visual-qa.cjs
+        node tests/mobile-touch-main-action.cjs
