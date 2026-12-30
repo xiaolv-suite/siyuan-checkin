@@ -14,7 +14,9 @@
 - **Doctor 结果卡片对比度（root #53）**：浅色 `--lv-lp-text-sub` #64748b→#475569、`--lv-lp-warn` #b45309→#92400e；Doctor 状态胶囊、摘要/详情/结论行与体检失败提示改走语义 token（随 `lv-kit-compass.js` / `lv-kit-compass-settings.js` 同步）。
 - **非全局噪音清理（root #54）**：顶栏瞬态哨兵 `__LV_NONE__`→`lv-topbar-display-none`、`__LV_ABSENT__`→`lv-topbar-pinned-absent`（仅 DOM 属性内部值，非全局键）；运行时共享键本轮未改。
 - **版本与文档**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.68-change-log.md` / `docs/releases/release-notes-2026.12.68.md` 同步 `2026.12.68`；README 仅最新 `v2026.12.68` 直显，`v2026.12.67` 及历史并入唯一折叠区。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.68` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+
+- **发布回执**：v2026.12.68 已由 tag CI 发布 GitHub Release（release id 504534650，published 2026-12-30T21:22:21Z）；Linux CI 构建 `package.zip` 1930051 B / SHA-256 `5a86e252bc852448c469d047afa606db60cda241e28a2e212089e099fdd3940c`；`package.zip.sha256` 已按 Release 实际资产回写（78 B，asset digest `18db8d738b0e342da460772c75869a6ee0bbd02481f8b05174a023d6e206faf3`）；Release 另含 `release-provenance.json` 9948 B / SHA-256 `467398a93bc8958bf6f6095e6c59cde64e2e663a3b9ead2ea7101787d749dc40`。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；发布资产以 `v2026.12.68` tag CI Release 实际资产为准。
 
 ## [v2026.12.67] - 2026-12-31
 
