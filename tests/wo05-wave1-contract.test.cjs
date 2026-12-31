@@ -30,6 +30,8 @@ function transpile(relative) {
 transpile("render/lv-encrypted-notebook.ts");
 transpile("render/lv-en-wire.ts");
 transpile("render/core/lv-doctor.ts");
+transpile("render/core/lv-shared-slots.ts");
+transpile("render/core/lv-runtime-v2.ts");
 transpile("render/core/lv-migration-dr.ts");
 transpile("features/encrypted-notebook.ts");
 const adapter = require(path.join(outputRoot, "features", "encrypted-notebook.js"));
