@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：v2026.12.69** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.70** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,17 +28,15 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.69 · W5-B3 sharedSlots 迁移与 Stage B sync-kit）
+## 🚀 本次更新要点（v2026.12.70 · compass-daily 分包与 12.70 Stage B sync-kit）
 
-> 本版为 2026.12.69 统一发版：打卡仓同步根仓 `d993d1eb`（W5-B3 P1 canonical `sharedSlots` 注册表与旧 `__LV_*__` 双写兼容层 + P2 三波旧全局迁移 + #61 投影修复）；Stage B 同步 `.lv-kit.lock.json`（generated=44）、`public/lv-kit-ai-hub.js`、7 个共享库与新增 `core/lv-runtime-v2.ts` / `core/lv-shared-slots.ts` 投影（PR #95）。不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+> 本版为 2026.12.70 统一发版：打卡仓基于根仓冻结 master `7bee932a` 执行 Stage B `sync-kit --emit-lock`（PR #98），`.lv-kit.lock.json`（generated=45）新增 `public/lv-kit-compass-daily.js` 分包；同步 notice-kit #67 host bridge 修复、P2 第四波 6 键迁入 sharedSlots 与 P3-0 死清理。不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
 
-- **Stage B sync-kit（PR #95，根仓 `d993d1eb`）**：`.lv-kit.lock.json`（generated=44）新增 `lv-runtime-v2.ts` 与 `lv-shared-slots.ts` 投影（checkin 落点 `src/render/core/`）；更新 `public/lv-kit-ai-hub.js`（98,118 B，SHA-256 `1a28c65c…`）及 `lv-notice-kit.ts` / `lv-ai-gate.ts` / `lv-ai-router.ts` / `lv-theme.ts` / `lv-ui-prefs.ts` / `lv-secret-host.ts` / `ecosystem-bridge-kit.ts` 7 个共享库；`tests/ecosystem-reliability.test.cjs` 更新（81 项）；根仓 `check-kit --lock` 4/4 通过。
-- **W5-B3 P1 canonical sharedSlots（root #57）**：在 `Symbol.for("xiaolv.runtime.v2")` canonical 状态树挂载 sharedSlots 命名注册表（`runtime.*` / `ecosystem.*` / `plugin.<id>.*` 命名校验、shared/light-shell 共享、owner 引用计数与幂等释放、版本/冲突策略、诊断计数）；`lv-shared-slots.ts` 提供 get/peek/write/readLegacyOrSlot/delete 与 registerSharedSlotOwner，旧 `__LV_*__` 仍可读写并通过 legacyKey mirror 默认双写；runtime/shim 诊断新增 `sharedSlotCount` / `legacyMirrorWrites` / `legacyFallbackReads`。
-- **W5-B3 P2 三波旧全局迁移（root #58/#59/#60）**：`__LV_BACKUP_HUB__` 停写并收敛到 canonical `runtime.backup.hub`；`__LV_KIT_LEADER_EPOCH__` / `__LV_LAUNCHPAD_LEADER_PROXY__` / `__LV_AI_CONFIG_EPOCH__`（→ `runtime.ai.config-revision`）、`__LV_THEME_SINGLETON_V1__` / `__LV_UI_PREFS_CACHE_V1__` / 3 个 bridge 全局、`__LV_SECRET_HOST_DIAGNOSTICS__` / `__LV_SECRET_HOST_WRITE_QUEUE__` / `__LV_AI_ROUTER_PROTOCOL_CONFLICT__` / `__LV_AI_PUBLIC_FREE_EXPECTED_ORIGIN__` 迁移到 sharedSlots（默认 legacy mirror 双写，旧插件读写 `__LV_*__` 仍兼容）。
-- **投影修复（root #61）**：补投 `core/lv-runtime-v2.ts`；跨目录相对 import 按落点重写；投影统一输出无扩展名 TS import 并通过严格类型检查（`parts[0]!`）。
-- **附带测试夹具适配**：`tests/architecture-boundaries.test.cjs` 允许 sync-kit 投影的 `src/ecosystem-bridge-kit.ts` 引用投影落点 `src/render/core/lv-shared-slots.ts`；`tests/helpers/shared-lunar-resolver.cjs` 将临时转译中的 shared-slots/runtime-v2 解析回仓内投影；`gh3-raikiri-retired-surface` 引入该 resolver；`v41-checkin-p1-fixes` 的 mock require 补齐 shared-slots 解析。
-- **本地构建（2026-12-31，Windows，v2026.12.69 发版准备）**：`dist/index.js` 1693783 B（gzip 520766 B，ratchet 679057 B 余 158291 B，hard 700000 B 余 179234 B）、`dist/index.css` 702336 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2596 B（version 2026.12.69）、`package.zip` 1938391 B（本地 Windows 快照；tracked `package.zip.sha256` 保持 v2026.12.68 官方 sidecar 等 Linux Release 回写）。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.69` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+- **Stage B sync-kit（PR #98，根仓 `7bee932a`）**：`.lv-kit.lock.json` generated=45（新增 `public/lv-kit-compass-daily.js` 47,518 B raw / 17,056 B gzip）；同步 `public/lv-kit-ai-hub.js` / `lv-kit-compass.js` / `lv-kit-compass-settings.js` 与 `src/render/core/lv-shared-slots.ts` / `lv-focus-trap.ts` / `lv-notice-kit.ts` / `lv-safe-mode.ts`；`plugin.json` `publish.resources` 收录 daily。
+- **测试夹具适配**：`tests/v4-slim-checkin.test.cjs` required kitName 补 daily；`tests/batch1-ux-fixes.test.cjs`、`tests/walkthrough-p0-p1-fixes.test.cjs` 的 focus-trap VM 补 `core/lv-shared-slots` require；`tests/diary-zone-bypass.test.cjs` 补 `window=globalThis`；`tests/daily-note-dedup-and-health-guard.test.cjs` 预注册 daily 与 `render/core` 模块、导出 `resolveOrCreateTodayDailyNoteResult` 并放宽静态断言；`tests/journal-templates.test.cjs` 静态源纳入 daily。
+- **12.70 公共底座**：随锁同步 P2 第四波 6 键迁入 sharedSlots、P3-0 死清理与 #67 `buildChunkHostBridge` 修复；未改预算阈值。
+- **本地构建（2026-12-31，Windows，v2026.12.70 发版准备）**：`dist/index.js` 1,691,784 B（gzip 519,976 B，ratchet 679,057 B 余 159,081 B，hard 700,000 B 余 180,024 B）、`dist/index.css` 702,336 B、`dist/kernel.js` 53,676 B、`dist/plugin.json` 2,629 B（version 2026.12.70）、`package.zip` 1,946,089 B（本地 Windows 快照；tracked `package.zip.sha256` 保持 v2026.12.69 官方 sidecar 等 Linux Release 回写）。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`（242 文件）、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`（81/81）、无障碍/视觉/移动触控回归与 `node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.70` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>

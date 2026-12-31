@@ -1,5 +1,12 @@
 # 当前状态与开放待办指针
 
+## v2026.12.70 发版准备记录（未发布）
+
+- 源码版本：`2026.12.70`（发版准备中，未发布）。
+- 变更范围：PR #98（Stage B sync-kit：根仓 `7bee932a`，`.lv-kit.lock.json` generated=45 新增 `public/lv-kit-compass-daily.js`，同步 kit 源与 notice-kit #67 host bridge 修复，测试夹具适配 daily）；含 12.70 公共底座（daily 分包、P2 第四波 6 键迁入 sharedSlots、P3-0 死清理）；不改用户 Markdown、预算 JSON、本地存储格式；tracked `package.zip.sha256` 保持 v2026.12.69 官方 sidecar 等 Linux Release 回写。
+- 本地构建（2026-12-31，Windows，v2026.12.70 发版准备）：`dist/index.js` 1,691,784 B（gzip 519,976 B，ratchet 679,057 B / hard 700,000 B）、`dist/index.css` 702,336 B、`dist/kernel.js` 53,676 B、`dist/plugin.json` 2,629 B（version 2026.12.70）、`package.zip` 1,946,089 B（本地 Windows 快照）。
+- 版本与验证：`package.json` / `plugin.json` / `src/version.ts` 同步 `2026.12.70`；`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`（242 文件）、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`（81/81）、无障碍/视觉/移动触控回归与 `node scripts/check-redlines.mjs` 由 PR CI 复核；发布资产以 `v2026.12.70` tag CI Release 实际资产为准（本轮不改预算/基线/sidecar，不预写未发布散列）。
+
 ## v2026.12.69 发布记录（已发布 GitHub Release id `504798159`）
 
 - 源码版本：`2026.12.69`（已发布 GitHub Release id `504798159`，published `2026-12-31T02:13:05Z`）。
