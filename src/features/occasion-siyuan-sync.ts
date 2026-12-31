@@ -22,6 +22,7 @@ import {
     type Occasion,
 } from "../occasions";
 import {t} from "../i18n";
+import { appendIalLine } from "../render/core/lv-ial";
 import type {KernelPost, KernelPostResult} from "./note-anchor";
 
 export const OCCASION_BOOK_DOC_ATTR = "custom-lv-occasion-book";
@@ -508,7 +509,7 @@ async function doSyncOccasionToSiyuanBlock(
     await options.beforeAppend?.();
     const appended = await safePost(post, "/api/block/appendBlock", {
         parentID: finalBookDocId,
-        data: initialPayload.markdown + `\n{: ${OCCASION_TASK_ID_ATTR}="${item.id.replace(/["\\\r\n]/g, "")}" }`,
+        data: appendIalLine(initialPayload.markdown, { [OCCASION_TASK_ID_ATTR]: item.id }),
         dataType: "markdown",
     });
     if (appended.code !== 0) return {ok: false, bookDocId: finalBookDocId, reason: appended.msg || "append-failed"};

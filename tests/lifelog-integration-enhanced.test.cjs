@@ -18,11 +18,14 @@ fs.mkdirSync(path.join(dir, "src", "features"), {recursive: true});
 const compilerOptions = {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS};
 const transpile = (relative) => {
     const source = fs.readFileSync(path.join(root, relative), "utf8");
-    fs.writeFileSync(path.join(dir, relative.replace(/\.ts$/, ".js")), ts.transpileModule(source, {compilerOptions}).outputText);
+    const target = path.join(dir, relative.replace(/\.ts$/, ".js"));
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.writeFileSync(target, ts.transpileModule(source, {compilerOptions}).outputText);
 };
 
 fs.writeFileSync(path.join(dir, "src", "shared.js"), "module.exports = { escapeHtml: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;') };");
 transpile("src/date-keys.ts");
+transpile("src/render/core/lv-ial.ts");
 transpile("src/features/lifelog-append.ts");
 transpile("src/features/lifelog-timeline.ts");
 transpile("src/features/yeguif-adapter.ts");

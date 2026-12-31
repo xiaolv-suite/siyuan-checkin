@@ -21,6 +21,7 @@ const transpile = (relative) => {
 };
 for (const filename of [
     "date-keys.ts", "record-step.ts", "quota.ts", "rules.ts", "model.ts",
+    "render/core/lv-ial.ts",
     "features/lifelog-append.ts", "features/lifelog-reconcile.ts",
 ]) transpile(filename);
 

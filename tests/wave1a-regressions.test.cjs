@@ -70,6 +70,7 @@ try {
         "view-preferences.ts",
         "export.ts",
         "dock-tomato.ts",
+        "render/core/lv-ial.ts",
         "features/occasion-siyuan-sync.ts",
         "features/occasion-mirror-coordinator.ts",
     ].forEach(transpile);
