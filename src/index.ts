@@ -519,6 +519,7 @@ import {
     saveCheckinLocalValue,
     removeCheckinLocalValue,
 } from "./storage/l0-local";
+import {SyncSafeStorageHub, type SyncSafeEventBusLike} from "./storage/sync-safe-hub";
 
 function safeUserErrorDetail(error: unknown): string {
     return formatSafeUserErrorDetail(error);
@@ -4397,6 +4398,23 @@ private reviewCompatibilitySnapshot?: {
         }
     }
 
+    /* T-W2-12：非 L0 的 loadData/saveData 汇聚至同步友好落盘（eventBus 监听 sync-start/sync-end）。 */
+    private syncSafeStorageHubInstance?: SyncSafeStorageHub;
+
+    private ensureSyncSafeStorageHub(): SyncSafeStorageHub {
+        if (!this.syncSafeStorageHubInstance) {
+            this.syncSafeStorageHubInstance = new SyncSafeStorageHub(
+                (key, value) => super.saveData(key, value),
+                this.eventBus as unknown as SyncSafeEventBusLike | undefined,
+            );
+        }
+        return this.syncSafeStorageHubInstance;
+    }
+
+    private get syncSafeStorageHub(): SyncSafeStorageHub {
+        return this.ensureSyncSafeStorageHub();
+    }
+
     /* Wave 4：FOCUS_DIAGNOSTICS / AGENT_ANALYSIS_CACHE 改走 lv-storage-layers L0 本地层。
        覆盖 Plugin 的私有存储读写入口，所有 this.loadData/saveData 调用点（含设置页备份还原）
        自动本地优先并兼容读取旧同步盘 petal/ 文件；新写入不再落同步目录。 */
@@ -4404,7 +4422,12 @@ private reviewCompatibilitySnapshot?: {
         if (isCheckinL0Key(storageName)) {
             return loadCheckinLocalValue(storageName, () => super.loadData(storageName));
         }
-        return super.loadData(storageName);
+        const loaded = await super.loadData(storageName);
+        /* T-W2-12：读到值即登记已落盘基线，后续同内容保存 0 写盘。 */
+        if (loaded !== undefined && loaded !== null) {
+            this.syncSafeStorageHub.markPersisted(storageName, loaded);
+        }
+        return loaded;
     }
 
     async saveData(storageName: string, content: any): Promise<any> {
@@ -4412,7 +4435,9 @@ private reviewCompatibilitySnapshot?: {
             await saveCheckinLocalValue(storageName, content);
             return {code: 0, msg: "", data: null};
         }
-        return super.saveData(storageName, content);
+        /* T-W2-12：同步中暂存不写盘，sync-end 后 2500ms 合并写一次；写前稳定摘要短路。 */
+        await this.syncSafeStorageHub.save(storageName, content);
+        return {code: 0, msg: "", data: null};
     }
 
     async removeData(storageName: string): Promise<any> {
@@ -4425,10 +4450,17 @@ private reviewCompatibilitySnapshot?: {
             }
             return {code: 0, msg: "", data: null};
         }
-        return super.removeData(storageName);
+        try {
+            return await super.removeData(storageName);
+        } finally {
+            /* T-W2-12：清除该 key 的暂存与基线，避免卸载/删除后 pending 复活。 */
+            this.syncSafeStorageHub.forget(storageName);
+        }
     }
 
     onload() {
+        /* T-W2-12：onload 即建同步安全落盘 hub 并订阅 eventBus sync-start/sync-end，避免首写前漏事件。 */
+        this.ensureSyncSafeStorageHub();
         syncPluginChunkPublicPath(this.name || "siyuan-checkin");
         try {
             this.bridgeCallerProof = bindTrustedBridgeCaller(this);
@@ -5625,6 +5657,9 @@ private reviewCompatibilitySnapshot?: {
             await waitWithinDeadline(this.eventShardManager.flushPendingShards(this.store, "unload"), deadline);
         }
         this.eventShardManager?.dispose();
+        /* T-W2-12：统一释放同步友好落盘监听与合并定时器（dispose 后不再写盘）。 */
+        this.syncSafeStorageHubInstance?.dispose();
+        this.syncSafeStorageHubInstance = undefined;
         const activeFocusAdapter = this.activeFocusAdapter;
         /* 卸载=纯解绑（D-226）：外部计时器(底栏番茄钟)继续运行,不模拟用户停止;
            内置计时器已在上方 stopFocusTimerFor 收尾。 */
