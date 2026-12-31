@@ -34,6 +34,7 @@ const RENDER_UI_IMPORTERS_ALLOWED = new Set([
     "src/storage/sync-safe-hub.ts", // T-W2-12：复用 sync-kit 托管在 src/render/core/lv-sync-safe-persist.ts 的同步友好落盘原语（非渲染逻辑）
     "src/ecosystem-bridge-kit.ts", // W5-B3：sync-kit 投影的联邦 SDK 需引用同源 canonical sharedSlots（checkin 投影落点 src/render/core/lv-shared-slots.ts）
     "src/features/a11y-focus-announcer.ts", // T-W2-16：evaluateModalKeydown 复用 sync-kit 托管在 src/render/core/lv-ime.ts 的共享 isImeComposing（纯函数、非渲染逻辑）
+    "src/api/kernel-readonly.ts", // T-W2-17：只读内核传输薄壳复用 sync-kit 托管在 src/render/core/lv-kernel-readonly.ts 的共享传输实现（非渲染逻辑）
 ]);
 
 function listTsFiles(dir) {

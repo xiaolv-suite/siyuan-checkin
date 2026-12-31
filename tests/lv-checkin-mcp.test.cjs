@@ -18,7 +18,7 @@ function readSource(...parts) {
 }
 
 const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), "siyuan-checkin-mcp-"));
-for (const filename of ["kernel.ts", "kernel-lunar.ts", "api/kernel-readonly.ts", "render/lv-kernel-mcp.ts"]) {
+for (const filename of ["kernel.ts", "kernel-lunar.ts", "api/kernel-readonly.ts", "render/lv-kernel-mcp.ts", "render/core/lv-kernel-readonly.ts"]) {
     const target = path.join(outputRoot, filename.replace(/\.ts$/, ".js"));
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, ts.transpileModule(readSource(...filename.split("/")), {
