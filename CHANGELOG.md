@@ -4,6 +4,19 @@
 
 ---
 
+## [v2026.12.72] - 2027-01-01
+
+### 2026.12.72 · i18n 别名收尾、共享原语（IME/HTTP/IAL/sync-safe/只读/3.8）与测试分片（打卡）
+> 承接 `v2026.12.71`。本版为 2026.12.72 统一发版之打卡仓：移除 2 份冗余 i18n 别名副本并下调 `index.js` 棘轮至 525,000 B；统一 keydown IME 守卫、补齐 fetch 超时 abort 与外链 `noopener`；`ecosystem-reliability` 拆分为 5 分片 + 薄 shim（lock generated=54）；非 L0 `loadData/saveData` 汇聚接入 `lvSyncSafePersist`；接入共享 `lv-ial` / `lv-http`；收敛 `kernel-readonly` 与 `isKernel38Host` 薄壳。不改用户 Markdown、本地存储格式与 tracked `package.zip.sha256`。
+
+- **i18n 冗余别名清理与棘轮下调（PR #104 / T-W2-09 收尾）**：移除 2 份冗余 i18n 别名副本，`index.js` ratchet 由 665,743 B 下调至 525,000 B。
+- **IME / fetch 超时 / 外链安全 / 共享 HTTP/IAL（PR #105 / #107 / #109 / T-W2-16）**：keydown IME 守卫统一接入共享 `isImeComposing`；`rawKernelFetch` / `setSecrets` / i18n fetch 改为真正超时 abort，外链补 `noopener`；`lifelog-append.ts` 与 `occasion-siyuan-sync.ts` 接入 `formatIalLine` / `appendIalLine`，`weread-secret.ts` 接入 `fetchWithTimeout`。
+- **可靠性测试分片同步（PR #106 / T-W4-02 Stage B）**：同步 `tests/ecosystem-reliability.test.cjs` 薄 shim + 6 分片文件（81/81）。
+- **sync-safe 持久化汇聚（PR #108 / T-W2-12）**：新增 `src/storage/sync-safe-hub.ts`，非 L0 `loadData/saveData` 接入 `lvSyncSafePersist`（同步中暂存、sync-end 2500ms 合并一次、内容摘要短路、卸载 dispose），L0 分支保持不变。
+- **只读与 3.8 适配器归位（PR #110 / T-W2-17）**：`kernel-readonly` 与 `isKernel38Host` 收敛为共享 lv-kit 薄壳，lock generated=54。
+- **本地构建（2027-01-01，Windows TZ=UTC，v2026.12.72 发版准备）**：`dist/index.js` 1,707,093 B（gzip 525,976 B，ratchet 535,500 B / hard 700,000 B）、`dist/index.css` 702,336 B、`dist/kernel.js` 57,751 B、`dist/plugin.json` 2,629 B（version `2026.12.72`）、`package.zip` 1,827,295 B / SHA-256 `8e20d9348fc4a8981de7bfdc9a488e8a3555f11f74e64de3389b776cb0960878`（本地快照；tracked `package.zip.sha256` 保持 v2026.12.71 官方 sidecar）。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs` 与 PR CI 复核；发行资产以 `v2026.12.72` tag CI Release 实际资产为准。
+
 ## [v2026.12.71] - 2026-12-31
 
 ### 2026.12.71 · W5-B3 P3-2a–2g sharedSlots 迁移与 12.71 Stage B sync-kit（打卡）

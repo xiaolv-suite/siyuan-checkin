@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: v2026.12.71** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: v2026.12.72** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,20 +28,21 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.71 (W5-B3 P3-2a–2g sharedSlots migration and 12.71 Stage B sync-kit)
+## 🚀 What's New in v2026.12.72 (i18n Cleanup, Shared Primitives & sync-safe Persistence)
 
-> This 2026.12.71 unified release for Lv Check-in syncs W5-B3 P3-2a–2g, migrating 55 legacy globals into canonical sharedSlots (P3-0 dead cleanup was already included in 12.70), and runs Stage B `sync-kit --emit-lock` from the frozen root master `4dd62d07` (PR #101): `.lv-kit.lock.json` (generated=45) syncs `lv-notice-kit.ts` / `core/lv-doctor.ts` / `core/lv-shared-slots.ts` and six rebuilt chunks (ai-hub/ba-store/compass/compass-settings/daily/dock), with no new public filenames and `plugin.json` unchanged (`publish.resources` stays at 23 entries). User Markdown, budget JSON, local storage format and tracked `package.zip.sha256` are unchanged.
+> This 2026.12.72 unified release for Lv Check-in removes 2 redundant i18n alias copies and lowers the `index.js` ratchet to 525,000 B; unifies `isImeComposing`, fetch timeout aborts, external-link `noopener`, and shared `lv-ial` / `lv-http`; routes non-L0 `loadData/saveData` through `lvSyncSafePersist`; syncs the 5-shard `ecosystem-reliability` suite (`generated=54`); and thins `kernel-readonly` / `isKernel38Host` adapters over shared lv-kit. User Markdown, local storage format and tracked `package.zip.sha256` are unchanged.
 
-- **W5-B3 P3-2a–2g sharedSlots migration (root PR #69/#70/#71/#72/#74/#75)**: migrates 55 keys into canonical sharedSlots across notice-kit / lv-doctor / ai-hub / ba-store / compass / compass-dock / compass-daily / compass-settings (legacy mirror retained so old plugins can still read/write `__LV_*__`); P3-0 dead cleanup was already included in 12.70.
-- **Stage B sync-kit (PR #101, root `4dd62d07`)**: `.lv-kit.lock.json` generated=45 (sourceCommit `2397956b`); updates `public/lv-kit-ai-hub.js` / `lv-kit-ba-store.js` / `lv-kit-compass.js` / `lv-kit-compass-daily.js` / `lv-kit-compass-dock.js` / `lv-kit-compass-settings.js` and `src/render/lv-notice-kit.ts` / `src/render/core/lv-doctor.ts` / `src/render/core/lv-shared-slots.ts`; no new public filenames, `plugin.json` unchanged; capture / reconcile / vault chunk bytes unchanged.
-- **Test fixture adaptation (commit `01c73ba6`)**: `tests/gh6-degraded38-banner.test.cjs`, `tests/journal-target-encrypted-notebook.test.cjs` and `tests/wo05-wave1-contract.test.cjs` now also transpile `core/lv-shared-slots.ts` and `core/lv-runtime-v2.ts` when transpiling lv-doctor (+2 lines each).
-- **Shared 12.71 base**: measured kit chunks (raw / gzip): `lv-kit-ai-hub.js` 98,589→100,939 (+2,350/+652), `lv-kit-ba-store.js` 213,288→221,067 (+7,779/+2,680), `lv-kit-compass.js` 270,666→272,596 (+1,930/+565), `lv-kit-compass-daily.js` 47,518→54,891 (+7,373/+2,584), `lv-kit-compass-dock.js` 132,075→139,478 (+7,403/+2,686), `lv-kit-compass-settings.js` 136,529→138,593 (+2,064/+571); budget thresholds are unchanged.
-- **Local build (2026-12-31, Windows, v2026.12.71 release prep)**: `dist/index.js` 1,695,046 B (gzip 521,129 B; ratchet 679,057 B / hard 700,000 B), `dist/index.css` 702,336 B, `dist/kernel.js` 53,676 B, `dist/plugin.json` 2,629 B (version 2026.12.71), `package.zip` 1,957,751 B / SHA-256 `3e90a5eb9fa040fd0a9e32cd3c59169126a7dcd010ca025ec29c8e3d06c99e45` (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.70 official sidecar until Linux Release writeback).
-- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release`, `pnpm test:ecosystem:reliability`, `node tests/accessibility-audit.test.cjs`, `node tests/visual-qa.cjs`, `node tests/mobile-touch-main-action.cjs` and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.71` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
+- **i18n cleanup & tighter ratchet (PR #104)**: removes 2 redundant alias copies and lowers the `index.js` ratchet baseline from 665,743 B to 525,000 B.
+- **IME, fetch timeout, link safety & IAL (PR #105/#107/#109)**: unifies keydown IME guards on `isImeComposing`; aborts timed-out kernel/secret/i18n fetches and adds `noopener`; adopts shared `lv-ial` / `lv-http` in `lifelog-append`, `occasion-siyuan-sync` and `weread-secret`.
+- **sync-safe persistence & sharded tests (PR #106/#108)**: adds `src/storage/sync-safe-hub.ts` routing non-L0 reads/writes through `lvSyncSafePersist` (defer during sync, 2500ms coalesced flush after sync-end, digest short-circuit, dispose on unload); syncs 5-shard reliability suite (81/81).
+- **Read-only & 3.8 adapters (PR #110)**: thins `kernel-readonly` and `isKernel38Host` over shared lv-kit; lock `generated=54`.
+- **Measured artifacts (2027-01-01, release prep)**: `dist/index.js` 1,707,093 B (gzip 525,976 B; ratchet 535,500 B / hard 700,000 B), `dist/index.css` 702,336 B, `dist/kernel.js` 57,751 B; final `package.zip` size and SHA-256 follow the actual `v2026.12.72` tag CI Release (tracked sidecar stays at the previous official release).
+- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release`, `pnpm test:ecosystem:reliability`, `check-redlines` and PR CI; final release artifacts follow the actual `v2026.12.72` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.71**: W5-B3 P3-2a–2g sharedSlots migration and 12.71 Stage B sync-kit (PR #101).
 - **v2026.12.70**: compass-daily chunk, P2 wave-4 six keys into sharedSlots, P3-0 dead cleanup and Stage B sync-kit (PR #98).
 - **v2026.12.69**: W5-B3 sharedSlots migration (P1 canonical registry + P2 three waves) and Stage B sync-kit (PR #95).
 - **v2026.12.67**: microkernel version injection & runtime dedupe, settings a11y and W5-A3 date property regression (PR #88/#89).

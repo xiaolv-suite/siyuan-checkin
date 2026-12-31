@@ -1,5 +1,12 @@
 # 当前状态与开放待办指针
 
+## v2026.12.72 发版准备（未发布）
+
+- 源码版本：`2026.12.72`（发版准备，待 tag CI Release 后回写实际资产）。
+- 变更范围：PR #104（T-W2-09 移除 2 份冗余 i18n 别名副本并下调 `index.js` ratchet 至 525,000 B）、PR #105/#107/#109（T-W2-16 `isImeComposing`、fetch 超时 abort、外链 `noopener` 及共享 `lv-ial`/`lv-http`）、PR #106（T-W4-02 Stage B `ecosystem-reliability` 5 分片 + 薄 shim）、PR #108（T-W2-12 `src/storage/sync-safe-hub.ts` 非 L0 汇聚接入 `lvSyncSafePersist`）、PR #110（T-W2-17 `kernel-readonly` 与 `isKernel38Host` 薄壳）；lock generated=54；不改用户 Markdown、本地存储格式与 tracked `package.zip.sha256`（保持 v2026.12.71 官方资产回写值）。
+- 本地构建（2027-01-01，Windows TZ=UTC，v2026.12.72 发版准备）：`dist/index.js` 1,707,093 B（gzip 525,976 B，ratchet 535,500 B / hard 700,000 B）、`dist/index.css` 702,336 B、`dist/kernel.js` 57,751 B、`dist/plugin.json` 2,629 B（version 2026.12.72）、`package.zip` 1,827,295 B / SHA-256 `8e20d9348fc4a8981de7bfdc9a488e8a3555f11f74e64de3389b776cb0960878`（本地快照）。
+- 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`check-redlines` 与 PR CI 复核；制品与散列以 `v2026.12.72` tag CI Release 实际资产为准。
+
 ## v2026.12.71 发布记录（已发布 GitHub Release id `505426250`）
 
 - 源码版本：`2026.12.71`（已发布 GitHub Release id `505426250`，published `2026-12-31T13:57:47Z`）。
