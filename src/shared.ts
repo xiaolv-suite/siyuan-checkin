@@ -188,7 +188,7 @@ export function renderRecordNote(note: string): string {
     let cursor = 0;
     return spans.map((span) => {
         const prefix = escapeHtml(localized.slice(cursor, span.start));
-        const link = `<a href="${escapeHtml(span.url)}" title="${escapeHtml(t("anchor.openBlock"))}" target="_blank" rel="noreferrer">${escapeHtml(span.label)}</a>`;
+        const link = `<a href="${escapeHtml(span.url)}" title="${escapeHtml(t("anchor.openBlock"))}" target="_blank" rel="noopener noreferrer">${escapeHtml(span.label)}</a>`;
         cursor = span.end;
         return prefix + link;
     }).join("") + escapeHtml(localized.slice(cursor));

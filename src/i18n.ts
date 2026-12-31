@@ -98,25 +98,43 @@ export function isPluginDictionaryLoaded(language: PluginLanguage): boolean {
     return loadDictionarySync(normalizeLanguage(language));
 }
 
+export const DEFAULT_I18N_FETCH_TIMEOUT_MS = 15000;
+
 /** 按需加载某语种词库（浏览器 fetch JSON；Node 测试同步源可用时直接返回）。 */
-export function loadPluginLanguage(language: PluginLanguage): Promise<void> {
+export function loadPluginLanguage(
+    language: PluginLanguage,
+    options: { timeoutMs?: number; fetchImpl?: typeof fetch } = {},
+): Promise<void> {
     const lang = normalizeLanguage(language);
     current = lang;
     if (loadDictionarySync(lang)) return Promise.resolve();
     const pending = PENDING_LOADS[lang];
     if (pending) return pending;
     const task = (async () => {
-        if (typeof fetch !== "function") {
+        if (!options.fetchImpl && typeof fetch !== "function") {
             throw new Error(`i18n dictionary is unavailable for locale: ${lang}`);
         }
         const url = resolveLocaleAssetUrl(lang);
-        const response = await fetch(url, {cache: "no-cache"});
-        if (!response.ok) {
-            throw new Error(`Failed to load i18n dictionary (${response.status}): ${url}`);
-        }
-        const parsed = await response.json();
-        if (!tryRegisterDictionary(lang, parsed)) {
-            throw new Error(`Invalid i18n dictionary payload: ${url}`);
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+            if (controller) {
+                timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_I18N_FETCH_TIMEOUT_MS);
+            }
+            const init: RequestInit = {
+                cache: "no-cache",
+                ...(controller ? {signal: controller.signal} : {}),
+            };
+            const response = options.fetchImpl ? await options.fetchImpl(url, init) : await fetch(url, init);
+            if (!response.ok) {
+                throw new Error(`Failed to load i18n dictionary (${response.status}): ${url}`);
+            }
+            const parsed = await response.json();
+            if (!tryRegisterDictionary(lang, parsed)) {
+                throw new Error(`Invalid i18n dictionary payload: ${url}`);
+            }
+        } finally {
+            if (timer) clearTimeout(timer);
         }
     })();
     PENDING_LOADS[lang] = task;

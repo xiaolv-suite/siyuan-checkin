@@ -113,6 +113,25 @@ const {createBackupEnvelopeFromBuckets} = require(path.join(tempDir, "src/backup
         const clearRes = await saveWereadSecretToHost("", mockFetch);
         assert.equal(clearRes.ok, true);
         assert.equal(resolveWereadApiKey(undefined), "", "清空密钥后必须同步从秘密库移除");
+
+        // setSecrets 挂起时必须有界超时并 abort 底层 fetch
+        let aborted = false;
+        let capturedSignal = null;
+        const hangingFetch = (url, init) => {
+            capturedSignal = init.signal;
+            return new Promise((_, reject) => {
+                init.signal.addEventListener("abort", () => {
+                    aborted = true;
+                    reject(Object.assign(new Error("aborted"), {name: "AbortError"}));
+                });
+            });
+        };
+        const started = Date.now();
+        const timeoutRes = await saveWereadSecretToHost("wrk-timeout", hangingFetch, {timeoutMs: 20});
+        assert.equal(timeoutRes.ok, false);
+        assert.equal(aborted, true, "setSecrets 超时必须 abort 底层 fetch");
+        assert.ok(capturedSignal instanceof AbortSignal);
+        assert.ok(Date.now() - started < 1000, "超时后应立即返回失败结果");
     } finally {
         if (prevWindow === undefined) delete globalThis.window;
         else globalThis.window = prevWindow;
