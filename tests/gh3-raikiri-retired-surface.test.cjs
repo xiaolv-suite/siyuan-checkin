@@ -3,6 +3,7 @@
 // 负向：新雷切不得被调用 registerHomeModule，也不得再抛出 HOME_SURFACE_RETIRED。
 // 正向：旧雷切每次加载只注册一次，重复调用幂等；无能力元数据的旧桥仍按函数注册。
 "use strict";
+require("./helpers/shared-lunar-resolver.cjs");
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

@@ -58,6 +58,9 @@ function loadWithMocks(relPath, mocks = {}, globals = {}) {
     return withGlobals(globals, () => {
         new Function("require", "module", "exports", compiled)((spec) => {
             if (Object.prototype.hasOwnProperty.call(mocks, spec)) return mocks[spec];
+            if (spec === "./core/lv-shared-slots" || spec === "./core/lv-shared-slots.ts") {
+                return require(path.join(srcDir, "render", "core", "lv-shared-slots.ts"));
+            }
             throw new Error(`Unmocked require in ${relPath}: ${spec}`);
         }, mod, mod.exports);
         return mod.exports;

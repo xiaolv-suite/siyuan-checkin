@@ -10,7 +10,11 @@ const ts = require("typescript");
 
 const repoRoot = path.resolve(__dirname, "..", "..");
 const sharedLunarTs = path.join(repoRoot, "src", "render", "core", "lv-lunar.ts");
+const sharedSlotsTs = path.join(repoRoot, "src", "render", "core", "lv-shared-slots.ts");
+const runtimeV2Ts = path.join(repoRoot, "src", "render", "core", "lv-runtime-v2.ts");
 const SHARED_LUNAR_RE = /(?:^|[\\/])render[\\/]core[\\/]lv-lunar(?:\.ts)?$/;
+const SHARED_SLOTS_RE = /(?:^|[\\/])render[\\/]core[\\/]lv-shared-slots(?:\.ts)?$/;
+const RUNTIME_V2_RE = /(?:^|[\\/])render[\\/]core[\\/]lv-runtime-v2(?:\.ts)?$/;
 
 if (!globalThis.__CHECKIN_SHARED_LUNAR_RESOLVER__) {
     globalThis.__CHECKIN_SHARED_LUNAR_RESOLVER__ = true;
@@ -32,9 +36,11 @@ if (!globalThis.__CHECKIN_SHARED_LUNAR_RESOLVER__) {
         try {
             return originalResolve.call(this, request, parent, isMain, options);
         } catch (error) {
-            if (typeof request === "string" && SHARED_LUNAR_RE.test(request.replace(/\\/g, "/")) && fs.existsSync(sharedLunarTs)) {
-                return sharedLunarTs;
-            }
+            const reqNorm = typeof request === "string" ? request.replace(/\\/g, "/") : "";
+            const parentNorm = parent && typeof parent.filename === "string" ? parent.filename.replace(/\\/g, "/") : "";
+            if (SHARED_LUNAR_RE.test(reqNorm) && fs.existsSync(sharedLunarTs)) return sharedLunarTs;
+            if ((SHARED_SLOTS_RE.test(reqNorm) || (reqNorm === "./core/lv-shared-slots" && /\/src\/render\/lv-notice-kit\.js$/.test(parentNorm))) && fs.existsSync(sharedSlotsTs)) return sharedSlotsTs;
+            if ((RUNTIME_V2_RE.test(reqNorm) || (reqNorm === "./lv-runtime-v2" && /\/(?:core\/)?lv-shared-slots\.(?:js|ts)$/.test(parentNorm))) && fs.existsSync(runtimeV2Ts)) return runtimeV2Ts;
             throw error;
         }
     };
