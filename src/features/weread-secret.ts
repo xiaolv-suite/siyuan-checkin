@@ -3,6 +3,8 @@
    - 密钥统一通过思源官方 /api/setting/setSecrets 存入冻结槽位 lv_checkin_weread_api_key；
    - 运行时优先使用显式/内存传入，其次读取 plugin.getSecret / window.siyuan.config.secrets.items。 */
 
+import { fetchWithTimeout } from "../render/core/lv-http";
+
 export const WEREAD_SECRET_SLOT = "lv_checkin_weread_api_key";
 export const DEFAULT_WEREAD_SECRET_TIMEOUT_MS = 10000;
 
@@ -64,7 +66,6 @@ export async function saveWereadSecretToHost(
         return {ok: false, readOnlyFallback: true, reason: "fetch_unavailable"};
     }
     const task = wereadSecretWriteQueue.catch(() => undefined).then(async () => {
-        let timer: ReturnType<typeof setTimeout> | undefined;
         try {
             const existingItems: Array<{name: string; value: string; allowedHosts?: string[] | null}> = Array.isArray(w?.siyuan?.config?.secrets?.items)
                 ? w.siyuan.config.secrets.items.filter(Boolean).map((it: any) => ({
@@ -86,15 +87,13 @@ export async function saveWereadSecretToHost(
             } else if (idx >= 0) {
                 nextItems.splice(idx, 1);
             }
-            const controller = typeof AbortController === "function" ? new AbortController() : null;
-            if (controller) {
-                timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_WEREAD_SECRET_TIMEOUT_MS);
-            }
-            const resp = await fetchImpl("/api/setting/setSecrets", {
+            const resp = await fetchWithTimeout("/api/setting/setSecrets", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
                 body: JSON.stringify({items: nextItems}),
-                ...(controller ? {signal: controller.signal} : {}),
+            }, {
+                timeoutMs: options.timeoutMs ?? DEFAULT_WEREAD_SECRET_TIMEOUT_MS,
+                fetchFn: fetchImpl,
             });
             if (resp.status === 401 || resp.status === 403) {
                 return {ok: false, readOnlyFallback: true, reason: `http_${resp.status}`};
@@ -121,8 +120,6 @@ export async function saveWereadSecretToHost(
             return {ok: true};
         } catch (err: any) {
             return {ok: false, reason: err?.message || "setSecrets_error"};
-        } finally {
-            if (timer) clearTimeout(timer);
         }
     });
     wereadSecretWriteQueue = task;

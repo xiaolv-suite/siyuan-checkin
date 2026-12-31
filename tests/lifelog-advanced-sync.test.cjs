@@ -13,10 +13,17 @@ console.log("Starting lifelog-advanced-sync tests...");
 
 const root = path.join(__dirname, "..");
 const srcAppend = fs.readFileSync(path.join(root, "src", "features", "lifelog-append.ts"), "utf8");
-const jsCode = ts.transpileModule(srcAppend, {compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS}}).outputText;
-const moduleFn = new Function("module", "exports", jsCode);
+const compilerOptions = {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS};
+const jsCode = ts.transpileModule(srcAppend, {compilerOptions}).outputText;
+const lvIalModule = {exports: {}};
+new Function("module", "exports", ts.transpileModule(fs.readFileSync(path.join(root, "src", "render", "core", "lv-ial.ts"), "utf8"), {compilerOptions}).outputText)(lvIalModule, lvIalModule.exports);
+const appendRequire = (id) => {
+    if (id === "../render/core/lv-ial") return lvIalModule.exports;
+    return require(id);
+};
+const moduleFn = new Function("module", "exports", "require", jsCode);
 const mod = {exports: {}};
-moduleFn(mod, mod.exports);
+moduleFn(mod, mod.exports, appendRequire);
 const {previewTodayLifelogMarkdown, formatLifelogEntry} = mod.exports;
 
 /* ---------------------------------------------------------

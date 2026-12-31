@@ -22,6 +22,7 @@ const transpile = (relative) => {
     "src/model.ts",
     "src/shared.ts",
     "src/analytics.ts",
+    "src/render/core/lv-ial.ts",
     "src/features/lifelog-append.ts"
 ].forEach(transpile);
 

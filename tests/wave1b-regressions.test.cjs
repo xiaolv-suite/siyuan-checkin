@@ -49,6 +49,7 @@ try {
         "occasions.ts",
         "features/occasion-ics.ts",
         "features/import-conflicts.ts",
+        "render/core/lv-ial.ts",
         "features/lifelog-append.ts",
         "features/yeguif-adapter.ts",
         "features/note-anchor.ts",

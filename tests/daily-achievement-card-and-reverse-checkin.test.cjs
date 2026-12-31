@@ -13,7 +13,7 @@ const transpile = (relative) => {
     fs.writeFileSync(target, ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText);
 };
 
-["src/features/lifelog-append.ts"].forEach(transpile);
+["src/features/lifelog-append.ts", "src/render/core/lv-ial.ts"].forEach(transpile);
 const lifelog = require(path.join(outputRoot, "src/features/lifelog-append.js"));
 
 console.log("Starting Daily Achievement Card & Reverse Checkin tests...");
@@ -39,6 +39,23 @@ assert.ok(md.includes("> - [x] **深度写作** (1200字) `🔥 突破` —— �
 assert.ok(md.includes("> - [x] **晚间复盘** `⚪ 保底`"));
 assert.ok(md.includes("custom-type=\"daily-achievement\""));
 assert.ok(md.includes("custom-checkin-id=\"item-1\""));
+
+const lvIal = require(path.join(outputRoot, "src", "render", "core", "lv-ial.js"));
+
+/* 1b. IAL 值转义：引号/&/< >/换行不注入第二条 IAL，可往返解析且换行折叠为空格 */
+const evilInput = {
+    date: "2026-11-08",
+    items: [
+        {itemId: 'item"a&b\n{: evil="1"}', itemName: "A & <B>", completed: true, tier: "base"},
+    ],
+};
+const evilMd = lifelog.formatDailyAchievementCardMarkdown(evilInput);
+assert.equal(lvIal.hasConsecutiveIalLines(evilMd), false, "成就卡不得出现连续 IAL 行");
+assert.equal(evilMd.includes('{: evil="1"}'), false, "itemId 中的引号/换行不得注入新 IAL");
+const evilIalLine = evilMd.split("\n").find((line) => line.includes("custom-checkin-id="));
+assert.ok(evilIalLine);
+assert.equal(lvIal.parseIalAttrMap(evilIalLine)["custom-checkin-id"], 'item"a&b {: evil="1"}');
+assert.equal(lvIal.parseIalLine(evilMd.trim().split("\n").pop())["custom-type"], "daily-achievement");
 
 /* 2. parseProtyleCheckboxMutation 反向复选框勾选联动解析 */
 // 场景 A：从 DOM customAttrs 解析勾选
