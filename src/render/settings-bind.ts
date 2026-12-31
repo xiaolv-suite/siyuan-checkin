@@ -1,6 +1,7 @@
 /* T-W3-01: bindSettings extracted from src/index.ts (main entry) into settings-view.chunk.js.
    The function receives the plugin instance as host so the lazy chunk owns the 2.4K-line settings
    binding logic while the main entry only delegates. */
+import { isImeComposing } from "./core/lv-ime";
 import {t} from "../i18n";
 import {openConfirmDialog, showMessage} from "./notice";
 import {importObsidianHabitsInto} from "../plugin-ops";
@@ -1421,7 +1422,7 @@ const settings = host.settingsStateForRoot(root);
                 docInput.focus({preventScroll: true});
             });
             searchInput.addEventListener("keydown", (event) => {
-                if (event.isComposing || event.keyCode === 229) return;
+                if (isImeComposing(event)) return;
                 if (event.key === "Escape" && !listBox.hidden) { hideList(); }
             });
         }
@@ -1810,7 +1811,7 @@ const settings = host.settingsStateForRoot(root);
                 }
             });
             dialog.element.addEventListener("keydown", (event: KeyboardEvent) => {
-                if (event.isComposing || event.keyCode === 229) return;
+                if (isImeComposing(event)) return;
                 const focusable = Array.from(dialog.element.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex]:not([tabindex="-1"])'));
                 const first = focusable[0] || null;
                 const last = focusable[focusable.length - 1] || null;

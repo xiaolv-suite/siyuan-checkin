@@ -1,5 +1,6 @@
 /* 页面导航与回顾/归档控件绑定：从 index.ts 外置（T-022）。
    宿主成员经 BindPageNavigationHost 结构化接口声明。 */
+import { isImeComposing } from "./core/lv-ime";
 import {t} from "../i18n";
 import {buildWeeklyReportMarkdown} from "../features/report";
 import {buildReviewComparison, getPreviousReviewRange, type ReviewComparison} from "../features/review-comparison";
@@ -1667,7 +1668,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
     });
     /* 归档搜索框内按 Esc = 清除筛选并回到列表（与清除按钮同一条路径）。 */
     archivedSearch?.addEventListener("keydown", (event) => {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key !== "Escape" || !archivedSearch.value) return;
         if (archivedSearchTimer !== undefined) window.clearTimeout(archivedSearchTimer);
         writeArchivedQuery("");
@@ -1907,7 +1908,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             }
         });
         dialog.element.addEventListener("keydown", (event: KeyboardEvent) => {
-            if (event.isComposing || event.keyCode === 229) return;
+            if (isImeComposing(event)) return;
             const focusable = Array.from(dialog.element.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'));
             const first = focusable[0] || null;
             const last = focusable[focusable.length - 1] || null;
@@ -2011,7 +2012,7 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             }
         });
         preview.element.addEventListener("keydown", (event: KeyboardEvent) => {
-            if (event.isComposing || event.keyCode === 229) return;
+            if (isImeComposing(event)) return;
             const focusable = Array.from(preview.element.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex]:not([tabindex="-1"])'));
             const first = focusable[0] || null;
             const last = focusable[focusable.length - 1] || null;

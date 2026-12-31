@@ -1,5 +1,6 @@
 /* 快速弹窗生命周期：从 index.ts 外置（T-022）。
    含窗口尺寸偏好、移动端 topbar 按钮与「小驴速切」快捷动作注册。 */
+import { isImeComposing } from "./core/lv-ime";
 import {t} from "../i18n";
 import { getFrontend, Dialog } from "siyuan";
 import { openConfirmDialog, showMessage } from "./notice";
@@ -243,7 +244,7 @@ export function openQuickDialogFor(host: QuickDialogHost): void {
        2. 普通 Esc 关闭前核验未保存草稿确认；
        3. Tab 键在首末元素之间闭环 Focus Trap。 */
     dialog.element.addEventListener("keydown", (event: KeyboardEvent) => {
-        if (event.isComposing || event.keyCode === 229) {
+        if (isImeComposing(event)) {
             event.stopPropagation();
             return;
         }

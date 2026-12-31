@@ -65,7 +65,7 @@ assert.ok(imageBlock.includes("![跑步](assets/running.png)"), "Markdown block 
 
 // 2. T-1903 搜索输入框键盘防护
 assert.ok(srcBindToday.includes('search?.addEventListener("keydown"'), "bind-today.ts must attach keydown listener to search input");
-assert.ok(srcBindToday.includes("if (event.isComposing || event.keyCode === 229) return;"), "search keydown must check composing state");
+assert.ok(srcBindToday.includes("if (isImeComposing(event)) return;"), "search keydown must check composing state via shared isImeComposing");
 assert.ok(srcBindToday.includes('event.key === "Enter"'), "search keydown must handle Enter key");
 assert.ok(srcBindToday.includes('event.key === "Escape"'), "search keydown must handle Escape key");
 

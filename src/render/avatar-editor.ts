@@ -1,3 +1,4 @@
+import { isImeComposing } from "./core/lv-ime";
 import {t} from "../i18n";
 
 export const AVATAR_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -107,7 +108,7 @@ export function openAvatarEditor(source: File | string, themeRoot: HTMLElement, 
     });
     cancelButtons.forEach(btn => btn.addEventListener("click", () => {if (!saving) close();}));
     dialog.addEventListener("keydown", (event: KeyboardEvent) => {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Escape") {
             event.preventDefault();
             if (!saving) close();

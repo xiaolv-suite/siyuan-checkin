@@ -146,6 +146,7 @@ assert.match(v5Components, /\.lc-checkin--editor \.lc-checkin__editor-actions[\s
                 lvNotify: {},
                 lvSurfaceStack: {push: () => () => {}, top: () => null},
             };
+            { const __ime = typeof specifier !== "undefined" ? specifier : typeof spec !== "undefined" ? spec : typeof request !== "undefined" ? request : ""; if (/core\/lv-ime$/.test(String(__ime))) return { isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process")) }; }
             throw new Error(`unexpected require: ${spec}`);
         },
         document: {querySelector: () => null, documentElement: {getAttribute: () => "light"}},

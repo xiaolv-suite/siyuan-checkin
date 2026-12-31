@@ -113,6 +113,7 @@ function transpile(relPath) {
             if (spec === "./lv-focus-trap") return { getFocusableElements: () => [] };
             if (spec === "./lv-notice-kit") return { lvSurfaceStack: { push: () => () => {}, top: () => null } };
             if (spec === "./notice") return { showMessage: () => {} };
+            if (spec === "./core/lv-ime") return { isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process")) };
             throw new Error(`Unexpected require: ${spec}`);
         },
         document: { activeElement: null, querySelector: () => null },

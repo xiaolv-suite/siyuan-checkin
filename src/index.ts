@@ -1,3 +1,4 @@
+import { isImeComposing } from "./render/core/lv-ime";
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
 import {DEFAULT_KERNEL_POST_TIMEOUT_MS, KERNEL_ENDPOINTS, createDocWithMd, getIDsByHPath, insertBlock, kernelPost as postKernelRequest, lsNotebooks, rawKernelFetch} from "./api/kernel";
 import {installLvNoticeRuntime, bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findTodayDailyNoteProbe, isLvSyncLockError, isSiyuanSyncInProgress, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, resolveOrCreateTodayDailyNoteResult, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, XIAOLV_DIARY_ZONE_HEADING, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
@@ -12290,7 +12291,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             }
         });
         dialog.element.addEventListener("keydown", (event: KeyboardEvent) => {
-            if (event.isComposing || event.keyCode === 229) {
+            if (isImeComposing(event)) {
                 event.stopPropagation();
                 return;
             }
@@ -12441,7 +12442,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             dismiss: () => { dialog.destroy(); return true; },
         }) ?? null;
         dialog.element.addEventListener("keydown", (event: KeyboardEvent) => {
-            if (event.isComposing || event.keyCode === 229) {
+            if (isImeComposing(event)) {
                 event.stopPropagation();
                 return;
             }

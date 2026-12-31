@@ -1,3 +1,4 @@
+import { isImeComposing } from "./core/lv-ime";
 import { Dialog } from "siyuan";
 import { t } from "../i18n";
 import { escapeHtml } from "../shared";
@@ -138,7 +139,7 @@ export function openPromptDialog(options: PromptDialogOptions): Promise<string |
             }
         });
         el.addEventListener?.("keydown", (event: KeyboardEvent) => {
-            if (event.isComposing || event.keyCode === 229) {
+            if (isImeComposing(event)) {
                 event.stopPropagation();
                 return;
             }
@@ -234,7 +235,7 @@ export function openConfirmDialog(options: ConfirmDialogOptions): Promise<boolea
             }
         });
         el.addEventListener?.("keydown", (event: KeyboardEvent) => {
-            if (event.isComposing || event.keyCode === 229) {
+            if (isImeComposing(event)) {
                 event.stopPropagation();
                 return;
             }

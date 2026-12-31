@@ -6,6 +6,7 @@
  * “### 今日打卡与行动”子小节。
  */
 
+import { isImeComposing } from "./core/lv-ime";
 import { Dialog } from "siyuan";
 import { t } from "../i18n";
 import { escapeHtml, isSafeIconImage, renderIconMarkup } from "../shared";
@@ -351,7 +352,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
 
     onWindowKeydown = (evt: KeyboardEvent) => {
         if (destroyed) return;
-        if (evt.isComposing || composing || evt.keyCode === 229) {
+        if (composing || isImeComposing(evt)) {
             return;
         }
         if (evt.key === "Escape") {
@@ -368,7 +369,7 @@ export function openMicroReflectionDialog(deps: MicroReflectionDialogDeps): Dial
 
     // 键盘防护与 IME 合成期让路（Tab 焦点闭环 + Esc 兜底）
     el.addEventListener("keydown", (evt: KeyboardEvent) => {
-        if (evt.isComposing || composing || evt.keyCode === 229) {
+        if (composing || isImeComposing(evt)) {
             evt.stopPropagation();
             return;
         }

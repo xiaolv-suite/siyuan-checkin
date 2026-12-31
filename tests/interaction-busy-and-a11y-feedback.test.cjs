@@ -47,8 +47,8 @@ console.log("  ✓ Check 4: Undo record debounce & busy attribute verified");
 
 // 验证 amount 输入框 IME composition 保护
 assert.ok(
-    bindTodaySource.includes("if (event.isComposing || event.keyCode === 229) return;\n            if (event.key !== \"Enter\") return;"),
-    "amount keydown must guard against IME composing and keyCode 229"
+    bindTodaySource.includes("if (isImeComposing(event)) return;\n            if (event.key !== \"Enter\") return;"),
+    "amount keydown must guard against IME composing via shared isImeComposing"
 );
 console.log("  ✓ Check 5: Amount keydown IME composition guard verified");
 

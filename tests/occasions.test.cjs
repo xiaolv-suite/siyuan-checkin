@@ -76,6 +76,7 @@ const reminders = require(path.join(path.dirname(output), "reminders.js"));
         if (id === "../features/editor-draft") return editorDraftModule.exports;
         if (id === "../features/occasion-preview") return occasionPreviewModule.exports;
         if (["../i18n", "../model", "../shared", "../lunar", "siyuan", "../features/a11y-focus-announcer", "../date-keys", "./lv-notice-kit", "./notice"].includes(id)) return {showMessage: () => {}, applyOccasionValidationFeedback: () => null, daysBetweenHalfOpen: () => 0, lvNotify: {inline: () => {}, capsule: () => {}, card: () => {}}, lvTicker: {subscribe: () => () => {}, onDateCross: () => () => {}}, withDocLock: (_docId, task) => task()};
+        if (id === "./core/lv-ime") return {isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process"))};
         throw new Error(`Unexpected occasion binding dependency ${id}`);
     }, module, module.exports);
     const fields = Object.fromEntries(Object.entries({recurrence: "monthly", monthlySubtype: "nthweek", annualSubtype: "byday", annualNth: "3"}).map(([name, value]) => [name, {value, listeners: {}, addEventListener(event, handler) { this.listeners[event] = handler; }}]));
@@ -417,6 +418,7 @@ for (const key of ["occ.milestoneDays", "occ.milestoneMonthly", "occ.milestoneYe
             if (id === "../features/occasion-preview") return occPreviewMod.exports;
             if (id === "../i18n") return {t: (k) => k};
             if (["../model", "../shared", "../lunar", "siyuan", "../features/a11y-focus-announcer", "../date-keys", "./lv-notice-kit", "./notice"].includes(id)) return {dateKey: () => "2026-11-27", currentCalendarDate: () => new Date(2026, 10, 27), escapeHtml: (s) => String(s), isValidLocalDateInput: () => true, showMessage: () => {}, openConfirmDialog: ({message}) => Promise.resolve(globalThis.window?.confirm ? Boolean(globalThis.window.confirm(message)) : false), applyOccasionValidationFeedback: () => null, daysBetweenHalfOpen: () => 0, lvNotify: {inline: () => {}, capsule: () => {}, card: () => {}}, lvTicker: {subscribe: () => () => {}, onDateCross: () => () => {}}, withDocLock: (_d, task) => task()};
+            if (id === "./core/lv-ime") return {isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process"))};
             throw new Error(`Unexpected dep ${id}`);
         }, mod, mod.exports);
         mod.exports.bindOccasionsHandlers(fakeRoot, {

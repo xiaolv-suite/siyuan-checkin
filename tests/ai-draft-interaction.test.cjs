@@ -42,8 +42,8 @@ const i18nTs = require("./i18n-dictionary-source.cjs")();
 // 3. 键盘回车与 IME 组合态防误触断言 (IME Composition Guard)
 {
     assert.ok(bindEditorTs.includes('e.key === "Enter"'), "bind-editor.ts must support Enter key submission");
-    assert.ok(bindEditorTs.includes('e.isComposing') && bindEditorTs.includes('keyCode === 229'),
-        "bind-editor.ts must guard IME composition state (isComposing || keyCode === 229) to prevent premature submit");
+    assert.ok(bindEditorTs.includes('isImeComposing(e)') && bindEditorTs.includes('from "./core/lv-ime"'),
+        "bind-editor.ts must guard IME composition state via shared isImeComposing to prevent premature submit");
 }
 
 // 4. 清空与错误焦点恢复断言 (Focus Restoration on Error & Clear)

@@ -157,6 +157,7 @@ assert.match(
             if (id === "./lv-focus-trap") return { getFocusableElements: () => [] };
             if (id === "./lv-notice-kit") return { bindVisualViewportInset: () => () => {}, lvSurfaceStack: { push: () => () => {}, top: () => null } };
             if (id === "./notice") return { showMessage: () => {} };
+            if (id === "./core/lv-ime") return { isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process")) };
             throw new Error(`Unexpected import in test: ${id}`);
         },
         document: { activeElement: null, querySelector: () => null },
