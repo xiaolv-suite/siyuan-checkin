@@ -13,6 +13,22 @@ function transpile(relPath) {
     return ts.transpileModule(read(relPath), { compilerOptions, fileName: relPath }).outputText;
 }
 
+function loadVmModule(relPath, extra = {}) {
+    const mod = { exports: {} };
+    const ctx = vm.createContext({
+        module: mod, exports: mod.exports, console, setTimeout, clearTimeout, setInterval, clearInterval, ...extra,
+    });
+    vm.runInContext(transpile(relPath), ctx, { filename: relPath });
+    return mod;
+}
+const runtimeV2Mod = loadVmModule("src/render/core/lv-runtime-v2.ts");
+const sharedSlotsMod = loadVmModule("src/render/core/lv-shared-slots.ts", {
+    require: (spec) => {
+        if (spec === "./lv-runtime-v2") return runtimeV2Mod.exports;
+        throw new Error(`unexpected require: ${spec}`);
+    },
+});
+
 (async () => {
     /* 1. Zero window.prompt across src/ (excluding comments) */
     const srcFiles = [];
@@ -45,6 +61,10 @@ function transpile(relPath) {
             Element: class {},
             getComputedStyle: () => ({ display: "block", visibility: "visible" }),
             setTimeout,
+            require: (spec) => {
+                if (spec === "./core/lv-shared-slots" || spec === "./core/lv-shared-slots.ts") return sharedSlotsMod.exports;
+                throw new Error(`unexpected require: ${spec}`);
+            },
         }));
         const visibleBtn = {
             hasAttribute: () => false,
