@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：v2026.12.71** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.72** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,20 +28,21 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.71 · W5-B3 P3-2a–2g sharedSlots 迁移与 12.71 Stage B sync-kit）
+## 🚀 本次更新要点（v2026.12.72 · i18n 收尾、共享原语与 sync-safe 持久化）
 
-> 本版为 2026.12.71 统一发版：打卡仓同步 W5-B3 P3-2a–2g 将 55 个旧全局键迁入 canonical sharedSlots（P3-0 死清理已含于 12.70）；基于根仓冻结 master `4dd62d07` 执行 Stage B `sync-kit --emit-lock`（PR #101），`.lv-kit.lock.json`（generated=45）同步 `lv-notice-kit.ts` / `core/lv-doctor.ts` / `core/lv-shared-slots.ts` 与 6 个重建 chunk（ai-hub/ba-store/compass/compass-settings/daily/dock），无新增 public 文件名，`plugin.json` 未改（`publish.resources` 保持 23 项）。不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+> 本版为 2026.12.72 统一发版之打卡仓：移除 2 份冗余 i18n 别名副本并下调 `index.js` 棘轮至 525,000 B；统一 `isImeComposing`、fetch 超时 abort、外链 `noopener` 及共享 `lv-ial` / `lv-http`；非 L0 `loadData/saveData` 接入 `lvSyncSafePersist`；同步 `ecosystem-reliability` 5 分片 + 薄 shim（lock generated=54）；收敛 `kernel-readonly` 与 `isKernel38Host` 薄壳。不改用户 Markdown、本地存储格式与 tracked `package.zip.sha256`。
 
-- **W5-B3 P3-2a–2g sharedSlots 迁移（根仓 PR #69/#70/#71/#72/#74/#75）**：notice-kit / lv-doctor / ai-hub / ba-store / compass / compass-dock / compass-daily / compass-settings 累计 55 键迁入 canonical sharedSlots（legacy mirror 保留，旧插件读写 `__LV_*__` 兼容）；P3-0 死清理已含于 12.70。
-- **Stage B sync-kit（PR #101，根仓 `4dd62d07`）**：`.lv-kit.lock.json` generated=45（sourceCommit `2397956b`）；更新 `public/lv-kit-ai-hub.js` / `lv-kit-ba-store.js` / `lv-kit-compass.js` / `lv-kit-compass-daily.js` / `lv-kit-compass-dock.js` / `lv-kit-compass-settings.js` 与 `src/render/lv-notice-kit.ts` / `src/render/core/lv-doctor.ts` / `src/render/core/lv-shared-slots.ts`；无新增 public 文件名，`plugin.json` 未改；capture / reconcile / vault 分包字节 0 变化。
-- **测试夹具适配（提交 `01c73ba6`）**：`tests/gh6-degraded38-banner.test.cjs`、`tests/journal-target-encrypted-notebook.test.cjs`、`tests/wo05-wave1-contract.test.cjs` 在临时目录 transpile lv-doctor 时一并 transpile `core/lv-shared-slots.ts` 与 `core/lv-runtime-v2.ts`（各 +2 行）。
-- **12.71 公共底座**：kit 分包实测（raw / gzip）：`lv-kit-ai-hub.js` 98,589→100,939（+2,350/+652）、`lv-kit-ba-store.js` 213,288→221,067（+7,779/+2,680）、`lv-kit-compass.js` 270,666→272,596（+1,930/+565）、`lv-kit-compass-daily.js` 47,518→54,891（+7,373/+2,584）、`lv-kit-compass-dock.js` 132,075→139,478（+7,403/+2,686）、`lv-kit-compass-settings.js` 136,529→138,593（+2,064/+571）；未改预算阈值。
-- **本地构建（2026-12-31，Windows，v2026.12.71 发版准备）**：`dist/index.js` 1,695,046 B（gzip 521,129 B，ratchet 679,057 B / hard 700,000 B）、`dist/index.css` 702,336 B、`dist/kernel.js` 53,676 B、`dist/plugin.json` 2,629 B（version 2026.12.71）、`package.zip` 1,957,751 B / SHA-256 `3e90a5eb9fa040fd0a9e32cd3c59169126a7dcd010ca025ec29c8e3d06c99e45`（本地 Windows 快照；tracked `package.zip.sha256` 保持 v2026.12.70 官方 sidecar 等 Linux Release 回写）。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`node tests/accessibility-audit.test.cjs`、`node tests/visual-qa.cjs`、`node tests/mobile-touch-main-action.cjs`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.71` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+- **i18n 瘦身与棘轮收紧（PR #104）**：移除 2 份冗余别名副本，`index.js` ratchet 由 665,743 B 下调至 525,000 B。
+- **IME / fetch 超时 / 外链安全 / IAL（PR #105/#107/#109）**：keydown IME 守卫统一走 `isImeComposing`；内核/密钥/词库 fetch 改为真正超时 abort，外链补 `noopener`；`lifelog-append` / `occasion-siyuan-sync` / `weread-secret` 接入共享 `lv-ial` / `lv-http`。
+- **sync-safe 持久化与测试分片（PR #106/#108）**：新增 `src/storage/sync-safe-hub.ts`，非 L0 读写汇聚接入 `lvSyncSafePersist`（同步中暂存、sync-end 2500ms 合并、摘要短路、卸载 dispose）；同步 5 分片可靠性测试（81/81）。
+- **只读与 3.8 适配器归位（PR #110）**：`kernel-readonly` 与 `isKernel38Host` 收敛为共享 lv-kit 薄壳，lock generated=54。
+- **实测产物（2027-01-01，发版准备）**：`dist/index.js` 1,707,093 B（gzip 525,976 B，ratchet 535,500 B / hard 700,000 B）、`dist/index.css` 702,336 B、`dist/kernel.js` 57,751 B；`package.zip` 大小与 SHA-256 以 `v2026.12.72` tag CI Release 实际资产为准（tracked sidecar 保持上一版官方值）。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`check-redlines` 与 PR CI 复核；发行资产以 `v2026.12.72` tag CI Release 实际资产为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.71**：W5-B3 P3-2a–2g sharedSlots 迁移与 12.71 Stage B sync-kit（PR #101）。
 - **v2026.12.70**：compass-daily 分包、P2 第四波 6 键迁入 sharedSlots、P3-0 死清理与 Stage B sync-kit（PR #98）。
 - **v2026.12.69**：W5-B3 sharedSlots 迁移（P1 canonical 注册表 + P2 三波旧全局）与 Stage B sync-kit（PR #95）。
 - **v2026.12.67**：微核版本注入与 runtime 去重、设置台 a11y 与 W5-A3 日期属性回归（PR #88/#89）。
