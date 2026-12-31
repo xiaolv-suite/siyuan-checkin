@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: v2026.12.68** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: v2026.12.69** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,18 +28,22 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.68 (chunk export global-leak fix, Doctor result-card contrast and Stage B sync-kit)
+## 🚀 What's New in v2026.12.69 (W5-B3 sharedSlots migration and Stage B sync-kit)
 
-> This 2026.12.68 unified release for Lv Check-in syncs root `526bf5dc` (W5-B3 P0: all 8 `public/lv-kit-*.js` wrap exports in an outer IIFE to remove the `__LV_KIT_CHUNK_EXPORT__` global leak; #53 Doctor result-card contrast; `lv-notice-kit.ts` topbar sentinel rename); Stage B syncs `.lv-kit.lock.json`, all 8 chunks and the notice-kit projection (PR #92). User Markdown, budget JSON, local storage format and tracked `package.zip.sha256` are unchanged.
+> This 2026.12.69 unified release syncs root `d993d1eb` (W5-B3 P1 canonical `sharedSlots` registry with legacy `__LV_*__` dual-write compatibility, P2 three-wave legacy-global migration and #61 projection fix); Stage B syncs `.lv-kit.lock.json` (generated=44), `public/lv-kit-ai-hub.js`, the 7 shared kit sources and new `core/lv-runtime-v2.ts` / `core/lv-shared-slots.ts` projections (PR #95). User Markdown, budget JSON, local storage format and tracked `package.zip.sha256` are unchanged.
 
-- **Stage B sync-kit (PR #92, root `526bf5dc`)**: `.lv-kit.lock.json` (generated=42) syncs all 8 `public/lv-kit-*.js` (compass 301,535 B / 85,944 B gzip, compass-settings 130,956 / 40,411, dock 132,075 / 38,016, capture 57,461 / 16,425, vault 84,628 / 30,857, ai-hub 92,237 / 29,619, ba-store 213,288 / 60,655, reconcile 157,105 / 40,161) and the `src/render/lv-notice-kit.ts` projection.
-- **Chunk export global leak fix (W5-B3 P0 / root #54)**: `build-chunks.mjs` wraps each chunk in an outer `;(function(){ ... })();` IIFE with local `lvKitChunkExport`; the footer fills `window.__LV_KIT_CHUNKS__[name]` and Node `module.exports` from inside the closure, so no global `var __LV_KIT_CHUNK_EXPORT__` is created; root contract tests cover VM isolation and require compatibility.
-- **Doctor result-card contrast (root #53)**: light `--lv-lp-text-sub` #64748b→#475569 and `--lv-lp-warn` #b45309→#92400e; Doctor status pills and summary/detail/verdict rows use semantic tokens (synced via `lv-kit-compass.js` / `lv-kit-compass-settings.js`).
-- **Non-global noise cleanup (root #54)**: topbar transient sentinels `__LV_NONE__`→`lv-topbar-display-none` and `__LV_ABSENT__`→`lv-topbar-pinned-absent` (internal DOM attribute values only); shared runtime keys are unchanged.
-- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release` and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.68` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
+- **Stage B sync-kit (PR #95, root `d993d1eb`)**: `.lv-kit.lock.json` (generated=44) adds `lv-runtime-v2.ts` and `lv-shared-slots.ts` projections (checkin lands under `src/render/core/`); updates `public/lv-kit-ai-hub.js` (98,118 B, SHA-256 `1a28c65c…`) and the 7 shared kit sources `lv-notice-kit.ts` / `lv-ai-gate.ts` / `lv-ai-router.ts` / `lv-theme.ts` / `lv-ui-prefs.ts` / `lv-secret-host.ts` / `ecosystem-bridge-kit.ts`; `tests/ecosystem-reliability.test.cjs` updated (81 tests); root `check-kit --lock` 4/4 pass.
+- **W5-B3 P1 canonical sharedSlots (root #57)**: a named sharedSlots registry on the canonical `Symbol.for("xiaolv.runtime.v2")` state tree (`runtime.*` / `ecosystem.*` / `plugin.<id>.*` name validation, shared/light-shell sharing, owner ref-counting with idempotent release, version/conflict policy, diagnostics); `lv-shared-slots.ts` exposes get/peek/write/readLegacyOrSlot/delete and registerSharedSlotOwner while legacy `__LV_*__` remains readable/writable through the legacyKey mirror; runtime/shim diagnostics add `sharedSlotCount` / `legacyMirrorWrites` / `legacyFallbackReads`.
+- **W5-B3 P2 three-wave legacy-global migration (root #58/#59/#60)**: `__LV_BACKUP_HUB__` is now write-stopped and converges on canonical `runtime.backup.hub`; `__LV_KIT_LEADER_EPOCH__` / `__LV_LAUNCHPAD_LEADER_PROXY__` / `__LV_AI_CONFIG_EPOCH__` (→ `runtime.ai.config-revision`), `__LV_THEME_SINGLETON_V1__` / `__LV_UI_PREFS_CACHE_V1__` / three bridge globals, and `__LV_SECRET_HOST_DIAGNOSTICS__` / `__LV_SECRET_HOST_WRITE_QUEUE__` / `__LV_AI_ROUTER_PROTOCOL_CONFLICT__` / `__LV_AI_PUBLIC_FREE_EXPECTED_ORIGIN__` move to sharedSlots (legacy mirror on by default, old plugins keep working).
+- **Projection fix (root #61)**: projects `core/lv-runtime-v2.ts`; rewrites cross-directory relative imports per landing directory; emits extensionless TS imports and satisfies strict typing (`parts[0]!`).
+- **Test fixture adaptation**: `tests/architecture-boundaries.test.cjs` allows the synced `src/ecosystem-bridge-kit.ts` to reference `src/render/core/lv-shared-slots.ts`; `tests/helpers/shared-lunar-resolver.cjs` maps shared-slots/runtime-v2 back to in-repo projections; `gh3-raikiri-retired-surface` loads the resolver; `v41-checkin-p1-fixes` mock require resolves shared-slots.
+- **Local build (2026-12-31, Windows, v2026.12.69 release prep)**: `dist/index.js` 1,693,783 B (gzip 520,766 B; ratchet 679,057 B / hard 700,000 B), `dist/index.css` 702,336 B, `dist/kernel.js` 53,676 B, `dist/plugin.json` 2,596 B (version 2026.12.69), `package.zip` 1,938,391 B (local Windows snapshot; tracked `package.zip.sha256` stays at the v2026.12.68 official sidecar until Linux Release writeback).
+- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release` and `node scripts/check-redlines.mjs` are verified by PR CI; artifact sizes/digests follow the actual `v2026.12.69` tag CI Release (no budget/baseline/sidecar changes, no unpublished hashes pre-written).
+
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.69**: W5-B3 sharedSlots migration (P1 canonical registry + P2 three waves) and Stage B sync-kit (PR #95).
 - **v2026.12.67**: microkernel version injection & runtime dedupe, settings a11y and W5-A3 date property regression (PR #88/#89).
 - **v2026.12.66**: microkernel shim canary, Stage B Doctor feedback loop and axe gate carry-over (PR #84/#85).
 - **v2026.12.65**: axe-core accessibility gate (35 surfaces), README MCP interlinks and Stage B compass dock order fix (PR #79/#80/#81).
