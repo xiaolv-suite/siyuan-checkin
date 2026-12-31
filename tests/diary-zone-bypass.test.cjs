@@ -22,6 +22,7 @@ try {
         return {code: 0, data: []};
     };
     globalThis.__LV_KIT_CHUNKS__ = globalThis.__LV_KIT_CHUNKS__ || {};
+    globalThis.window = globalThis;
     const publicDir = path.join(root, "public");
     if (fs.existsSync(publicDir)) {
         for (const chunkFile of fs.readdirSync(publicDir).filter((f) => /^lv-kit-.*\.js$/.test(f)).sort()) {

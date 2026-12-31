@@ -29,7 +29,8 @@
       "lv-kit-capture.js",
       "occasions-view.chunk.css",
       "review-view.chunk.css",
-      "settings-view.chunk.css"
+      "settings-view.chunk.css",
+      "lv-kit-compass-daily.js"
     ]
   },
   "backends": [

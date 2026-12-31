@@ -144,7 +144,7 @@ assert.match(bindTodaySource, /openJournalEntry\?\(itemId: string\): void/, "bin
 assert.match(bindTodaySource, /data-action='journal'/, "bindings route the journal action to the host");
 
 const indexSource = require("./helpers/plugin-source.cjs")();
-const lvNoticeKitSource = `${read("src/render/lv-notice-kit.ts")}\n${read("public/lv-kit-compass.js")}`;
+const lvNoticeKitSource = `${read("src/render/lv-notice-kit.ts")}\n${read("public/lv-kit-compass.js")}\n${read("public/lv-kit-compass-daily.js")}`;
 assert.match(indexSource, /loadData\(JOURNAL_DATA_NAME\)/, "journal data loads at startup");
 assert.match(indexSource, /recordEvent\(item, 1, moment, fingerprint, buildJournalEventNote\(template, answers\)\)/, "fact layer first: check-in with truncated note");
 assert.match(indexSource, /\/api\/block\/updateBlock/, "refill updates the plugin-owned block");

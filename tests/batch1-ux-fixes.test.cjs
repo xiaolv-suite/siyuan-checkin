@@ -22,6 +22,23 @@ function transpileFile(relPath) {
     return ts.transpileModule(read(relPath), {compilerOptions, fileName: relPath}).outputText;
 }
 
+function loadKitVmModule(relPath, extra = {}) {
+    const mod = {exports: {}};
+    const ctx = vm.createContext({
+        module: mod, exports: mod.exports, console, setTimeout, clearTimeout, setInterval, clearInterval, ...extra,
+    });
+    vm.runInContext(transpileFile(relPath), ctx, {filename: relPath});
+    return mod;
+}
+
+const runtimeV2Mod = loadKitVmModule("src/render/core/lv-runtime-v2.ts");
+const sharedSlotsMod = loadKitVmModule("src/render/core/lv-shared-slots.ts", {
+    require: (spec) => {
+        if (spec === "./lv-runtime-v2") return runtimeV2Mod.exports;
+        throw new Error(`unexpected require: ${spec}`);
+    },
+});
+
 function resolveBrowserExecutable() {
     const candidates = [
         process.env.CHECKIN_BROWSER,
@@ -243,6 +260,10 @@ function makeFakeElement(tag = "DIV", opts = {}) {
         const focusTrapMod = {exports: {}};
         vm.runInContext(transpileFile("src/render/lv-focus-trap.ts"), vm.createContext({
             module: focusTrapMod, exports: focusTrapMod.exports, document: {activeElement: null}, setTimeout,
+            require: (spec) => {
+                if (spec === "./core/lv-shared-slots.ts" || spec === "./core/lv-shared-slots") return sharedSlotsMod.exports;
+                throw new Error(`unexpected require: ${spec}`);
+            },
         }));
 
         const firstBtn = makeFakeElement("BUTTON", {textContent: "⚡1"});

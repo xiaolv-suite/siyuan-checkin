@@ -9,9 +9,12 @@ const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lc-daily-dedup-"));
 globalThis.require = globalThis.require || require;
 globalThis.__LV_KIT_CHUNKS__ = globalThis.__LV_KIT_CHUNKS__ || {};
 fs.mkdirSync(path.join(tmpDir, "public"), { recursive: true });
-fs.copyFileSync(path.join(root, "public/lv-kit-compass.js"), path.join(tmpDir, "public/lv-kit-compass.js"));
-const compassChunkMod = require(path.join(root, "public/lv-kit-compass.js"));
-if (compassChunkMod) globalThis.__LV_KIT_CHUNKS__["lv-kit-compass"] = compassChunkMod;
+globalThis.window = globalThis;
+for (const chunkName of ["lv-kit-compass", "lv-kit-compass-daily"]) {
+    fs.copyFileSync(path.join(root, `public/${chunkName}.js`), path.join(tmpDir, `public/${chunkName}.js`));
+    const chunkMod = require(path.join(root, `public/${chunkName}.js`));
+    if (chunkMod) globalThis.__LV_KIT_CHUNKS__[chunkName] = chunkMod;
+}
 const kitSrc = fs.readFileSync(path.join(root, "src/render/lv-notice-kit.ts"), "utf8");
 const kitJsPath = path.join(tmpDir, "lv-notice-kit.js");
 fs.writeFileSync(
@@ -20,11 +23,19 @@ fs.writeFileSync(
         compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText,
 );
+// W5-B3：lv-notice-kit 静态 import ./core/lv-shared-slots；临时转译目录补齐兼容层模块。
+for (const rel of ["src/render/core/lv-runtime-v2.ts", "src/render/core/lv-shared-slots.ts"]) {
+    const dest = path.join(tmpDir, "core", path.basename(rel).replace(/\.ts$/, ".js"));
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, ts.transpileModule(fs.readFileSync(path.join(root, rel), "utf8"), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText);
+}
 // LP4：lv-notice-kit 起 import "./lv-safe-mode"；临时转译目录只服务本用例，按测试约定 stub 为空模块。
 fs.writeFileSync(path.join(tmpDir, "lv-safe-mode.js"), "module.exports = {};\n");
 // KIT-07/08 阶段1：lv-notice-kit 静态 import "./lv-secret-host"；测试临时目录同样 stub 为空服务。
 fs.writeFileSync(path.join(tmpDir, "lv-secret-host.js"), "module.exports = { getLvSecretHostService: () => null };\n");
-const { findTodayDailyNoteProbe, findOrCreateTodayDailyNoteDocId } = require(kitJsPath);
+const { findTodayDailyNoteProbe, findOrCreateTodayDailyNoteDocId, resolveOrCreateTodayDailyNoteResult } = require(kitJsPath);
 
 const indexPath = path.join(root, "src/index.ts");
 const sourceText = fs.readFileSync(indexPath, "utf8");
@@ -89,6 +100,7 @@ const HostCls = new Function(
     "parseHealthInboxLine",
     "findTodayDailyNoteProbe",
     "findOrCreateTodayDailyNoteDocId",
+    "resolveOrCreateTodayDailyNoteResult",
     compiledHostCode,
 )(
     (d) => {
@@ -109,6 +121,7 @@ const HostCls = new Function(
     () => null,
     findTodayDailyNoteProbe,
     findOrCreateTodayDailyNoteDocId,
+    resolveOrCreateTodayDailyNoteResult,
 );
 
 (async () => {
@@ -168,7 +181,7 @@ const HostCls = new Function(
             { id: "nb-other", name: "工作" },
             { id: "nb-local", name: "日常" },
         ];
-        global.window = { siyuan: { storage: { "local-dailynoteid": "nb-local" } } };
+        global.window.siyuan = { storage: { "local-dailynoteid": "nb-local" } };
         const usedNotebooks = [];
         host.kernelPost = async (url, payload) => {
             if (url.includes("lsNotebooks")) {
@@ -368,7 +381,7 @@ const HostCls = new Function(
 
     // 10. 委托架构守卫：resolveJournalTarget 必须直接委托给 lv-notice-kit.ts 单一事实源（findTodayDailyNoteProbe / findOrCreateTodayDailyNoteDocId）
     assert.match(resolveSrc, /\bfindTodayDailyNoteProbe\b/, "resolveJournalTarget 必须委托 lv-notice-kit 的 findTodayDailyNoteProbe");
-    assert.match(resolveSrc, /\bfindOrCreateTodayDailyNoteDocId\b/, "resolveJournalTarget 必须委托 lv-notice-kit 的 findOrCreateTodayDailyNoteDocId");
+    assert.match(resolveSrc, /\bfindOrCreateTodayDailyNoteDocId\b|\bresolveOrCreateTodayDailyNoteResult\b/, "resolveJournalTarget 必须委托 lv-notice-kit 的 findOrCreateTodayDailyNoteDocId / resolveOrCreateTodayDailyNoteResult");
 
     // 11. 多笔记本并发 A -> B -> A：单飞锁按 (ymd, notebookId) 键控，A/B 互不覆盖、各建 1 档、同本复用同一 ID
     {
