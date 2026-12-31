@@ -28,6 +28,8 @@ function transpileTo(relative, destinationRelative) {
 transpileTo("render/lv-encrypted-notebook.ts", "render/lv-encrypted-notebook.js");
 transpileTo("render/lv-en-wire.ts", "render/lv-en-wire.js");
 transpileTo("render/core/lv-doctor.ts", "render/core/lv-doctor.js");
+transpileTo("render/core/lv-shared-slots.ts", "render/core/lv-shared-slots.js");
+transpileTo("render/core/lv-runtime-v2.ts", "render/core/lv-runtime-v2.js");
 transpileTo("render/core/lv-migration-dr.ts", "render/core/lv-migration-dr.js");
 transpileTo("features/encrypted-notebook.ts", "features/encrypted-notebook.js");
 const adapter = require(path.join(outputRoot, "features", "encrypted-notebook.js"));
