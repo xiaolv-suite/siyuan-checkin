@@ -4,6 +4,20 @@
 
 ---
 
+## [v2026.12.69] - 2026-12-31
+
+### 2026.12.69 · W5-B3 sharedSlots 迁移与 Stage B sync-kit（打卡）
+> 承接 `v2026.12.68`。本版为 v2026.12.69 统一发版之打卡仓：同步根仓 `d993d1eb`（W5-B3 P1 canonical `sharedSlots` 注册表与旧 `__LV_*__` 双写兼容层 + P2 三波旧全局迁移 + #61 投影修复）；Stage B 同步 `.lv-kit.lock.json`（generated=44）、`public/lv-kit-ai-hub.js`、7 个共享库与新增 `render/core/lv-runtime-v2.ts` / `render/core/lv-shared-slots.ts` 投影（PR #95）。不改用户 Markdown、预算 JSON、本地存储格式与 tracked `package.zip.sha256`。
+
+- **Stage B sync-kit（PR #95，根仓 `d993d1eb`）**：`.lv-kit.lock.json`（generated=44）新增 `src/render/core/lv-runtime-v2.ts` 与 `src/render/core/lv-shared-slots.ts` 投影；更新 `public/lv-kit-ai-hub.js`（98,118 B，SHA-256 `1a28c65c…`）及 `src/render/lv-notice-kit.ts` / `lv-ai-gate.ts` / `lv-ai-router.ts` / `lv-theme.ts` / `lv-ui-prefs.ts` / `lv-secret-host.ts` 与 `src/ecosystem-bridge-kit.ts`（bridge import 重写为 `./render/core/lv-shared-slots`）；`tests/ecosystem-reliability.test.cjs` 更新（81 项）；根仓 `check-kit --lock` 4/4 通过。
+- **W5-B3 P1 canonical sharedSlots（root #57）**：在 `Symbol.for("xiaolv.runtime.v2")` canonical 状态树挂载 sharedSlots 命名注册表（`runtime.*` / `ecosystem.*` / `plugin.<id>.*` 命名校验、shared/light-shell 共享、owner 引用计数与幂等释放、版本/冲突策略、诊断计数）；`lv-shared-slots.ts` 提供 get/peek/write/readLegacyOrSlot/delete 与 registerSharedSlotOwner，旧 `__LV_*__` 仍可读写并通过 legacyKey mirror 默认双写；runtime/shim 诊断新增 `sharedSlotCount` / `legacyMirrorWrites` / `legacyFallbackReads`。
+- **W5-B3 P2 三波旧全局迁移（root #58/#59/#60）**：`__LV_BACKUP_HUB__` 停写并收敛到 canonical `runtime.backup.hub`；`__LV_KIT_LEADER_EPOCH__` / `__LV_LAUNCHPAD_LEADER_PROXY__` / `__LV_AI_CONFIG_EPOCH__`（→ `runtime.ai.config-revision`）、`__LV_THEME_SINGLETON_V1__` / `__LV_UI_PREFS_CACHE_V1__` / 3 个 bridge 全局、`__LV_SECRET_HOST_DIAGNOSTICS__` / `__LV_SECRET_HOST_WRITE_QUEUE__` / `__LV_AI_ROUTER_PROTOCOL_CONFLICT__` / `__LV_AI_PUBLIC_FREE_EXPECTED_ORIGIN__` 迁移到 sharedSlots（默认 legacy mirror 双写，旧插件读写 `__LV_*__` 仍兼容）。
+- **投影修复（root #61）**：补投 `core/lv-runtime-v2.ts`；跨目录相对 import 按落点重写；投影统一输出无扩展名 TS import 并通过严格类型检查（`parts[0]!`）。
+- **附带测试夹具适配**：`tests/architecture-boundaries.test.cjs` 允许 sync-kit 投影的 `src/ecosystem-bridge-kit.ts` 引用投影落点 `src/render/core/lv-shared-slots.ts`；`tests/helpers/shared-lunar-resolver.cjs` 将临时转译中的 shared-slots/runtime-v2 解析回仓内投影；`gh3-raikiri-retired-surface` 引入该 resolver；`v41-checkin-p1-fixes` 的 mock require 补齐 shared-slots 解析。
+- **版本与文档**：`package.json` / `plugin.json` / `src/version.ts`、中英文 README、`CHANGELOG.md`、`docs/CURRENT-STATUS.md` 与新增 `docs/v2026.12.69-change-log.md` / `docs/releases/release-notes-2026.12.69.md` 同步 `2026.12.69`；README 仅最新 `v2026.12.69` 直显，`v2026.12.68` 及历史并入唯一折叠区。
+- **本地构建（2026-12-31，Windows，v2026.12.69 发版准备）**：`dist/index.js` 1693783 B（gzip 520766 B，ratchet 679057 B 余 158291 B，hard 700000 B 余 179234 B）、`dist/index.css` 702336 B、`dist/kernel.js` 53676 B、`dist/plugin.json` 2596 B（version 2026.12.69）、`package.zip` 1938391 B（本地 Windows 快照；tracked `package.zip.sha256` 保持 v2026.12.68 官方 sidecar 等 Linux Release 回写）。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.69` tag CI Release 实际资产为准（本轮不改预算 JSON、基线或 sidecar，不预写未发布散列）。
+
 ## [v2026.12.68] - 2026-12-31
 
 ### 2026.12.68 · 分包导出全局泄漏修复、Doctor 结果卡片对比度与 Stage B sync-kit（打卡）

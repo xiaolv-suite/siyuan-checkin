@@ -1,5 +1,12 @@
 # 当前状态与开放待办指针
 
+## v2026.12.69 发版准备记录（未发布）
+
+- 源码版本：`2026.12.69`（发版准备中，未发布）。
+- 变更范围：PR #95（Stage B sync-kit：根仓 `d993d1eb`，同步 `.lv-kit.lock.json`（generated=44）/ `public/lv-kit-ai-hub.js` / 7 个共享库与新增 `render/core/lv-runtime-v2.ts`、`render/core/lv-shared-slots.ts` 投影）；含 W5-B3 P1 canonical sharedSlots 注册表与 P2 三波旧全局迁移、#61 投影修复；附带 `architecture-boundaries` / `shared-lunar-resolver` / `gh3` / `v41` 测试夹具适配；不改用户 Markdown、预算 JSON、本地存储格式；tracked `package.zip.sha256` 保持 v2026.12.68 官方 sidecar 等 Linux Release 回写。
+- 版本与验证：`package.json` / `plugin.json` / `src/version.ts` 同步 `2026.12.69`；`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`node scripts/check-redlines.mjs` 由 PR CI 复核；制品与散列以 `v2026.12.69` tag CI Release 实际资产为准（本轮不改预算/基线/sidecar，不预写未发布散列）。
+
+
 ## v2026.12.68 发布记录（已发布 GitHub Release id `504534650`）
 
 - 源码版本：`2026.12.68`（已发布 GitHub Release id `504534650`，published `2026-12-30T21:22:21Z`）。
