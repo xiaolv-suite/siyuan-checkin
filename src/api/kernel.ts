@@ -133,14 +133,33 @@ export async function rawKernelFetch(url: string, init: RequestInit = {}, option
     const fetchImpl = options.fetchImpl ?? (typeof fetch === "function" ? fetch : undefined);
     if (!fetchImpl) throw new Error("fetch-unavailable");
     const timeoutMs = options.timeoutMs ?? DEFAULT_KERNEL_POST_TIMEOUT_MS;
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const externalSignal = init.signal;
+    const onExternalAbort = () => controller?.abort();
+    if (controller && externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener("abort", onExternalAbort, {once: true});
+    }
+    let timedOut = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeoutPromise = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("kernel-post-timeout")), timeoutMs);
+        timer = setTimeout(() => {
+            timedOut = true;
+            controller?.abort();
+            reject(new Error("kernel-post-timeout"));
+        }, timeoutMs);
     });
-    return Promise.race([
-        fetchImpl(url, init),
-        timeoutPromise,
-    ]).finally(() => {
+    const requestInit: RequestInit = controller ? {...init, signal: controller.signal} : init;
+    try {
+        return await Promise.race([
+            Promise.resolve().then(() => fetchImpl(url, requestInit)),
+            timeoutPromise,
+        ]);
+    } catch (err) {
+        if (timedOut) throw new Error("kernel-post-timeout");
+        throw err;
+    } finally {
         if (timer) clearTimeout(timer);
-    });
+        if (externalSignal) externalSignal.removeEventListener?.("abort", onExternalAbort);
+    }
 }

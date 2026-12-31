@@ -114,7 +114,7 @@ function loadKernel(stubs = {}) {
         assert.deepEqual(result, {code: 0, data: {ok: true}});
     }
 
-    /* 6) rawKernelFetch：透传 RequestInit、超时、卸载阻断。 */
+    /* 6) rawKernelFetch：透传 RequestInit、超时即 abort 底层 fetch、卸载阻断。 */
     {
         const seen = [];
         const kernel = loadKernel();
@@ -123,8 +123,27 @@ function loadKernel(stubs = {}) {
         const res = await kernel.rawKernelFetch(kernel.KERNEL_ENDPOINTS.putFile, init, {fetchImpl: fakeFetch});
         assert.equal(res.ok, true);
         assert.equal(seen[0].url, "/api/file/putFile");
-        assert.equal(seen[0].init, init);
-        await assert.rejects(() => kernel.rawKernelFetch("/api/x", {}, {fetchImpl: () => new Promise(() => {}), timeoutMs: 20}), /kernel-post-timeout/);
+        assert.equal(seen[0].init.method, "POST");
+        assert.equal(seen[0].init.body, "payload");
+        assert.ok(seen[0].init.signal instanceof AbortSignal, "rawKernelFetch 必须向 fetch 注入 AbortSignal");
+        assert.equal(seen[0].init.signal.aborted, false);
+        assert.equal(init.signal, undefined, "不得改写调用方传入的 init 对象");
+
+        let aborted = false;
+        let timerCaptured = null;
+        const hangingFetch = (url, requestInit) => {
+            requestInit.signal.addEventListener("abort", () => { aborted = true; });
+            return new Promise((_, reject) => {
+                requestInit.signal.addEventListener("abort", () => reject(new Error("aborted")));
+            });
+        };
+        const started = Date.now();
+        await assert.rejects(
+            () => kernel.rawKernelFetch("/api/x", {}, {fetchImpl: hangingFetch, timeoutMs: 20}),
+            /kernel-post-timeout/,
+        );
+        assert.equal(aborted, true, "超时后必须 abort 底层 fetch 的 AbortSignal");
+        assert.ok(Date.now() - started < 1000, "超时后应立即以 kernel-post-timeout 结束");
         await assert.rejects(() => kernel.rawKernelFetch("/api/x", {}, {fetchImpl: fakeFetch, isDisposed: () => true}), /plugin-disposed/);
         assert.equal(kernel.DEFAULT_KERNEL_POST_TIMEOUT_MS, 10000);
         assert.equal(kernel.KERNEL_ENDPOINTS.querySql, "/api/query/sql");
