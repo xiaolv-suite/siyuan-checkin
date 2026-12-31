@@ -20,6 +20,7 @@ transpile("src/types.ts");
 transpile("src/date-keys.ts");
 transpile("src/backup-envelope.ts");
 transpile("src/features/adapter-constants.ts");
+transpile("src/render/core/lv-http.ts");
 transpile("src/features/weread-secret.ts");
 
 const {

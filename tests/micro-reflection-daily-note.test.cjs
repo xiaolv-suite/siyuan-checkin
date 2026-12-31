@@ -26,6 +26,7 @@ const filesToCompile = [
     "model.ts",
     path.join("features", "habit-resilience.ts"),
     path.join("features", "habit-score.ts"),
+    path.join("render", "core", "lv-ial.ts"),
     path.join("features", "lifelog-append.ts"),
 ];
 
@@ -33,8 +34,10 @@ fs.mkdirSync(path.join(outputRoot, "features"), {recursive: true});
 
 for (const relPath of filesToCompile) {
     const source = fs.readFileSync(path.join(sourceRoot, relPath), "utf8");
+    const target = path.join(outputRoot, relPath.replace(/\.ts$/, ".js"));
+    fs.mkdirSync(path.dirname(target), {recursive: true});
     fs.writeFileSync(
-        path.join(outputRoot, relPath.replace(/\.ts$/, ".js")),
+        target,
         ts.transpileModule(source, {
             compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS},
         }).outputText,

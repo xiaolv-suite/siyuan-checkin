@@ -19,7 +19,13 @@ const srcTimeline = fs.readFileSync(path.join(root, "src", "features", "lifelog-
 const compilerOptions = {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS};
 
 const modAppend = {exports: {}};
-new Function("module", "exports", ts.transpileModule(srcAppend, {compilerOptions}).outputText)(modAppend, modAppend.exports);
+const lvIalModule = {exports: {}};
+new Function("module", "exports", ts.transpileModule(fs.readFileSync(path.join(root, "src", "render", "core", "lv-ial.ts"), "utf8"), {compilerOptions}).outputText)(lvIalModule, lvIalModule.exports);
+const appendRequire = (id) => {
+    if (id === "../render/core/lv-ial") return lvIalModule.exports;
+    return require(id);
+};
+new Function("module", "exports", "require", ts.transpileModule(srcAppend, {compilerOptions}).outputText)(modAppend, modAppend.exports, appendRequire);
 const {formatLifelogMarkdownBlock} = modAppend.exports;
 
 const customRequire = (id) => {

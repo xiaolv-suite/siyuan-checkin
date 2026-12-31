@@ -1,4 +1,5 @@
 // @ts-check
+import { formatIalLine } from "../render/core/lv-ial";
 
 export const LIFELOG_DAILY_QUOTA_STORAGE_NAME = "checkin-lifelog-daily-quota";
 
@@ -205,7 +206,10 @@ export function formatDailyAchievementCardMarkdown(input: DailyAchievementCardIn
         const badgePart = tierBadge ? ` \`${tierBadge}\`` : "";
         const energyPart = item.energy ? ` ⚡${item.energy}` : "";
         const notePart = item.note ? ` —— ${item.note.trim()}` : "";
-        const ial = `{: custom-checkin-id="${item.itemId}" custom-checkin-date="${date}" }`;
+        const ial = formatIalLine({
+            "custom-checkin-id": item.itemId,
+            "custom-checkin-date": date,
+        });
 
         lines.push(`> - ${checkbox} **${item.itemName}**${valuePart}${badgePart}${energyPart}${notePart} ${ial}`);
     }
@@ -215,7 +219,7 @@ export function formatDailyAchievementCardMarkdown(input: DailyAchievementCardIn
         lines.push(`> *"${input.motto.trim()}"*`);
     }
 
-    lines.push(`{: custom-type="daily-achievement" custom-checkin-card="true" }`);
+    lines.push(formatIalLine({ "custom-type": "daily-achievement", "custom-checkin-card": "true" }));
     return lines.join("\n") + "\n";
 }
 
