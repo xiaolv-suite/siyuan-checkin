@@ -26,7 +26,6 @@ import { fileURLToPath } from "node:url";
 export const REDLINE_BASELINE = {
     "siyuan-checkin": {
         "naked-sql-query": {
-            "src/api/kernel-readonly.ts": 1,
             "src/api/kernel.ts": 1,
             "src/features/encrypted-notebook.ts": 1,
             "src/features/occasion-siyuan-sync.ts": 12,

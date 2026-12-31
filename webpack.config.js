@@ -154,6 +154,7 @@ module.exports = (env, argv) => {
         path.join(srcDir, "kernel-lunar.ts"),
         path.join(srcDir, "api", "kernel-readonly.ts"),
         path.join(srcDir, "render", "lv-kernel-mcp.ts"),
+        path.join(srcDir, "render", "core", "lv-kernel-readonly.ts"),
     ];
     // 内核只读 MCP（lv_checkin）：与前端同一编译器、两个 entry。
     // kernel 以独立 IIFE 输出到 dist/kernel.js，无 CSS / Banner / siyuan 运行时依赖；
