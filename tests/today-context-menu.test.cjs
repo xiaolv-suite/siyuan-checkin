@@ -94,6 +94,7 @@ const host = {
     revisionFingerprint() { return "same-revision"; },
 };
 const dependencies = {
+    "./core/lv-ime": {isImeComposing: ev => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process"))},
     "./action-busy": {runExclusiveAction(_button, operation) { return operation(); }},
     "./notice": {openConfirmDialog: async () => false, openPromptDialog: async () => null, showMessage: value => messages.push(value)},
     "./lv-notice-kit": {lvSurfaceStack: {push() { return {dismiss() {}}; }}},

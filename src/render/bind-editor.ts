@@ -1,6 +1,7 @@
 /* 编辑器事件绑定：从 index.ts 外置（T-022）。
    宿主成员经 BindEditorHost 接口声明（含索引签名以兼容类内私有状态）；
    index.ts 通过 bindEditorHandlers(root, this as unknown as BindEditorHost) 接线。 */
+import { isImeComposing } from "./core/lv-ime";
 import {t} from "../i18n";
 import {dateKey, getItemRevisionForDate, getEventsForDay, makeId} from "../model";
 import {currentCalendarDate, captureActionMoment, calendarDateFromKey, escapeHtml, formatNumber, formatScheduleLabel, getEditorStep, getRecordStep, getTargetLabel, isValidLocalDateInput, renderIconMarkup, matchesSearch, normalizeCustomIcon, normalizeCustomIconLibrary, parseCustomIconLibrary} from "../shared";
@@ -565,7 +566,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
     };
     root.querySelector<HTMLElement>("[data-action='apply-custom-icon']")?.addEventListener("click", applyCustomIcon);
     root.querySelector<HTMLInputElement>("[data-custom-icon-input]")?.addEventListener("keydown", (event) => {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Enter") { event.preventDefault(); applyCustomIcon(); }
     });
     root.querySelector<HTMLInputElement>("[data-custom-icon-file]")?.addEventListener("change", async (event) => {
@@ -1763,8 +1764,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
     /* 键盘 Enter 提交与 IME 组合态防误触 */
     aiDraftInput?.addEventListener("keydown", (e: KeyboardEvent) => {
         if (e.key === "Enter") {
-            const isComposing = e.isComposing || (e as unknown as {keyCode?: number}).keyCode === 229;
-            if (isComposing) return;
+            if (isImeComposing(e)) return;
             e.preventDefault();
             triggerInfer();
         }

@@ -35,6 +35,7 @@ const runtimeV2Mod = loadKitVmModule("src/render/core/lv-runtime-v2.ts");
 const sharedSlotsMod = loadKitVmModule("src/render/core/lv-shared-slots.ts", {
     require: (spec) => {
         if (spec === "./lv-runtime-v2") return runtimeV2Mod.exports;
+        { const __ime = typeof specifier !== "undefined" ? specifier : typeof spec !== "undefined" ? spec : typeof request !== "undefined" ? request : ""; if (/core\/lv-ime$/.test(String(__ime))) return { isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process")) }; }
         throw new Error(`unexpected require: ${spec}`);
     },
 });
@@ -200,6 +201,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
                 if (spec === "../features/quick-entry-nlp") return {applyQuickEntryCancellations: () => [], parseQuickEntryText: () => null, resolveQuickEntryRecordTarget: () => null};
                 if (spec === "./daily-note-entry") return {bindDailyNoteEntry: () => {}};
                 if (spec === "../api/kernel") return {getBlockInfo: async () => null};
+                { const __ime = typeof specifier !== "undefined" ? specifier : typeof spec !== "undefined" ? spec : typeof request !== "undefined" ? request : ""; if (/core\/lv-ime$/.test(String(__ime))) return { isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process")) }; }
                 throw new Error(`unexpected require in bind-today: ${spec}`);
             },
             window: {prompt: () => { promptCalls += 1; return "2026-11-25"; }},
@@ -256,12 +258,17 @@ function makeFakeElement(tag = "DIV", opts = {}) {
         const a11yMod = {exports: {}};
         vm.runInContext(transpileFile("src/features/a11y-focus-announcer.ts"), vm.createContext({
             module: a11yMod, exports: a11yMod.exports, matchMedia: () => ({matches: false}),
+            require: (spec) => {
+                if (spec === "../render/core/lv-ime") return { isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process")) };
+                throw new Error(`unexpected require in a11y: ${spec}`);
+            },
         }));
         const focusTrapMod = {exports: {}};
         vm.runInContext(transpileFile("src/render/lv-focus-trap.ts"), vm.createContext({
             module: focusTrapMod, exports: focusTrapMod.exports, document: {activeElement: null}, setTimeout,
             require: (spec) => {
                 if (spec === "./core/lv-shared-slots.ts" || spec === "./core/lv-shared-slots") return sharedSlotsMod.exports;
+                { const __ime = typeof specifier !== "undefined" ? specifier : typeof spec !== "undefined" ? spec : typeof request !== "undefined" ? request : ""; if (/core\/lv-ime$/.test(String(__ime))) return { isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process")) }; }
                 throw new Error(`unexpected require: ${spec}`);
             },
         }));
@@ -349,6 +356,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
                 if (spec === "./lv-focus-trap") return focusTrapMod.exports;
                 if (spec === "./lv-notice-kit") return {lvSurfaceStack: mockLvSurfaceStack};
                 if (spec === "./notice") return {showMessage: () => {}};
+                { const __ime = typeof specifier !== "undefined" ? specifier : typeof spec !== "undefined" ? spec : typeof request !== "undefined" ? request : ""; if (/core\/lv-ime$/.test(String(__ime))) return { isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process")) }; }
                 throw new Error(`unexpected require: ${spec}`);
             },
             document: docMock,
@@ -443,6 +451,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
                 if (spec === "./lv-focus-trap") return focusTrapMod.exports;
                 if (spec === "./lv-notice-kit") return {lvSurfaceStack: mockLvSurfaceStack};
                 if (spec === "./notice") return {showMessage: () => { showMsgCount += 1; }};
+                { const __ime = typeof specifier !== "undefined" ? specifier : typeof spec !== "undefined" ? spec : typeof request !== "undefined" ? request : ""; if (/core\/lv-ime$/.test(String(__ime))) return { isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process")) }; }
                 throw new Error(`unexpected require: ${spec}`);
             },
             document: docMock, window: mockWindow, setTimeout: () => 0, console,

@@ -86,8 +86,8 @@ assert.match(
 );
 assert.match(
     quickSource,
-    /event\.isComposing \|\| event\.keyCode === 229/,
-    "quick-dialog must protect IME composing from closing",
+    /if \(isImeComposing\(event\)\) \{/,
+    "quick-dialog must protect IME composing via shared isImeComposing from closing",
 );
 assert.match(
     quickSource,

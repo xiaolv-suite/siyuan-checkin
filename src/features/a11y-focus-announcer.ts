@@ -6,6 +6,7 @@
    3. 失败时焦点自动靶向首个可修复的表单控件，杜绝焦点丢失；
    4. 弹窗打开/关闭焦点记忆与成对恢复。 */
 
+import { isImeComposing } from "../render/core/lv-ime";
 export interface AnnouncerChannelState {
     lastMessage: string;
     lastAnnouncedAt: number;
@@ -354,7 +355,7 @@ export function evaluateModalKeydown(
     event: {key: string; shiftKey: boolean; isComposing?: boolean; keyCode?: number},
     hasFocusElements?: {first: FocusableElementLike | null; last: FocusableElementLike | null; current: FocusableElementLike | null},
 ): ModalKeyboardAction {
-    if (event.isComposing || event.keyCode === 229) {
+    if (isImeComposing(event)) {
         return "none";
     }
 

@@ -2,6 +2,7 @@
    事实层先行（宿主在 onSubmit 里先 recordEvent），文档写入是尽力而为旁路；
    弹窗复用 siyuan Dialog，宿主类注入沿用 quick-dialog 模式（双主题/移动触控基线生效）。
    提交按钮在等待期间禁用防重复提交；必答题缺失 fail-closed。 */
+import { isImeComposing } from "./core/lv-ime";
 import {t} from "../i18n";
 import { Dialog } from "siyuan";
 import { showMessage } from "./notice";
@@ -300,7 +301,7 @@ export function openJournalDialogFor(deps: JournalDialogDeps): void {
        2. 普通 Esc 触发优雅关闭；
        3. Tab 键在首末元素之间闭环 Focus Trap。 */
     dialog.element.addEventListener("keydown", (event: KeyboardEvent) => {
-        if (event.isComposing || event.keyCode === 229) {
+        if (isImeComposing(event)) {
             event.stopPropagation();
             return;
         }

@@ -1,5 +1,6 @@
 /* 事项页事件绑定：从 index.ts 外置（T-022）。
    宿主成员经 BindOccasionsHost 结构化接口声明。 */
+import { isImeComposing } from "./core/lv-ime";
 import {t} from "../i18n";
 import {dateKey} from "../model";
 import {currentCalendarDate, escapeHtml, isValidLocalDateInput} from "../shared";
@@ -64,7 +65,7 @@ function ensureOccasionToolsEscapeChannel(): void {
     if (occToolsEscapeBound || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
     occToolsEscapeBound = true;
     occToolsEscapeHandler = (event: KeyboardEvent) => {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key !== "Escape" || event.defaultPrevented) return;
         const layer = topOpenOccasionToolsLayer();
         if (!layer || hasModalLayerAbove(layer.panel)) return;
@@ -350,7 +351,7 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
     };
     quickInput?.addEventListener("input", () => syncQuickPreview(quickInput.value));
     quickInput?.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+        if (event.key !== "Enter" || isImeComposing(event)) return;
         event.preventDefault();
         triggerQuickSubmit();
     });

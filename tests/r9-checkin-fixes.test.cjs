@@ -669,7 +669,7 @@ function loadCheckinPluginClass() {
 
         // 3c: bind-editor 自定义图标输入框 IME 防护
         const bindEditorSrc = read("src", "render", "bind-editor.ts");
-        assert.match(bindEditorSrc, /\[data-custom-icon-input\][\s\S]{0,120}if \(event\.isComposing \|\| event\.keyCode === 229\) return;/, "自定义图标输入框必须具备 IME 合成拦截");
+        assert.match(bindEditorSrc, /\[data-custom-icon-input\][\s\S]{0,160}if \(isImeComposing\(event\)\) return;/, "自定义图标输入框必须具备 IME 合成拦截（共享 isImeComposing）");
 
         // 3d: ai-assistant 不再判已剥离 apiKey，支持 hasSecret
         let legacyChatCalled = false;

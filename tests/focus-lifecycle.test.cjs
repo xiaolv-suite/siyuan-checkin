@@ -53,6 +53,7 @@ function loadFocusTimer(dir) {
         if (specifier === "siyuan" || specifier === "./notice") return {showMessage: () => undefined};
         if (specifier === "../features/focus") return {FocusSessionStateMachine: class { static resolveConnectedSurface(cur, cand) { return cand.find(c => c && c.isConnected !== false) || cur; } }};
         if (specifier === "../model") return require(path.join(dir, "src", "model.js"));
+        { const __ime = typeof specifier !== "undefined" ? specifier : typeof spec !== "undefined" ? spec : typeof request !== "undefined" ? request : ""; if (/core\/lv-ime$/.test(String(__ime))) return { isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process")) }; }
         throw new Error("unexpected dependency " + specifier);
     };
     const windowStub = {

@@ -1,5 +1,6 @@
 /* 插件零散操作：从 index.ts 外置（T-022）。
    含后台渲染、今日快捷项、导航绑定、月份切换、项目恢复、导出、搜索聚焦、同步提示与就绪结算。 */
+import { isImeComposing } from "./render/core/lv-ime";
 import {t} from "./i18n";
 import {saveGeneratedFile, type SaveOutcome} from "./download";
 import {dateKey, getEventDateKey, isItemAvailableOnDate, isScheduledToday, normalizeItem as normalizeCheckinItem, makeId, serializeStoreAudit, serializeStoreSnapshotHistory, sortCheckinItems, type StoreAuditEntry} from "./model";
@@ -251,7 +252,7 @@ export function bindDialogCloseFor(host: PluginOpsHost, root: HTMLElement): void
     if (root !== host.quickDialogElement || root.dataset.escCloseBound === "true") return;
     root.dataset.escCloseBound = "true";
     root.addEventListener("keydown", (event) => {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key !== "Escape" || event.defaultPrevented) return;
         /* 页内浮层（页头「工具」面板 / 底部抽屉）打开时 Esc 只关浮层：
            面板自己先收口并回焦，弹窗保留（不依赖两个监听谁先注册）。 */

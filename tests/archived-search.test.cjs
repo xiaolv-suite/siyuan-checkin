@@ -77,6 +77,7 @@ for (const key of ["archived.detailsSummary", "archived.ruleLabel", "archived.li
         if (specifier === "../model") return require(path.join(dir, "src", "model.js"));
         /* T-1576：页面壳头部构造点——行为测试不触及头部，桩给最小形状即可。 */
         if (specifier === "./page-shell") return {renderPageShellHead: () => "<header></header>"};
+        { const __ime = typeof specifier !== "undefined" ? specifier : typeof spec !== "undefined" ? spec : typeof request !== "undefined" ? request : ""; if (/core\/lv-ime$/.test(String(__ime))) return { isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process")) }; }
         throw new Error("unexpected dependency " + specifier);
     };
     const compiled = ts.transpileModule(fs.readFileSync(path.join(root, "src", "render", "archived.ts"), "utf8"), {compilerOptions}).outputText;
@@ -140,9 +141,11 @@ for (const key of ["archived.detailsSummary", "archived.ruleLabel", "archived.li
             openConfirmDialog: async () => { confirmCalls += 1; return confirmResult; },
         };
         if (specifier === "../features/a11y-focus-announcer") return {evaluateModalKeydown: () => "none"};
+        if (specifier === "./core/lv-ime") return {isImeComposing: () => false};
         if (specifier === "../ui/responsive-charts") return {bindResponsiveCharts: () => {}};
         if (specifier === "./page-shell") return {readSurfaceContext: () => ({})};
         if (specifier === "./lv-notice-kit") return {lvNotify: {}};
+        { const __ime = typeof specifier !== "undefined" ? specifier : typeof spec !== "undefined" ? spec : typeof request !== "undefined" ? request : ""; if (/core\/lv-ime$/.test(String(__ime))) return { isImeComposing: (ev) => Boolean(ev && (ev.isComposing === true || ev.keyCode === 229 || ev.which === 229 || ev.key === "Process")) }; }
         throw new Error("unexpected dependency " + specifier);
     };
     const navCompiled = ts.transpileModule(bindings, {compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS}}).outputText;

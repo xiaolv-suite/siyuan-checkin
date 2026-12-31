@@ -1,6 +1,7 @@
 /* 今日页事件绑定：从 index.ts 外置（T-022）。
    宿主成员经 BindTodayHost 结构化接口声明；index.ts 通过
    `bindTodayHandlers(root, this as unknown as BindTodayHost)` 接线。 */
+import { isImeComposing } from "./core/lv-ime";
 import {t} from "../i18n";
 import {dateKey, getActiveItemById, getItemById, getItemRevisionForDate, getEventsForDay, isComplete, isItemAvailableOnDate, isScheduledToday, isSkipEvent, normalizeAttachmentDataUrl, getProgress} from "../model";
 import {addDays, isValidDateKey} from "../date-keys";
@@ -435,7 +436,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
         else applySearch();
     });
     search?.addEventListener("keydown", (event) => {
-        if (event.isComposing || event.keyCode === 229) return;
+        if (isImeComposing(event)) return;
         if (event.key === "Enter") {
             const quickRecordBtn = root.querySelector<HTMLButtonElement>("[data-action='quick-entry-record']");
             if (quickRecordBtn && !quickRecordBtn.hidden && !quickRecordBtn.disabled) {
@@ -1062,7 +1063,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
             if (!expanded) entry.querySelector<HTMLInputElement>("input")?.focus();
         });
         element.querySelector<HTMLInputElement>(".lc-checkin__amount")?.addEventListener("keydown", (event) => {
-            if (event.isComposing || event.keyCode === 229) return;
+            if (isImeComposing(event)) return;
             if (event.key !== "Enter") return;
             event.preventDefault();
             element.querySelector<HTMLButtonElement>("[data-action='record']")?.click();
@@ -1111,7 +1112,7 @@ export function bindTodayHandlers(root: HTMLElement, host: BindTodayHost): void 
         if (typeof noteInput?.addEventListener === "function") {
             noteInput.addEventListener("input", syncChipsState);
             noteInput.addEventListener("keydown", (event) => {
-                if (event.isComposing || event.keyCode === 229) return;
+                if (isImeComposing(event)) return;
                 if (event.key !== "Enter") return;
                 event.preventDefault();
                 element.querySelector<HTMLButtonElement>("[data-action='record']")?.click();
