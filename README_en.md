@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: v2026.12.74** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: v2026.12.75** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,17 +28,19 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.74 (WP2 Shared Kit Contrast & 12px Font Floor)
+## 🚀 What's New in v2026.12.75 (B1 Flush on Unload, B4 Shared Secret Lock & B5 Batched SQL LIMIT)
 
-> This `v2026.12.74` unified release for Lv Check-in syncs root PR #90 (PR #113): deepens light-theme `--lvx-text-muted` to `#26262eb0` in `lv-ui` (and local `src/render/lv-ui-lite.ts:6`), and raises all 7 `<12px` sizes in `lv-notice-kit.ts` to `12px`. Root `wp2-whitelist.json` is reduced from 8 to 4 approved exceptions (PR #91). Business logic, user Markdown, budget JSON and tracked `package.zip.sha256` are unchanged.
+> This `v2026.12.75` unified release for Lv Check-in (PR #116 + root PR #94/#95) syncs updated `lv-sync-safe-persist` / `lv-http` / `lv-batch-write` (`generated=54`); flushes pending sync-safe writes before unload; moves WeRead secret writes onto the shared `lv-secret-host` lock; and batches binding/pending SQL lookups to `<=50` with explicit `LIMIT 50` to avoid SiYuan's 64-row cap. User Markdown, budget JSON and tracked `package.zip.sha256` are unchanged.
 
-- **Light muted contrast fix (PR #113)**: updates `src/render/ui/lv-ui.{css,ts}` and `src/render/lv-ui-lite.ts:6` from `#26262ea3` to `#26262eb0` (canvas 4.48→5.23, surface 4.63→5.44, sunken 4.30→4.99; dark theme unchanged).
-- **12px notice-kit font floor (PR #113)**: raises 7 `<12px` declarations in `src/render/lv-notice-kit.ts` to `12px`, clearing all 4 Class-B WP2 whitelist entries.
-- **Verification**: 8/8 `wp2-gates` 0 failures / 0 unused, real Check-in browser findings 36→18 (0 regressions); `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release`, `check-redlines`, `bazaar-release-preflight`, `bazaar-check` and PR CI; release artifacts follow the actual `v2026.12.74` tag CI Release.
+- **B1 unload flush & watchdog (PR #116)**: adds `disposeAsync()` in `sync-safe-hub.ts`, awaited inside `onunload` within the teardown deadline; adds 60s `maxSyncingMs` watchdog in shared kit.
+- **B4 shared secret lock (PR #116)**: routes `weread-secret.ts` through `lv-secret-host` locked read-merge-write to prevent concurrent overwrites.
+- **B5 batched SQL LIMIT (PR #116)**: updates `readBindingBlocks` and `ingestYeguif` pending lookup to `<=50` per chunk with explicit `LIMIT 50` (fail-closed on any chunk error).
+- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release`, `check-redlines`, `bazaar-release-preflight`, `bazaar-check` and PR CI; release artifacts follow the actual `v2026.12.75` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.74**: WP2 shared kit light muted contrast (`#26262eb0`) and `notice-kit` 12px font floor (PR #113).
 - **v2026.12.72**: i18n cleanup, shared primitives (IME/HTTP/IAL/sync-safe/read-only/3.8) and sharded reliability tests (PR #104–#110).
 - **v2026.12.71**: W5-B3 P3-2a–2g sharedSlots migration and 12.71 Stage B sync-kit (PR #101).
 - **v2026.12.70**: compass-daily chunk, P2 wave-4 six keys into sharedSlots, P3-0 dead cleanup and Stage B sync-kit (PR #98).

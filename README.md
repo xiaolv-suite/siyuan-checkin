@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：v2026.12.74** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.75** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,17 +28,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.74 · WP2 共享 kit 对比度与 12px 字号收口）
+## 🚀 本次更新要点（v2026.12.75 · B1 卸载冲刷 / B4 共享密钥锁 / B5 分批 LIMIT 防截断）
 
-> 本版为 `v2026.12.74` 统一发版之打卡仓：同步根仓 PR #90（PR #113），加深共享 `lv-ui` 浅色 `--lvx-text-muted` 至 `#26262eb0`（并同步本地副本 `src/render/lv-ui-lite.ts:6`），将 `lv-notice-kit.ts` 7 处 `<12px` 字号统一抬至 `12px`；根仓 `wp2-whitelist.json` 已由 8 条清至 4 条已批准例外（PR #91）。不改业务功能、用户 Markdown、预算 JSON 与 tracked `package.zip.sha256`。
+> 本版为 `v2026.12.75` 统一发版之打卡仓（PR #116 + 根仓 PR #94/#95）：同步共享底座 `lv-sync-safe-persist` / `lv-http` / `lv-batch-write`（`generated=54`）；卸载前冲刷 sync-safe 暂存防丢数据；微信读书密钥写入迁入 `lv-secret-host` 共享锁；绑定概览与 pending 回查改为每批 `<=50` + `LIMIT 50` 规避内核 64 行截断。不改用户 Markdown、预算 JSON 与 tracked `package.zip.sha256`。
 
-- **浅色 muted 对比度加深（PR #113）**：`src/render/ui/lv-ui.{css,ts}` 与 `src/render/lv-ui-lite.ts:6` 同步 `#26262ea3`→`#26262eb0`（canvas 4.48→5.23、surface 4.63→5.44、sunken 4.30→4.99；暗色不变）。
-- **通知 kit 字号下限 12px（PR #113）**：`src/render/lv-notice-kit.ts` 7 处 `<12px` 统一为 `12px`，清零 4 条打卡 B 类 WP2 白名单。
-- **验证口径**：8/8 仓 `wp2-gates` 0/0、打卡真浏览器 findings 36→18（0 回归）；`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；发行资产以 `v2026.12.74` tag CI Release 为准。
+- **B1 卸载冲刷与看门狗（PR #116）**：`sync-safe-hub.ts` 新增 `disposeAsync()`，`onunload` 在拆除预算内等待落盘；共享原语增加 60s `maxSyncingMs` 看门狗。
+- **B4 共享密钥锁（PR #116）**：`weread-secret.ts` 改走 `lv-secret-host` 锁内回读合并，避免并发整表覆盖丢槽。
+- **B5 分批防截断（PR #116）**：`readBindingBlocks` 与 `ingestYeguif` pending 回查改为 `<=50` 分片 + 显式 `LIMIT 50`（任一分片失败 fail-closed 不清 pending）。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；发行资产以 `v2026.12.75` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.74**：WP2 共享 kit 浅色 muted 对比度加深（`#26262eb0`）与 `notice-kit` 7 处小字号统一 `12px`（PR #113）。
 - **v2026.12.72**：i18n 别名收尾、共享原语（IME/HTTP/IAL/sync-safe/只读/3.8）与测试分片（PR #104–#110）。
 - **v2026.12.71**：W5-B3 P3-2a–2g sharedSlots 迁移与 12.71 Stage B sync-kit（PR #101）。
 - **v2026.12.70**：compass-daily 分包、P2 第四波 6 键迁入 sharedSlots、P3-0 死清理与 Stage B sync-kit（PR #98）。

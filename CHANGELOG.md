@@ -4,6 +4,17 @@
 
 ---
 
+## [v2026.12.75] - 2027-01-01
+
+### 2026.12.75 · 数据安全与边界修复：B1 卸载冲刷/B4 共享密钥锁/B5 分批 LIMIT 防截断与底座同步（打卡）
+> 承接 `v2026.12.74`。本版为 `v2026.12.75` 统一发版之打卡仓（PR #116 + 根仓 PR #94/#95）：同步共享底座 `lv-sync-safe-persist`（卸载冲刷 + 60s `maxSyncingMs` 看门狗）、`lv-http`（错误体超时竞争）、`lv-batch-write`（去硬编码中文/默认告警/摘要去重）；打卡 `onunload` 接入 `disposeAsync()` 卸载前冲刷；微信读书密钥写入迁入 `lv-secret-host` 共享锁单入口；`readBindingBlocks` 与 `ingestYeguif` pending 回查改为每批 `<=50` + 显式 `LIMIT 50`（杜绝内核 64 行截断漏查与误删 pending）。不改用户 Markdown、预算 JSON 与 tracked `package.zip.sha256`。
+
+- **B1 卸载前冲刷与看门狗（PR #116 / 根仓 PR #94）**：`src/storage/sync-safe-hub.ts` 新增 `disposeAsync()`/`dispose({flush:true})`（先解绑 sync 监听并清 `syncing` 再冲刷暂存）；`src/index.ts` `onunload` 在拆除预算 `waitWithinDeadline` 内等待冲刷；新增卸载回归测试。
+- **B4 密钥写入迁共享锁（PR #116）**：`src/features/weread-secret.ts` `saveWereadSecretToHost` 改走 `lv-secret-host`（会话 `siyuan-checkin` / 槽位 `lv_checkin_weread_api_key`），保留只读/非管理员/超时/`readOnlyFallback` 语义并补并发回归。
+- **B5 分批 LIMIT 防 64 行截断（PR #116）**：`readBindingBlocks` 与全量复扫新发现的 `ingestYeguif` pending 回查均改为每片 `<=50` 并显式 `LIMIT 50`（任一分片失败 fail-closed 不清 pending）；新增 130 绑定与 90 pending 回归测试。
+- **底座同步与生态项（根仓 PR #94/#95）**：同步 `lv-sync-safe-persist.ts`、`lv-http.ts`、`lv-batch-write.ts`（`.lv-kit.lock.json` `generated=54`）；根仓新增 O6 SQL 无 LIMIT 静态门禁（默认 warn + strict 开关）并清理废弃 `release-main` 文档（O2）。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；发行资产以 `v2026.12.75` tag CI Release 实际资产为准。
+
 ## [v2026.12.74] - 2027-01-01
 
 ### 2026.12.74 · WP2 共享 kit 浅色对比度加深与 `notice-kit` 字号下限 12px（打卡）
