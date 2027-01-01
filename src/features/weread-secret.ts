@@ -4,6 +4,7 @@
    - 运行时优先使用显式/内存传入，其次读取 plugin.getSecret / window.siyuan.config.secrets.items。 */
 
 import { getLvSecretHostService, type LvSecretHostSession } from "../render/lv-secret-host";
+import { isHostReadOnly } from "../render/core/lv-host-readonly";
 
 export const WEREAD_SECRET_SLOT = "lv_checkin_weread_api_key";
 export const DEFAULT_WEREAD_SECRET_TIMEOUT_MS = 10000;
@@ -60,11 +61,7 @@ export async function saveWereadSecretToHost(
 ): Promise<{ok: boolean; reason?: string; readOnlyFallback?: boolean}> {
     const trimmed = typeof value === "string" ? value.trim() : "";
     const w = globalHost();
-    const isReadOnly =
-        w?.siyuan?.isReadOnly === true
-        || w?.isReadOnly === true
-        || w?.isAdmin === false;
-    if (isReadOnly) {
+    if (isHostReadOnly(w ?? undefined)) {
         return {ok: false, readOnlyFallback: true, reason: "readonly_or_non_admin"};
     }
     const fetchImpl = typeof fetchFunc === "function"

@@ -31,6 +31,7 @@ import {normalizeNoteQueryPreference} from "../features/note-query";
 import {resolveWereadApiKey, saveWereadSecretToHost, stripWereadSecretFromPreferences} from "../features/weread-secret";
 import {isWereadApiKey} from "../features/adapter-constants";
 import {lsNotebooks, createDocWithMd, getIDsByHPath} from "../api/kernel";
+import {isHostReadOnly} from "./core/lv-host-readonly";
 import {toDocumentChoiceRows} from "../features/diary-search";
 import type {AnnotatedNotebookOption} from "../features/encrypted-notebook";
 import {kernel38WriteBanner, annotateNotebookOptions, CHECKIN_ENCRYPTED_ACTION} from "../features/encrypted-notebook";
@@ -1520,6 +1521,10 @@ const settings = host.settingsStateForRoot(root);
                     if (!safeTitle) {
                         showMessage(t("msg.diaryTitleRequired"));
                         titleInput?.focus();
+                        return;
+                    }
+                    if (isHostReadOnly()) {
+                        showMessage(t("hostReadOnlyBlocked"));
                         return;
                     }
                     const extractCreatedDocId = (data: unknown): string => {

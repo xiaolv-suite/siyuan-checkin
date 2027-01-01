@@ -21,6 +21,7 @@ import {buildNameInference, inferFieldsFromName} from "../features/name-inferenc
 import {formSignatureFromData} from "../features/editor-draft";
 import {sanitizeDiagnosticDetail} from "../features/diagnostics";
 import {createDocWithMd, getIDsByHPath, lsNotebooks} from "../api/kernel";
+import {isHostReadOnly} from "./core/lv-host-readonly";
 import { showMessage, openConfirmDialog } from "./notice";
 import {cleanAnchorBlockId, validateAnchorBlockId} from "../features/note-anchor";
 import {checkinEncryptedNotebookGuard} from "../features/encrypted-notebook";
@@ -398,6 +399,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         const title = root.querySelector<HTMLInputElement>("[data-anchor-doc-title]")?.value || "";
         const path = buildAnchorDocumentPath(title);
         if (!notebook || !path) { showMessage(t("editor.anchorCreateInvalid")); return; }
+        if (isHostReadOnly()) { showMessage(t("hostReadOnlyBlocked")); return; }
         button.disabled = true;
         button.setAttribute("aria-busy", "true");
         try {

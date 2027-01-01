@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* DK3（doc#168 v5）固定事件回放：LifeLog 写入队列（取消 / 撤销 / 卸载 / 失败 / 重载）。
    拆分前后运行同一个脚本，逐项比对记录、统计、日记快照与重载补写次数：
    - 记录：store.events 逐条不变；

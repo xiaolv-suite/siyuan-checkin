@@ -11,6 +11,7 @@ import type {
     StreakFreezePeriod as StreakFreezePeriodType,
     DayCompletionInput as DayCompletionInputType,
 } from "./domain/habits";
+import {trimBoundedLogEntries} from "./render/core/lv-bounded-log";
 
 /**
  * 测试兜底安全加载：仅当动态生成的领域文件未被复制到临时测试目录时，
@@ -366,7 +367,7 @@ export function normalizeStoreAudit(value: unknown, limit = 50): StoreAuditEntry
         return [{type: entry.type as StoreAuditEntry["type"], at: new Date(entry.at).toISOString(), details}];
     });
     const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.min(STORE_AUDIT_LIMIT, Math.floor(limit))) : STORE_AUDIT_LIMIT;
-    return normalized.slice(-safeLimit);
+    return trimBoundedLogEntries(normalized, {maxEntries: safeLimit, order: "oldest-first", timestampKeys: ["at"]});
 }
 
 export function serializeStoreAudit(entries: readonly StoreAuditEntry[], generatedAt = new Date().toISOString()): string {

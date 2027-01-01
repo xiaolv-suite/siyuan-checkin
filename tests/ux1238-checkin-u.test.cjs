@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 "use strict";
 // 2026.12.38 打卡体验首包 U 项（CI-UX-06 / CI-UX-08）行为回归。
 const assert = require("node:assert/strict");

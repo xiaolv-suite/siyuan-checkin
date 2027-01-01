@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1516 统计分母与状态贡献明细守门：
    明细汇总与既有指标一致（同范围 completedDates/scheduledDays 对齐
    buildSummaryContext 的 completedDays/scheduledDays）、跳过不计分母（T-1221）、

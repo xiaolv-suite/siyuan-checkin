@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* DK1（阶段2 实操 A 缺陷1/2）：toast 后极快撤销不得给已墓碑事件留下孤儿日记行。
    红灯路径（修复前）：
    1. 记录后 LifeLog 块已创建，但块属性仍是旁路 fire-and-forget 写入；此时立刻撤销，

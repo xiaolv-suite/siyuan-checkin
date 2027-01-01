@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 // @ts-check
 const assert = require("node:assert/strict");
 const { readComponentsScss } = require("./helpers/read-components-scss.cjs");

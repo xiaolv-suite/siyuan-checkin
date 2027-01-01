@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* 习惯韧性指数与自律免死金牌 (Habit Resilience & Streak Freeze) 单元测试
    断言要求：
    1. calculateHabitStrength 科学 EWMA 衰减：漏打 1 天不断崖归零，轻微回撤；连续补卡快速恢复巅峰

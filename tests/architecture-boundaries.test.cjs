@@ -38,6 +38,9 @@ const RENDER_UI_IMPORTERS_ALLOWED = new Set([
     "src/features/lifelog-append.ts", // T-W2-16 Phase 2 ②：复用 sync-kit 托管在 src/render/core/lv-ial.ts 的共享 IAL 转义与格式化
     "src/features/occasion-siyuan-sync.ts", // T-W2-16 Phase 2 ②：复用 sync-kit 托管在 src/render/core/lv-ial.ts 的共享 IAL 合并（防连续 IAL）
     "src/features/weread-secret.ts", // T-W2-16 Phase 2 ②：复用 sync-kit 托管在 src/render/core/lv-http.ts 的共享 fetch 超时
+    "src/model.ts", // T-W3-13：审计日志接入 sync-kit 托管在 src/render/core/lv-bounded-log.ts 的有界日志裁剪原语
+    "src/features/ai-draft-governance.ts", // T-W3-13：草案历史接入 sync-kit 托管在 src/render/core/lv-bounded-log.ts 的有界日志裁剪原语
+    "src/features/lifelog-reconcile.ts", // T-W3-13：日记对账接入 sync-kit 托管在 src/render/core/lv-host-readonly.ts 的宿主只读探测原语
 ]);
 
 function listTsFiles(dir) {

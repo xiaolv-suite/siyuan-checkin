@@ -1,4 +1,5 @@
 "use strict";
+require("./helpers/shared-lunar-resolver.cjs");
 
 // topic#66 Workstream C：筹备任务 dueDate/externalRef、结构化事项、联邦现代字段。
 

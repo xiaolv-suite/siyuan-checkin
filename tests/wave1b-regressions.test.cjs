@@ -361,6 +361,7 @@ try {
                 "calendarDateFromKey",
                 "getEventsForDay",
                 "isSkipEvent",
+                "isHostReadOnly",
                 `${compiledQuotaHost} return QuotaHost;`,
             );
             const QuotaHost = fn(
@@ -378,6 +379,7 @@ try {
                 () => ({}),
                 () => new Date(2026, 11, 2, 12),
                 () => [],
+                () => false,
                 () => false,
             );
             const host = new QuotaHost();

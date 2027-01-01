@@ -3387,5 +3387,6 @@
   "today.sampleHabitsTitle": "One-click sample habits (adds 2 weeks of sample records so you can try the heatmap right away)",
   "today.sampleHabitRecordNote": "Sample record (delete this habit to restart)",
   "msg.sampleHabitAdded": "Added sample habit \"{name}\" with two weeks of sample records",
-  "msg.sampleHabitExists": "Sample habit \"{name}\" already exists — start checking in now"
+  "msg.sampleHabitExists": "Sample habit \"{name}\" already exists — start checking in now",
+  "hostReadOnlyBlocked": "The host is in read-only mode; write operations are blocked"
 }

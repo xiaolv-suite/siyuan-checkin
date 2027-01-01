@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* 打卡伴生微反思回写 Daily Note (Micro-Reflection to Daily Note) 单元测试
    断言要求：
    1. updateEventDetails: 精确更新事件 note、energy 与微反思标签，保持事件身份与发生时间不变

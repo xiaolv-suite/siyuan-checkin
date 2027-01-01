@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* CI-A-01 回归：事件分片读取必须三态化（存在 / 不存在 / 读失败）。
    覆盖：
    1) classifyRawFileResponse：404/HTTP 错误/内核 code 404/内核错误码/正常文本；

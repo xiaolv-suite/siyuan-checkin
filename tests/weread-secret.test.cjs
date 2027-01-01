@@ -23,6 +23,7 @@ transpile("src/features/adapter-constants.ts");
 transpile("src/render/core/lv-runtime-v2.ts");
 transpile("src/render/core/lv-http.ts");
 transpile("src/render/core/lv-shared-slots.ts");
+transpile("src/render/core/lv-host-readonly.ts");
 transpile("src/render/lv-secret-host.ts");
 transpile("src/features/weread-secret.ts");
 
@@ -193,6 +194,44 @@ const {createBackupEnvelopeFromBuckets} = require(path.join(tempDir, "src/backup
         assert.equal(aborted, true, "setSecrets 超时必须 abort 底层 fetch");
         assert.ok(capturedSignal instanceof AbortSignal);
         assert.ok(Date.now() - started < 1000, "超时后应立即返回失败结果");
+
+        // T-W3-13：所有宿主只读信号统一经 isHostReadOnly 收口，返回原形状并拦截网络写入
+        const readonlyHosts = [
+            {siyuan: {isReadOnly: true}},
+            {siyuan: {isPublish: true}},
+            {siyuan: {isAdmin: false}},
+            {siyuan: {config: {readonly: true}}},
+            {siyuan: {config: {readOnly: true}}},
+            {siyuan: {config: {isReadOnly: true}}},
+            {siyuan: {config: {isAdmin: false}}},
+            {isReadOnly: true},
+            {isPublish: true},
+            {isAdmin: false},
+        ];
+        for (const host of readonlyHosts) {
+            globalThis.window = host;
+            let called = 0;
+            const blockedFetch = async () => { called += 1; throw new Error("readonly must not fetch"); };
+            const blockedRes = await saveWereadSecretToHost("wrk-readonly-key", blockedFetch);
+            assert.deepEqual(blockedRes, {ok: false, readOnlyFallback: true, reason: "readonly_or_non_admin"}, `只读宿主必须原样返回 readOnlyFallback 形状: ${JSON.stringify(host)}`);
+            assert.equal(called, 0, `只读宿主不得触发网络写入: ${JSON.stringify(host)}`);
+        }
+        // 无 window 时回退 globalThis 宿主对象同样生效
+        delete globalThis.window;
+        globalThis.isPublish = true;
+        try {
+            let called = 0;
+            const blockedRes = await saveWereadSecretToHost("wrk-readonly-global", async () => { called += 1; throw new Error("readonly must not fetch"); });
+            assert.deepEqual(blockedRes, {ok: false, readOnlyFallback: true, reason: "readonly_or_non_admin"});
+            assert.equal(called, 0);
+        } finally {
+            delete globalThis.isPublish;
+            globalThis.window = {
+                siyuan: {
+                    config: {secrets: {items: hostItems.map((it) => ({...it}))}},
+                },
+            };
+        }
     } finally {
         if (prevWindow === undefined) delete globalThis.window;
         else globalThis.window = prevWindow;
