@@ -42,11 +42,12 @@ if (!globalThis.__CHECKIN_SHARED_LUNAR_RESOLVER__) {
         } catch (error) {
             const reqNorm = typeof request === "string" ? request.replace(/\\/g, "/") : "";
             const parentNorm = parent && typeof parent.filename === "string" ? parent.filename.replace(/\\/g, "/") : "";
+            const renderRelativeCore = /\/render\/[^/]+\.(?:js|ts)$/.test(parentNorm);
             if (SHARED_LUNAR_RE.test(reqNorm) && fs.existsSync(sharedLunarTs)) return sharedLunarTs;
-            if ((SHARED_SLOTS_RE.test(reqNorm) || (reqNorm === "./core/lv-shared-slots" && /\/src\/render\/lv-notice-kit\.js$/.test(parentNorm))) && fs.existsSync(sharedSlotsTs)) return sharedSlotsTs;
+            if ((SHARED_SLOTS_RE.test(reqNorm) || (reqNorm === "./core/lv-shared-slots" && renderRelativeCore)) && fs.existsSync(sharedSlotsTs)) return sharedSlotsTs;
             if ((RUNTIME_V2_RE.test(reqNorm) || (reqNorm === "./lv-runtime-v2" && /\/(?:core\/)?lv-shared-slots\.(?:js|ts)$/.test(parentNorm))) && fs.existsSync(runtimeV2Ts)) return runtimeV2Ts;
-            if (BOUNDED_LOG_RE.test(reqNorm) && fs.existsSync(boundedLogTs)) return boundedLogTs;
-            if ((HOST_READONLY_RE.test(reqNorm) || (reqNorm === "./core/lv-host-readonly" && /\/src\/render\/lv-notice-kit\.js$/.test(parentNorm))) && fs.existsSync(hostReadOnlyTs)) return hostReadOnlyTs;
+            if ((BOUNDED_LOG_RE.test(reqNorm) || (reqNorm === "./core/lv-bounded-log" && renderRelativeCore)) && fs.existsSync(boundedLogTs)) return boundedLogTs;
+            if ((HOST_READONLY_RE.test(reqNorm) || (reqNorm === "./core/lv-host-readonly" && renderRelativeCore)) && fs.existsSync(hostReadOnlyTs)) return hostReadOnlyTs;
             throw error;
         }
     };
