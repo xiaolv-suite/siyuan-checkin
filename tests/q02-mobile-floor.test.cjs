@@ -10,7 +10,7 @@ const path = require("node:path");
 const sass = require("sass");
 
 const root = path.resolve(__dirname, "..");
-const postcss = require(path.join(root, "node_modules", ".pnpm", "postcss@8.5.28", "node_modules", "postcss"));
+const postcss = require("postcss");
 const ORDER = [
     "tokens", "components", "workbench", "content-responsive", "maintenance-responsive",
     "interaction-states", "review-detail", "review-workspace", "reminder-delivery",
