@@ -119,6 +119,7 @@ function loadPluginClass() {
 
 function makeJournal(docId = "doc-diary") {
     const blocks = new Map();
+    const sqlStatements = [];
     let seq = 0;
     const esc = (value) => String(value).replace(/'/g, "''");
     const unesc = (value) => String(value).replace(/''/g, "'");
@@ -154,6 +155,7 @@ function makeJournal(docId = "doc-diary") {
     return {
         docId,
         blocks,
+        sqlStatements,
         gate: undefined,
         create(content, attrs = {}) {
             const id = `block-${++seq}`;
@@ -161,7 +163,11 @@ function makeJournal(docId = "doc-diary") {
             return id;
         },
         async kernelPost(url, payload = {}) {
-            if (url === "/api/query/sql") return {code: 0, data: sql(String(payload.stmt || ""))};
+            if (url === "/api/query/sql") {
+                const stmt = String(payload.stmt || "");
+                sqlStatements.push(stmt);
+                return {code: 0, data: sql(stmt)};
+            }
             if (url === "/api/block/updateBlock") {
                 const block = blocks.get(payload.id);
                 if (!block) return {code: -1};
@@ -349,6 +355,10 @@ const waitFor = async (predicate, label) => {
     assert.ok(!folded.content.includes("20:00"), "removed event's line is gone");
     assert.equal(folded.attrs["custom-lv-event-id"], first.id, "folded block points at the remaining event");
     assert.equal(folded.attrs["custom-lv-checkin-val"], "1", "folded aggregate is recomputed");
+    assert.ok(
+        journal2.sqlStatements.some((stmt) => /SELECT name, value FROM attributes[\s\S]*LIMIT\s+256\b/.test(stmt)),
+        "reconcile readBlock attribute query must carry explicit LIMIT 256",
+    );
     assert.equal(journal2.blocks.get(handId).content, "- 手写段：今天状态不错\n", "handwritten block is untouched");
     assert.deepEqual(journal2.blocks.get(handId).attrs, {}, "handwritten block has no plugin attributes");
     assert.ok(persisted2["checkin-store"].events.length === 1, "persisted store has exactly one event after the second undo succeeds");

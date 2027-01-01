@@ -390,7 +390,7 @@ export async function incrementalUpdateExistingOccasionTaskBlock(
     let firstChildParaId = "";
     if (bodyChanged) {
         const childRes = await safePost(post, "/api/query/sql", {
-            stmt: `SELECT id, type FROM blocks WHERE parent_id = '${escapeSql(existingTaskBlockId)}' ORDER BY sort, id`,
+            stmt: `SELECT id, type FROM blocks WHERE parent_id = '${escapeSql(existingTaskBlockId)}' ORDER BY sort, id LIMIT 1`,
         });
         if (childRes.code !== 0 || !Array.isArray(childRes.data)) {
             throw new OccasionTaskBlockReadError(childRes.msg || `读取事项任务块 ${existingTaskBlockId} 子块失败，已取消增量同步`);

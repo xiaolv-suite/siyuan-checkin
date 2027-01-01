@@ -12189,7 +12189,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 return rows.map((row) => String(row.id || "")).filter(Boolean);
             },
             readBlock: async (blockId) => {
-                const attrs = await query(`SELECT name, value FROM attributes WHERE block_id = '${escapeSql(blockId)}'`);
+                const attrs = await query(`SELECT name, value FROM attributes WHERE block_id = '${escapeSql(blockId)}' LIMIT 256`);
                 const contentRows = await query(`SELECT content FROM blocks WHERE id = '${escapeSql(blockId)}' LIMIT 1`);
                 if (!contentRows.length) return undefined;
                 const record: Record<string, string> = {};
