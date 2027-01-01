@@ -1,9 +1,10 @@
 # 当前状态与开放待办指针
 
-## v2026.12.75 发版准备（未发布）
+## v2026.12.75 发布记录（已发布 GitHub Release id `506320206`）
 
-- 源码版本：`2026.12.75`（发版准备，待 tag CI Release 后回写实际资产）。
-- 变更范围：PR #116（根仓 PR #94/#95）：同步 `lv-sync-safe-persist.ts`（B1 `disposeAsync` + 60s 看门狗）、`lv-http.ts`（B9 错误体超时）、`lv-batch-write.ts`（B10 文案/告警/摘要去重），`.lv-kit.lock.json` `generated=54`；打卡 `sync-safe-hub.ts` 与 `onunload` 接入卸载前冲刷（B1）；`weread-secret.ts` 迁入 `lv-secret-host` 共享锁（B4）；`readBindingBlocks` 与 `ingestYeguif` pending 回查改 `<=50` 分片 + 显式 `LIMIT 50`（B5）。不改用户 Markdown、预算 JSON 与 tracked `package.zip.sha256`（保持 v2026.12.74 官方资产回写值）。
+- 源码版本：`2026.12.75`（已发布 GitHub Release id `506320206`，published `2027-01-01T09:36:09Z`）。
+- 变更范围：PR #116（根仓 PR #94/#95）：同步 `lv-sync-safe-persist.ts`（B1 `disposeAsync` + 60s 看门狗）、`lv-http.ts`（B9 错误体超时）、`lv-batch-write.ts`（B10 文案/告警/摘要去重），`.lv-kit.lock.json` `generated=54`；打卡 `sync-safe-hub.ts` 与 `onunload` 接入卸载前冲刷（B1）；`weread-secret.ts` 迁入 `lv-secret-host` 共享锁（B4）；`readBindingBlocks` 与 `ingestYeguif` pending 回查改 `<=50` 分片 + 显式 `LIMIT 50`（B5）。不改用户 Markdown 与预算 JSON；`package.zip.sha256` 已按 Release 实际资产回写（78 B，asset digest `500ec60d1c9df80563ce99f8690f0e76e20b54e1dfdfb06b1110792bd0127f80`）。
+- Release 实际资产（2027-01-01，v2026.12.75 tag CI Linux，release id `506320206`，published `2027-01-01T09:36:09Z`）：`package.zip` 1,825,766 B / SHA-256 `f170e498620c76704454ede93cb40dc0a2716fe34c533fa20f09d0182bc48857`；`package.zip.sha256` 已按 Release 实际资产回写（78 B asset digest `500ec60d1c9df80563ce99f8690f0e76e20b54e1dfdfb06b1110792bd0127f80`）；Release 另含 `release-provenance.json` 9,713 B / SHA-256 `91f7248c05309fb6aed76c5e339edaa8f4d52f93f7130cc9a9a9ac9e0a156fba`。
 - 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；制品与散列以 `v2026.12.75` tag CI Release 实际资产为准。
 
 ## v2026.12.74 发布记录（已发布 GitHub Release id `506139216`）
