@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1360 建议执行范围扩展守门：schedule 进入执行白名单（深比较 + 结构校验），
    应用/撤销在克隆对象语义下正确，本地排期下调建议经确认流生成。 */
 const assert = require("node:assert/strict");

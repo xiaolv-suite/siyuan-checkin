@@ -7,6 +7,7 @@
 
 import type {ProjectDraft} from "./project-draft";
 import type {OccasionDraft} from "./natural-language-draft";
+import {trimBoundedLogEntries} from "../render/core/lv-bounded-log";
 
 export const AI_DRAFT_HISTORY_STORAGE_NAME = "ai-draft-history.json";
 export const MAX_AI_DRAFT_HISTORY_ENTRIES = 20;
@@ -100,9 +101,13 @@ export function recordAiDraftHistoryEntry(
         ttlExpiresAt,
     });
 
-    // 过滤掉已过期的条目，排除已存在同 ID
+    // 过滤掉已过期的条目，排除已存在同 ID；TTL 以 ttlExpiresAt 为准
     const activeEntries = bucket.entries.filter((e) => e.id !== id && e.ttlExpiresAt > now);
-    const updatedEntries = [entry, ...activeEntries].slice(0, MAX_AI_DRAFT_HISTORY_ENTRIES);
+    const updatedEntries = trimBoundedLogEntries([entry, ...activeEntries], {
+        maxEntries: MAX_AI_DRAFT_HISTORY_ENTRIES,
+        order: "newest-first",
+        timestampKeys: ["createdAt"],
+    });
 
     const updatedBucket: AiDraftHistoryBucket = Object.freeze({
         ...bucket,
@@ -252,12 +257,14 @@ export function reconcileCrossWindowAiDraftBuckets(
     }
 
     // 4. 按创建时间从新到旧排序并执行 20 条硬上限截断
-    const sortedEntries = Array.from(candidateMap.values())
-        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-
-    const finalEntries = sortedEntries.slice(0, MAX_AI_DRAFT_HISTORY_ENTRIES);
-    if (sortedEntries.length > MAX_AI_DRAFT_HISTORY_ENTRIES) {
-        droppedCount += (sortedEntries.length - MAX_AI_DRAFT_HISTORY_ENTRIES);
+    const reconciledCandidates = Array.from(candidateMap.values());
+    const finalEntries = trimBoundedLogEntries(reconciledCandidates, {
+        maxEntries: MAX_AI_DRAFT_HISTORY_ENTRIES,
+        order: "newest-first",
+        timestampKeys: ["createdAt"],
+    });
+    if (reconciledCandidates.length > MAX_AI_DRAFT_HISTORY_ENTRIES) {
+        droppedCount += (reconciledCandidates.length - MAX_AI_DRAFT_HISTORY_ENTRIES);
     }
 
     const mergedBucket: AiDraftHistoryBucket = Object.freeze({
@@ -349,13 +356,17 @@ export function normalizeAiDraftHistoryBucket(raw: unknown, nowIso?: string): Ai
             }));
         }
     }
-    entries.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const trimmedEntries = trimBoundedLogEntries(entries, {
+        maxEntries: MAX_AI_DRAFT_HISTORY_ENTRIES,
+        order: "newest-first",
+        timestampKeys: ["createdAt"],
+    });
     return Object.freeze({
         schemaVersion: 1,
         bucketId: "ai_draft_history",
         ...(clearedBefore ? {clearedBefore} : {}),
         tombstones: Object.freeze(tombstones),
-        entries: Object.freeze(entries.slice(0, MAX_AI_DRAFT_HISTORY_ENTRIES)),
+        entries: Object.freeze(trimmedEntries),
     });
 }
 

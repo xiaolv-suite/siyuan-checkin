@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* Obsidian Habit Tracker 21 迁入通道守门（T-1279）：
    frontmatter 解析变体、日期消毒、导入计划与 obsidian21 前缀注册/幂等身份。 */
 const assert = require("node:assert/strict");

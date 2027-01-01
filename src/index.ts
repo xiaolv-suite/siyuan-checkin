@@ -1,4 +1,5 @@
 import { isImeComposing } from "./render/core/lv-ime";
+import { isHostReadOnly } from "./render/core/lv-host-readonly";
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
 import {DEFAULT_KERNEL_POST_TIMEOUT_MS, KERNEL_ENDPOINTS, createDocWithMd, getIDsByHPath, insertBlock, kernelPost as postKernelRequest, lsNotebooks, rawKernelFetch} from "./api/kernel";
 import {installLvNoticeRuntime, bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findTodayDailyNoteProbe, isLvSyncLockError, isSiyuanSyncInProgress, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, resolveOrCreateTodayDailyNoteResult, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, XIAOLV_DIARY_ZONE_HEADING, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
@@ -1064,11 +1065,17 @@ export default class CheckinPlugin extends Plugin {
             this.encryptedNotebookGuardCache = guard;
             bindCheckinEncryptedNotebookGuard(guard);
             bindAnchorWriteGuard({
-                assertBlockWritable: (blockId: string) => guard.guardBlocks([blockId], CHECKIN_ENCRYPTED_ACTION),
+                assertBlockWritable: (blockId: string) => isHostReadOnly()
+                    ? Promise.resolve({ok: false, reason: t("hostReadOnlyBlocked")})
+                    : guard.guardBlocks([blockId], CHECKIN_ENCRYPTED_ACTION),
             });
             bindOccasionWriteGuard({
-                assertNotebookWritable: (notebookId: string) => guard.guardNotebook(notebookId, CHECKIN_ENCRYPTED_ACTION),
-                assertBlocksWritable: (blockIds: readonly string[]) => guard.guardBlocks(blockIds, CHECKIN_ENCRYPTED_ACTION),
+                assertNotebookWritable: (notebookId: string) => isHostReadOnly()
+                    ? Promise.resolve({ok: false, reason: t("hostReadOnlyBlocked")})
+                    : guard.guardNotebook(notebookId, CHECKIN_ENCRYPTED_ACTION),
+                assertBlocksWritable: (blockIds: readonly string[]) => isHostReadOnly()
+                    ? Promise.resolve({ok: false, reason: t("hostReadOnlyBlocked")})
+                    : guard.guardBlocks(blockIds, CHECKIN_ENCRYPTED_ACTION),
             });
         }
         return this.encryptedNotebookGuardCache;
@@ -1084,6 +1091,7 @@ export default class CheckinPlugin extends Plugin {
     private journalFailureReasonText(reason?: string): string {
         const text = String(reason ?? "").trim();
         if (!text) return t("msg.diaryNotBound");
+        if (text === "host-readonly") return t("hostReadOnlyBlocked");
         if (isEncryptedNotebookBlockedText(text)) return text;
         const reasonKeys: Record<string, string> = {
             "cross-day-sync-in-progress": "journal.reason.cross-day-sync-in-progress",
@@ -2001,6 +2009,13 @@ export default class CheckinPlugin extends Plugin {
                         : (probe.status === "unknown" ? probe.reason : "midnight-crossed"),
                 };
             }
+            if (isHostReadOnly()) {
+                const probe = await findTodayDailyNoteProbe(notebook, kitOpts);
+                if (probe.status === "found" && dateKey(getNow()) === todayKey) {
+                    return cacheAndReturn({docId: probe.docId, docName: todayKey});
+                }
+                return {docId: "", docName: "", reason: "host-readonly"};
+            }
 
             /* doc#139 v2（契约 A）：今日日记同样会在 findOrCreate 内部即时建档；
                在建档前过共享卫兵（与跨日分支一致），命中加密本（含已解锁）时 0 写并回传中文原因。 */
@@ -2218,6 +2233,7 @@ export default class CheckinPlugin extends Plugin {
         if (preProbe.status === "unknown") return {docId: "", docName: "", reason: preProbe.reason};
         if (preProbe.status === "found") return {docId: preProbe.docId, docName: targetDateKey};
         if (!create) return {docId: "", docName: "", reason: "not-written"};
+        if (isHostReadOnly()) return {docId: "", docName: "", reason: "host-readonly"};
 
         // P0 同步门禁：历史日期补记同样禁止在云同步进行中抢建，避免多端生成重复年/月目录
         if (isSiyuanSyncInProgress()) return {docId: "", docName: "", reason: "cross-day-sync-in-progress"};
@@ -2316,6 +2332,10 @@ export default class CheckinPlugin extends Plugin {
 
     /** 幂等写入：标记命中（含内存乐观回执缓存防 SQLite 索引延迟重复追加）→ updateBlock 更新插件自写块；否则 appendBlock 追加。 */
     private async writeJournalEntry(template: ResolvedJournalTemplate, localDate: string, markdown: string, integration = this.journalIntegrationPref): Promise<{ok: boolean; updated: boolean; docId: string; docName: string; reason?: string}> {
+        if (isHostReadOnly()) {
+            showMessage(t("hostReadOnlyBlocked"), 2600);
+            return {ok: false, updated: false, docId: "", docName: "", reason: "host-readonly"};
+        }
         try {
             const target = await this.resolveJournalTarget(integration);
             if (!target.docId) return {ok: false, updated: false, docId: "", docName: "", reason: target.reason || "target"};
@@ -9649,6 +9669,10 @@ public syncReviewCompatibilityForRoot(root: HTMLElement): void {
     private async insertCheckinBlockPreset(id: string): Promise<void> {
         const preset = getBlockPreset(id);
         if (!preset) return;
+        if (isHostReadOnly()) {
+            showMessage(t("hostReadOnlyBlocked"), 2600);
+            return;
+        }
         const editor = (this.app as {getCurrentEditor?: () => {editor?: {protyle?: {block?: {rootID?: string}}}} | undefined} | undefined)?.getCurrentEditor?.();
         const rootID = editor?.editor?.protyle?.block?.rootID;
         if (!rootID) {
@@ -12199,14 +12223,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 return {attrs: record, content: String(contentRows[0].content || "")};
             },
             deleteBlock: async (blockId) => {
+                if (isHostReadOnly()) return false;
                 const res = await this.kernelPost("/api/block/deleteBlock", {id: blockId}).catch(() => undefined) as {code?: number} | undefined;
                 return res?.code === 0;
             },
             updateBlock: async (blockId, markdown) => {
+                if (isHostReadOnly()) return false;
                 const res = await this.kernelPost("/api/block/updateBlock", {id: blockId, data: markdown, dataType: "markdown"}).catch(() => undefined) as {code?: number} | undefined;
                 return res?.code === 0;
             },
             setBlockAttrs: async (blockId, attrs) => {
+                if (isHostReadOnly()) return false;
                 const res = await this.kernelPost("/api/attr/setBlockAttrs", {id: blockId, attrs}).catch(() => undefined) as {code?: number} | undefined;
                 return res?.code === 0;
             },
@@ -12953,6 +12980,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     /** 在思源文档指定 Markdown 小节（或默认「#### 🐴 小驴记录」折叠区）下按时间顺序追加块（思源标题块 h 为叶子节点，不可作为 appendBlock 的 parentID）。 */
     private async appendUnderMarkdownSection(docId: string, sectionHeader: string | undefined, markdown: string): Promise<{parentID: string; createdBlockId?: string; ok: boolean; reason?: string}> {
         /* doc#139 v2：所有「追加到用户日记」的底层入口统一 fail-closed（成就卡 / 睡前大盘 / LifeLog 同步等）。 */
+        if (isHostReadOnly()) {
+            showMessage(t("hostReadOnlyBlocked"), 2600);
+            return {parentID: docId, ok: false, reason: "host-readonly"};
+        }
         const admission = await this.encryptedNotebookGuard?.guardBlocks([docId], CHECKIN_ENCRYPTED_ACTION);
         if (admission && !admission.ok) {
             this.notifyEncryptedNotebookBlocked(admission.reason);
@@ -13127,6 +13158,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         lifeLog: {type: string; module: string; eventId: string; target?: string; body?: string; date?: string},
     ): Promise<{ok: boolean; blockId?: string; zoneWritten?: boolean; attrsWritten?: boolean; reason?: string}> {
         /* doc#139 v2：日记目标落在加密本时 fail-closed，给出可读中文原因（不带标签的写入也不放行）。 */
+        if (isHostReadOnly()) {
+            showMessage(t("hostReadOnlyBlocked"), 2600);
+            return {ok: false, zoneWritten: false, attrsWritten: false, reason: "host-readonly"};
+        }
         const admission = await this.encryptedNotebookGuard?.guardBlocks([docId], CHECKIN_ENCRYPTED_ACTION);
         if (admission && !admission.ok) return {ok: false, zoneWritten: false, attrsWritten: false, reason: admission.reason};
         const extractBlockId = (res: unknown): string | undefined => {
@@ -13494,6 +13529,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     private async executeLifelogAppend(item: CheckinItem, event: CheckinEvent): Promise<void> {
         if (!this.lifelogJournal.enabled || this.disposed || this.disposing || !this.acceptingOperations) return;
+        if (isHostReadOnly()) return;
         /* 撤销标记与 store 墓碑任一命中即视为已撤销：不能把标记“消费”掉，否则同事件
            的另一个在途写入仍可能补建孤儿行。 */
         const isEventTombstoned = (): boolean => this.undoneLifelogEventIds.has(event.id)
@@ -13711,6 +13747,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     /** P0: 增量回写或更新微反思至当日日记文档 */
     public async writeMicroReflectionToDailyNote(item: CheckinItem, event: CheckinEvent): Promise<boolean> {
         if (this.disposed || this.disposing || !this.acceptingOperations) return false;
+        if (isHostReadOnly()) {
+            showMessage(t("hostReadOnlyBlocked"), 2600);
+            return false;
+        }
         const executeWriteback = async (): Promise<boolean> => {
             if (this.disposed || this.disposing || !this.acceptingOperations) return false;
             try {
@@ -14453,6 +14493,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     private async writebackNoteAnchor(item: CheckinItem, info: {state: "done" | "skip" | "unskip"; value?: number; unit?: string}): Promise<void> {
         const blockId = item.noteAnchor?.blockId;
         if (!blockId || this.disposed || this.disposing || !this.acceptingOperations) return;
+        if (isHostReadOnly()) return;
         const suspendKey = `${item.id}:${blockId}`;
         if (this.suspendedAnchors.has(suspendKey)) return;
         const now = currentCalendarDate();
@@ -14486,6 +14527,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     /* 解绑/卸载清理：只清本插件键（空串即移除），尽力而为。 */
     private async clearAnchorAttrBestEffort(blockId: string): Promise<void> {
+        if (isHostReadOnly()) return;
         try {
             await clearAnchorAttr((url, payload) => this.kernelPost(url, payload), blockId);
         } catch {
@@ -14498,6 +14540,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         const anchor = item.noteAnchor;
         if (!anchor?.blockId || !anchor.appendNotes) return;
         if (this.disposed || this.disposing || !this.acceptingOperations) return;
+        if (isHostReadOnly()) return;
         const result = await appendAnchorNote((url, payload) => this.kernelPost(url, payload), anchor.blockId, markdown);
         if (!result.ok) {
             this.auditEntries = appendStoreAudit(this.auditEntries, {type: "anchor", at: new Date().toISOString(), details: {itemId: item.id, blockId: anchor.blockId, channel: "append", reason: result.reason || "unknown"}});
@@ -15229,6 +15272,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     private async mirrorSingleOccasionToBook(item: Occasion): Promise<void> {
         if (!this.occasionBookMirrorActive()) return;
         if (this.disposed || this.disposing || !this.acceptingOperations || !this.storageReady) return;
+        if (isHostReadOnly()) return;
         try {
             const notebookId = await this.resolvePrimaryNotebookId();
             if (!notebookId && !item.blockId) return;
@@ -15249,6 +15293,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     private async onOccasionDeleted(occasionId: string, blockId?: string): Promise<void> {
         if (this.disposed || this.disposing || !this.acceptingOperations) return;
+        if (isHostReadOnly()) return;
         try {
             await removeOccasionMirroredBlock(this.kernelPost.bind(this), occasionId, blockId);
         } catch {
@@ -15261,6 +15306,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     private async syncAllOccasionsToBook(showToast = false): Promise<{synced: number; docId: string}> {
         if (this.disposed || this.disposing || !this.acceptingOperations) return {synced: 0, docId: ""};
+        if (isHostReadOnly()) {
+            if (showToast) showMessage(t("hostReadOnlyBlocked"), 2600);
+            return {synced: 0, docId: ""};
+        }
         if (this.syncOccasionsBookInFlight) return this.syncOccasionsBookInFlight;
         const run = (async (): Promise<{synced: number; docId: string}> => {
             const list = [...this.occasionStore.occasions];
@@ -15305,6 +15354,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     private async openOccasionBookDoc(): Promise<void> {
         if (this.disposed || this.disposing) return;
+        if (isHostReadOnly()) {
+            showMessage(t("hostReadOnlyBlocked"), 2600);
+            return;
+        }
         const {docId} = await this.syncAllOccasionsToBook(false);
         let targetDocId = docId;
         if (!targetDocId) {
@@ -15688,7 +15741,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.invalidateSummary();
             this.renderBackgroundUpdate();
             // 尽力而为回写初始属性
-            void writeAnchorAttr((url, payload) => this.kernelPost(url, payload), cleanBlockId, buildAnchorAttrValue(today, `已绑定打卡项「${cleanName}」`));
+            if (!isHostReadOnly()) void writeAnchorAttr((url, payload) => this.kernelPost(url, payload), cleanBlockId, buildAnchorAttrValue(today, `已绑定打卡项「${cleanName}」`));
             return {ok: true, item: this.cloneItem(created), alreadyExisted: false};
         } catch (err) {
             if (isLvSyncLockError(err)) {
@@ -15775,6 +15828,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     private async syncOccasionCompletionToLifelog(item: Occasion, occurrenceDate: string, completed: boolean): Promise<void> {
         if (!this.lifelogJournal.enabled || this.disposed || this.disposing || !this.acceptingOperations) return;
+        if (isHostReadOnly()) return;
         const lifelogKey = `${item.id}:${occurrenceDate}`;
         if (!completed) {
             const createdBlockId = this.recentOccasionLifelogBlocks.get(lifelogKey);

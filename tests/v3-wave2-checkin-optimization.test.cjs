@@ -363,38 +363,49 @@ console.log("=== 6. 全量 12 桶备份 + ICS 导入导出往返 + 微信读书�
     const pluginCls = sf.statements.find((s) => ts.isClassDeclaration(s));
     const methodSrc = pluginCls.members.find((m) => m.name?.getText(sf) === "resolveCrossDayDailyNote").getText(sf);
     const compiled = ts.transpileModule(`class CrossDayHost { ${methodSrc} }`, compilerOptions).outputText;
-    const Host = new Function("withDailyNoteLock", `${compiled}\nreturn CrossDayHost;`)(async (_k, task) => await task());
-    const host = new Host();
-    const apiCalls = [];
-    const createdDocs = new Map();
-    const attrsWritten = [];
-    host.kernelPost = async (url, payload) => {
-        apiCalls.push({url, payload});
-        if (url === "/api/query/sql") {
-            if (payload.stmt.includes("ORDER BY updated DESC LIMIT 10")) {
-                return {code: 0, data: []}; // 目标日 2026-11-28 尚不存在
+    const createCrossDayHost = (readOnly = false) => {
+        const Host = new Function("withDailyNoteLock", "isHostReadOnly", "isSiyuanSyncInProgress", `${compiled}\nreturn CrossDayHost;`)(
+            async (_k, task) => await task(),
+            () => readOnly,
+            () => false,
+        );
+        const host = new Host();
+        const apiCalls = [];
+        const createdDocs = new Map();
+        const attrsWritten = [];
+        host.kernelPost = async (url, payload) => {
+            apiCalls.push({url, payload});
+            if (url === "/api/query/sql") {
+                if (payload.stmt.includes("SELECT count(1) as cnt")) {
+                    return {code: 0, data: [{cnt: 0}]};
+                }
+                if (payload.stmt.includes("ORDER BY updated DESC LIMIT 10")) {
+                    return {code: 0, data: []}; // 目标日 2026-11-28 尚不存在
+                }
+                if (payload.stmt.includes("LIMIT 1")) {
+                    return {code: 0, data: [{hpath: "/daily note/2026/11/2026-11-29"}]};
+                }
+                return {code: 0, data: []};
             }
-            if (payload.stmt.includes("LIMIT 1")) {
-                return {code: 0, data: [{hpath: "/daily note/2026/11/2026-11-29"}]};
+            if (url === "/api/notebook/getNotebookConf") {
+                return {code: 0, data: {conf: {dailyNoteSavePath: '/daily note/{{now | date "2006/01/2006-01-02"}}'}}};
+            }
+            if (url === "/api/filetree/getIDsByHPath") {
+                return {code: 0, data: []};
+            }
+            if (url === "/api/filetree/createDocWithMd") {
+                createdDocs.set(payload.path, "20261128000001-yestdoc");
+                return {code: 0, data: "20261128000001-yestdoc"};
+            }
+            if (url === "/api/attr/setBlockAttrs") {
+                attrsWritten.push(payload);
+                return {code: 0};
             }
             return {code: 0, data: []};
-        }
-        if (url === "/api/notebook/getNotebookConf") {
-            return {code: 0, data: {conf: {dailyNoteSavePath: '/daily note/{{now | date "2006/01/2006-01-02"}}'}}};
-        }
-        if (url === "/api/filetree/getIDsByHPath") {
-            return {code: 0, data: []};
-        }
-        if (url === "/api/filetree/createDocWithMd") {
-            createdDocs.set(payload.path, "20261128000001-yestdoc");
-            return {code: 0, data: "20261128000001-yestdoc"};
-        }
-        if (url === "/api/attr/setBlockAttrs") {
-            attrsWritten.push(payload);
-            return {code: 0};
-        }
-        return {code: 0, data: []};
+        };
+        return {host, apiCalls, createdDocs, attrsWritten};
     };
+    const {host, apiCalls, createdDocs, attrsWritten} = createCrossDayHost();
     const missingProbe = await host.resolveCrossDayDailyNote("nb-1", "2026-11-28", false);
     assert.equal(missingProbe.docId, "", "read-only probe returns empty when target cross-day doc missing");
     const createdRes = await host.resolveCrossDayDailyNote("nb-1", "2026-11-28", true);
@@ -403,6 +414,12 @@ console.log("=== 6. 全量 12 桶备份 + ICS 导入导出往返 + 微信读书�
     assert.ok(!apiCalls.some((c) => c.url.includes("renderSprig")), "cross-day creation never calls renderSprig");
     assert.equal(attrsWritten[0].attrs["custom-dailynote-20261128"], "20261128", "sets custom-dailynote-YYYYMMDD attribute on created doc");
 
+    const readonly = createCrossDayHost(true);
+    const readonlyRes = await readonly.host.resolveCrossDayDailyNote("nb-1", "2026-11-28", true);
+    assert.equal(readonlyRes.docId, "", "read-only host never creates a cross-day daily note");
+    assert.equal(readonlyRes.reason, "host-readonly", "read-only host reports host-readonly reason");
+    assert.equal(readonly.createdDocs.size, 0, "read-only host never calls createDocWithMd");
+    assert.ok(!readonly.apiCalls.some((c) => c.url === "/api/attr/setBlockAttrs" || c.url === "/api/filetree/createDocWithMd"), "read-only host performs no writes");
     console.log("🎉 v3 Wave 2 checkin optimization checks: ALL PASSED!");
 })().catch((err) => {
     console.error(err);

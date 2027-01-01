@@ -22,7 +22,7 @@ assert.match(indexSource, /importLoopPlanInto\(this\.store, plan/, "index delega
 
 const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), "siyuan-loop-csv-"));
 /* T-1633：迁出完成判定复用主模型——转译 model 依赖树（loop-csv 现引 ../model 与 ../date-keys）。 */
-for (const filename of ["types.ts", "date-keys.ts", "record-step.ts", "quota.ts", "rules.ts", "model.ts", "export.ts", "features/loop-csv.ts"]) {
+for (const filename of ["types.ts", "date-keys.ts", "record-step.ts", "quota.ts", "rules.ts", "model.ts", "render/core/lv-bounded-log.ts", "export.ts", "features/loop-csv.ts"]) {
     const target = path.join(outputRoot, filename.replace(/\.ts$/, ".js"));
     fs.mkdirSync(path.dirname(target), {recursive: true});
     fs.writeFileSync(target, ts.transpileModule(read(...filename.split("/")), {

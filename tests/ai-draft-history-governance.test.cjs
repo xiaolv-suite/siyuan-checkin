@@ -191,4 +191,149 @@ const mockNow = "2026-10-30T10:00:00.000Z";
     assert.equal(envAudit.isIncluded, true, "多桶 BackupEnvelope 可作为可选辅助桶导出");
 }
 
+// 8. T-W3-13：lv-bounded-log 接入后的 TTL / 排序 / 同时间戳 / 裁剪语义守门
+{
+    const base = Date.parse(mockNow);
+    const makeDraft = (name) => ({name, icon: "✓", kind: "binary", target: 1, unit: "次", schedule: {type: "daily"}, group: "日常", priority: "low", timeSlot: "any"});
+
+    // 8a) record 淘汰超过 7 天 TTL 的旧条目，同时保留新写入条目在首位
+    let bucket = gov.createEmptyAiDraftHistoryBucket();
+    bucket = gov.recordAiDraftHistoryEntry(bucket, {
+        id: "aid_old",
+        summary: "过期草案",
+        intentType: "checkin_item",
+        source: "local",
+        draftPayload: makeDraft("过期草案"),
+        nowIso: new Date(base - 8 * 86400 * 1000).toISOString(),
+    }).bucket;
+    bucket = gov.recordAiDraftHistoryEntry(bucket, {
+        id: "aid_fresh",
+        summary: "新鲜草案",
+        intentType: "checkin_item",
+        source: "local",
+        draftPayload: makeDraft("新鲜草案"),
+        nowIso: mockNow,
+    }).bucket;
+    assert.deepEqual(bucket.entries.map((e) => e.id), ["aid_fresh"], "record 必须按 7 天 TTL 淘汰过期条目");
+
+    // 8b) 同时间戳记录保持输入顺序（最新在前）且 20 条上限仍为 newest-first
+    let sameTs = gov.createEmptyAiDraftHistoryBucket();
+    for (const id of ["aid_a", "aid_b", "aid_c"]) {
+        sameTs = gov.recordAiDraftHistoryEntry(sameTs, {
+            id,
+            summary: id,
+            intentType: "checkin_item",
+            source: "local",
+            draftPayload: makeDraft(id),
+            nowIso: mockNow,
+        }).bucket;
+    }
+    assert.deepEqual(sameTs.entries.map((e) => e.id), ["aid_c", "aid_b", "aid_a"], "record 同时间戳新条目在前");
+
+    // 8c) reconcile：25 条候选按 createdAt 新→旧裁剪到 20 条，并计入 droppedCount=5
+    const left = {schemaVersion: 1, bucketId: "ai_draft_history", tombstones: [], entries: []};
+    const right = {schemaVersion: 1, bucketId: "ai_draft_history", tombstones: [], entries: []};
+    const mkEntry = (i) => ({
+        id: `aid_r_${i}`,
+        createdAt: new Date(base + i * 1000).toISOString(),
+        updatedAt: new Date(base + i * 1000).toISOString(),
+        summary: `草案${i}`,
+        intentType: "checkin_item",
+        source: "local",
+        draftPayload: makeDraft(`草案${i}`),
+        status: "pending",
+        ttlExpiresAt: new Date(base + i * 1000 + 7 * 86400 * 1000).toISOString(),
+    });
+    const leftEntries = Array.from({length: 13}, (_, i) => mkEntry(i));
+    const rightEntries = Array.from({length: 12}, (_, i) => mkEntry(i + 13));
+    const reconcileCap = gov.reconcileCrossWindowAiDraftBuckets({...left, entries: leftEntries}, {...right, entries: rightEntries}, {nowIso: mockNow});
+    assert.equal(reconcileCap.mergedBucket.entries.length, 20, "reconcile 候选裁剪到 20 条");
+    assert.equal(reconcileCap.mergedBucket.entries[0].id, "aid_r_24", "最新候选排最前");
+    assert.equal(reconcileCap.mergedBucket.entries[19].id, "aid_r_5", "保留最新 20 条（第 5..24 条）");
+    assert.equal(reconcileCap.droppedCount, 5, "超出 20 条上限的 5 条计入 droppedCount");
+
+    // 8d) reconcile：7 天 TTL 过期计入 prunedTtlCount；墓碑命中计入 resurrectedPreventedCount
+    const expired = {
+        ...mkEntry(1),
+        id: "aid_expired",
+        createdAt: new Date(base - 8 * 86400 * 1000).toISOString(),
+        ttlExpiresAt: new Date(base - 86400 * 1000).toISOString(),
+    };
+    const tombstoned = {...mkEntry(2), id: "aid_tomb"};
+    const survive = mkEntry(3);
+    const reconcileMix = gov.reconcileCrossWindowAiDraftBuckets(
+        {...left, entries: [expired, survive], tombstones: ["aid_tomb"]},
+        {...right, entries: [tombstoned]},
+        {nowIso: mockNow},
+    );
+    assert.deepEqual(reconcileMix.mergedBucket.entries.map((e) => e.id), ["aid_r_3"]);
+    assert.equal(reconcileMix.prunedTtlCount, 1, "过期条目计入 prunedTtlCount");
+    assert.equal(reconcileMix.resurrectedPreventedCount, 1, "墓碑命中计入 resurrectedPreventedCount");
+    assert.equal(reconcileMix.droppedCount, 0);
+
+    // 8e) reconcile 同 createdAt 保持候选输入顺序（本地在前）
+    const sameCreatedA = {...mkEntry(0), id: "aid_same_a"};
+    const sameCreatedB = {...mkEntry(0), id: "aid_same_b"};
+    const reconcileSame = gov.reconcileCrossWindowAiDraftBuckets(
+        {...left, entries: [sameCreatedA]},
+        {...right, entries: [sameCreatedB]},
+        {nowIso: mockNow},
+    );
+    assert.deepEqual(reconcileSame.mergedBucket.entries.map((e) => e.id), ["aid_same_a", "aid_same_b"], "同 createdAt 保持输入顺序");
+
+    // 8f) normalize：按 createdAt 新→旧排序、20 条上限、7 天 TTL、墓碑与 clearedBefore 过滤
+    const rawEntries = [
+        expired,
+        tombstoned,
+        ...Array.from({length: 22}, (_, i) => mkEntry(i + 1)),
+    ];
+    const normalized = gov.normalizeAiDraftHistoryBucket(JSON.stringify({
+        schemaVersion: 1,
+        bucketId: "ai_draft_history",
+        clearedBefore: "2026-01-01T00:00:00.000Z",
+        tombstones: ["aid_tomb"],
+        entries: rawEntries,
+        extraIgnored: true,
+    }), mockNow);
+    assert.equal(normalized.entries.length, 20, "normalize 裁剪到 20 条");
+    assert.equal(normalized.entries[0].id, "aid_r_22", "normalize 最新在前");
+    assert.equal(normalized.entries[19].id, "aid_r_3", "normalize 保留最新 20 条");
+    assert.ok(!normalized.entries.some((e) => e.id === "aid_expired"), "normalize 过滤过期条目");
+    assert.ok(!normalized.entries.some((e) => e.id === "aid_tomb"), "normalize 过滤墓碑条目");
+    assert.deepEqual(normalized.tombstones, ["aid_tomb"], "墓碑集合保留");
+    assert.equal(normalized.clearedBefore, "2026-01-01T00:00:00.000Z", "清空截断点保留");
+
+    // 8g) normalize 非法/缺失 ttlExpiresAt 推导 TTL，且缺失 createdAt 合法回退 now
+    const normalizedNoTtl = gov.normalizeAiDraftHistoryBucket({
+        entries: [
+            {id: "aid_no_ttl_fresh", summary: "无TTL", intentType: "checkin_item", source: "local", draftPayload: makeDraft("x"), status: "pending", createdAt: new Date(base - 86400 * 1000).toISOString()},
+            {id: "aid_no_ttl_old", summary: "无TTL旧", intentType: "checkin_item", source: "local", draftPayload: makeDraft("y"), status: "pending", createdAt: new Date(base - 8 * 86400 * 1000).toISOString()},
+            {id: "aid_bad_intent", summary: "坏意图", intentType: "bogus", source: "local", draftPayload: makeDraft("z")},
+        ],
+    }, mockNow);
+    assert.deepEqual(normalizedNoTtl.entries.map((e) => e.id), ["aid_no_ttl_fresh"], "缺失 ttlExpiresAt 时按 createdAt+7天 TTL 裁剪且过滤非法条目");
+
+    // 8h) TTL 仍以 ttlExpiresAt 为准：自定义未来过期时间不因 createdAt 超过 7 天被误删
+    const customTtlEntry = {
+        ...mkEntry(1),
+        id: "aid_custom_ttl",
+        createdAt: new Date(base - 10 * 86400 * 1000).toISOString(),
+        updatedAt: new Date(base - 10 * 86400 * 1000).toISOString(),
+        ttlExpiresAt: new Date(base + 86400 * 1000).toISOString(),
+    };
+    const recordedCustom = gov.recordAiDraftHistoryEntry(
+        {...left, entries: [customTtlEntry]},
+        {id: "aid_new", summary: "新草案", intentType: "checkin_item", source: "local", draftPayload: makeDraft("新草案"), nowIso: mockNow},
+    );
+    assert.ok(recordedCustom.bucket.entries.some((e) => e.id === "aid_custom_ttl"), "record 保留 ttlExpiresAt 未过期的自定义条目");
+    const reconciledCustom = gov.reconcileCrossWindowAiDraftBuckets(
+        {...left, entries: [customTtlEntry]},
+        {...right, entries: []},
+        {nowIso: mockNow},
+    );
+    assert.ok(reconciledCustom.mergedBucket.entries.some((e) => e.id === "aid_custom_ttl"), "reconcile 保留 ttlExpiresAt 未过期的自定义条目");
+    const normalizedCustom = gov.normalizeAiDraftHistoryBucket({entries: [customTtlEntry]}, mockNow);
+    assert.ok(normalizedCustom.entries.some((e) => e.id === "aid_custom_ttl"), "normalize 保留 ttlExpiresAt 未过期的自定义条目");
+}
+
 console.log("ai-draft-history-governance: all sanitization, fifo, cross-window non-union, zombie prevention and export scope checks passed.");

@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1766 守门：戒除方向纳入逐日规则修订（revision.direction 全物化）。
    风险路径（2026-09-30 审计）：修订只含 kind/target/unit/schedule，direction 只写项目
    顶层；历史日取当日修订却按当前顶层方向判完成——普通↔戒除切换追溯改写旧日完成、

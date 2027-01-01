@@ -12,9 +12,13 @@ const repoRoot = path.resolve(__dirname, "..", "..");
 const sharedLunarTs = path.join(repoRoot, "src", "render", "core", "lv-lunar.ts");
 const sharedSlotsTs = path.join(repoRoot, "src", "render", "core", "lv-shared-slots.ts");
 const runtimeV2Ts = path.join(repoRoot, "src", "render", "core", "lv-runtime-v2.ts");
+const boundedLogTs = path.join(repoRoot, "src", "render", "core", "lv-bounded-log.ts");
+const hostReadOnlyTs = path.join(repoRoot, "src", "render", "core", "lv-host-readonly.ts");
 const SHARED_LUNAR_RE = /(?:^|[\\/])render[\\/]core[\\/]lv-lunar(?:\.ts)?$/;
 const SHARED_SLOTS_RE = /(?:^|[\\/])render[\\/]core[\\/]lv-shared-slots(?:\.ts)?$/;
 const RUNTIME_V2_RE = /(?:^|[\\/])render[\\/]core[\\/]lv-runtime-v2(?:\.ts)?$/;
+const BOUNDED_LOG_RE = /(?:^|[\\/])render[\\/]core[\\/]lv-bounded-log(?:\.ts)?$/;
+const HOST_READONLY_RE = /(?:^|[\\/])render[\\/]core[\\/]lv-host-readonly(?:\.ts)?$/;
 
 if (!globalThis.__CHECKIN_SHARED_LUNAR_RESOLVER__) {
     globalThis.__CHECKIN_SHARED_LUNAR_RESOLVER__ = true;
@@ -41,6 +45,8 @@ if (!globalThis.__CHECKIN_SHARED_LUNAR_RESOLVER__) {
             if (SHARED_LUNAR_RE.test(reqNorm) && fs.existsSync(sharedLunarTs)) return sharedLunarTs;
             if ((SHARED_SLOTS_RE.test(reqNorm) || (reqNorm === "./core/lv-shared-slots" && /\/src\/render\/lv-notice-kit\.js$/.test(parentNorm))) && fs.existsSync(sharedSlotsTs)) return sharedSlotsTs;
             if ((RUNTIME_V2_RE.test(reqNorm) || (reqNorm === "./lv-runtime-v2" && /\/(?:core\/)?lv-shared-slots\.(?:js|ts)$/.test(parentNorm))) && fs.existsSync(runtimeV2Ts)) return runtimeV2Ts;
+            if (BOUNDED_LOG_RE.test(reqNorm) && fs.existsSync(boundedLogTs)) return boundedLogTs;
+            if (HOST_READONLY_RE.test(reqNorm) && fs.existsSync(hostReadOnlyTs)) return hostReadOnlyTs;
             throw error;
         }
     };

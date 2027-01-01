@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* DK2（doc#168 v5）行为回放：对账补记 / 跨午夜 / 两端离线合并 / 人脉联动。
    旧行为红灯（修复前实跑）：
    1. 跨午夜 00:05 批量补记昨日：事件日期正确，但外部变更 onDataChanged 用远端旧快照

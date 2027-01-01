@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* Sync churn fixes for 小驴打卡 (topic#132 / topic#133 §2.4):
    1. checkin-store-backup: skip identical snapshots, throttle ordinary restore points,
       force restore points for destructive operations, and slim the production history to 1 snapshot.

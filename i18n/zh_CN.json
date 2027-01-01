@@ -3387,5 +3387,6 @@
   "today.sampleHabitsTitle": "一键示例习惯（含近 14 天示例记录，立即体验热力图）",
   "today.sampleHabitRecordNote": "示例记录（可删除该习惯重新开始）",
   "msg.sampleHabitAdded": "已添加示例习惯「{name}」与近两周示例记录",
-  "msg.sampleHabitExists": "已存在示例习惯「{name}」，可直接开始打卡"
+  "msg.sampleHabitExists": "已存在示例习惯「{name}」，可直接开始打卡",
+  "hostReadOnlyBlocked": "当前宿主处于只读模式，写入操作已拦截"
 }

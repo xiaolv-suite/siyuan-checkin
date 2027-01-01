@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* CI-A-03 回归：分片水合按 manifest 缓存清单 + updatedAt/seq 脏检查增量读取。
    覆盖：
    1) 启动兜底扫描后，二次水合不 listDirFiles、不重复 readRawFile，仍返回全部事件；

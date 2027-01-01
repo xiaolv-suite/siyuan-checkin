@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* Station 5: 多阶里程碑目标、休假防断签冷冻模式与 Protyle 原生反向打卡全生命周期集成测试 */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

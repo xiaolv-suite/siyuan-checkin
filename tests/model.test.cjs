@@ -91,6 +91,44 @@ assert.deepEqual(model.normalizeStoreAudit(auditInput), [
     {type: "conflict", at: "2026-09-12T01:00:00.000Z", details: {}},
 ]);
 assert.equal(model.normalizeStoreAudit(Array.from({length: 60}, (_, index) => ({type: "merge", at: new Date(index * 1000).toISOString(), details: {index}}))).length, 50);
+/* T-W3-13：审计裁剪接入 lv-bounded-log，按 at 排序保留最新 limit 条（oldest-first）并保留原 limit 边界语义 */
+{
+    const unsorted = [
+        {type: "anchor", at: "2026-09-12T03:00:00.000Z", details: {n: 3}},
+        {type: "anchor", at: "2026-09-12T01:00:00.000Z", details: {n: 1}},
+        {type: "anchor", at: "2026-09-12T02:00:00.000Z", details: {n: 2}},
+    ];
+    assert.deepEqual(model.normalizeStoreAudit(unsorted).map((e) => e.at), [
+        "2026-09-12T01:00:00.000Z",
+        "2026-09-12T02:00:00.000Z",
+        "2026-09-12T03:00:00.000Z",
+    ], "乱序审计必须按 at 升序输出 oldest-first");
+    assert.deepEqual(model.normalizeStoreAudit(unsorted, 2).map((e) => e.at), [
+        "2026-09-12T02:00:00.000Z",
+        "2026-09-12T03:00:00.000Z",
+    ], "超限时必须保留最新 2 条");
+    const sixty = Array.from({length: 60}, (_, index) => ({type: "merge", at: new Date(index * 1000).toISOString(), details: {index}}));
+    const capped = model.normalizeStoreAudit(sixty);
+    assert.equal(capped[0].details.index, 10, "50 条硬上限保留最新 50 条，最旧为第 10 条");
+    assert.equal(capped[49].details.index, 59, "最后一条为最新");
+    assert.equal(model.normalizeStoreAudit(sixty, 0).length, 1, "limit 0 钳制为 1（保留最新）");
+    assert.equal(model.normalizeStoreAudit(sixty, -5).length, 1, "负 limit 钳制为 1");
+    assert.equal(model.normalizeStoreAudit(sixty, 999).length, 50, "limit 超过硬上限仍为 50");
+    assert.equal(model.normalizeStoreAudit(sixty, Number.NaN).length, 50, "非有限 limit 回退硬上限 50");
+    assert.equal(model.normalizeStoreAudit(sixty, 3)[2].details.index, 59, "limit 3 保留最新 3 条");
+    assert.deepEqual(model.appendStoreAudit(unsorted, {type: "anchor", at: "2026-09-12T02:30:00.000Z", details: {n: 4}}, 3).map((e) => e.at), [
+        "2026-09-12T02:00:00.000Z",
+        "2026-09-12T02:30:00.000Z",
+        "2026-09-12T03:00:00.000Z",
+    ], "appendStoreAudit 追加后按时间保留最新 limit 条");
+    const sameTime = [
+        {type: "anchor", at: "2026-09-12T01:00:00.000Z", details: {n: 1}},
+        {type: "conflict", at: "2026-09-12T01:00:00.000Z", details: {n: 2}},
+    ];
+    assert.deepEqual(model.normalizeStoreAudit(sameTime).map((e) => e.type), ["anchor", "conflict"], "同时间戳保留输入顺序");
+    assert.equal(model.mergeStoreAudits(sixty, [{type: "restore", at: "2026-09-13T00:00:00.000Z", details: {}}]).length, 50);
+    assert.equal(model.mergeStoreAudits(sixty, [{type: "restore", at: "2026-09-13T00:00:00.000Z", details: {}}])[49].type, "restore", "合并后最新条目在末尾");
+}
 const localAudit = [{type: "anchor", at: "2026-09-30T00:00:00.000Z", details: {channel: "local"}}];
 const remoteAudit = [{type: "anchor", at: "2026-09-30T00:01:00.000Z", details: {channel: "remote"}}, {...localAudit[0]}];
 assert.equal(model.mergeStoreAudits(localAudit, remoteAudit).length, 2, "audit merge unions entries and deduplicates identical diagnostics");

@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* T-1416 · R-A4 渲染块一键插入预设测试：往返一致（每个预设围栏经真实
    parseCheckinBlockConfig 无错解析且 view 保持）、围栏格式、id/langKey 唯一、
    纯度审计；外加 index 插入通道与 dist i18n 契约守门。 */

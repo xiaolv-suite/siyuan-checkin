@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -32,7 +33,7 @@ assert.equal((chartsSource.match(/getEventDateKey\(event\)/g) || []).length, 3, 
 
 /* ---- 转译被测模块（CommonJS 落盘，保持相对 require，与既有守门同法） ---- */
 const out = fs.mkdtempSync(path.join(os.tmpdir(), "siyuan-checkin-localdate-tz-"));
-for (const file of ["types.ts", "date-keys.ts", "record-step.ts", "quota.ts", "rules.ts", "model.ts", "charts.ts"]) {
+for (const file of ["types.ts", "date-keys.ts", "record-step.ts", "quota.ts", "rules.ts", "model.ts", "charts.ts", "render/core/lv-bounded-log.ts"]) {
     const destination = path.join(out, file.replace(/\.ts$/, ".js"));
     fs.mkdirSync(path.dirname(destination), {recursive: true});
     fs.writeFileSync(destination, ts.transpileModule(fs.readFileSync(path.join(src, file), "utf8"), {compilerOptions: {target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS}}).outputText, "utf8");

@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* Batch 1 UX & Bug Fixes Regression Suite (6/6 items)
  * 1. [P0] 移动端打卡卡片手势误触「跳过今日」根治 (touchActive + touchcancel + atMost 左滑排除)
  * 2. [P1] 微反思弹窗暗黑模式作用域透传、evaluateModalKeydown Tab 焦点闭环与回写失败反馈

@@ -1,5 +1,6 @@
 import {formatFoldedDailyLifelogBlock, formatFoldedDailyLifelogEntry, formatTimeOnly} from "./lifelog-append";
 import {getEventDateKey, getEventsForDay, isSkipEvent} from "../model";
+import {isHostReadOnly} from "../render/core/lv-host-readonly";
 import type {CheckinEvent, CheckinStore} from "../types";
 
 function calendarDateFromKey(value: string): Date | undefined {
@@ -147,6 +148,7 @@ export async function reconcileLifelogOnEventsRemoved(
     options: LifelogReconcileOptions,
 ): Promise<LifelogReconcileResult> {
     const result: MutableResult = {deletedBlockIds: [], updatedBlockIds: [], failed: 0, seenBlockIds: new Set()};
+    if (isHostReadOnly()) return result;
     const unique = uniqueEvents(events);
     if (!unique.length) return result;
     const removedIds = new Set(unique.map((event) => event.id));

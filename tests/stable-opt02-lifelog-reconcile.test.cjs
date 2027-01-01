@@ -21,7 +21,7 @@ const transpile = (relative) => {
 };
 for (const filename of [
     "date-keys.ts", "record-step.ts", "quota.ts", "rules.ts", "model.ts",
-    "render/core/lv-ial.ts",
+    "render/core/lv-ial.ts", "render/core/lv-bounded-log.ts", "render/core/lv-host-readonly.ts",
     "features/lifelog-append.ts", "features/lifelog-reconcile.ts",
 ]) transpile(filename);
 
@@ -180,6 +180,34 @@ function createHarness(initialBlocks) {
     });
     assert.deepEqual(otherResult.deletedBlockIds, [], "blocks for other events are untouched");
     assert.deepEqual(otherResult.updatedBlockIds, []);
+
+    /* 6b) T-W3-13：宿主只读时对账更新/删除全部跳过，不调用 adapter 写接口、不报失败。 */
+    for (const readonlyHost of [
+        {siyuan: {isReadOnly: true}},
+        {siyuan: {isPublish: true}},
+        {siyuan: {config: {readonly: true}}},
+        {isAdmin: false},
+    ]) {
+        const prevWindow = globalThis.window;
+        globalThis.window = readonlyHost;
+        try {
+            const guardHarness = createHarness([folded, single, skipBlock]);
+            let resolveCalls = 0;
+            const guardResult = await reconcileLifelogOnEventsRemoved([first, second, skipEvent], {
+                store: makeStore([]),
+                resolveDocId: async (date) => { resolveCalls += 1; return guardHarness.resolveDocId(date); },
+                adapter: guardHarness.adapter,
+            });
+            assert.deepEqual(guardResult.deletedBlockIds, [], `只读宿主对账不删除: ${JSON.stringify(readonlyHost)}`);
+            assert.deepEqual(guardResult.updatedBlockIds, [], `只读宿主对账不更新: ${JSON.stringify(readonlyHost)}`);
+            assert.equal(guardResult.failed, 0, "只读宿主对账不累计失败");
+            assert.equal(resolveCalls, 0, "只读宿主不得解析/写入目标文档");
+            assert.deepEqual(guardHarness.calls, {deleted: [], updated: [], attrs: []}, "只读宿主不得调用 delete/update/setBlockAttrs");
+        } finally {
+            if (prevWindow === undefined) delete globalThis.window;
+            else globalThis.window = prevWindow;
+        }
+    }
 
     /* 7) 主流程接线：即时撤销、回顾撤销、externalRef 撤销都走同一对账。 */
     const indexSource = fs.readFileSync(path.join(sourceRoot, "index.ts"), "utf8");

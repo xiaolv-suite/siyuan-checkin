@@ -1,3 +1,4 @@
+require("./helpers/shared-lunar-resolver.cjs");
 /* 连击救赎断点消除战役 (Streak Repair Flow) 单元测试
    断言要求：
    1. 断签识别条件（计划+未记录+未请假，排除已打卡、已跳过、非排期、atMost戒除型）
