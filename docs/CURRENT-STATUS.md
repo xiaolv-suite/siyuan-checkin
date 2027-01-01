@@ -1,9 +1,10 @@
 # 当前状态与开放待办指针
 
-## v2026.12.74 发版准备（未发布）
+## v2026.12.74 发布记录（已发布 GitHub Release id `506139216`）
 
-- 源码版本：`2026.12.74`（发版准备，待 tag CI Release 后回写实际资产）。
-- 变更范围：PR #113（WP2 Stage B sync-kit，根仓 PR #90）：共享 `lv-ui` 浅色 `--lvx-text-muted` `#26262ea3`→`#26262eb0`（并同步本地 `src/render/lv-ui-lite.ts:6`，暗色 `#ececf3a8` 不变）；`src/render/lv-notice-kit.ts` 7 处 `<12px`→`12px`；根仓 PR #91 将 `wp2-whitelist.json` 从 8 条清至 4 条已批准例外（打卡 10→0，真浏览器 36→18、0 回归）。不改业务功能、用户 Markdown、预算 JSON 与 tracked `package.zip.sha256`（保持 v2026.12.72 官方资产回写值）。
+- 源码版本：`2026.12.74`（已发布 GitHub Release id `506139216`，published `2027-01-01T04:53:21Z`）。
+- 变更范围：PR #113（WP2 Stage B sync-kit，根仓 PR #90）：共享 `lv-ui` 浅色 `--lvx-text-muted` `#26262ea3`→`#26262eb0`（并同步本地 `src/render/lv-ui-lite.ts:6`，暗色 `#ececf3a8` 不变）；`src/render/lv-notice-kit.ts` 7 处 `<12px`→`12px`；根仓 PR #91 将 `wp2-whitelist.json` 从 8 条清至 4 条已批准例外（打卡 10→0，真浏览器 36→18、0 回归）。不改业务功能、用户 Markdown 与预算 JSON；`package.zip.sha256` 已按 Release 实际资产回写（78 B，asset digest `fe21c84c5c30340143206c2fab939b89061900cc77a5ab4e2ffa29f63e46831a`）。
+- Release 实际资产（2027-01-01，v2026.12.74 tag CI Linux，release id `506139216`，published `2027-01-01T04:53:21Z`）：`package.zip` 1,826,826 B / SHA-256 `091e3aa02fe40226d02514a2b1ea5a14f484c85903649b0f0e61889fff3a9832`；`package.zip.sha256` 已按 Release 实际资产回写（78 B asset digest `fe21c84c5c30340143206c2fab939b89061900cc77a5ab4e2ffa29f63e46831a`）；Release 另含 `release-provenance.json` 9,713 B / SHA-256 `7ae88802159685b05badb2fff18aac80e65e898260ecc30fa3698cd4856a7ca3`。
 - 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；制品与散列以 `v2026.12.74` tag CI Release 实际资产为准。
 
 ## v2026.12.72 发布记录（已发布 GitHub Release id `505961717`）
