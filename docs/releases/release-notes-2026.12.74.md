@@ -12,11 +12,14 @@
 - `src/render/lv-notice-kit.ts` 7 处 `<12px` 字号统一抬至 `12px`。
 - 根仓 `wp2-whitelist.json`（PR #91）已从 8 条清至仅剩 4 条已批准例外；8/8 仓 `wp2-gates` 0/0，打卡真浏览器 findings 36→18（0 回归）。
 
-不改业务功能、用户 Markdown 与预算 JSON；tracked `package.zip.sha256` 保持 `v2026.12.72` 官方 sidecar，发布后按 Release 实际资产回写。
+不改业务功能、用户 Markdown 与预算 JSON；发布后 `package.zip.sha256` 已按 Release 实际资产回写。
 
 ## 产物
 
-- 正式发行资产大小与 SHA-256 以 `v2026.12.74` tag CI GitHub Release 及其 `package.zip.sha256` 为准。
+- 大小：1,826,826 bytes（GitHub Release 实际资产，release id `506139216`，published `2027-01-01T04:53:21Z`）
+- SHA-256：`091e3aa02fe40226d02514a2b1ea5a14f484c85903649b0f0e61889fff3a9832`（`package.zip.sha256` 已按 Release 实际资产回写）
+- `package.zip.sha256`：78 B / asset digest `fe21c84c5c30340143206c2fab939b89061900cc77a5ab4e2ffa29f63e46831a`
+- `release-provenance.json`：9,713 B / SHA-256 `7ae88802159685b05badb2fff18aac80e65e898260ecc30fa3698cd4856a7ca3`
 
 ## 验证
 
