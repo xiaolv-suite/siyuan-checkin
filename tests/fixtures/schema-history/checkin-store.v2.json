@@ -1,0 +1,82 @@
+{
+  "version": 2,
+  "items": [
+    {
+      "id": "reading",
+      "name": "阅读30分钟",
+      "icon": "📖",
+      "kind": "duration",
+      "target": 30,
+      "unit": "分钟",
+      "schedule": { "type": "daily" },
+      "createdAt": "2026-09-01T00:00:00.000Z",
+      "updatedAt": "2026-09-01T00:00:00.000Z",
+      "createdDate": "2026-09-01",
+      "revisions": [
+        {
+          "effectiveDate": "2026-09-01",
+          "kind": "duration",
+          "target": 30,
+          "unit": "分钟",
+          "schedule": { "type": "daily" }
+        }
+      ],
+      "archivePeriods": [],
+      "group": "学习",
+      "priority": "high",
+      "timeSlot": "evening"
+    },
+    {
+      "id": "stretch",
+      "name": "晨间拉伸",
+      "icon": "☀",
+      "kind": "binary",
+      "target": 1,
+      "unit": "次",
+      "schedule": { "type": "daily" },
+      "createdAt": "2026-09-02T00:00:00.000Z",
+      "updatedAt": "2026-09-02T00:00:00.000Z",
+      "createdDate": "2026-09-02",
+      "revisions": [
+        {
+          "effectiveDate": "2026-09-02",
+          "kind": "binary",
+          "target": 1,
+          "unit": "次",
+          "schedule": { "type": "daily" }
+        }
+      ],
+      "archivePeriods": [],
+      "group": "健康",
+      "priority": "medium"
+    }
+  ],
+  "events": [
+    {
+      "id": "evt-v2-1",
+      "itemId": "reading",
+      "occurredAt": "2026-09-17T12:30:00.000Z",
+      "localDate": "2026-09-17",
+      "value": 30,
+      "unit": "分钟",
+      "source": "manual",
+      "note": "历史 v2 打卡记录"
+    },
+    {
+      "id": "evt-v2-2",
+      "itemId": "stretch",
+      "occurredAt": "2026-09-18T23:10:00.000Z",
+      "localDate": "2026-09-19",
+      "value": 1,
+      "unit": "次",
+      "source": "manual"
+    }
+  ],
+  "eventTombstones": [
+    {
+      "eventId": "evt-deleted-v2",
+      "deletedAt": "2026-09-18T00:00:00.000Z",
+      "itemId": "stretch"
+    }
+  ]
+}

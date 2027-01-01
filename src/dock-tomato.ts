@@ -229,7 +229,7 @@ export function restoreDockTomatoCompletionIssues(value: unknown): readonly Dock
     return getDockTomatoCompletionIssues();
 }
 
-function normalizeCompletionIssueArchive(value: unknown): DockTomatoCompletionIssueArchive {
+export function normalizeCompletionIssueArchive(value: unknown): DockTomatoCompletionIssueArchive {
     const source = typeof value === "string"
         ? value.length <= COMPLETION_ISSUE_ARCHIVE_MAX_CHARS
             ? (() => { try { return JSON.parse(value) as unknown; } catch { return undefined; } })()
