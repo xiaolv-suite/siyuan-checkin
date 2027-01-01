@@ -41,7 +41,7 @@ assert.ok(!indexSource.includes("this.dockTomatoInbox = normalizeInboxStore(stor
 const indexAst = ts.createSourceFile("index.ts", indexSource, ts.ScriptTarget.Latest, true);
 const pluginClass = indexAst.statements.find((node) => ts.isClassDeclaration(node));
 assert.ok(pluginClass, "checkin plugin class must exist");
-const methodNames = ["loadTier2Storage", "persistDockTomatoInbox"];
+const methodNames = ["loadTier2Storage", "persistDockTomatoInbox", "parsePersistedFocusDiagnostics"];
 const methodsText = methodNames.map((name) => {
     const member = pluginClass.members.find((node) => node.name && node.name.getText(indexAst) === name);
     assert.ok(member, `production method ${name} must exist`);
@@ -91,6 +91,8 @@ const env = {
     normalizeUserTemplate: (value) => value,
     normalizeCustomIconLibrary: () => ({}),
     restoreDockTomatoCompletionIssues: () => undefined,
+    parsePersistedDockTomatoCompletionIssues: (raw) => ({ok: true, empty: raw == null, code: "ok", error: "", issues: [], archive: raw ?? undefined}),
+    DOCK_TOMATO_ARCHIVE_QUARANTINE_NAME: "checkin-focus-diagnostics.quarantine.json",
     mergeDockTomatoCompletionIssueArchives: (left) => left,
     serializeDockTomatoCompletionIssues: () => ({}),
     mergeInboxStores: inbox.mergeInboxStores,

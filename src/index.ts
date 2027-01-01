@@ -514,6 +514,7 @@ import {
     verifyShardMigrationBackup,
     type ShardFlushReason,
 } from "./storage/event-shards";
+import {parseStoredCheckinStore, STORE_QUARANTINE_NAME, parsePersistedDockTomatoCompletionIssues, DOCK_TOMATO_ARCHIVE_QUARANTINE_NAME} from "./storage/compat-read-boundary";
 import {
     isCheckinL0Key,
     loadCheckinLocalValue,
@@ -4125,6 +4126,8 @@ private reviewCompatibilitySnapshot?: {
     /** 底栏番茄钟完成回写收件箱(D-227):已接收未入账的完成通知,持久化于独立存储。 */
     private dockTomatoInbox: DockTomatoInboxStore = {schemaVersion: 1, items: []};
     private dockTomatoInboxTimer?: number;
+    /** 番茄完成诊断档案未知/未来版本时置位：fail-closed 不覆盖原文件（原文已隔离）。 */
+    private focusDiagnosticsQuarantineBlocked = false;
     /** T-1509 外部失败待处理箱：可重试存储失败的持久化最少字段，独立有界存储桶。 */
     private externalPendingBox: ExternalPendingBox = {schemaVersion: 1, items: []};
     /** 箱自身的持久化失败必须可见，不静默。 */
@@ -4976,6 +4979,17 @@ private reviewCompatibilitySnapshot?: {
                 "load-store",
                 INIT_READ_TIMEOUT_MS,
             );
+            const storedBoundary = parseStoredCheckinStore(stored);
+            if (!storedBoundary.ok) {
+                if (storedBoundary.quarantinedRaw !== undefined) {
+                    try {
+                        await this.saveData(STORE_QUARANTINE_NAME, storedBoundary.quarantinedRaw);
+                    } catch (error) {
+                        console.warn("[siyuan-checkin] store quarantine save failed:", error);
+                    }
+                }
+                throw new Error(`checkin-store 主档版本不受支持（fail-closed，已隔离原文）：${storedBoundary.code}`);
+            }
             this.traceInitStage("load-store", {ok: true});
             const rawPreferences = await withInitReadTimeout(
                 safeWithSyncRetry(() => this.loadData(VIEW_PREFERENCES_NAME)),
@@ -5390,7 +5404,8 @@ private reviewCompatibilitySnapshot?: {
                 this.occasionStore = occasions;
                 this.userTemplates = Array.isArray(storedTemplates) ? storedTemplates.map((item) => normalizeUserTemplate(item)).filter((item): item is UserTemplate => Boolean(item)) : [];
                 this.customIconLibrary = normalizeCustomIconLibrary(storedIconLibrary);
-                restoreDockTomatoCompletionIssues(mergeDockTomatoCompletionIssueArchives(serializeDockTomatoCompletionIssues(), storedFocusDiagnostics));
+                const persistedFocusDiagnostics = await this.parsePersistedFocusDiagnostics(storedFocusDiagnostics);
+                restoreDockTomatoCompletionIssues(mergeDockTomatoCompletionIssueArchives(serializeDockTomatoCompletionIssues(), persistedFocusDiagnostics));
                 /* CI-A-09：Tier 2 未就绪时已缓冲到内存的番茄完成通知必须与磁盘旧快照合并，不能整体覆盖。 */
                 this.dockTomatoInbox = mergeInboxStores(this.dockTomatoInbox, normalizeInboxStore(storedDockTomatoInbox));
                 /* T-1509：恢复待处理箱并按保留期剪除（到期条目数仅计入会话摘要，不静默丢弃未到期数据）。 */
@@ -5490,9 +5505,10 @@ private reviewCompatibilitySnapshot?: {
                 const storedSuggestionWorkflow = await this.loadData(SUGGESTION_WORKFLOW_STORAGE_NAME);
                 this.rememberSuggestionWorkflowBaseline(storedSuggestionWorkflow);
                 const storedFocusDiagnostics = await this.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME);
+                const remoteFocusDiagnostics = await this.parsePersistedFocusDiagnostics(storedFocusDiagnostics);
                 this.userTemplates = Array.isArray(storedTemplates) ? storedTemplates.map((item) => normalizeUserTemplate(item)).filter((item): item is UserTemplate => Boolean(item)) : [];
                 this.customIconLibrary = normalizeCustomIconLibrary(storedIconLibrary);
-                restoreDockTomatoCompletionIssues(mergeDockTomatoCompletionIssueArchives(serializeDockTomatoCompletionIssues(), storedFocusDiagnostics));
+                restoreDockTomatoCompletionIssues(mergeDockTomatoCompletionIssueArchives(serializeDockTomatoCompletionIssues(), remoteFocusDiagnostics));
                 if (typeof storedSuggestionWorkflow === "string") {
                     const restoredWorkflow = deserializeSuggestionWorkflow(storedSuggestionWorkflow, this.store.items);
                     if (restoredWorkflow && shouldRestoreSuggestionWorkflow(restoredWorkflow)) {
@@ -10228,15 +10244,33 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
         this.render();
     }
 
+    /** 番茄完成诊断档案兼容读门禁：历史 v1→v2 迁移，未知/未来版本 fail-closed 并隔离原文（不覆盖原文件）。 */
+    private async parsePersistedFocusDiagnostics(raw: unknown): Promise<unknown> {
+        const parsed = parsePersistedDockTomatoCompletionIssues(raw);
+        if (parsed.ok) return parsed.empty ? undefined : parsed.archive;
+        this.focusDiagnosticsQuarantineBlocked = true;
+        if (parsed.quarantinedRaw !== undefined && typeof this.saveData === "function") {
+            try {
+                await this.saveData(DOCK_TOMATO_ARCHIVE_QUARANTINE_NAME, parsed.quarantinedRaw);
+            } catch (error) {
+                console.warn("[siyuan-checkin] focus diagnostics quarantine save failed:", error);
+            }
+        }
+        return undefined;
+    }
+
     /** 诊断及其删除标记一起锁内合并；保存成功后才应用结果，等待中的新追加仍保留。 */
     private async persistFocusDiagnosticsBestEffort(): Promise<void> {
         if (this.disposed || !this.storageReady) return;
         await this.ensureTier2Loaded();
+        if (this.focusDiagnosticsQuarantineBlocked) return;
         try {
             await this.withStorageLock(async () => {
                 const remote = await this.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME);
+                const parsedRemote = await this.parsePersistedFocusDiagnostics(remote);
+                if (this.focusDiagnosticsQuarantineBlocked) return;
                 const local = serializeDockTomatoCompletionIssues();
-                const merged = mergeDockTomatoCompletionIssueArchives(local, remote);
+                const merged = mergeDockTomatoCompletionIssueArchives(local, parsedRemote);
                 const payload = serializeDockTomatoCompletionIssues(merged);
                 if (payload !== remote) await this.saveData(FOCUS_DIAGNOSTICS_STORAGE_NAME, payload);
                 restoreDockTomatoCompletionIssues(mergeDockTomatoCompletionIssueArchives(serializeDockTomatoCompletionIssues(), merged));
@@ -10248,10 +10282,17 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
 
     private async clearFocusDiagnostics(): Promise<void> {
         await this.ensureTier2Loaded();
+        if (this.focusDiagnosticsQuarantineBlocked) {
+            showMessage(t("set.tomatoIssuesClearFail"));
+            this.render();
+            return;
+        }
         try {
             await this.withStorageLock(async () => {
                 const remote = await this.loadData(FOCUS_DIAGNOSTICS_STORAGE_NAME);
-                const merged = mergeDockTomatoCompletionIssueArchives(serializeDockTomatoCompletionIssues(), remote);
+                const parsedRemote = await this.parsePersistedFocusDiagnostics(remote);
+                if (this.focusDiagnosticsQuarantineBlocked) throw new Error("focus diagnostics quarantined");
+                const merged = mergeDockTomatoCompletionIssueArchives(serializeDockTomatoCompletionIssues(), parsedRemote);
                 const cleared = clearDockTomatoCompletionIssueArchive(merged);
                 await this.saveData(FOCUS_DIAGNOSTICS_STORAGE_NAME, serializeDockTomatoCompletionIssues(cleared));
                 restoreDockTomatoCompletionIssues(mergeDockTomatoCompletionIssueArchives(serializeDockTomatoCompletionIssues(), cleared));

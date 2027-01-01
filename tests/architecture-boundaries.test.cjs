@@ -41,6 +41,7 @@ const RENDER_UI_IMPORTERS_ALLOWED = new Set([
     "src/model.ts", // T-W3-13：审计日志接入 sync-kit 托管在 src/render/core/lv-bounded-log.ts 的有界日志裁剪原语
     "src/features/ai-draft-governance.ts", // T-W3-13：草案历史接入 sync-kit 托管在 src/render/core/lv-bounded-log.ts 的有界日志裁剪原语
     "src/features/lifelog-reconcile.ts", // T-W3-13：日记对账接入 sync-kit 托管在 src/render/core/lv-host-readonly.ts 的宿主只读探测原语
+    "src/storage/compat-read-boundary.ts", // T-W3-13 第二批：主档/番茄诊断兼容读门禁复用 sync-kit 托管在 src/render/core/lv-boundary-schema.ts 的边界校验原语
 ]);
 
 function listTsFiles(dir) {
