@@ -331,6 +331,8 @@ function loadTsModule(relPath) {
         };
         const res = await syncOccasionToSiyuanBlock(post, baseOcc, syncOpts);
         assert.equal(res.ok, true);
+        const childQuery = calls.find((c) => c.url === "/api/query/sql" && c.body.stmt.includes("WHERE parent_id ="));
+        assert.match(String(childQuery?.body?.stmt || ""), /LIMIT\s+1\b/, "子块查询必须显式 LIMIT 1，避免默认 64 行截断");
         const updates = calls.filter((c) => c.url === "/api/block/updateBlock");
         assert.equal(updates.length, 1);
         assert.deepEqual(updates[0].body, {
