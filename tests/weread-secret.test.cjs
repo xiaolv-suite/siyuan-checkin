@@ -24,6 +24,7 @@ transpile("src/render/core/lv-runtime-v2.ts");
 transpile("src/render/core/lv-http.ts");
 transpile("src/render/core/lv-shared-slots.ts");
 transpile("src/render/core/lv-host-readonly.ts");
+transpile("src/render/core/lv-bounded-log.ts");
 transpile("src/render/lv-secret-host.ts");
 transpile("src/features/weread-secret.ts");
 
