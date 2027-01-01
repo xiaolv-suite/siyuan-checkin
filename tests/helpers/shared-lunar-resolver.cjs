@@ -46,7 +46,7 @@ if (!globalThis.__CHECKIN_SHARED_LUNAR_RESOLVER__) {
             if ((SHARED_SLOTS_RE.test(reqNorm) || (reqNorm === "./core/lv-shared-slots" && /\/src\/render\/lv-notice-kit\.js$/.test(parentNorm))) && fs.existsSync(sharedSlotsTs)) return sharedSlotsTs;
             if ((RUNTIME_V2_RE.test(reqNorm) || (reqNorm === "./lv-runtime-v2" && /\/(?:core\/)?lv-shared-slots\.(?:js|ts)$/.test(parentNorm))) && fs.existsSync(runtimeV2Ts)) return runtimeV2Ts;
             if (BOUNDED_LOG_RE.test(reqNorm) && fs.existsSync(boundedLogTs)) return boundedLogTs;
-            if (HOST_READONLY_RE.test(reqNorm) && fs.existsSync(hostReadOnlyTs)) return hostReadOnlyTs;
+            if ((HOST_READONLY_RE.test(reqNorm) || (reqNorm === "./core/lv-host-readonly" && /\/src\/render\/lv-notice-kit\.js$/.test(parentNorm))) && fs.existsSync(hostReadOnlyTs)) return hostReadOnlyTs;
             throw error;
         }
     };
