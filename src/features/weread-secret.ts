@@ -3,12 +3,20 @@
    - 密钥统一通过思源官方 /api/setting/setSecrets 存入冻结槽位 lv_checkin_weread_api_key；
    - 运行时优先使用显式/内存传入，其次读取 plugin.getSecret / window.siyuan.config.secrets.items。 */
 
-import { fetchWithTimeout } from "../render/core/lv-http";
+import { getLvSecretHostService, type LvSecretHostSession } from "../render/lv-secret-host";
 
 export const WEREAD_SECRET_SLOT = "lv_checkin_weread_api_key";
 export const DEFAULT_WEREAD_SECRET_TIMEOUT_MS = 10000;
 
-let wereadSecretWriteQueue: Promise<unknown> = Promise.resolve();
+let wereadSecretHostSession: LvSecretHostSession | null = null;
+
+function getWereadSecretHostSession(): LvSecretHostSession {
+    const svc = getLvSecretHostService();
+    if (!wereadSecretHostSession || !wereadSecretHostSession.slots.includes(WEREAD_SECRET_SLOT)) {
+        wereadSecretHostSession = svc.installSession("siyuan-checkin", [WEREAD_SECRET_SLOT]);
+    }
+    return wereadSecretHostSession;
+}
 
 export interface WereadSecretPluginReader {
     getSecret?: (name: string) => unknown;
@@ -65,65 +73,26 @@ export async function saveWereadSecretToHost(
     if (!fetchImpl) {
         return {ok: false, readOnlyFallback: true, reason: "fetch_unavailable"};
     }
-    const task = wereadSecretWriteQueue.catch(() => undefined).then(async () => {
-        try {
-            const existingItems: Array<{name: string; value: string; allowedHosts?: string[] | null}> = Array.isArray(w?.siyuan?.config?.secrets?.items)
-                ? w.siyuan.config.secrets.items.filter(Boolean).map((it: any) => ({
-                    name: String(it.name || it.key || ""),
-                    value: String(it.value ?? ""),
-                    allowedHosts: it.allowedHosts ?? null,
-                }))
-                : [];
-            const idx = existingItems.findIndex((it) => it.name === WEREAD_SECRET_SLOT);
-            const nextItems = existingItems.slice();
-            if (trimmed) {
-                const nextEntry = {
-                    name: WEREAD_SECRET_SLOT,
-                    value: trimmed,
-                    allowedHosts: idx >= 0 ? existingItems[idx]?.allowedHosts ?? null : null,
-                };
-                if (idx >= 0) nextItems[idx] = nextEntry;
-                else nextItems.push(nextEntry);
-            } else if (idx >= 0) {
-                nextItems.splice(idx, 1);
-            }
-            const resp = await fetchWithTimeout("/api/setting/setSecrets", {
-                method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({items: nextItems}),
-            }, {
+    try {
+        const hostSession = getWereadSecretHostSession();
+        const result = await hostSession.saveSlots(
+            {[WEREAD_SECRET_SLOT]: trimmed},
+            {
+                fetch: fetchImpl,
+                source: "siyuan-checkin",
+                reason: trimmed ? "save-weread-api-key" : "clear-weread-api-key",
                 timeoutMs: options.timeoutMs ?? DEFAULT_WEREAD_SECRET_TIMEOUT_MS,
-                fetchFn: fetchImpl,
-            });
-            if (resp.status === 401 || resp.status === 403) {
-                return {ok: false, readOnlyFallback: true, reason: `http_${resp.status}`};
-            }
-            if (!resp.ok) {
-                return {ok: false, reason: `http_${resp.status}`};
-            }
-            let nextConfigItems = nextItems;
-            try {
-                const json = await resp.json();
-                if (typeof json?.code === "number" && json.code !== 0) {
-                    return {ok: false, reason: json.msg || `code_${json.code}`};
-                }
-                if (Array.isArray(json?.data?.items)) {
-                    nextConfigItems = json.data.items;
-                }
-            } catch {
-                // ignore non-JSON ok response
-            }
-            if (w?.siyuan?.config) {
-                if (!w.siyuan.config.secrets) w.siyuan.config.secrets = {items: []};
-                w.siyuan.config.secrets.items = nextConfigItems;
-            }
-            return {ok: true};
-        } catch (err: any) {
-            return {ok: false, reason: err?.message || "setSecrets_error"};
-        }
-    });
-    wereadSecretWriteQueue = task;
-    return task;
+            },
+        );
+        if (result?.ok) return {ok: true};
+        return {
+            ok: false,
+            reason: result?.reason || "setSecrets_error",
+            ...(result?.readOnlyFallback ? {readOnlyFallback: true} : {}),
+        };
+    } catch (err: any) {
+        return {ok: false, reason: err?.message || "setSecrets_error"};
+    }
 }
 
 export function stripWereadSecretFromPreferences<T>(preferences: T): T {

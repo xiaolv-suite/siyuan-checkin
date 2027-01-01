@@ -51,6 +51,7 @@ export class SyncSafeStorageHub {
     private attached = false;
     private syncing = false;
     private disposed = false;
+    private disposePromise: Promise<void> | null = null;
 
     constructor(writer: SyncSafeWriter, eventBus?: SyncSafeEventBusLike | null) {
         this.writer = writer;
@@ -118,20 +119,52 @@ export class SyncSafeStorageHub {
         return false;
     }
 
-    dispose(): void {
+    private detachBus(): void {
+        if (!this.attached || !this.bus) return;
+        try {
+            this.bus.off?.("sync-start", this.onSyncStart);
+            this.bus.off?.("sync-end", this.onSyncEnd);
+        } catch {
+            /* ignore */
+        }
+        this.attached = false;
+    }
+
+    /**
+     * 释放监听/定时器。
+     * - 不传 / {flush:false}：保持旧的直接丢弃暂存语义；
+     * - {flush:true}：等价 disposeAsync()，先清 syncing 并冲刷未落盘暂存后再释放。
+     */
+    dispose(options?: { flush?: boolean }): void | Promise<void> {
+        if (options && options.flush === true) return this.disposeAsync();
         if (this.disposed) return;
         this.disposed = true;
         this.syncing = false;
-        if (this.attached && this.bus) {
-            try {
-                this.bus.off?.("sync-start", this.onSyncStart);
-                this.bus.off?.("sync-end", this.onSyncEnd);
-            } catch {
-                /* ignore */
-            }
-        }
-        this.attached = false;
+        this.detachBus();
         for (const store of this.stores.values()) store.dispose();
         this.stores.clear();
+    }
+
+    /**
+     * B1 卸载前冲刷：标记 disposed（拒绝后续 save）、解绑 sync 事件监听，
+     * 先清各 store 的 syncing 标记并 flush 未落盘暂存，成败都释放资源并清空。
+     */
+    disposeAsync(): Promise<void> {
+        if (this.disposePromise) return this.disposePromise;
+        if (this.disposed) return Promise.resolve();
+        this.disposed = true;
+        this.syncing = false;
+        this.detachBus();
+        const stores = [...this.stores.values()];
+        this.stores.clear();
+        this.disposePromise = Promise.all(stores.map((store) => {
+            try {
+                const task = store.disposeAsync();
+                return task && typeof task.then === "function" ? task.catch(() => undefined) : Promise.resolve();
+            } catch {
+                return Promise.resolve();
+            }
+        })).then(() => undefined);
+        return this.disposePromise;
     }
 }

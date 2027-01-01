@@ -1790,9 +1790,11 @@ export default class CheckinPlugin extends Plugin {
     private async readBindingBlocks(ids: readonly string[]): Promise<BindingBlockMetadata[]> {
         const unique = [...new Set(ids.filter(Boolean))];
         const blocks: BindingBlockMetadata[] = [];
-        for (let offset = 0; offset < unique.length; offset += 100) {
-            const list = unique.slice(offset, offset + 100).map(id => "'" + id.replace(/'/g, "''") + "'").join(",");
-            const response = await this.kernelPost("/api/query/sql", {stmt: "SELECT id, root_id, type, hpath, CASE WHEN type = 'd' THEN content ELSE '' END AS content FROM blocks WHERE id IN (" + list + ")"}) as {code?: number; data?: BindingBlockMetadata[]};
+        /* 内核 /api/query/sql 默认最多回 64 行：显式按 ≤50 分批并带 LIMIT，避免 >64 绑定被截断。 */
+        for (let offset = 0; offset < unique.length; offset += 50) {
+            const batch = unique.slice(offset, offset + 50);
+            const list = batch.map(id => "'" + id.replace(/'/g, "''") + "'").join(",");
+            const response = await this.kernelPost("/api/query/sql", {stmt: "SELECT id, root_id, type, hpath, CASE WHEN type = 'd' THEN content ELSE '' END AS content FROM blocks WHERE id IN (" + list + ") LIMIT 50"}) as {code?: number; data?: BindingBlockMetadata[]};
             if (response.code !== 0 || !Array.isArray(response.data) || response.data.some(block => !block || typeof block.id !== "string")) throw new Error(t("bind.statusError"));
             blocks.push(...response.data);
         }
@@ -5657,9 +5659,13 @@ private reviewCompatibilitySnapshot?: {
             await waitWithinDeadline(this.eventShardManager.flushPendingShards(this.store, "unload"), deadline);
         }
         this.eventShardManager?.dispose();
-        /* T-W2-12：统一释放同步友好落盘监听与合并定时器（dispose 后不再写盘）。 */
-        this.syncSafeStorageHubInstance?.dispose();
+        /* T-W2-12 / B1：卸载前先解开 hub 事件监听并冲刷暂存（含 sync-start 期间未落盘的 pending），
+           在拆除预算内等待落盘完成；超时也不阻塞宿主拆卸。 */
+        const syncSafeHub = this.syncSafeStorageHubInstance;
         this.syncSafeStorageHubInstance = undefined;
+        if (syncSafeHub) {
+            await waitWithinDeadline(syncSafeHub.disposeAsync().catch(() => undefined), deadline);
+        }
         const activeFocusAdapter = this.activeFocusAdapter;
         /* 卸载=纯解绑（D-226）：外部计时器(底栏番茄钟)继续运行,不模拟用户停止;
            内置计时器已在上方 stopFocusTimerFor 收尾。 */

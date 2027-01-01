@@ -159,6 +159,36 @@ test("T-W2-12 checkin hub：dispose 清理监听/定时器且之后绝不写盘"
     }
 });
 
+test("B1 卸载回归：sync-start 期间保存后立即 disposeAsync/dispose({flush:true}) 先冲刷不丢数据", async () => {
+    const bus = makeEventBus();
+    const writes = [];
+    const hub = new SyncSafeStorageHub(async (key, value) => { writes.push({ key, value }); }, bus);
+    bus.emit("sync-start");
+    const pending = await hub.save("checkin-store", { n: 41 });
+    assert.equal(pending.deferredBySync, true);
+    assert.equal(writes.length, 0);
+
+    await hub.disposeAsync();
+    assert.equal(writes.length, 1, "卸载前必须冲刷 syncing 期间暂存的写入");
+    assert.equal(writes[0].key, "checkin-store");
+    assert.deepEqual(writes[0].value, { n: 41 });
+    assert.equal(bus.count("sync-start"), 0);
+    assert.equal(bus.count("sync-end"), 0);
+    const after = await hub.save("checkin-store", { n: 42 });
+    assert.equal(after.reason, "disposed");
+    assert.equal(writes.length, 1);
+
+    // dispose({flush:true}) 等价 disposeAsync
+    const bus2 = makeEventBus();
+    const writes2 = [];
+    const hub2 = new SyncSafeStorageHub(async (key, value) => { writes2.push({ key, value }); }, bus2);
+    bus2.emit("sync-start");
+    await hub2.save("checkin-occasions-store", { late: 1 });
+    await hub2.dispose({ flush: true });
+    assert.equal(writes2.length, 1);
+    assert.deepEqual(writes2[0].value, { late: 1 });
+});
+
 test("T-W2-12 checkin 生产接线：loadData 登记基线、saveData 汇聚 hub、removeData forget、onunload dispose", () => {
     const indexSource = fs.readFileSync(path.join(root, "src", "index.ts"), "utf8");
     assert.match(indexSource, /import \{SyncSafeStorageHub, type SyncSafeEventBusLike\} from "\.\/storage\/sync-safe-hub";/);
@@ -166,5 +196,9 @@ test("T-W2-12 checkin 生产接线：loadData 登记基线、saveData 汇聚 hub
     assert.match(indexSource, /async loadData\(storageName: string\): Promise<any> \{[\s\S]*?const loaded = await super\.loadData\(storageName\);[\s\S]*?this\.syncSafeStorageHub\.markPersisted\(storageName, loaded\);[\s\S]*?return loaded;/);
     assert.match(indexSource, /async saveData\(storageName: string, content: any\): Promise<any> \{[\s\S]*?await this\.syncSafeStorageHub\.save\(storageName, content\);/);
     assert.match(indexSource, /async removeData\(storageName: string\): Promise<any> \{[\s\S]*?this\.syncSafeStorageHub\.forget\(storageName\);/);
-    assert.match(indexSource, /this\.syncSafeStorageHubInstance\?\.dispose\(\);\s*this\.syncSafeStorageHubInstance = undefined;/);
+    assert.match(
+        indexSource,
+        /const syncSafeHub = this\.syncSafeStorageHubInstance;[\s\S]*?this\.syncSafeStorageHubInstance = undefined;[\s\S]*?await waitWithinDeadline\(syncSafeHub\.disposeAsync\(\)\.catch\(\(\) => undefined\), deadline\);/,
+        "onunload 必须先在拆除预算内冲刷 sync-safe hub 暂存再释放",
+    );
 });
