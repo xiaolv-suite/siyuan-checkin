@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：v2026.12.72** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2026.12.74** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,20 +28,18 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.72 · i18n 收尾、共享原语与 sync-safe 持久化）
+## 🚀 本次更新要点（v2026.12.74 · WP2 共享 kit 对比度与 12px 字号收口）
 
-> 本版为 2026.12.72 统一发版之打卡仓：移除 2 份冗余 i18n 别名副本并下调 `index.js` 棘轮至 525,000 B；统一 `isImeComposing`、fetch 超时 abort、外链 `noopener` 及共享 `lv-ial` / `lv-http`；非 L0 `loadData/saveData` 接入 `lvSyncSafePersist`；同步 `ecosystem-reliability` 5 分片 + 薄 shim（lock generated=54）；收敛 `kernel-readonly` 与 `isKernel38Host` 薄壳。不改用户 Markdown、本地存储格式与 tracked `package.zip.sha256`。
+> 本版为 `v2026.12.74` 统一发版之打卡仓：同步根仓 PR #90（PR #113），加深共享 `lv-ui` 浅色 `--lvx-text-muted` 至 `#26262eb0`（并同步本地副本 `src/render/lv-ui-lite.ts:6`），将 `lv-notice-kit.ts` 7 处 `<12px` 字号统一抬至 `12px`；根仓 `wp2-whitelist.json` 已由 8 条清至 4 条已批准例外（PR #91）。不改业务功能、用户 Markdown、预算 JSON 与 tracked `package.zip.sha256`。
 
-- **i18n 瘦身与棘轮收紧（PR #104）**：移除 2 份冗余别名副本，`index.js` ratchet 由 665,743 B 下调至 525,000 B。
-- **IME / fetch 超时 / 外链安全 / IAL（PR #105/#107/#109）**：keydown IME 守卫统一走 `isImeComposing`；内核/密钥/词库 fetch 改为真正超时 abort，外链补 `noopener`；`lifelog-append` / `occasion-siyuan-sync` / `weread-secret` 接入共享 `lv-ial` / `lv-http`。
-- **sync-safe 持久化与测试分片（PR #106/#108）**：新增 `src/storage/sync-safe-hub.ts`，非 L0 读写汇聚接入 `lvSyncSafePersist`（同步中暂存、sync-end 2500ms 合并、摘要短路、卸载 dispose）；同步 5 分片可靠性测试（81/81）。
-- **只读与 3.8 适配器归位（PR #110）**：`kernel-readonly` 与 `isKernel38Host` 收敛为共享 lv-kit 薄壳，lock generated=54。
-- **实测产物（2027-01-01，发版准备）**：`dist/index.js` 1,707,093 B（gzip 525,976 B，ratchet 535,500 B / hard 700,000 B）、`dist/index.css` 702,336 B、`dist/kernel.js` 57,751 B；`package.zip` 大小与 SHA-256 以 `v2026.12.72` tag CI Release 实际资产为准（tracked sidecar 保持上一版官方值）。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`check-redlines` 与 PR CI 复核；发行资产以 `v2026.12.72` tag CI Release 实际资产为准。
+- **浅色 muted 对比度加深（PR #113）**：`src/render/ui/lv-ui.{css,ts}` 与 `src/render/lv-ui-lite.ts:6` 同步 `#26262ea3`→`#26262eb0`（canvas 4.48→5.23、surface 4.63→5.44、sunken 4.30→4.99；暗色不变）。
+- **通知 kit 字号下限 12px（PR #113）**：`src/render/lv-notice-kit.ts` 7 处 `<12px` 统一为 `12px`，清零 4 条打卡 B 类 WP2 白名单。
+- **验证口径**：8/8 仓 `wp2-gates` 0/0、打卡真浏览器 findings 36→18（0 回归）；`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；发行资产以 `v2026.12.74` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.72**：i18n 别名收尾、共享原语（IME/HTTP/IAL/sync-safe/只读/3.8）与测试分片（PR #104–#110）。
 - **v2026.12.71**：W5-B3 P3-2a–2g sharedSlots 迁移与 12.71 Stage B sync-kit（PR #101）。
 - **v2026.12.70**：compass-daily 分包、P2 第四波 6 键迁入 sharedSlots、P3-0 死清理与 Stage B sync-kit（PR #98）。
 - **v2026.12.69**：W5-B3 sharedSlots 迁移（P1 canonical 注册表 + P2 三波旧全局）与 Stage B sync-kit（PR #95）。

@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: v2026.12.72** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: v2026.12.74** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,20 +28,18 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.72 (i18n Cleanup, Shared Primitives & sync-safe Persistence)
+## 🚀 What's New in v2026.12.74 (WP2 Shared Kit Contrast & 12px Font Floor)
 
-> This 2026.12.72 unified release for Lv Check-in removes 2 redundant i18n alias copies and lowers the `index.js` ratchet to 525,000 B; unifies `isImeComposing`, fetch timeout aborts, external-link `noopener`, and shared `lv-ial` / `lv-http`; routes non-L0 `loadData/saveData` through `lvSyncSafePersist`; syncs the 5-shard `ecosystem-reliability` suite (`generated=54`); and thins `kernel-readonly` / `isKernel38Host` adapters over shared lv-kit. User Markdown, local storage format and tracked `package.zip.sha256` are unchanged.
+> This `v2026.12.74` unified release for Lv Check-in syncs root PR #90 (PR #113): deepens light-theme `--lvx-text-muted` to `#26262eb0` in `lv-ui` (and local `src/render/lv-ui-lite.ts:6`), and raises all 7 `<12px` sizes in `lv-notice-kit.ts` to `12px`. Root `wp2-whitelist.json` is reduced from 8 to 4 approved exceptions (PR #91). Business logic, user Markdown, budget JSON and tracked `package.zip.sha256` are unchanged.
 
-- **i18n cleanup & tighter ratchet (PR #104)**: removes 2 redundant alias copies and lowers the `index.js` ratchet baseline from 665,743 B to 525,000 B.
-- **IME, fetch timeout, link safety & IAL (PR #105/#107/#109)**: unifies keydown IME guards on `isImeComposing`; aborts timed-out kernel/secret/i18n fetches and adds `noopener`; adopts shared `lv-ial` / `lv-http` in `lifelog-append`, `occasion-siyuan-sync` and `weread-secret`.
-- **sync-safe persistence & sharded tests (PR #106/#108)**: adds `src/storage/sync-safe-hub.ts` routing non-L0 reads/writes through `lvSyncSafePersist` (defer during sync, 2500ms coalesced flush after sync-end, digest short-circuit, dispose on unload); syncs 5-shard reliability suite (81/81).
-- **Read-only & 3.8 adapters (PR #110)**: thins `kernel-readonly` and `isKernel38Host` over shared lv-kit; lock `generated=54`.
-- **Measured artifacts (2027-01-01, release prep)**: `dist/index.js` 1,707,093 B (gzip 525,976 B; ratchet 535,500 B / hard 700,000 B), `dist/index.css` 702,336 B, `dist/kernel.js` 57,751 B; final `package.zip` size and SHA-256 follow the actual `v2026.12.72` tag CI Release (tracked sidecar stays at the previous official release).
-- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release`, `pnpm test:ecosystem:reliability`, `check-redlines` and PR CI; final release artifacts follow the actual `v2026.12.72` tag CI Release.
+- **Light muted contrast fix (PR #113)**: updates `src/render/ui/lv-ui.{css,ts}` and `src/render/lv-ui-lite.ts:6` from `#26262ea3` to `#26262eb0` (canvas 4.48→5.23, surface 4.63→5.44, sunken 4.30→4.99; dark theme unchanged).
+- **12px notice-kit font floor (PR #113)**: raises 7 `<12px` declarations in `src/render/lv-notice-kit.ts` to `12px`, clearing all 4 Class-B WP2 whitelist entries.
+- **Verification**: 8/8 `wp2-gates` 0 failures / 0 unused, real Check-in browser findings 36→18 (0 regressions); `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release`, `check-redlines`, `bazaar-release-preflight`, `bazaar-check` and PR CI; release artifacts follow the actual `v2026.12.74` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.72**: i18n cleanup, shared primitives (IME/HTTP/IAL/sync-safe/read-only/3.8) and sharded reliability tests (PR #104–#110).
 - **v2026.12.71**: W5-B3 P3-2a–2g sharedSlots migration and 12.71 Stage B sync-kit (PR #101).
 - **v2026.12.70**: compass-daily chunk, P2 wave-4 six keys into sharedSlots, P3-0 dead cleanup and Stage B sync-kit (PR #98).
 - **v2026.12.69**: W5-B3 sharedSlots migration (P1 canonical registry + P2 three waves) and Stage B sync-kit (PR #95).

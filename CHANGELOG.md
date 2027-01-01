@@ -4,6 +4,16 @@
 
 ---
 
+## [v2026.12.74] - 2027-01-01
+
+### 2026.12.74 · WP2 共享 kit 浅色对比度加深与 `notice-kit` 字号下限 12px（打卡）
+> 承接 `v2026.12.72`。本版为 `v2026.12.74` 统一发版之打卡仓：同步根仓 PR #90（Stage B PR #113），将共享 `lv-ui` 浅色 `--lvx-text-muted` 由 `#26262ea3` 加深至 `#26262eb0`（canvas 4.48→5.23、surface 4.63→5.44、sunken 4.30→4.99；暗色 `#ececf3a8` 不变），同步更新打卡独有的本地副本 `src/render/lv-ui-lite.ts:6` 同值；`lv-notice-kit.ts` 7 处 `<12px` 字号统一抬至 `12px`。根仓 `wp2-whitelist.json` 已从 8 条清至仅剩 4 条已批准例外（PR #91）。不改业务功能、用户 Markdown、预算 JSON 与 tracked `package.zip.sha256`。
+
+- **共享 `lv-ui` muted 对比度加深（PR #113 / 根仓 PR #90）**：`src/render/ui/lv-ui.css`、`src/render/ui/lv-ui.ts` 与本仓本地副本 `src/render/lv-ui-lite.ts:6` 同步将浅色 `--lvx-text-muted` 由 `#26262ea3` 调至 `#26262eb0`，清零 3 条 `checkin-lvui-*` 边界白名单；暗色 `#ececf3a8` 保持不变。
+- **共享 `lv-notice-kit.ts` 字号下限 12px（PR #113 / 根仓 PR #90）**：`.lv-notice-more` / `.lv-notice-source-badge` / `.lv-notice-repeat` / `.lv-notice-btn` / `.lv-notice-btn--mute` / `.lv-notice-capsule-action` / `.lv-entry-moon` 7 处 `<12px` 统一抬至 `12px`，清零 `checkin-render-notice-kit-copy` 白名单。
+- **WP2 验证与收口（根仓 PR #91）**：8/8 仓 `wp2-gates` 0 失败 / 0 失效（打卡 10→0，白名单 8→4）；打卡真浏览器 findings 36→18（目标项清零、0 回归）、8 仓夹具 30→10（0 回归）。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；发行资产以 `v2026.12.74` tag CI Release 实际资产为准。
+
 ## [v2026.12.72] - 2027-01-01
 
 ### 2026.12.72 · i18n 别名收尾、共享原语（IME/HTTP/IAL/sync-safe/只读/3.8）与测试分片（打卡）
