@@ -3432,15 +3432,26 @@ export default class CheckinPlugin extends Plugin {
         const pendingRootIds: string[] = [];
         if (validPendingIds.length > 0) {
             const nbLiteral = String(notebookId).replace(/'/g, "''");
-            const idLiterals = validPendingIds.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
-            const rootRes = await this.kernelPost("/api/query/sql", {
-                stmt: `SELECT id, root_id FROM blocks WHERE box = '${nbLiteral}' AND id IN (${idLiterals})`,
-            }).catch(() => undefined);
-            if (!isCurrent()) return;
-            if (rootRes && (rootRes as {code?: number}).code === 0 && Array.isArray((rootRes as {data?: unknown}).data)) {
+            const pendingRows: Array<{id?: string; root_id?: string}> = [];
+            let allChunksOk = true;
+            /* 内核 /api/query/sql 默认最多回 64 行：待重试块回查按 ≤50 分批并显式 LIMIT 50，避免 >64 条被截断误判已删。 */
+            for (let offset = 0; offset < validPendingIds.length; offset += 50) {
+                const batch = validPendingIds.slice(offset, offset + 50);
+                const idLiterals = batch.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+                const rootRes = await this.kernelPost("/api/query/sql", {
+                    stmt: `SELECT id, root_id FROM blocks WHERE box = '${nbLiteral}' AND id IN (${idLiterals}) LIMIT 50`,
+                }).catch(() => undefined);
+                if (!isCurrent()) return;
+                if (!rootRes || (rootRes as {code?: number}).code !== 0 || !Array.isArray((rootRes as {data?: unknown}).data)) {
+                    allChunksOk = false;
+                    break;
+                }
+                pendingRows.push(...(rootRes as {data: Array<{id?: string; root_id?: string}>}).data);
+            }
+            if (allChunksOk) {
                 pendingLookupOk = true;
                 const seenRoots = new Set<string>();
-                for (const r of (rootRes as {data: Array<{id?: string; root_id?: string}>}).data) {
+                for (const r of pendingRows) {
                     const rowId = typeof r?.id === "string" ? r.id.trim() : "";
                     if (rowId && validPendingSet.has(rowId)) foundPendingIds.add(rowId);
                     const rootId = typeof r?.root_id === "string" ? r.root_id.trim() : "";
