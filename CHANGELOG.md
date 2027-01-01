@@ -7,14 +7,15 @@
 ## [v2027.1.0] - 2027-01-01
 
 ### 2027.1.0 · SQL 无 LIMIT 清零 + O6 strict、四原语加固与首批接入（打卡）
-> 承接 `v2026.12.75`。本版为 `v2027.1.0` 统一发版之打卡仓（PR #119–#121）：同步根仓 2027.1.0 lv-kit 投影（`lv-host-readonly` / `lv-window-bus` / `lv-bounded-log` / `lv-boundary-schema` 四原语加固 + `ecosystem-bridge-kit` B8 写调用 `unknown` fail-closed 与默认串行）；清零剩余 SQL 无 LIMIT 查询并纳入 O6 默认 strict 门禁；首批接入宿主只读守卫（文档写入口/密钥写入统一 `isHostReadOnly()`）与有界日志（AI 草稿历史、审计存储接入 `trimBoundedLogEntries`）；同步 `!important` 基线 6,697/138。不改用户 Markdown 与预算 JSON。
+> 承接 `v2026.12.75`。本版为 `v2027.1.0` 统一发版之打卡仓（PR #119–#121）：同步根仓 2027.1.0 lv-kit 投影（`lv-host-readonly` / `lv-window-bus` / `lv-bounded-log` / `lv-boundary-schema` 四原语加固 + `ecosystem-bridge-kit` B8 写调用 `unknown` fail-closed 与默认串行）；清零剩余 SQL 无 LIMIT 查询并纳入 O6 默认 strict 门禁；首批接入宿主只读守卫（文档写入口/密钥写入统一 `isHostReadOnly()`）与有界日志（AI 草稿历史、审计存储接入 `trimBoundedLogEntries`）；同步 `!important` 基线 6,697/138。不改用户 Markdown 与预算 JSON；`package.zip.sha256` 与发布说明已按 Release 实际资产回写。
 
 - **SQL 无 LIMIT 清零 + O6 默认 strict（PR #120）**：`src/features/occasion-siyuan-sync.ts` 任务子块查询追加 `LIMIT 1`；`src/index.ts` reconcile 属性查询追加显式 `LIMIT 256`；根仓 `check-redlines` O6 门禁切默认 `strict`（保留应急 warn 降级），打卡仓 hits=0。
 - **四原语加固与 kit 投影（PR #120）**：`src/render/core/{lv-host-readonly,lv-window-bus,lv-bounded-log,lv-boundary-schema}.ts` 与 `src/ecosystem-bridge-kit.ts` 同步至 2027.1.0 投影（`.lv-kit.lock.json` `generated=54`；host-readonly 统一信号含 `isPublish`/`config.readOnly`，window-bus dispose 真解绑，bounded-log 排序/上限统一，boundary-schema 兼容读；B8 桥接写调用 `unknown` 不重复执行）。
 - **宿主只读首批接入（PR #121）**：`weread-secret.ts`、`lv-ai-router.ts`、`lv-secret-host.ts` 切换 `isHostReadOnly()` 统一口径（保留 `readOnlyFallback`/只读提示语义）；`lifelog-reconcile.ts`、`bind-editor.ts`、`settings-bind.ts` 与 `index.ts` 文档写入口统一只读拦截并给出可见提示（新增 `i18n` key `hostReadOnlyBlocked`）；不拦插件本地状态持久化。
 - **有界日志首批接入（PR #121）**：`src/features/ai-draft-governance.ts` 草稿历史（20 条上限 + 7 天 TTL）与 `src/model.ts` 审计存储（50 条上限）接入共享 `trimBoundedLogEntries`，保留原顺序与 `droppedCount` 语义；新增 `tests/ai-draft-history-governance.test.cjs` 等回归。
 - **红线基线（PR #119）**：同步根仓 `!important`/`position:fixed` 基线至 6,697/138。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；发行资产以 `v2027.1.0` tag CI Release 实际资产为准。
+- **Release 实际资产（2027-01-01，v2027.1.0 tag CI Linux，release id `506660135`，published `2027-01-01T16:24:58Z`）**：`package.zip` 1,827,726 B / SHA-256 `1812ce330ce4b2a1f964dff1458d843be646e4a3ad6eb7e96e410bc73f9f1dc3`；`package.zip.sha256` 已按 Release 实际资产回写（78 B asset digest `ecbf8d885e8b5400c9f42a1bd313a866486481cfc1002fcb5fd8d565a413029a`）；Release 另含 `release-provenance.json` 9,709 B / SHA-256 `16d3f3a69b8f484aafc16e3e4b96fabc5aa4162b9bc7549e9759c9de6acff7ef`。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；`v2027.1.0` 已发布 GitHub Release（release id `506660135`，published `2027-01-01T16:24:58Z`）。
 
 ## [v2026.12.75] - 2027-01-01
 

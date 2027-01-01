@@ -13,11 +13,14 @@
 - **B8 桥接**：`ecosystem-bridge-kit` 写调用 `unknown` 不重复执行并默认串行。
 - **红线基线**：`!important` / `position:fixed` 同步 6,697/138。
 
-不改用户 Markdown 与预算 JSON；tracked `package.zip.sha256` 保持 `v2026.12.75` 官方 sidecar，发布后按 Release 实际资产回写。
+不改用户 Markdown 与预算 JSON；发布后 `package.zip.sha256` 已按 Release 实际资产回写。
 
 ## 产物
 
-- 正式发行资产大小与 SHA-256 以 `v2027.1.0` tag CI GitHub Release 及其 `package.zip.sha256` 为准。
+- 大小：1,827,726 bytes（GitHub Release 实际资产，release id `506660135`，published `2027-01-01T16:24:58Z`）
+- SHA-256：`1812ce330ce4b2a1f964dff1458d843be646e4a3ad6eb7e96e410bc73f9f1dc3`（`package.zip.sha256` 已按 Release 实际资产回写）
+- `package.zip.sha256`：78 B / asset digest `ecbf8d885e8b5400c9f42a1bd313a866486481cfc1002fcb5fd8d565a413029a`
+- `release-provenance.json`：9,709 B / SHA-256 `16d3f3a69b8f484aafc16e3e4b96fabc5aa4162b9bc7549e9759c9de6acff7ef`
 
 ## 验证
 
