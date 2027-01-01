@@ -1790,9 +1790,11 @@ export default class CheckinPlugin extends Plugin {
     private async readBindingBlocks(ids: readonly string[]): Promise<BindingBlockMetadata[]> {
         const unique = [...new Set(ids.filter(Boolean))];
         const blocks: BindingBlockMetadata[] = [];
-        for (let offset = 0; offset < unique.length; offset += 100) {
-            const list = unique.slice(offset, offset + 100).map(id => "'" + id.replace(/'/g, "''") + "'").join(",");
-            const response = await this.kernelPost("/api/query/sql", {stmt: "SELECT id, root_id, type, hpath, CASE WHEN type = 'd' THEN content ELSE '' END AS content FROM blocks WHERE id IN (" + list + ")"}) as {code?: number; data?: BindingBlockMetadata[]};
+        /* 内核 /api/query/sql 默认最多回 64 行：显式按 ≤50 分批并带 LIMIT，避免 >64 绑定被截断。 */
+        for (let offset = 0; offset < unique.length; offset += 50) {
+            const batch = unique.slice(offset, offset + 50);
+            const list = batch.map(id => "'" + id.replace(/'/g, "''") + "'").join(",");
+            const response = await this.kernelPost("/api/query/sql", {stmt: "SELECT id, root_id, type, hpath, CASE WHEN type = 'd' THEN content ELSE '' END AS content FROM blocks WHERE id IN (" + list + ") LIMIT 50"}) as {code?: number; data?: BindingBlockMetadata[]};
             if (response.code !== 0 || !Array.isArray(response.data) || response.data.some(block => !block || typeof block.id !== "string")) throw new Error(t("bind.statusError"));
             blocks.push(...response.data);
         }
@@ -3430,15 +3432,26 @@ export default class CheckinPlugin extends Plugin {
         const pendingRootIds: string[] = [];
         if (validPendingIds.length > 0) {
             const nbLiteral = String(notebookId).replace(/'/g, "''");
-            const idLiterals = validPendingIds.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
-            const rootRes = await this.kernelPost("/api/query/sql", {
-                stmt: `SELECT id, root_id FROM blocks WHERE box = '${nbLiteral}' AND id IN (${idLiterals})`,
-            }).catch(() => undefined);
-            if (!isCurrent()) return;
-            if (rootRes && (rootRes as {code?: number}).code === 0 && Array.isArray((rootRes as {data?: unknown}).data)) {
+            const pendingRows: Array<{id?: string; root_id?: string}> = [];
+            let allChunksOk = true;
+            /* 内核 /api/query/sql 默认最多回 64 行：待重试块回查按 ≤50 分批并显式 LIMIT 50，避免 >64 条被截断误判已删。 */
+            for (let offset = 0; offset < validPendingIds.length; offset += 50) {
+                const batch = validPendingIds.slice(offset, offset + 50);
+                const idLiterals = batch.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+                const rootRes = await this.kernelPost("/api/query/sql", {
+                    stmt: `SELECT id, root_id FROM blocks WHERE box = '${nbLiteral}' AND id IN (${idLiterals}) LIMIT 50`,
+                }).catch(() => undefined);
+                if (!isCurrent()) return;
+                if (!rootRes || (rootRes as {code?: number}).code !== 0 || !Array.isArray((rootRes as {data?: unknown}).data)) {
+                    allChunksOk = false;
+                    break;
+                }
+                pendingRows.push(...(rootRes as {data: Array<{id?: string; root_id?: string}>}).data);
+            }
+            if (allChunksOk) {
                 pendingLookupOk = true;
                 const seenRoots = new Set<string>();
-                for (const r of (rootRes as {data: Array<{id?: string; root_id?: string}>}).data) {
+                for (const r of pendingRows) {
                     const rowId = typeof r?.id === "string" ? r.id.trim() : "";
                     if (rowId && validPendingSet.has(rowId)) foundPendingIds.add(rowId);
                     const rootId = typeof r?.root_id === "string" ? r.root_id.trim() : "";
@@ -5657,9 +5670,13 @@ private reviewCompatibilitySnapshot?: {
             await waitWithinDeadline(this.eventShardManager.flushPendingShards(this.store, "unload"), deadline);
         }
         this.eventShardManager?.dispose();
-        /* T-W2-12：统一释放同步友好落盘监听与合并定时器（dispose 后不再写盘）。 */
-        this.syncSafeStorageHubInstance?.dispose();
+        /* T-W2-12 / B1：卸载前先解开 hub 事件监听并冲刷暂存（含 sync-start 期间未落盘的 pending），
+           在拆除预算内等待落盘完成；超时也不阻塞宿主拆卸。 */
+        const syncSafeHub = this.syncSafeStorageHubInstance;
         this.syncSafeStorageHubInstance = undefined;
+        if (syncSafeHub) {
+            await waitWithinDeadline(syncSafeHub.disposeAsync().catch(() => undefined), deadline);
+        }
         const activeFocusAdapter = this.activeFocusAdapter;
         /* 卸载=纯解绑（D-226）：外部计时器(底栏番茄钟)继续运行,不模拟用户停止;
            内置计时器已在上方 stopFocusTimerFor 收尾。 */

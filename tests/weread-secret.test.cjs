@@ -20,7 +20,10 @@ transpile("src/types.ts");
 transpile("src/date-keys.ts");
 transpile("src/backup-envelope.ts");
 transpile("src/features/adapter-constants.ts");
+transpile("src/render/core/lv-runtime-v2.ts");
 transpile("src/render/core/lv-http.ts");
+transpile("src/render/core/lv-shared-slots.ts");
+transpile("src/render/lv-secret-host.ts");
 transpile("src/features/weread-secret.ts");
 
 const {
@@ -29,6 +32,7 @@ const {
     saveWereadSecretToHost,
     stripWereadSecretFromPreferences,
 } = require(path.join(tempDir, "src/features/weread-secret.js"));
+const {getLvSecretHostService} = require(path.join(tempDir, "src/render/lv-secret-host.js"));
 const {normalizeWereadIntegration} = require(path.join(tempDir, "src/features/adapter-constants.js"));
 const {createBackupEnvelopeFromBuckets} = require(path.join(tempDir, "src/backup-envelope.js"));
 
@@ -87,20 +91,32 @@ const {createBackupEnvelopeFromBuckets} = require(path.join(tempDir, "src/backup
         },
     };
     try {
+        let hostItems = [{name: "other_slot", value: "keep-me"}];
+        const getConfRequests = [];
         const mockFetch = async (url, init) => {
+            if (url === "/api/system/getConf") {
+                getConfRequests.push(JSON.parse(init.body || "{}"));
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({code: 0, data: {conf: {secrets: {items: hostItems.map((it) => ({...it}))}}}}),
+                };
+            }
             assert.equal(url, "/api/setting/setSecrets");
             const payload = JSON.parse(init.body);
             setSecretsRequests.push(payload);
+            hostItems = payload.items.map((it) => ({...it}));
             return {
                 ok: true,
                 status: 200,
-                json: async () => ({code: 0, data: {items: payload.items}}),
+                json: async () => ({code: 0, data: {items: hostItems.map((it) => ({...it}))}}),
             };
         };
 
         const saveRes = await saveWereadSecretToHost("wrk-live-host-key-999", mockFetch);
         assert.equal(saveRes.ok, true);
         assert.equal(setSecretsRequests.length, 1);
+        assert.equal(getConfRequests.length, 1, "写入前必须新鲜读取 getConf 合并其他槽位");
         const savedSlot = setSecretsRequests[0].items.find((it) => it.name === "lv_checkin_weread_api_key");
         assert.equal(savedSlot.value, "wrk-live-host-key-999");
         assert.equal(setSecretsRequests[0].items.find((it) => it.name === "other_slot").value, "keep-me");
@@ -114,6 +130,50 @@ const {createBackupEnvelopeFromBuckets} = require(path.join(tempDir, "src/backup
         const clearRes = await saveWereadSecretToHost("", mockFetch);
         assert.equal(clearRes.ok, true);
         assert.equal(resolveWereadApiKey(undefined), "", "清空密钥后必须同步从秘密库移除");
+        assert.equal(hostItems.some((it) => it.name === "other_slot" && it.value === "keep-me"), true, "清空本插件槽位不得影响其他槽位");
+
+        // B4 并发回归：微信读书槽位与其他插件槽位交错写入，两槽位都必须保留
+        {
+            let concurrentItems = [{name: "base_slot", value: "keep-base"}];
+            const concurrentFetch = async (url, init) => {
+                await new Promise((r) => setTimeout(r, 6));
+                if (url === "/api/system/getConf") {
+                    await new Promise((r) => setTimeout(r, 6));
+                    return {
+                        ok: true,
+                        status: 200,
+                        json: async () => ({code: 0, data: {conf: {secrets: {items: concurrentItems.map((it) => ({...it}))}}}}),
+                    };
+                }
+                assert.equal(url, "/api/setting/setSecrets");
+                const payload = JSON.parse(init.body);
+                concurrentItems = payload.items.map((it) => ({...it}));
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({code: 0, data: {items: concurrentItems.map((it) => ({...it}))}}),
+                };
+            };
+            const service = getLvSecretHostService();
+            const otherSession = service.installSession("other-plugin", ["other_slot"]);
+            try {
+                const [wereadRes, otherRes] = await Promise.all([
+                    saveWereadSecretToHost("wrk-interleaved", concurrentFetch),
+                    otherSession.saveSlots({other_slot: "other-interleaved"}, {fetch: concurrentFetch, source: "concurrency-test"}),
+                ]);
+                assert.equal(wereadRes.ok, true);
+                assert.equal(otherRes.ok, true);
+                assert.equal(concurrentItems.find((it) => it.name === "base_slot")?.value, "keep-base");
+                assert.equal(concurrentItems.find((it) => it.name === "lv_checkin_weread_api_key")?.value, "wrk-interleaved");
+                assert.equal(concurrentItems.find((it) => it.name === "other_slot")?.value, "other-interleaved");
+                assert.equal(concurrentItems.filter((it) => it.name === "lv_checkin_weread_api_key").length, 1);
+                assert.equal(concurrentItems.filter((it) => it.name === "other_slot").length, 1);
+            } finally {
+                otherSession.dispose();
+            }
+            // 恢复 window 秘密快照，避免并发测试缓存影响后续断言
+            globalThis.window.siyuan.config.secrets = {items: hostItems.map((it) => ({...it}))};
+        }
 
         // setSecrets 挂起时必须有界超时并 abort 底层 fetch
         let aborted = false;
