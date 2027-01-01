@@ -13,11 +13,14 @@
 - **B5**：`readBindingBlocks` 与全量复扫新发现的 `ingestYeguif` pending 回查改为每批 `<=50` 并显式 `LIMIT 50`（任一分片失败 fail-closed 不清 pending）。
 - **同波次生态修复**：`lv-http` 错误体超时（B9）、`lv-batch-write` 去硬编码/告警/摘要去重（B10）、`lv-diary-envelope` patch 保护（B11），以及根仓 O6 SQL 无 LIMIT 静态门禁（默认 warn + strict 开关）与 O2 废弃文档清理。
 
-不改用户 Markdown 与预算 JSON；tracked `package.zip.sha256` 保持 `v2026.12.74` 官方 sidecar，发布后按 Release 实际资产回写。
+不改用户 Markdown 与预算 JSON；发布后 `package.zip.sha256` 已按 Release 实际资产回写。
 
 ## 产物
 
-- 正式发行资产大小与 SHA-256 以 `v2026.12.75` tag CI GitHub Release 及其 `package.zip.sha256` 为准。
+- 大小：1,825,766 bytes（GitHub Release 实际资产，release id `506320206`，published `2027-01-01T09:36:09Z`）
+- SHA-256：`f170e498620c76704454ede93cb40dc0a2716fe34c533fa20f09d0182bc48857`（`package.zip.sha256` 已按 Release 实际资产回写）
+- `package.zip.sha256`：78 B / asset digest `500ec60d1c9df80563ce99f8690f0e76e20b54e1dfdfb06b1110792bd0127f80`
+- `release-provenance.json`：9,713 B / SHA-256 `91f7248c05309fb6aed76c5e339edaa8f4d52f93f7130cc9a9a9ac9e0a156fba`
 
 ## 验证
 
