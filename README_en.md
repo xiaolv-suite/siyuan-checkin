@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: v2026.12.75** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: v2027.1.0** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,18 +28,18 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2026.12.75 (B1 Flush on Unload, B4 Shared Secret Lock & B5 Batched SQL LIMIT)
+## 🚀 What's New in v2027.1.0 (SQL no-LIMIT Cleanup & First-Wave Primitives Integration)
 
-> This `v2026.12.75` unified release for Lv Check-in (PR #116 + root PR #94/#95) syncs updated `lv-sync-safe-persist` / `lv-http` / `lv-batch-write` (`generated=54`); flushes pending sync-safe writes before unload; moves WeRead secret writes onto the shared `lv-secret-host` lock; and batches binding/pending SQL lookups to `<=50` with explicit `LIMIT 50` to avoid SiYuan's 64-row cap. User Markdown, budget JSON and tracked `package.zip.sha256` are unchanged.
+> This `v2027.1.0` unified release for Lv Check-in (PR #119–#121) syncs the 2027.1.0 shared base (hardened four primitives + B8 write-call `unknown` fail-closed); clears remaining SQL queries without LIMIT under the O6 gate now defaulting to strict; integrates the host read-only guard and bounded-log first wave; and syncs the `!important` baseline to 6,697/138. User Markdown and budget JSON are unchanged.
 
-- **B1 unload flush & watchdog (PR #116)**: adds `disposeAsync()` in `sync-safe-hub.ts`, awaited inside `onunload` within the teardown deadline; adds 60s `maxSyncingMs` watchdog in shared kit.
-- **B4 shared secret lock (PR #116)**: routes `weread-secret.ts` through `lv-secret-host` locked read-merge-write to prevent concurrent overwrites.
-- **B5 batched SQL LIMIT (PR #116)**: updates `readBindingBlocks` and `ingestYeguif` pending lookup to `<=50` per chunk with explicit `LIMIT 50` (fail-closed on any chunk error).
-- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release`, `check-redlines`, `bazaar-release-preflight`, `bazaar-check` and PR CI; release artifacts follow the actual `v2026.12.75` tag CI Release.
+- **SQL no-LIMIT cleanup + O6 strict (PR #120)**: `occasion-siyuan-sync.ts` child query gets `LIMIT 1`, `index.ts` reconcile attribute query gets `LIMIT 256`; Check-in reports 0 O6 hits under default strict.
+- **Four primitives + first-wave integration (PR #120/#121)**: syncs `lv-host-readonly` / `lv-window-bus` / `lv-bounded-log` / `lv-boundary-schema` projections (`generated=54`); unifies `isHostReadOnly()` across WeRead secret, AI router/secret-host and document write entries; migrates AI draft history and audit storage onto `trimBoundedLogEntries`.
+- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release`, `pnpm test:ecosystem:reliability`, `check-redlines`, `bazaar-release-preflight`, `bazaar-check` and PR CI; release artifacts follow the actual `v2027.1.0` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2026.12.75**: B1 flush on unload, B4 WeRead secret shared lock, B5 batched `LIMIT 50` lookups (PR #116).
 - **v2026.12.74**: WP2 shared kit light muted contrast (`#26262eb0`) and `notice-kit` 12px font floor (PR #113).
 - **v2026.12.72**: i18n cleanup, shared primitives (IME/HTTP/IAL/sync-safe/read-only/3.8) and sharded reliability tests (PR #104–#110).
 - **v2026.12.71**: W5-B3 P3-2a–2g sharedSlots migration and 12.71 Stage B sync-kit (PR #101).

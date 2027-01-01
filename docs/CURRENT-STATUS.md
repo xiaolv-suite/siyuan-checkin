@@ -1,5 +1,11 @@
 # 当前状态与开放待办指针
 
+## v2027.1.0 发版准备（未发布）
+
+- 源码版本：`2027.1.0`（发版准备，待 tag CI Release 后回写实际资产）。
+- 变更范围：PR #119–#121（根仓 PR #98–#103）：同步 2027.1.0 lv-kit 投影（`lv-host-readonly` / `lv-window-bus` / `lv-bounded-log` / `lv-boundary-schema` 四原语加固 + `ecosystem-bridge-kit` B8 写调用 `unknown` fail-closed 与默认串行），`.lv-kit.lock.json` `generated=54`；`occasion-siyuan-sync.ts` 子块查询 `LIMIT 1`、`index.ts` reconcile 属性查询 `LIMIT 256`（O6 默认 strict 0 命中）；`weread-secret` / `lv-ai-router` / `lv-secret-host` / `lifelog-reconcile` / `bind-editor` / `settings-bind` / `index.ts` 文档写入口统一 `isHostReadOnly()`；`ai-draft-governance.ts` 与 `model.ts` 接入 `trimBoundedLogEntries`；`!important` 基线 6,697/138。不改用户 Markdown 与预算 JSON；tracked `package.zip.sha256` 保持 v2026.12.75 官方资产回写值。
+- 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；制品与散列以 `v2027.1.0` tag CI Release 实际资产为准。
+
 ## v2026.12.75 发布记录（已发布 GitHub Release id `506320206`）
 
 - 源码版本：`2026.12.75`（已发布 GitHub Release id `506320206`，published `2027-01-01T09:36:09Z`）。

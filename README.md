@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：v2026.12.75** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2027.1.0** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,18 +28,18 @@
 
 ---
 
-## 🚀 本次更新要点（v2026.12.75 · B1 卸载冲刷 / B4 共享密钥锁 / B5 分批 LIMIT 防截断）
+## 🚀 本次更新要点（v2027.1.0 · SQL 无 LIMIT 清零 + 四原语首批接入）
 
-> 本版为 `v2026.12.75` 统一发版之打卡仓（PR #116 + 根仓 PR #94/#95）：同步共享底座 `lv-sync-safe-persist` / `lv-http` / `lv-batch-write`（`generated=54`）；卸载前冲刷 sync-safe 暂存防丢数据；微信读书密钥写入迁入 `lv-secret-host` 共享锁；绑定概览与 pending 回查改为每批 `<=50` + `LIMIT 50` 规避内核 64 行截断。不改用户 Markdown、预算 JSON 与 tracked `package.zip.sha256`。
+> 本版为 `v2027.1.0` 统一发版之打卡仓（PR #119–#121）：同步根仓 2027.1.0 共享底座（四原语加固 + B8 写调用 `unknown` fail-closed）；剩余 SQL 无 LIMIT 查询清零并纳入 O6 默认 strict 门禁；首批接入宿主只读守卫与有界日志；同步 `!important` 基线 6,697/138。不改用户 Markdown 与预算 JSON。
 
-- **B1 卸载冲刷与看门狗（PR #116）**：`sync-safe-hub.ts` 新增 `disposeAsync()`，`onunload` 在拆除预算内等待落盘；共享原语增加 60s `maxSyncingMs` 看门狗。
-- **B4 共享密钥锁（PR #116）**：`weread-secret.ts` 改走 `lv-secret-host` 锁内回读合并，避免并发整表覆盖丢槽。
-- **B5 分批防截断（PR #116）**：`readBindingBlocks` 与 `ingestYeguif` pending 回查改为 `<=50` 分片 + 显式 `LIMIT 50`（任一分片失败 fail-closed 不清 pending）。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；发行资产以 `v2026.12.75` tag CI Release 为准。
+- **SQL 无 LIMIT 清零 + O6 strict（PR #120）**：`occasion-siyuan-sync.ts` 子块查询 `LIMIT 1`、`index.ts` reconcile 属性查询 `LIMIT 256`；O6 门禁默认 strict 下打卡仓 0 命中。
+- **四原语加固 + 首批接入（PR #120/#121）**：`lv-host-readonly` / `lv-window-bus` / `lv-bounded-log` / `lv-boundary-schema` 投影同步（`generated=54`）；微信读书密钥、AI 路由/密钥宿主与文档写入口统一 `isHostReadOnly()`；AI 草稿历史与审计接入 `trimBoundedLogEntries`。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；发行资产以 `v2027.1.0` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2026.12.75**：B1 卸载冲刷、B4 微信读书密钥共享锁、B5 分批 `LIMIT 50` 防截断（PR #116）。
 - **v2026.12.74**：WP2 共享 kit 浅色 muted 对比度加深（`#26262eb0`）与 `notice-kit` 7 处小字号统一 `12px`（PR #113）。
 - **v2026.12.72**：i18n 别名收尾、共享原语（IME/HTTP/IAL/sync-safe/只读/3.8）与测试分片（PR #104–#110）。
 - **v2026.12.71**：W5-B3 P3-2a–2g sharedSlots 迁移与 12.71 Stage B sync-kit（PR #101）。
