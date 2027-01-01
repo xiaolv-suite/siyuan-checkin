@@ -1,5 +1,11 @@
 # 当前状态与开放待办指针
 
+## v2026.12.75 发版准备（未发布）
+
+- 源码版本：`2026.12.75`（发版准备，待 tag CI Release 后回写实际资产）。
+- 变更范围：PR #116（根仓 PR #94/#95）：同步 `lv-sync-safe-persist.ts`（B1 `disposeAsync` + 60s 看门狗）、`lv-http.ts`（B9 错误体超时）、`lv-batch-write.ts`（B10 文案/告警/摘要去重），`.lv-kit.lock.json` `generated=54`；打卡 `sync-safe-hub.ts` 与 `onunload` 接入卸载前冲刷（B1）；`weread-secret.ts` 迁入 `lv-secret-host` 共享锁（B4）；`readBindingBlocks` 与 `ingestYeguif` pending 回查改 `<=50` 分片 + 显式 `LIMIT 50`（B5）。不改用户 Markdown、预算 JSON 与 tracked `package.zip.sha256`（保持 v2026.12.74 官方资产回写值）。
+- 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；制品与散列以 `v2026.12.75` tag CI Release 实际资产为准。
+
 ## v2026.12.74 发布记录（已发布 GitHub Release id `506139216`）
 
 - 源码版本：`2026.12.74`（已发布 GitHub Release id `506139216`，published `2027-01-01T04:53:21Z`）。
