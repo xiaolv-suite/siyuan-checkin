@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.join(__dirname, "..", "..");
-const postcss = require(path.join(root, "node_modules", ".pnpm", "postcss@8.5.28", "node_modules", "postcss"));
+const postcss = require("postcss");
 
 const ORDER = [
     "tokens",
