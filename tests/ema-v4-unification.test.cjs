@@ -151,6 +151,10 @@ const asOf = new Date(2026, 10, 18, 12);
 const resWithFreeze = habitResilience.computeHabitResilience(store, item, asOf, freezePeriods);
 const resWithoutFreeze = habitResilience.computeHabitResilience(store, item, asOf, []);
 assert.ok(resWithFreeze.score > resWithoutFreeze.score, `冻结日保分 (${resWithFreeze.score}) 应高于未冻结衰减 (${resWithoutFreeze.score})`);
+assert.equal(resWithFreeze.attributionKey, "resilience.reason.freeze", "近期使用免死金牌时趋势归因指向 freeze 并带天数");
+assert.equal(resWithFreeze.attributionParams && resWithFreeze.attributionParams.n, 1);
+assert.equal(resWithoutFreeze.attributionKey, "resilience.reason.repair", "近期救赎补卡时趋势归因指向 repair");
+assert.equal(resWithoutFreeze.attributionParams && resWithoutFreeze.attributionParams.n, 1);
 
 const insightReport = insights.buildHabitInsights(store, item.id, {days: 30, asOf, freezePeriods});
 const insightNoFreeze = insights.buildHabitInsights(store, item.id, {days: 30, asOf, freezePeriods: []});

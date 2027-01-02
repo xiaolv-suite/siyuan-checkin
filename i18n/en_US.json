@@ -3388,5 +3388,22 @@
   "today.sampleHabitRecordNote": "Sample record (delete this habit to restart)",
   "msg.sampleHabitAdded": "Added sample habit \"{name}\" with two weeks of sample records",
   "msg.sampleHabitExists": "Sample habit \"{name}\" already exists — start checking in now",
-  "hostReadOnlyBlocked": "The host is in read-only mode; write operations are blocked"
+  "hostReadOnlyBlocked": "The host is in read-only mode; write operations are blocked",
+  "editor.scheduleNext3": "Next 3 dates: {dates}",
+  "set.avatarEditorDiscardPrompt": "You have unsaved avatar crop changes. Discard them?",
+  "set.avatarEditorKeepEditing": "Keep editing",
+  "set.avatarEditorDiscard": "Discard changes",
+  "resilience.reason.streak": "Completed {n} in a row; resilience is rising",
+  "resilience.reason.freeze": "Streak freeze covered {n} day(s); resilience holds steady",
+  "resilience.reason.repair": "Repair check-ins: {n}; resilience is recovering",
+  "resilience.reason.misses": "Missed {n} scheduled day(s) in the last 14 days; resilience eased slightly",
+  "resilience.reason.stable": "Recent pace is steady; resilience holds",
+  "resilience.reason.unscheduled": "No scheduled records to assess yet",
+  "review.heatmapTableTitle": "View monthly summary data table",
+  "review.heatmapTableCaption": "Monthly activity and record summary for {year}",
+  "review.heatmapTableMonth": "Month",
+  "review.heatmapTableActiveDays": "Active days",
+  "review.heatmapTableRecords": "Records",
+  "review.heatmapTableTotalValue": "Total value",
+  "review.heatmapTableTotal": "Total"
 }

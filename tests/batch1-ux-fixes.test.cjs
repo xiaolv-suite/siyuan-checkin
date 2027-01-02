@@ -475,7 +475,7 @@ function makeFakeElement(tag = "DIV", opts = {}) {
         const coachBlock = baseScss.slice(baseScss.indexOf(".lc-checkin__ai-coach-result"), baseScss.indexOf(".lc-checkin__ai-coach-guide"));
         assert.ok(coachBlock.indexOf("border: 1px solid var(--lc-checkin-border)") < coachBlock.indexOf("border-left: 3px solid #f59e0b"),
             "AI 教练 border-left: 3px solid 必须在 border: 1px solid 简写之后");
-        assert.ok(coachBlock.indexOf("border: 1px solid var(--lc-checkin-border)", coachBlock.indexOf(".lc-checkin__today-ai-summary")) < coachBlock.indexOf("border-left: 3px solid #8b5cf6"),
+        assert.ok(coachBlock.indexOf("border: 1px solid var(--lc-checkin-border)", coachBlock.indexOf(".lc-checkin__today-ai-summary")) < coachBlock.indexOf("border-left: 3px solid var(--lc-checkin-accent)"),
             "今日总结 border-left: 3px solid 必须在 border: 1px solid 简写之后");
 
         // 验证 tokens.scss 暗黑规则与 index.ts 返回值校验

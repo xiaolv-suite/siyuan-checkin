@@ -1975,7 +1975,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     background: linear-gradient(90deg, var(--lc-checkin-accent), var(--lc-checkin-accent-strong));
     transition: width var(--lc-checkin-motion);
     &.lc-checkin__friction-bar-fill {
-        background: linear-gradient(90deg, var(--lc-checkin-warm, #f59e0b), var(--lc-checkin-accent));
+        background: linear-gradient(90deg, var(--lc-checkin-warm), var(--lc-checkin-accent));
     }
 }
 
@@ -5971,7 +5971,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
     background: var(--lc-checkin-muted-surface);
     color: var(--lc-checkin-text);
     border: 1px solid var(--lc-checkin-border);
-    border-left: 3px solid #8b5cf6;
+    border-left: 3px solid var(--lc-checkin-accent);
     padding: 0.5rem 0.75rem;
     margin-bottom: 0.75rem;
     border-radius: 4px;

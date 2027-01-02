@@ -257,7 +257,7 @@
     flex: 1;
 }
 
-.lc-checkin__recent-record small { color: var(--lc-checkin-muted); font-size: 12px; padding: 1px 6px; border-radius: 9999px; background: color-mix(in srgb, var(--lc-checkin-lilac, #8B5CF6) 12%, transparent); font-variant-numeric: tabular-nums; }
+.lc-checkin__recent-record small { color: var(--lc-checkin-muted); font-size: 12px; padding: 1px 6px; border-radius: 9999px; background: color-mix(in srgb, var(--lc-checkin-lilac) 12%, transparent); font-variant-numeric: tabular-nums; }
 
 .lc-checkin__item-topline { display: flex; align-items: center; gap: 5px; min-width: 0; }
 

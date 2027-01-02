@@ -3388,5 +3388,22 @@
   "today.sampleHabitRecordNote": "示例记录（可删除该习惯重新开始）",
   "msg.sampleHabitAdded": "已添加示例习惯「{name}」与近两周示例记录",
   "msg.sampleHabitExists": "已存在示例习惯「{name}」，可直接开始打卡",
-  "hostReadOnlyBlocked": "当前宿主处于只读模式，写入操作已拦截"
+  "hostReadOnlyBlocked": "当前宿主处于只读模式，写入操作已拦截",
+  "editor.scheduleNext3": "接下来 3 次：{dates}",
+  "set.avatarEditorDiscardPrompt": "你有尚未保存的头像裁剪修改，确定要放弃吗？",
+  "set.avatarEditorKeepEditing": "继续编辑",
+  "set.avatarEditorDiscard": "放弃修改",
+  "resilience.reason.streak": "连续完成 {n} 次，韧性上升",
+  "resilience.reason.freeze": "免死金牌守护 {n} 天，韧性平稳",
+  "resilience.reason.repair": "救赎补卡 {n} 次，韧性回升",
+  "resilience.reason.misses": "近 14 天漏打 {n} 次，韧性轻微回撤",
+  "resilience.reason.stable": "近期节奏稳定，韧性平稳",
+  "resilience.reason.unscheduled": "暂无可评估的排期记录",
+  "review.heatmapTableTitle": "查看月度汇总数据表",
+  "review.heatmapTableCaption": "{year} 年各月活跃与记录汇总",
+  "review.heatmapTableMonth": "月份",
+  "review.heatmapTableActiveDays": "活跃天数",
+  "review.heatmapTableRecords": "记录数",
+  "review.heatmapTableTotalValue": "累计值",
+  "review.heatmapTableTotal": "合计"
 }

@@ -1073,8 +1073,8 @@
             color: var(--lc-checkin-warning, #f59e0b);
         }
         .lc-checkin__bento-card.is-accent .lc-checkin__bento-icon {
-            background: color-mix(in srgb, var(--lc-checkin-accent-text, #8b5cf6) 14%, transparent);
-            color: var(--lc-checkin-accent-text, #8b5cf6);
+            background: color-mix(in srgb, var(--lc-checkin-accent-text) 14%, transparent);
+            color: var(--lc-checkin-accent-text);
         }
 
         .lc-checkin__bento-meta {

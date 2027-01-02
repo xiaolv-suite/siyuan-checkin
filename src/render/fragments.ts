@@ -378,6 +378,9 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
     const resilienceBadge = resilience.score > 0
         ? `<span class="lc-checkin__resilience-badge is-${resilience.grade.toLowerCase()}" title="${escapeHtml(t("today.resilienceAria", {score: resilience.score, label: `${t(resilience.labelKey)} (${resilience.score}%)`, hint: t(resilience.hintKey)}))}">🛡️ ${resilience.score}%</span>`
         : "";
+    const resilienceReason = resilience.score > 0
+        ? `<span data-resilience-reason="${resilience.trend}"> · ${escapeHtml(t(resilience.attributionKey || "resilience.reason.stable", resilience.attributionParams))}</span>`
+        : "";
     const longStep = stepText.length > 4 || [...unit].length > 4;
     const icon = isBinary && !ctx.bulkMode
         ? `<button class="lc-checkin__item-icon" type="button" data-action="toggle" aria-label="${atMost ? escapeHtml(recordLabel + " · " + item.name) : complete ? t("item.undoAria", {name: item.name}) : t("item.completeAria", {name: item.name})}">${renderIconMarkup(item.icon)}</button>`
@@ -427,7 +430,7 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
                     ${completionSource === "tomato" ? `<span class="lc-checkin__item-tag is-tomato" title="${escapeHtml(item.tomatoMode === "sessions" ? t("item.tomatoSessions") : t("item.tomatoMinutes"))}">${item.tomatoMode === "sessions" ? t("item.tomatoSessions") : t("item.tomatoMinutes")}</span>` : ""}
                     ${item.noteAnchor?.blockId ? `<button type="button" class="lc-checkin__item-tag is-anchor" data-anchor-peek="${escapeHtml(item.noteAnchor.blockId)}" aria-label="${escapeHtml(t("today.anchorPeekTitle", {id: item.noteAnchor.blockId}))}" title="${escapeHtml(t("today.anchorPeekTitle", {id: item.noteAnchor.blockId}))}">🔗</button>` : ""}
                 </div>
-                <div class="lc-checkin__item-meta"${scheduleMeta ? " data-has-schedule" : ""}>${escapeHtml(meta)}</div>
+                <div class="lc-checkin__item-meta"${scheduleMeta ? " data-has-schedule" : ""}>${escapeHtml(meta)}${resilienceReason}</div>
                 ${isBinary ? "" : `<div class="lc-checkin__item-value"><strong class="lc-checkin__progress-val">${escapeHtml(formatNumber(progress))}</strong><span>${atMost ? escapeHtml(t("item.limitValue", {value: formatNumber(displayTarget), unit: progressUnit})) : `/ ${escapeHtml(formatNumber(displayTarget))} ${escapeHtml(progressUnit)}`}</span>${remainingValue ? `<small>${escapeHtml(t("today.remainingValue", {value: formatNumber(remainingValue), unit: progressUnit}))}</small>` : ""}</div>`}
                 ${!isBinary && !canFocus && (longStep || revision.schedule.type === "quota" && revision.schedule.quota?.countMode === "dates") ? `<div class="lc-checkin__item-step">${escapeHtml(t("item.quickCustom", {value: stepText, unit}))}</div>` : ""}
                 ${isBinary ? "" : `<div class="lc-checkin__item-progress"><span style="width: ${percent}%"></span>${tickHtml}</div>`}

@@ -1,5 +1,8 @@
 import { isImeComposing } from "./core/lv-ime";
 import {t} from "../i18n";
+import {lvSurfaceStack} from "./lv-notice-kit";
+
+let avatarSurfaceSequence = 0;
 
 export const AVATAR_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const AVATAR_OUTPUT_SIZE = 256;
@@ -32,6 +35,7 @@ export function openAvatarEditor(source: File | string, themeRoot: HTMLElement, 
             <canvas data-avatar-preview width="64" height="64" role="img" aria-label="${t("set.avatarEditorPreview")}"></canvas>
         </div>
         <p data-avatar-status role="status" aria-live="polite">${t("set.avatarEditorLoading")}</p>
+        <div class="lc-checkin__error" data-avatar-guard hidden role="alertdialog" aria-labelledby="lc-avatar-guard-title"><p id="lc-avatar-guard-title">${t("set.avatarEditorDiscardPrompt")}</p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="lc-checkin__text-button" type="button" data-avatar-guard-keep>${t("set.avatarEditorKeepEditing")}</button><button class="lc-checkin__primary-button" type="button" data-avatar-guard-discard>${t("set.avatarEditorDiscard")}</button></div></div>
         <div class="lc-checkin__avatar-editor-actions"><button class="lc-checkin__text-button" type="button" data-avatar-reset disabled>${t("set.avatarEditorReset")}</button><button class="lc-checkin__text-button" type="button" data-avatar-cancel>${t("set.avatarEditorCancel")}</button><button class="lc-checkin__primary-button" type="button" data-avatar-save disabled>${t("set.avatarEditorSave")}</button></div>`;
     const computed = win.getComputedStyle(themeRoot);
     for (let index = 0; index < computed.length; index++) {
@@ -46,22 +50,56 @@ export function openAvatarEditor(source: File | string, themeRoot: HTMLElement, 
     const reset = dialog.querySelector<HTMLButtonElement>("[data-avatar-reset]")!;
     const confirm = dialog.querySelector<HTMLButtonElement>("[data-avatar-save]")!;
     const cancelButtons = Array.from(dialog.querySelectorAll<HTMLButtonElement>("[data-avatar-cancel], [data-avatar-close]"));
-    const cancel = dialog.querySelector<HTMLButtonElement>("[data-avatar-cancel]")!;
+    const guard = dialog.querySelector<HTMLElement>("[data-avatar-guard]")!;
+    const guardKeep = dialog.querySelector<HTMLButtonElement>("[data-avatar-guard-keep]")!;
+    const guardDiscard = dialog.querySelector<HTMLButtonElement>("[data-avatar-guard-discard]")!;
     const image = doc.createElement("img");
     let objectUrl: string | undefined;
     let closed = false;
     let ready = false;
     let saving = false;
     let pointer: {id: number; x: number; y: number} | undefined;
+    let guardOpen = false;
+    let guardReturnFocus: HTMLElement | null = null;
+    let surfaceDeregister: (() => void) | null = null;
+    const surfaceId = `checkin-avatar-editor-${++avatarSurfaceSequence}`;
     let state: AvatarCropState = {zoom: 1, centerX: 0.5, centerY: 0.5};
-    const close = () => {
+    const isDirty = () => ready && (Math.abs(state.zoom - 1) > 0.0001 || Math.abs(state.centerX - 0.5) > 0.0001 || Math.abs(state.centerY - 0.5) > 0.0001);
+    const hideGuard = () => {
+        if (!guardOpen) return;
+        guardOpen = false;
+        guard.hidden = true;
+        const target = guardReturnFocus?.isConnected ? guardReturnFocus : canvas;
+        guardReturnFocus = null;
+        target?.focus?.();
+    };
+    const showGuard = () => {
+        if (guardOpen || closed || saving) return;
+        guardOpen = true;
+        guardReturnFocus = (doc.activeElement as HTMLElement | null) || null;
+        guard.hidden = false;
+        guardKeep.focus();
+    };
+    const finalizeClose = () => {
         if (closed) return;
         closed = true;
+        surfaceDeregister?.();
+        surfaceDeregister = null;
         if (objectUrl) URL.revokeObjectURL(objectUrl);
         dialog.close();
         dialog.remove();
         if (previousFocus?.isConnected) previousFocus.focus();
         else (doc.querySelector(".lc-checkin") as HTMLElement | null)?.focus?.() || doc.body.focus?.();
+    };
+    const requestClose = (): boolean | "keep" => {
+        if (closed || saving) return "keep";
+        if (guardOpen) return "keep";
+        if (isDirty()) {
+            showGuard();
+            return "keep";
+        }
+        finalizeClose();
+        return true;
     };
     const paint = () => {
         const crop = getAvatarCrop(image.naturalWidth, image.naturalHeight, state);
@@ -106,12 +144,19 @@ export function openAvatarEditor(source: File | string, themeRoot: HTMLElement, 
         event.preventDefault();
         paint();
     });
-    cancelButtons.forEach(btn => btn.addEventListener("click", () => {if (!saving) close();}));
+    cancelButtons.forEach(btn => btn.addEventListener("click", () => {if (!saving) requestClose();}));
+    guardKeep.addEventListener("click", hideGuard);
+    guardDiscard.addEventListener("click", () => {hideGuard(); finalizeClose();});
     dialog.addEventListener("keydown", (event: KeyboardEvent) => {
         if (isImeComposing(event)) return;
         if (event.key === "Escape") {
             event.preventDefault();
-            if (!saving) close();
+            event.stopPropagation();
+            if (guardOpen) {hideGuard(); return;}
+            if (saving) return;
+            const top = lvSurfaceStack?.top?.();
+            if (top && top.id !== surfaceId) return;
+            requestClose();
             return;
         }
         if (event.key === "Tab") {
@@ -131,8 +176,8 @@ export function openAvatarEditor(source: File | string, themeRoot: HTMLElement, 
             }
         }
     });
-    dialog.addEventListener("cancel", (event) => {event.preventDefault(); if (!saving) close();});
-    dialog.addEventListener("close", close);
+    dialog.addEventListener("cancel", (event) => {event.preventDefault(); if (guardOpen) hideGuard(); else if (!saving) requestClose();});
+    dialog.addEventListener("close", finalizeClose);
     confirm.addEventListener("click", async () => {
         if (!ready || saving) return;
         saving = true;
@@ -142,7 +187,7 @@ export function openAvatarEditor(source: File | string, themeRoot: HTMLElement, 
             const dataUrl = canvas.toDataURL("image/png");
             if (!dataUrl.startsWith("data:image/png;base64,") || dataUrl.length > AVATAR_DATA_URL_LIMIT) throw new Error("avatar-encode-failed");
             await save(dataUrl);
-            close();
+            finalizeClose();
         } catch {
             if (!closed) status.textContent = t("set.avatarEditorSaveFailed");
         } finally {
@@ -151,6 +196,15 @@ export function openAvatarEditor(source: File | string, themeRoot: HTMLElement, 
         }
     });
     doc.body.appendChild(dialog);
+    surfaceDeregister = lvSurfaceStack?.push?.({
+        id: surfaceId,
+        type: "dialog",
+        dismiss: () => {
+            if (closed) return true;
+            if (saving) return "keep";
+            return requestClose() === "keep" ? "keep" : true;
+        },
+    }) ?? null;
     dialog.showModal();
     void (async () => {
         try {
@@ -173,5 +227,5 @@ export function openAvatarEditor(source: File | string, themeRoot: HTMLElement, 
             if (!closed) status.textContent = t("set.avatarEditorLoadFailed");
         }
     })();
-    return close;
+    return () => finalizeClose();
 }
