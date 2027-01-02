@@ -71,6 +71,7 @@ import {buildWeeklyReportMarkdown, formatReportForDiaryZone} from "./features/re
 import {appendDiagnostic, CHECKIN_DIAGNOSTIC_INFO, normalizeDiagnostics, sanitizeDiagnosticDetail, serializeDiagnostics, summarizeDiagnosticsPreview, type CheckinDiagnostic, type CheckinDiagnosticCode} from "./features/diagnostics";
 import {buildReviewComparison, getPreviousReviewRange} from "./features/review-comparison";
 import {summarizeProjectDraft, type ProjectDraft} from "./features/project-draft";import {isEditorFormDirty} from "./features/editor-draft";
+
 import {buildAnalyticsSnapshot, buildYearHeatmap, renderHabitStrengthBar, type AnalyticsSnapshot} from "./charts";
 import {buildHabitScoreSeries, collectHabitScoreDays, scheduleFrequency, summarizeHabitScoreSeries} from "./features/habit-score";
 import {selectInsightRecords, serializeInsightRecordsCsv} from "./features/insight-records";
@@ -5163,6 +5164,7 @@ private reviewCompatibilitySnapshot?: {
             },
         });
         this.bindTaskHorizonConsumer();
+        if ((globalThis.document as any)?.head) void import("./render/cards-bridge").then((m) => m.m()).catch(() => {});
         if (typeof performance !== "undefined" && typeof performance.mark === "function") {
             try {
                 performance.mark("siyuan-checkin-layoutready-end");
