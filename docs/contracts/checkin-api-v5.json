@@ -275,6 +275,10 @@
     {
       "prefix": "yeguif:",
       "format": "yeguif:<blockId>:<localDate>"
+    },
+    {
+      "prefix": "exam:",
+      "format": "exam:<itemId>:<localDate> (daily) or exam:session:<itemId>:<sessionId> (per-session)"
     }
   ],
   "identityRulesDoc": "docs/identity-and-merge.md",
