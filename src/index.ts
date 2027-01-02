@@ -86,6 +86,7 @@ import {uiIcon, type UiIconName} from "./ui/icons";
 import {PRIORITY_LABELS, TIME_SLOT_LABELS, SORT_LABELS, SCHEDULE_LABELS, KIND_LABELS} from "./ui/labels";
 import {escapeHtml, normalizeCustomIconLibrary, withTimeout, renderIconMarkup, formatNumber, captureActionMoment, nextItemUpdatedAt, currentCalendarDate, calendarDateFromKey, isValidLocalDateInput, storeNeedsMigration, getRecordStep, formatHistoryDate, type ActionMoment} from "./shared";
 import {assessJsonMigration, buildCheckinCsvTemplate, buildRecoveryAuditDetails, classifyJsonRecoveryError, dumpCheckinData, parseCheckinCsv, preflightJsonRecovery, restoreCheckinData, summarizeJsonBackup} from "./export";
+import {IMPORT_SECURITY_LIMITS, assertImportTextWithinLimits, exceedsJsonValueNestingDepth, sanitizeImportedMarkdown, sanitizeImportedText} from "./import-sanitize";
 import type {BackupEnvelope, UnifiedBackupPreflight} from "./backup-envelope";
 import {PLUGIN_VERSION} from "./version";
 import {buildHabitInsights} from "./features/insights";
@@ -2466,7 +2467,7 @@ export default class CheckinPlugin extends Plugin {
                     return Boolean(event);
                 });
                 if (!factReady) return false; /* 事实层失败：保留答案，不旁路写入。 */
-                const markdown = buildJournalEntryMarkdown({template, localDate, answers});
+                const markdown = sanitizeImportedMarkdown(buildJournalEntryMarkdown({template, localDate, answers}));
                 const result = await this.writeJournalEntry(template, localDate, markdown, integration);
                 this.auditEntries = appendStoreAudit(this.auditEntries, {type: "anchor", at: new Date().toISOString(), details: {channel: "journal", template: template.id, docId: result.docId, updated: result.updated, ok: result.ok, reason: result.reason || ""}});
                 this.scheduleAuditPersist();
@@ -5783,6 +5784,7 @@ private reviewCompatibilitySnapshot?: {
         await this.ensureTier2Loaded();
         return withOccasionMirrorLock(async () => {
         if (!data || typeof data !== "object") return false;
+        if (exceedsJsonValueNestingDepth(data, IMPORT_SECURITY_LIMITS.maxNestingDepth)) return false;
         const candidateStore = this.cloneStore(this.store);
         if (!restoreCheckinData(candidateStore, data)) return false;
 
@@ -5864,6 +5866,7 @@ private reviewCompatibilitySnapshot?: {
 
     private async applyVaultMerge(incoming: ExtractedCheckinVaultData): Promise<boolean> {
         if (this.disposed || this.disposing || !this.storageReady) return false;
+        if (!incoming || typeof incoming !== "object" || exceedsJsonValueNestingDepth(incoming, IMPORT_SECURITY_LIMITS.maxNestingDepth)) return false;
         await this.ensureTier2Loaded();
         return withOccasionMirrorLock(async () => {
             this.restoringFromVault = true;
@@ -12272,7 +12275,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             },
             updateBlock: async (blockId, markdown) => {
                 if (isHostReadOnly()) return false;
-                const res = await this.kernelPost("/api/block/updateBlock", {id: blockId, data: markdown, dataType: "markdown"}).catch(() => undefined) as {code?: number} | undefined;
+                const safeMarkdown = sanitizeImportedMarkdown(markdown);
+                const res = await this.kernelPost("/api/block/updateBlock", {id: blockId, data: safeMarkdown, dataType: "markdown"}).catch(() => undefined) as {code?: number} | undefined;
                 return res?.code === 0;
             },
             setBlockAttrs: async (blockId, attrs) => {
@@ -13037,8 +13041,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const data = (res as {data?: Array<{doOperations?: Array<{id?: string}>}>})?.data;
             return Array.isArray(data) ? data[0]?.doOperations?.[0]?.id : undefined;
         };
+        const sanitizeOutgoingMarkdown = (raw: string): string =>
+            typeof sanitizeImportedMarkdown === "function" ? sanitizeImportedMarkdown(String(raw ?? "")) : String(raw ?? "");
         const sanitizeDiaryZoneMarkdown = (raw: string): string => {
-            const text = String(raw || "");
+            const text = sanitizeOutgoingMarkdown(raw);
             if (!/^\s*#{1,4}(?:\s|$)/m.test(text)) return text;
             const lines = text.split(/\r?\n/);
             const firstNonEmptyIdx = lines.findIndex((line) => line.trim().length > 0);
@@ -13167,9 +13173,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 return {parentID: docId, ok: false};
             }
         }
+        const safeHeaderMarkdown = sanitizeOutgoingMarkdown(markdown);
         if (nextHeadingId) {
             const inserted = await this.kernelPost("/api/block/insertBlock", {
-                data: markdown,
+                data: safeHeaderMarkdown,
                 dataType: "markdown",
                 nextID: nextHeadingId,
             }).catch(() => undefined) as {code?: number; data?: unknown} | undefined;
@@ -13182,7 +13189,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             return {parentID: docId, ok: false};
         }
         const appendRes = await this.kernelPost("/api/block/appendBlock", {
-            data: markdown,
+            data: safeHeaderMarkdown,
             dataType: "markdown",
             parentID: docId,
         }).catch(() => undefined) as {code?: number; data?: unknown} | undefined;
@@ -13211,8 +13218,10 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             const data = (res as {data?: Array<{doOperations?: Array<{id?: string}>}>})?.data;
             return Array.isArray(data) ? data[0]?.doOperations?.[0]?.id : undefined;
         };
+        const sanitizeOutgoingMarkdown = (raw: string): string =>
+            typeof sanitizeImportedMarkdown === "function" ? sanitizeImportedMarkdown(String(raw ?? "")) : String(raw ?? "");
         const sanitizeDiaryZoneMarkdown = (raw: string): string => {
-            const text = String(raw || "");
+            const text = sanitizeOutgoingMarkdown(raw);
             if (!/^\s*#{1,4}(?:\s|$)/m.test(text)) return text;
             const lines = text.split(/\r?\n/);
             const firstNonEmptyIdx = lines.findIndex((line) => line.trim().length > 0);
@@ -13502,7 +13511,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             time: timeStr,
             date: localDate,
             type: lifeLog.type,
-            body: lifeLog.body || markdown.replace(/[\r\n]+/g, " ").trim(),
+            body: lifeLog.body || safeMarkdown.replace(/[\r\n]+/g, " ").trim(),
             source: "siyuan-checkin",
             module: lifeLog.module,
             eventId: lifeLog.eventId,
@@ -13677,7 +13686,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                         });
                         const updateRes = await this.kernelPost("/api/block/updateBlock", {
                             id: existingItemBlockId,
-                            data: foldedMarkdown,
+                            data: sanitizeImportedMarkdown(foldedMarkdown),
                             dataType: "markdown",
                         }).catch(() => undefined) as {code?: number} | undefined;
                         if (updateRes && updateRes.code === 0) {
@@ -13846,7 +13855,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                     if (existingBlockId) {
                         const updateRes = await this.kernelPost("/api/block/updateBlock", {
                             id: existingBlockId,
-                            data: blockMarkdown,
+                            data: sanitizeImportedMarkdown(blockMarkdown),
                             dataType: "markdown",
                         }).catch(() => undefined) as {code?: number} | undefined;
                         if (updateRes && updateRes.code === 0) {
@@ -14842,7 +14851,14 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
     }
 
     async importOccasionsIcs(icsContent: string, root?: HTMLElement): Promise<number> {
-        const parsed = parseOccasionsFromIcs(icsContent);
+        let parsed: ReturnType<typeof parseOccasionsFromIcs>;
+        try {
+            assertImportTextWithinLimits(String(icsContent ?? ""), "ICS calendar", {maxChars: IMPORT_SECURITY_LIMITS.maxIcsChars});
+            parsed = parseOccasionsFromIcs(icsContent);
+        } catch {
+            if (this.isCurrentOccasionSurface(root)) showMessage(t("msg.importParseFail"));
+            return 0;
+        }
         if (!parsed.length) {
             if (this.isCurrentOccasionSurface(root)) showMessage(t("occ.importIcsEmpty"));
             return 0;
@@ -14856,6 +14872,8 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             if (existingKeys.has(dedupeKey)) continue;
             const normalized = normalizeOccasion({
                 ...entry,
+                name: sanitizeImportedText(entry.name),
+                ...(entry.note !== undefined ? {note: sanitizeImportedText(entry.note)} : {}),
                 enabled: true,
                 completedDates: [],
                 createdAt: nowIso,

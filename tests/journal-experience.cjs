@@ -22,13 +22,14 @@ const root = path.resolve(__dirname, "..");
                     constructor(options) { this.element = document.createElement("div"); this.element.innerHTML = options.content; document.body.append(this.element); }
                     destroy() { this.element.remove(); }
                 }};
+                if (name === "../import-sanitize") return modules.importSanitize;
                 if (name === "../features/journal-templates") return modules.journal; /* T-1484：dialog 值导入轮换取词（journal 先于 dialog 装载）。 */
                 if (name === "../features/a11y-focus-announcer") return {evaluateModalKeydown: () => "none"};
                 if (name === "./lv-notice-kit") return {safeDocTitleFromHPath: (it, fallback) => (it && it.hPath) ? it.hPath.replace(/^\//, "") : (fallback || "")};
                 throw Error(name);
             };
         });
-        for (const [name, file] of [["bindings", "features/note-bindings.ts"], ["journal", "features/journal-templates.ts"], ["dialog", "render/journal-dialog.ts"], ["navigation", "render/settings-navigation.ts"]]) {
+        for (const [name, file] of [["importSanitize", "import-sanitize.ts"], ["bindings", "features/note-bindings.ts"], ["journal", "features/journal-templates.ts"], ["dialog", "render/journal-dialog.ts"], ["navigation", "render/settings-navigation.ts"]]) {
             const js = ts.transpileModule(fs.readFileSync(path.join(root, "src", file), "utf8"), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
             await page.addScriptTag({content: `{const exports = {}; ${js}; window.modules[${JSON.stringify(name)}] = exports;}`});
         }

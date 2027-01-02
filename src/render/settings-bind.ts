@@ -22,7 +22,8 @@ import {inspectDockTomatoProvider, serializeDockTomatoCompletionIssues} from "..
 import {detectSiplayerController} from "../features/siplayer-adapter";
 import {bindingTargetLabel, collectNoteBindings, groupBindingTargets, mergeBindingHealth} from "../features/note-bindings";
 import type {JournalIntegration} from "../features/journal-templates";
-import {formatHistoryDate, escapeHtml} from "../shared";
+import {formatHistoryDate, escapeHtml, normalizeCustomIconLibrary} from "../shared";
+import {IMPORT_SECURITY_LIMITS, readImportedText} from "../import-sanitize";
 import {planSourceDisconnect} from "../features/privacy-scope";
 import {getActiveItemById, parseStoreSnapshotHistoryExport, appendStoreAudit, mergeStoreAudits, normalizeStoreAudit, normalizeStore} from "../model";
 import type {HealthInboxMetric} from "../features/health-inbox";
@@ -1736,7 +1737,7 @@ const settings = host.settingsStateForRoot(root);
             settingsBusy.add(input); input.disabled = true; input.setAttribute("aria-busy", "true");
             let importFailurePhase: "parse" | "persist" = "parse";
             try {
-                const history = parseStoreSnapshotHistoryExport(await file.text());
+                const history = parseStoreSnapshotHistoryExport(await readImportedText(file, "snapshot history", {json: true}));
                 if (!await openConfirmDialog({ title: t("common.confirm"), message: t("msg.importSnapshotsConfirm", {count: history.snapshots.length}) })) return;
                 importFailurePhase = "persist";
                 await host.importSnapshotHistory(history);
@@ -1937,7 +1938,7 @@ const settings = host.settingsStateForRoot(root);
             if (settingsBusy.has(input)) return;
             settingsBusy.add(input); input.disabled = true; input.setAttribute("aria-busy", "true");
             try {
-                const text = await file.text();
+                const text = await readImportedText(file, "checkin backup", {json: true});
                 const preflight = settingsMod.preflightUnifiedBackup(text, {normalizeStore, preflightLegacy: preflightJsonRecovery}, summarizeJsonBackup(host.store));
                 if (preflight.validationErrors.length) {
                     host.auditEntries = appendStoreAudit(host.auditEntries, {
@@ -2034,9 +2035,9 @@ const settings = host.settingsStateForRoot(root);
 
                                 const iconBucket = buckets["checkin-custom-icon-library"];
                                 if (iconBucket && iconBucket.data && !iconBucket.masked) {
-                                    const rawIcons = Array.isArray(iconBucket.data) ? iconBucket.data.filter((item: any): item is string => typeof item === "string") : [];
+                                    const rawIcons = normalizeCustomIconLibrary(iconBucket.data);
                                     const resolution = preflight.bucketPlans.find((b: any) => b.key === "checkin-custom-icon-library")?.resolution || "overwrite";
-                                    const newIcons = resolution === "merge" ? [...new Set([...host.customIconLibrary, ...rawIcons])] : rawIcons;
+                                    const newIcons = resolution === "merge" ? normalizeCustomIconLibrary([...host.customIconLibrary, ...rawIcons]) : rawIcons;
                                     await host.saveData(CUSTOM_ICON_LIBRARY_NAME, newIcons);
                                     host.customIconLibrary = newIcons;
                                 }
@@ -2240,7 +2241,7 @@ const settings = host.settingsStateForRoot(root);
             settingsBusy.add(input); input.disabled = true; input.setAttribute("aria-busy", "true");
             let importFailurePhase: "parse" | "persist" = "parse";
             try {
-                const parsed = parseCheckinCsv(await file.text());
+                const parsed = parseCheckinCsv(await readImportedText(file, "CSV import", {maxChars: IMPORT_SECURITY_LIMITS.maxCsvChars}));
                 const names = [...new Set(parsed.rows.map((row: any) => row.name))];
                 if (!parsed.rows.length) {
                     if (parsed.invalid && parsed.errors.length) {
@@ -2295,7 +2296,7 @@ const settings = host.settingsStateForRoot(root);
             settingsBusy.add(input); input.disabled = true; input.setAttribute("aria-busy", "true");
             let importFailurePhase: "parse" | "persist" = "parse";
             try {
-                const texts = await Promise.all(files.map((file) => file.text()));
+                const texts = await Promise.all(files.map((file) => readImportedText(file, "Loop CSV import", {maxChars: IMPORT_SECURITY_LIMITS.maxCsvChars})));
                 const firstCell = (text: string) => (text.replace(/^\uFEFF/, "").split(/\r?\n/)[0] || "").split(",")[0].trim().toUpperCase();
                 const habitsCsv = texts.find((text) => firstCell(text) === "POSITION");
                 const checkmarksCsv = texts.find((text) => firstCell(text) === "DATE");
@@ -2359,7 +2360,7 @@ const settings = host.settingsStateForRoot(root);
             settingsBusy.add(input); input.disabled = true; input.setAttribute("aria-busy", "true");
             let importFailurePhase: "parse" | "persist" = "parse";
             try {
-                const parsed = await Promise.all(files.map(async (file) => ({file, text: await file.text()})));
+                const parsed = await Promise.all(files.map(async (file) => ({file, text: await readImportedText(file, "Obsidian habit", {maxChars: IMPORT_SECURITY_LIMITS.maxObsidianFileChars})})));
                 const habits = [];
                 let skipped = 0;
                 for (const {file, text} of parsed) {

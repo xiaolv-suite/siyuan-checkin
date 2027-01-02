@@ -383,7 +383,7 @@ export function renderItemView(item: CheckinItem, date: Date, ctx: TodayItemCont
         : "";
     const longStep = stepText.length > 4 || [...unit].length > 4;
     const icon = isBinary && !ctx.bulkMode
-        ? `<button class="lc-checkin__item-icon" type="button" data-action="toggle" aria-label="${atMost ? escapeHtml(recordLabel + " · " + item.name) : complete ? t("item.undoAria", {name: item.name}) : t("item.completeAria", {name: item.name})}">${renderIconMarkup(item.icon)}</button>`
+        ? `<button class="lc-checkin__item-icon" type="button" data-action="toggle" aria-label="${atMost ? escapeHtml(recordLabel + " · " + item.name) : escapeHtml(complete ? t("item.undoAria", {name: item.name}) : t("item.completeAria", {name: item.name}))}">${renderIconMarkup(item.icon)}</button>`
         : `<span class="lc-checkin__item-icon" aria-hidden="true">${renderIconMarkup(item.icon)}</span>`;
     const quickStepChips = !ctx.bulkMode && !isBinary && !canFocus
         ? (item.quickSteps ?? []).filter((value) => Math.abs(value - recordStep) > 1e-9)

@@ -27,6 +27,7 @@ function transpile(rel) {
 try {
     [
         "types.ts",
+        "import-sanitize.ts",
         "date-keys.ts",
         "lunar.ts",
         "i18n.ts",

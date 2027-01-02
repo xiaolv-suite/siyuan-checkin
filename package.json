@@ -3,6 +3,7 @@
   "version": "2027.1.1",
   "description": "SiYuan plugin: 小驴打卡",
   "main": "index.js",
+  "sideEffects": ["*.scss", "*.css"],
   "scripts": {
     "test:ecosystem:reliability": "node --test tests/ecosystem-reliability.test.cjs",
     "posttest": "node scripts/cleanup-tmp-workspaces.cjs --since-snapshot --quiet",

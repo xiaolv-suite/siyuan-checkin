@@ -33,6 +33,7 @@ import {lvNotify} from "./lv-notice-kit";
 import {runExclusiveAction} from "./action-busy";
 import {buildSchedulePreview, nextScheduledDates, type SchedulePreviewDraft} from "../features/schedule-preview";
 import {buildRuleChangeDiff, type RuleChangeSide} from "../features/rule-change-diff";
+import {IMPORT_SECURITY_LIMITS, readImportedText} from "../import-sanitize";
 import {defaultAiDraftLifecycle, buildMinimalAiDraftContext, buildProjectCreatePrompt, generateAiIntentEnvelope, generateLocalFallbackDraft, type OccasionDraft} from "../features/natural-language-draft";
 import type {CheckinItem, CheckinKind, CheckinSchedule, CheckinStore, ScheduleType, UserTemplate, EditorRootContext} from "../types";
 
@@ -632,7 +633,7 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         const file = (event.currentTarget as HTMLInputElement).files?.[0];
         if (!file) return;
         try {
-            const parsed = parseCustomIconLibrary(await file.text());
+            const parsed = parseCustomIconLibrary(await readImportedText(file, "custom icon library", {maxChars: IMPORT_SECURITY_LIMITS.maxInputChars}));
             if (!parsed.length) throw new Error(t("editor.errNoIcons"));
             const merged = normalizeCustomIconLibrary([...host.customIconLibrary, ...parsed]);
             const added = merged.length - host.customIconLibrary.length;
