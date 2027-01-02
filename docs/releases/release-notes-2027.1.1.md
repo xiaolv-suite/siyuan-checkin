@@ -14,11 +14,14 @@
 - **kit PR2 投影同步**（#128）：同步根仓 #109 的 `lv-notice-kit`（host-readonly 收口）、`lv-kernel-mcp` / `lv-secret-host` / `ecosystem-bridge-kit`（日志环迁 `trimBoundedLogEntries`）、`tests/ecosystem-reliability/_helpers.cjs`、`.lv-kit.lock.json`（每仓 +28/-11）；根仓 `check-kit --lock` 8/8 全绿。
 - **依赖与测试修复**（#124/#126）：`@playwright/test`/`playwright` 1.66.1、`postcss` 8.5.35、`webpack` 5.114.2；`postcss` 测试按声明依赖解析并补 devDependency；#62 由 #126 接替关闭。
 
-不改用户 Markdown 与预算 JSON；tracked `package.zip.sha256` 保持 `v2027.1.0` 官方 sidecar，发布后按 `v2027.1.1` Release 实际资产回写。
+不改用户 Markdown 与预算 JSON；发布后 `package.zip.sha256` 已按 Release 实际资产回写。
 
 ## 产物
 
-- 正式发行资产大小与 SHA-256 以 `v2027.1.1` tag CI GitHub Release 及其 `package.zip.sha256` 为准。
+- 大小：1,830,135 bytes（GitHub Release 实际资产，release id `507096106`，published `2027-01-02T01:07:53Z`）
+- SHA-256：`d4a80ab05050e084b691cdd21de0f58acbf0f304b0160f9b56c7dc0cea7fbdfc`（`package.zip.sha256` 已按 Release 实际资产回写）
+- `package.zip.sha256`：78 B / asset digest `4412d16a89faa0a9fae2e8c2cdde127d4ed0e097dd716869725bb51408c6af28`
+- `release-provenance.json`：9,709 B / SHA-256 `1dbacb028ded4873ae656da6c86773a1d37ee9b27edb90016209b0bc5ec4aa1d`
 
 ## 验证
 
