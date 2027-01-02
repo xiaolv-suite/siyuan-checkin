@@ -79,6 +79,32 @@ export async function getCardsSessionResultReadonly(sessionID: string): Promise<
     }
 }
 
+let mountedCardsDisposer: (() => void) | undefined;
+export function mountCardsReadonlyBridge(render: () => void): () => void {
+    mountedCardsDisposer?.();
+    const off = subscribeCardsSessionEnded((detail) => {
+        const sessionID = String(detail?.sessionID ?? "").trim();
+        if (typeof detail?.reviewed !== "number" && sessionID) {
+            void getCardsSessionResultReadonly(sessionID).then((summary) => {
+                if (summary) render();
+            });
+        }
+        void queryCardsReadonly({status: "new", pageSize: 1});
+        render();
+    });
+    const onState = (evt: Event) => {
+        if ((evt as CustomEvent).detail?.state === "unavailable") dispose();
+    };
+    const dispose = () => {
+        off();
+        if (typeof window !== "undefined") window.removeEventListener("checkin:api-state-changed", onState);
+        if (mountedCardsDisposer === dispose) mountedCardsDisposer = undefined;
+    };
+    mountedCardsDisposer = dispose;
+    if (typeof window !== "undefined") window.addEventListener("checkin:api-state-changed", onState);
+    return dispose;
+}
+
 export function subscribeCardsSessionEnded(listener: (detail: Record<string, any>) => void): () => void {
     if (typeof listener !== "function") return () => undefined;
     const safeCall = (detail: unknown) => {
