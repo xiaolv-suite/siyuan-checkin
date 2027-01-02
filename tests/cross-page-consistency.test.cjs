@@ -333,7 +333,7 @@ try {
         assert.match(reviewBind, /recordHistoryBatch\([^\n]+\);[\s\S]*?if \(!isCurrentSurface\(\)\) return;[\s\S]*?review\.batchDone/, "批量补记完成后不得向过期回顾页提示或重绘");
         assert.match(reviewBind, /try \{ await host\.persist\(\); \} catch \{[\s\S]*?if \(isCurrentSurface\(\)\) showMessage\(t\("msg\.undoFail"\)\)/, "记录删除失败只在当前 surface 提示");
         assert.match(reviewBind, /Promise\.resolve\(\)\.then\(operation\)\.catch\(\(\) => undefined\)\.finally\(\(\) => \{[\s\S]*?if \(!isCurrentSurface\(\)\) return;/, "归档异步动作完成后不得恢复过期控件状态");
-        assert.match(reviewBind, /await navigator\.clipboard\.writeText\(markdown\);[\s\S]*?if \(isCurrentSurface\(\)\) showMessage\(t\("msg\.reportCopied"\)\)/, "报告复制完成后只在当前 surface 提示");
+        assert.match(reviewBind, /safeCopyText\(markdown[\s\S]*?if \(isCurrentSurface\(\)\) lvNotify\.inline\(button, t\("msg\.reportCopied"\)\)/, "报告复制完成后只在当前 surface 提示");
         assert.match(indexSrc, /openReviewRecordsForSource\(source: string, root\?: HTMLElement\)/, "设置来源跳转携带 root");
         assert.match(indexSrc, /this\.showReview\(root\)/, "设置来源跳转只作用于所属 root");
         for (const fn of ["showTodayFor", "showReviewFor", "showArchivedFor", "showEditorFor", "showInsightsFor"]) {

@@ -2,6 +2,7 @@
    The function receives the plugin instance as host so the lazy chunk owns the 2.4K-line settings
    binding logic while the main entry only delegates. */
 import { isImeComposing } from "./core/lv-ime";
+import { safeCopyText } from "./core/lv-window-bus";
 import {t} from "../i18n";
 import {openConfirmDialog, showMessage} from "./notice";
 import {importObsidianHabitsInto} from "../plugin-ops";
@@ -411,7 +412,7 @@ const settings = host.settingsStateForRoot(root);
 	                    input.value = presetSlots;
 	                    input.dispatchEvent(new Event("input", {bubbles: true}));
 	                    input.focus();
-	                    showMessage(t("msg.reminderPresetApplied"));
+	                    settingsFeedback(t("msg.reminderPresetApplied"));
 	                }
 	            });
 	        });
@@ -628,7 +629,7 @@ const settings = host.settingsStateForRoot(root);
                     catch { if (getId() === target.id) setId(previous); throw new Error(t("msg.prefSaveFail")); }
                     if (input.value.trim() === submitted) settingsDrafts.delete(attribute);
                     afterSave?.();
-                    if (button.isConnected && settingsRootOpen()) { settingsFeedback(t(success)); showMessage(t(success)); host.render(); }
+                    if (button.isConnected && settingsRootOpen()) { settingsFeedback(t(success)); host.render(); }
                 } catch (error) {
                     if (button.isConnected) settingsFeedback(safeUserErrorDetail(error));
                 } finally {
@@ -701,7 +702,7 @@ const settings = host.settingsStateForRoot(root);
                     try { await host.persistViewPreferences(); }
                     catch { card.setId(previous); throw new Error(t("msg.prefSaveFail")); }
                     settings.targetSummaries.delete(previous);
-                    if (button.isConnected && settingsRootOpen()) { settingsFeedback(t("set.targetCleared")); showMessage(t("set.targetCleared")); host.render(root); }
+                    if (button.isConnected && settingsRootOpen()) { settingsFeedback(t("set.targetCleared")); host.render(root); }
                 } catch (error) {
                     if (button.isConnected) settingsFeedback(safeUserErrorDetail(error));
                 } finally { button.disabled = false; button.removeAttribute("aria-busy"); }
@@ -710,6 +711,11 @@ const settings = host.settingsStateForRoot(root);
         void (async () => {
             const docIds = [...new Set(targetCardPoints.map(card => card.getId()).filter(Boolean))].filter(id => !settings.targetSummaries.has(id));
             if (!docIds.length) return;
+            const summaryNodes = targetCardPoints
+                .filter(card => docIds.includes(card.getId()))
+                .map(card => root.querySelector<HTMLElement>(`[data-target-summary="${card.point}"] [data-target-summary-label]`))
+                .filter((node): node is HTMLElement => Boolean(node));
+            summaryNodes.forEach(node => node.setAttribute("aria-busy", "true"));
             try {
                 const blocks = await host.readBindingBlocks(docIds);
                 for (const id of docIds) {
@@ -718,6 +724,8 @@ const settings = host.settingsStateForRoot(root);
                 }
             } catch {
                 for (const id of docIds) settings.targetSummaries.set(id, null);
+            } finally {
+                summaryNodes.forEach(node => node.removeAttribute("aria-busy"));
             }
             if (host.disposed || host.disposing || !root.isConnected) return;
             for (const card of targetCardPoints) {
@@ -1835,16 +1843,12 @@ const settings = host.settingsStateForRoot(root);
             dialog.element.querySelectorAll<HTMLElement>("[data-diag-cancel], [data-diag-close]").forEach((btn: any) => btn.addEventListener("click", () => dialog.destroy()));
             dialog.element.querySelector<HTMLElement>("[data-diag-copy]")?.addEventListener("click", async (event: any) => {
                 const copyBtn = event?.currentTarget as HTMLElement;
-                try {
-                    if (typeof navigator !== "undefined" && navigator.clipboard) {
-                        await navigator.clipboard.writeText(serializeDiagnostics(host.diagnostics));
-                        if (copyBtn) lvNotify.inline(copyBtn, t("init.diagnosticsCopied"));
-                        showMessage(t("init.diagnosticsCopied"));
-                        dialog.destroy();
-                    } else {
-                        showMessage(t("msg.clipboardFail"));
-                    }
-                } catch {
+                const copied = await safeCopyText(serializeDiagnostics(host.diagnostics), copyBtn?.ownerDocument);
+                if (copied) {
+                    if (copyBtn) lvNotify.inline(copyBtn, t("init.diagnosticsCopied"));
+                    lvNotify.capsule({source: t("dock.title"), message: t("init.diagnosticsCopied"), level: "success", duration: 2400, archive: false});
+                    dialog.destroy();
+                } else {
                     showMessage(t("msg.clipboardFail"));
                 }
             });

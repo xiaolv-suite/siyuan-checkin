@@ -1,5 +1,6 @@
 import { isImeComposing } from "./render/core/lv-ime";
 import { isHostReadOnly } from "./render/core/lv-host-readonly";
+import { safeCopyText } from "./render/core/lv-window-bus";
 import {Dialog, fetchSyncPost, getFrontend, openMobileFileById, openTab, Plugin, type IProtyle} from "siyuan";
 import {DEFAULT_KERNEL_POST_TIMEOUT_MS, KERNEL_ENDPOINTS, createDocWithMd, getIDsByHPath, insertBlock, kernelPost as postKernelRequest, lsNotebooks, rawKernelFetch} from "./api/kernel";
 import {installLvNoticeRuntime, bindVisualViewportInset, buildXiaolvLifeLogAttrs, ensureXiaolvDiaryZone, findTodayDailyNoteProbe, isLvSyncLockError, isSiyuanSyncInProgress, lvActivity, lvAi, lvAutomation, lvBackup, lvEcosystem, lvLaunchpad, lvNotify, lvOmnisearch, lvSnapshotVault, lvSurfaceStack, lvTicker, lvWithSyncRetry, mountLvAiThinkingCard, resolveOrCreateTodayDailyNoteResult, showDocTreeNativeMenu, withDailyNoteLock, withDocLock, XIAOLV_DIARY_ZONE_HEADING, type LvAiThinkingCardHandle, type LvAiThinkingMountOptions, type LvLaunchpadItem, type LvSearchResultItem} from "./render/lv-notice-kit";
@@ -10475,7 +10476,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
                 this.pendingLocalItemId = last.item.id;
                 this.pendingLocalItemDate = moment.localDate;
             }
-            showMessage(t("msg.itemsCompleted", {n: recorded.length}));
+            // T-P1-02a: setRecentRecord 已渲染带撤销按钮的统一回执条，不再叠加原生 Toast。
             return true;
         });
     }
@@ -10513,7 +10514,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             if (current.noteAnchor?.appendNotes && note?.trim()) {
                 void this.appendNoteToAnchor(current, buildAnchorNoteMarkdown({date: event.localDate, itemName: current.name, stateText: t("anchor.stateSkip"), note: note.trim()}));
             }
-            showMessage(t("msg.skipDone", {name: current.name}));
+            // T-P1-02a: 调用方负责按钮微态（lvNotify.inline）或统一撤销胶囊（lvNotify.undo），避免双提示堆叠。
             return true;
         });
     }
@@ -10541,7 +10542,7 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             this.invalidateSummary();
             this.broadcast({type: "event-deleted", item: current, deletedEvents: skipEvents});
             void this.writebackNoteAnchor(current, {state: "unskip"});
-            showMessage(t("msg.unskipDone", {name: current.name}));
+            // T-P1-02a: 调用方负责按钮微态（lvNotify.inline）或统一胶囊，避免双提示堆叠。
             return true;
         });
     }
@@ -16499,15 +16500,13 @@ private renderReview(root: HTMLElement, analyticsSnapshot?: AnalyticsSnapshot): 
             diagnostics: this.diagnostics,
             time: new Date().toISOString(),
         }, null, 2);
-        if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-            void navigator.clipboard.writeText(payload).then(() => {
+        void safeCopyText(payload, this.activeRoot?.ownerDocument ?? document).then((copied) => {
+            if (copied) {
                 showMessage(t("init.diagnosticsCopied"));
-            }, () => {
+            } else {
                 showMessage(t("msg.diagnosticsCopyDenied"), 5000, "error");
-            });
-        } else {
-            showMessage(t("msg.clipboardFail"), 5000, "error");
-        }
+            }
+        });
     }
 
     private invalidateSummary() {

@@ -1059,7 +1059,7 @@ export function renderTodayEcosystemActivityView(
 
     const polishLoading = Boolean(options?.loading);
     const polishThinkingHostHtml = polishLoading
-        ? `<div class="lc-checkin__ai-thinking-host" data-today-ai-thinking-host></div>`
+        ? `<div class="lc-checkin__ai-thinking-host" data-today-ai-thinking-host role="status" aria-busy="true" aria-label="${escapeHtml(t("today.aiPolishing"))}"></div>`
         : "";
     const polishGuideHtml = options?.guide ? `
         <div class="lc-checkin__ai-coach-guide" data-today-ai-guide role="status">
