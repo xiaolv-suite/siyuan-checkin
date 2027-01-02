@@ -207,7 +207,7 @@ export async function ensureOccasionBookDoc(
         const notebookGuard = await guardOccasionNotebook(notebookId);
         if (!notebookGuard.ok) return {ok: false, docId: "", reason: notebookGuard.reason || "encrypted-notebook"};
         const byAttr = await safePost(post, "/api/query/sql", {
-            stmt: `SELECT id FROM blocks WHERE type = 'd' AND ial LIKE '%${OCCASION_BOOK_DOC_ATTR}="1"%' ORDER BY id ASC LIMIT 1`,
+            stmt: `SELECT b.id FROM blocks b JOIN attributes a ON a.block_id=b.id AND a.name='${OCCASION_BOOK_DOC_ATTR}' AND a.value='1' WHERE b.type='d' ORDER BY b.id ASC LIMIT 1`,
         });
         if (byAttr.code !== 0 || !Array.isArray(byAttr.data)) return {ok: false, docId: "", reason: "book-query-unavailable"};
         if (byAttr.data.length) {

@@ -2210,14 +2210,10 @@ export default class CheckinPlugin extends Plugin {
         const countSameDayByDateAttr = async (): Promise<number | null> => {
             const date8 = ymd;
             const dateHyphen = targetDateKey;
-            const like = (val: string) => [
-                `ial LIKE '%custom-dailynote-${val}%'`,
-                `ial LIKE '%custom-dailynote="${val}"%'`,
-                `ial LIKE '%custom-dailynote=''${val}''%'`,
-            ].join(" OR ");
+            const dateAttr = `id IN (SELECT block_id FROM attributes WHERE name IN ('custom-dailynote-${date8}','custom-dailynote-${dateHyphen}') AND value IN ('${date8}','${dateHyphen}'))`;
             try {
                 const res = await this.kernelPost("/api/query/sql", {
-                    stmt: `SELECT count(1) as cnt FROM blocks WHERE type='d' AND box='${escapedBox}' AND (${like(date8)} OR ${like(dateHyphen)}) LIMIT 1`,
+                    stmt: `SELECT count(1) as cnt FROM blocks WHERE type='d' AND box='${escapedBox}' AND ${dateAttr} LIMIT 1`,
                 }) as {code?: number; data?: unknown};
                 if (!res || res.code !== 0 || !Array.isArray(res.data)) return null;
                 if (!res.data[0]) return 0;
