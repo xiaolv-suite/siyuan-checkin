@@ -143,6 +143,7 @@ for (const key of ["archived.detailsSummary", "archived.ruleLabel", "archived.li
         };
         if (specifier === "../features/a11y-focus-announcer") return {evaluateModalKeydown: () => "none"};
         if (specifier === "./core/lv-ime") return {isImeComposing: () => false};
+        if (specifier === "./core/lv-window-bus") return {safeCopyText: async () => false, resolvePortalRoot: () => ({})};
         if (specifier === "../ui/responsive-charts") return {bindResponsiveCharts: () => {}};
         if (specifier === "./page-shell") return {readSurfaceContext: () => ({})};
         if (specifier === "./lv-notice-kit") return {lvNotify: {}};

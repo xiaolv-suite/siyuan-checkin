@@ -1,6 +1,7 @@
 /* 事项页事件绑定：从 index.ts 外置（T-022）。
    宿主成员经 BindOccasionsHost 结构化接口声明。 */
 import { isImeComposing } from "./core/lv-ime";
+import { safeCopyText } from "./core/lv-window-bus";
 import {t} from "../i18n";
 import {dateKey} from "../model";
 import {currentCalendarDate, escapeHtml, isValidLocalDateInput} from "../shared";
@@ -402,27 +403,12 @@ export function bindOccasionsHandlers(root: HTMLElement, host: BindOccasionsHost
             return `- ${next} ${icon} **${item.name}** (${daysText})${item.note ? ` - ${item.note}` : ""}`;
         });
         const markdown = lines.join("\n");
-        let copied = false;
-        try {
-            if (navigator?.clipboard?.writeText) {
-                await navigator.clipboard.writeText(markdown);
-                copied = true;
-            }
-        } catch {}
-        if (!copied) {
-            const ta = document.createElement("textarea");
-            ta.value = markdown;
-            ta.style.position = "fixed";
-            ta.style.opacity = "0";
-            document.body.append(ta);
-            ta.select();
-            try { copied = document.execCommand("copy"); } catch {}
-            ta.remove();
-        }
+        const copied = await safeCopyText(markdown, button.ownerDocument);
         if (copied) {
             lvNotify.inline(button, t("occ.copyMarkdownSuccess", {n: withNext.length}));
+        } else {
+            showMessage(t("occ.copyMarkdownFailed"));
         }
-        showMessage(copied ? t("occ.copyMarkdownSuccess", {n: withNext.length}) : t("occ.copyMarkdownFailed"));
     }));
     root.querySelectorAll<HTMLElement>("[data-action='cancel-occasion-edit']").forEach((button) => button.addEventListener("click", () => { host.occasionDraft = undefined; writeState({editingOccasionId: undefined, formDraft: undefined, formOpen: false, skipNextDraftCapture: true, submitting: false, formSession: currentState().formSession + 1}); renderRoot(); }));
     /* T-1714：搜索输入保留 IME 组合态与光标位置，避免重绘吞输入。 */

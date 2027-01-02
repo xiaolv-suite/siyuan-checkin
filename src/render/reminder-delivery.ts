@@ -1,4 +1,5 @@
 import {t} from "../i18n";
+import {resolvePortalRoot} from "./core/lv-window-bus";
 import {dateKey} from "../model";
 import {projectReminderCenter, type ReminderUserAction} from "../reminders";
 import type {CheckinStore} from "../types";
@@ -225,12 +226,14 @@ export function syncPriorityReminderAnnouncementFor(host: ReminderDeliveryHost, 
     if (host.disposed || host.disposing) return;
     const runtime = runtimeFor(host);
     if (!runtime.announcer) {
-        runtime.announcer = document.createElement("div");
+        const portalRoot = resolvePortalRoot(root ?? host.dockElement ?? host.tabElement ?? host.quickDialogElement);
+        const ownerDoc = portalRoot.ownerDocument ?? document;
+        runtime.announcer = ownerDoc.createElement("div");
         runtime.announcer.className = "lc-checkin__reminder-announcer";
         runtime.announcer.setAttribute("role", "status");
         runtime.announcer.setAttribute("aria-live", "polite");
         runtime.announcer.setAttribute("aria-atomic", "true");
-        document.body.appendChild(runtime.announcer);
+        portalRoot.appendChild(runtime.announcer);
     }
     const {today, minutesOfDay} = resolveReminderLocalClock(now, host.timeZone);
     if (!host.dailyReminder.enabled || runtime.state?.mutedDates.includes(today)

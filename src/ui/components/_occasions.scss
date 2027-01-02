@@ -309,9 +309,12 @@
 .lc-checkin__occ-tools-heading { display: grid; gap: 1px; min-width: 0; strong { font-size: 15px; } }
 
 .lc-checkin__occ-tools-close {
+    flex: none;
     margin-left: auto;
     width: 44px;
     height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;

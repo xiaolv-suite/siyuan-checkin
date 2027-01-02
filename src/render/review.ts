@@ -821,7 +821,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             <div class="review-assistant-actions"><button class="lc-checkin__small-button" type="button" data-action="copy-open-review-agent">${t("review.assistantCopyOpen")}</button><button class="lc-checkin__text-button" type="button" data-action="copy-review-prompt">${t("review.assistantCopy")}</button>${ctx.analysisHistoryCount ? `<button class="lc-checkin__text-button" type="button" data-action="view-analysis-history">${t("agent.historyTitle")}</button>` : ""}</div>
             <p class="review-scope-note">${t("review.assistantHow")}</p>
             <details class="review-assistant-prompt"><summary>${t("review.assistantPromptPreview")}</summary><textarea readonly rows="7" data-review-assistant-prompt aria-label="${t("review.assistantPromptLabel")}">${escapeHtml(prompt)}</textarea></details>
-            ${ctx.summaryRefreshing ? `<div class="lc-checkin__ai-thinking-host" data-review-summary-thinking-host></div>` : ""}
+            ${ctx.summaryRefreshing ? `<div class="lc-checkin__ai-thinking-host" data-review-summary-thinking-host role="status" aria-busy="true" aria-label="${escapeHtml(t("review.agentRefreshing"))}"></div>` : ""}
             ${ctx.summaryCacheState === "stale" ? `<p class="review-scope-note" data-summary-cache-state="stale">${t("review.assistantStale")}</p>` : ""}
             ${ctx.summaryError ? `<p class="lc-checkin__error" role="alert">${escapeHtml(ctx.summaryError)}</p>` : ""}
         </section>`;
@@ -836,7 +836,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                     ${ctx.aiCoachLoading ? t("review.aiCoachGenerating") : t("review.generateAiCoach")}
                 </button>
             </div>
-            ${ctx.aiCoachLoading ? `<div class="lc-checkin__ai-thinking-host" data-ai-coach-thinking-host></div>` : ""}
+            ${ctx.aiCoachLoading ? `<div class="lc-checkin__ai-thinking-host" data-ai-coach-thinking-host role="status" aria-busy="true" aria-label="${escapeHtml(t("review.aiCoachGenerating"))}"></div>` : ""}
             ${ctx.aiCoachGuide ? `<div class="lc-checkin__ai-coach-guide" data-ai-coach-guide role="status"><span>${escapeHtml(ctx.aiCoachGuide)}</span><button type="button" class="lc-checkin__text-button" data-action="open-ai-settings">${t("today.openAiSettings")}</button></div>` : ""}
             ${ctx.aiCoachAdvice ? `<div class="lc-checkin__ai-coach-result" data-ai-coach-result>${escapeHtml(ctx.aiCoachAdvice)}</div>` : ""}
             ${!ctx.aiCoachAdvice && ctx.aiCoachDraft ? `<div class="lc-checkin__ai-coach-result is-offline-draft" data-ai-coach-draft><div class="lc-checkin__ai-coach-draft-head"><span class="lc-checkin__ai-draft-chip" data-ai-offline-draft-tag>${t("ai.offlineDraftTag")}</span><small>${t("ai.offlineDraftHint")}</small></div><div>${escapeHtml(ctx.aiCoachDraft)}</div></div>` : ""}

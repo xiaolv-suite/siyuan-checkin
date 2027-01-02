@@ -1,6 +1,7 @@
 /* 页面导航与回顾/归档控件绑定：从 index.ts 外置（T-022）。
    宿主成员经 BindPageNavigationHost 结构化接口声明。 */
 import { isImeComposing } from "./core/lv-ime";
+import { safeCopyText } from "./core/lv-window-bus";
 import {t} from "../i18n";
 import {buildWeeklyReportMarkdown} from "../features/report";
 import {buildReviewComparison, getPreviousReviewRange, type ReviewComparison} from "../features/review-comparison";
@@ -936,16 +937,15 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                 adjustment,
                 headings: {facts: t("review.weeklyStepFacts"), friction: t("review.weeklyStepFriction"), adjustment: t("review.weeklyStepAdjust")},
             });
-            try {
-                await navigator.clipboard.writeText(prompt);
-                if (!isCurrentSurface()) return;
-                const copyBtn = event.currentTarget as HTMLElement;
+            const copyBtn = event.currentTarget as HTMLElement;
+            const copied = await safeCopyText(prompt, copyBtn.ownerDocument);
+            if (!isCurrentSurface()) return;
+            if (copied) {
                 lvNotify.inline(copyBtn, t("review.aiCopied"));
                 showMessage(t("review.aiCopied"));
                 const status = root.querySelector<HTMLElement>("[data-weekly-status]");
                 if (status) status.textContent = t("review.aiCopied");
-            } catch {
-                if (!isCurrentSurface()) return;
+            } else {
                 showMessage(t("msg.clipboardFail"));
             }
         });
@@ -2122,12 +2122,11 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
         const button = event.currentTarget as HTMLElement;
         runReviewTool(button, async () => {
             const markdown = buildCurrentReport();
-            try {
-                await navigator.clipboard.writeText(markdown);
-                lvNotify.inline(button, t("msg.reportCopied"));
-                if (isCurrentSurface()) showMessage(t("msg.reportCopied"));
-            } catch {
-                if (isCurrentSurface()) showMessage(t("msg.clipboardFail"));
+            const copied = await safeCopyText(markdown, button.ownerDocument);
+            if (copied) {
+                if (isCurrentSurface()) lvNotify.inline(button, t("msg.reportCopied"));
+            } else if (isCurrentSurface()) {
+                showMessage(t("msg.clipboardFail"));
             }
         });
     });
@@ -2148,26 +2147,9 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
                 return `- ${time} ${title}${duration ? ` (${duration})` : ""}${desc ? ` - ${desc}` : ""}`;
             });
             const markdown = `### ${dateStr} LifeLog\n${items.join("\n")}`;
-            let copied = false;
-            try {
-                if (navigator?.clipboard?.writeText) {
-                    await navigator.clipboard.writeText(markdown);
-                    copied = true;
-                }
-            } catch {}
-            if (!copied) {
-                const ta = document.createElement("textarea");
-                ta.value = markdown;
-                ta.style.position = "fixed";
-                ta.style.opacity = "0";
-                document.body.append(ta);
-                ta.select();
-                try { copied = document.execCommand("copy"); } catch {}
-                ta.remove();
-            }
+            const copied = await safeCopyText(markdown, button.ownerDocument);
             if (copied) {
                 lvNotify.inline(button, t("review.copyDayLifelogSuccess", {date: dateStr, n: items.length}));
-                showMessage(t("review.copyDayLifelogSuccess", {date: dateStr, n: items.length}));
             } else {
                 showMessage(t("msg.clipboardFail"));
             }
@@ -2182,18 +2164,16 @@ export function bindPageNavigationHandlers(root: HTMLElement, host: BindPageNavi
             const summaryRange = reviewValue("summaryRange", host.summaryRange);
             const context = summaryCustomRange ? buildCustomSummaryContext(host.store, summaryCustomRange, asOf) : buildSummaryContext(host.store, summaryRange, asOf);
             const prompt = buildReviewPrompt(context, reviewValue("reviewAssistantGoal", host.reviewAssistantGoal));
-            try {
-                await navigator.clipboard.writeText(prompt);
+            const copied = await safeCopyText(prompt, button.ownerDocument);
+            if (copied) {
                 if (!button.isConnected || pageForRoot() !== "review" || host.disposed || host.disposing) return;
                 if (action === "copy-open-review-agent") {
                     try { opened = host.openReviewAgent(); } catch { opened = false; }
-                    lvNotify.inline(button, t(opened ? "review.assistantOpened" : "review.assistantOpenUnavailable"));
                     showMessage(t(opened ? "review.assistantOpened" : "review.assistantOpenUnavailable"));
                 } else {
                     lvNotify.inline(button, t("review.assistantPromptCopied"));
-                    showMessage(t("review.assistantPromptCopied"));
                 }
-            } catch {
+            } else {
                 if (!button.isConnected || pageForRoot() !== "review") return;
                 const text = root.querySelector<HTMLTextAreaElement>("[data-review-assistant-prompt]");
                 if (text) {

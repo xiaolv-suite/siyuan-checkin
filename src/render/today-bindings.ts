@@ -10,7 +10,7 @@ import type {CheckinItem, CheckinItemSortMode, CheckinStore, TodayRootContext} f
 import {getActiveItemById, getItemById} from "../model";
 import {runExclusiveAction} from "./action-busy";
 import { openConfirmDialog, showMessage, openPromptDialog } from "./notice";
-import { lvSurfaceStack } from "./lv-notice-kit";
+import { lvNotify, lvSurfaceStack } from "./lv-notice-kit";
 
 /* Alt+数字仍然可在筛选后触发隐藏项目；没有 DOM 卡片可借用时，按项目 ID
    做跨表面单飞，避免连续快捷键把同一写入排队多次。 */
@@ -506,9 +506,33 @@ export function bindItemContextMenuFor(host: TodayBindingsHost, root: HTMLElemen
                 : action === "insights"
                     ? () => host.showInsights(item, root)
                 : (action === "skip" || action === "skip-quick")
-                    ? () => host.skipItemToday(item.id, skipReason ?? undefined)
+                    ? async () => {
+                        const ok = await host.skipItemToday(item.id, skipReason ?? undefined);
+                        if (ok && typeof lvNotify?.undo === "function") {
+                            lvNotify.undo({
+                                source: t("dock.title"),
+                                message: t("msg.skipDone", {name: item.name}),
+                                undoLabel: t("review.undo"),
+                                duration: 5000,
+                                onUndo: () => {
+                                    void Promise.resolve(host.unskipItemToday(item.id)).then((undone) => {
+                                        if (undone !== false) host.render(root);
+                                    }).catch(() => undefined);
+                                },
+                            });
+                        } else if (ok && typeof lvNotify?.capsule === "function") {
+                            lvNotify.capsule({source: t("dock.title"), message: t("msg.skipDone", {name: item.name}), level: "info", duration: 2400, archive: false});
+                        }
+                        return ok;
+                    }
                     : action === "unskip"
-                        ? () => host.unskipItemToday(item.id)
+                        ? async () => {
+                            const ok = await host.unskipItemToday(item.id);
+                            if (ok && typeof lvNotify?.capsule === "function") {
+                                lvNotify.capsule({source: t("dock.title"), message: t("msg.unskipDone", {name: item.name}), level: "info", duration: 2200, archive: false});
+                            }
+                            return ok;
+                        }
                         : action === "archive"
                             ? () => host.enqueueMutation(() => host.setItemArchived(item.id, !item.archived, moment, fingerprint))
                             : () => host.deleteItemWithRecords(item.id);

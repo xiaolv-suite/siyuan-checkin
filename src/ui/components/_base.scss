@@ -3154,6 +3154,8 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__mobile-topbar :is(.lc-checkin__topbar-close, .lc-checkin__topbar-context, .lc-checkin__topbar-utility) {
     display: inline-grid;
+    flex: none;
+    box-sizing: border-box;
     place-items: center;
     width: 44px;
     height: 44px;
@@ -3298,8 +3300,6 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
     min-height: 0 !important;
 }
 
-.lc-checkin-dialog-host--mobile > .lc-checkin__mobile-topbar,
-.lc-checkin-dialog-host--mobile .lc-checkin-dialog-host > .lc-checkin__mobile-topbar,
 .lc-checkin-tab-host > .lc-checkin__mobile-topbar,
 .lc-checkin-dialog-host--mobile .lc-checkin__mobile-topbar {
     position: static !important;
@@ -5682,6 +5682,7 @@ dialog.lc-checkin.lc-checkin__avatar-editor {
         justify-content: space-between;
         width: 100%;
         .lc-checkin__avatar-close-btn {
+            flex: none;
             margin: 0;
             min-width: 28px;
             min-height: 28px;

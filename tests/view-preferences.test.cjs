@@ -265,6 +265,12 @@ const imports = {
         showMessage(message) { messages.push(message); },
         lvNotify: {inline: () => {}, capsule: () => {}, card: () => "", silent: () => {}},
     },
+    "./core/lv-window-bus": {
+        safeCopyText: async (value) => {
+            try { await clipboardWriter(value); return true; }
+            catch { return false; }
+        },
+    },
     "siyuan": {showMessage(message) { messages.push(message); }},
 };
 let clipboardWriter = async () => {};

@@ -2,6 +2,7 @@
    宿主成员经 BindEditorHost 接口声明（含索引签名以兼容类内私有状态）；
    index.ts 通过 bindEditorHandlers(root, this as unknown as BindEditorHost) 接线。 */
 import { isImeComposing } from "./core/lv-ime";
+import { safeCopyText } from "./core/lv-window-bus";
 import {t} from "../i18n";
 import {dateKey, getItemRevisionForDate, getEventsForDay, makeId} from "../model";
 import {currentCalendarDate, captureActionMoment, calendarDateFromKey, escapeHtml, formatNumber, formatScheduleLabel, getEditorStep, getRecordStep, getTargetLabel, isValidLocalDateInput, renderIconMarkup, matchesSearch, normalizeCustomIcon, normalizeCustomIconLibrary, parseCustomIconLibrary} from "../shared";
@@ -1874,35 +1875,14 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
                 aiDraftStatus.textContent = t("editor.aiDraftPromptCopied");
             }
         };
-        const fallbackCopy = (): boolean => {
-            try {
-                const ta = document.createElement("textarea");
-                ta.value = prompt;
-                ta.setAttribute("readonly", "true");
-                ta.style.position = "fixed";
-                ta.style.opacity = "0";
-                document.body.appendChild(ta);
-                ta.select();
-                const ok = document.execCommand?.("copy") === true;
-                ta.remove();
-                return ok;
-            } catch {
-                return false;
-            }
-        };
         const onCopyFailed = () => {
-            if (fallbackCopy()) {
-                onCopied();
-                return;
-            }
             showMessage(t("editor.aiDraftPromptCopyFailed"));
             if (aiDraftStatus) aiDraftStatus.textContent = t("editor.aiDraftPromptCopyFailed");
         };
-        if (navigator.clipboard?.writeText) {
-            void navigator.clipboard.writeText(prompt).then(onCopied, onCopyFailed);
-        } else {
-            onCopyFailed();
-        }
+        void safeCopyText(prompt, copyBtn.ownerDocument).then((copied) => {
+            if (copied) onCopied();
+            else onCopyFailed();
+        });
     });
 
     root.querySelector<HTMLElement>("[data-action='ai-draft-apply']")?.addEventListener("click", () => {
