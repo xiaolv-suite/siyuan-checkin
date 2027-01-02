@@ -1,9 +1,10 @@
 # 当前状态与开放待办指针
 
-## v2027.1.1 发版准备（未发布）
+## v2027.1.1 发布记录（已发布 GitHub Release id `507096106`）
 
-- 源码版本：`2027.1.1`（发版准备，待 tag CI Release 后回写实际资产）。
-- 变更范围：收尾版（PR #124–#128）：T-W4-07 PR4 共享内核端点契约（#125）；四原语第二批兼容读门禁（#127：主档 v2→v3 / 番茄诊断 v1→v2，历史真快照 + 未知/未来版本 fail-closed 隔离）；根仓 #109 kit PR2 投影同步（#128，6 文件 +28/-11，lock 同步）；依赖升级与 postcss 测试修复（#124/#126）。不改用户 Markdown、预算 JSON、pins/tag；tracked `package.zip.sha256` 保持 `v2027.1.0` 官方资产回写值，待 `v2027.1.1` Release 后回写。
+- 源码版本：`2027.1.1`（已发布 GitHub Release id `507096106`，published `2027-01-02T01:07:53Z`）。
+- 变更范围：收尾版（PR #124–#128）：T-W4-07 PR4 共享内核端点契约（#125）；四原语第二批兼容读门禁（#127：主档 v2→v3 / 番茄诊断 v1→v2，历史真快照 + 未知/未来版本 fail-closed 隔离）；根仓 #109 kit PR2 投影同步（#128，6 文件 +28/-11，lock 同步）；依赖升级与 postcss 测试修复（#124/#126）。不改用户 Markdown、预算 JSON、pins/tag；`package.zip.sha256` 已按 Release 实际资产回写（78 B，asset digest `4412d16a89faa0a9fae2e8c2cdde127d4ed0e097dd716869725bb51408c6af28`）。
+- Release 实际资产（2027-01-02，v2027.1.1 tag CI Linux，release id `507096106`，published `2027-01-02T01:07:53Z`）：`package.zip` 1,830,135 B / SHA-256 `d4a80ab05050e084b691cdd21de0f58acbf0f304b0160f9b56c7dc0cea7fbdfc`；`package.zip.sha256` 已按 Release 实际资产回写（78 B asset digest `4412d16a89faa0a9fae2e8c2cdde127d4ed0e097dd716869725bb51408c6af28`）；Release 另含 `release-provenance.json` 9,709 B / SHA-256 `1dbacb028ded4873ae656da6c86773a1d37ee9b27edb90016209b0bc5ec4aa1d`。
 - 验证口径：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`（250 个测试文件）、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；制品与散列以 `v2027.1.1` tag CI Release 实际资产为准。
 
 ## v2027.1.0 发布记录（已发布 GitHub Release id `506660135`）
