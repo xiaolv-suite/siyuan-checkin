@@ -79,9 +79,12 @@ export async function getCardsSessionResultReadonly(sessionID: string): Promise<
     }
 }
 
+import { mountCalmGateBridge } from "./calm-gate-bridge";
+
 let mountedCardsDisposer: (() => void) | undefined;
 export function m(render: () => void = () => {}): () => void {
     mountedCardsDisposer?.();
+    const calmCleanup = mountCalmGateBridge({ source: "siyuan-checkin", rootSelectors: [".lc-checkin", ".lv-checkin", "#dock"] });
     const off = subscribeCardsSessionEnded((detail) => {
         const sessionID = String(detail?.sessionID ?? "").trim();
         if (typeof detail?.reviewed !== "number" && sessionID) {
@@ -97,6 +100,7 @@ export function m(render: () => void = () => {}): () => void {
     };
     const dispose = () => {
         off();
+        try { calmCleanup(); } catch { /* ignore */ }
         if (typeof window !== "undefined") window.removeEventListener("checkin:api-state-changed", onState);
         if (mountedCardsDisposer === dispose) mountedCardsDisposer = undefined;
     };
