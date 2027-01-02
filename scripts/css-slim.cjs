@@ -13,8 +13,41 @@
  * 3. 相邻且声明体完全相同的规则合并选择器（同父容器，顺序不变）。
  * 4. 相邻且条件完全相同的 @media/@container/@supports 块合并（子节点顺序不变）。
  * 5. 自定义属性值内的颜色/逗号空白等价压缩（仅限不含引号/url 的值）。
+ * 6. 声明冒号后的空白与值内逗号后的空白等价压缩（字符串/转义/url 原样保留）。
  */
 const postcss = require("postcss");
+
+function compactDeclarationWhitespace(root) {
+    root.walkDecls((decl) => {
+        if (typeof decl.raws.between === "string" && decl.raws.between.startsWith(":") && decl.raws.between.length > 1) {
+            // 自定义属性 / 回退值的前导空白不参与语义；空值保留原写法。
+            if (decl.value.length > 0) decl.raws.between = ":";
+        }
+        if (!decl.value || decl.value.includes("\\") || /url\(/i.test(decl.value)) return;
+        let out = "";
+        let quote = null;
+        for (let index = 0; index < decl.value.length; index++) {
+            const ch = decl.value[index];
+            if (quote) {
+                out += ch;
+                if (ch === quote && decl.value[index - 1] !== "\\") quote = null;
+                continue;
+            }
+            if (ch === '"' || ch === "'") {
+                quote = ch;
+                out += ch;
+                continue;
+            }
+            if (ch === ",") {
+                out += ",";
+                while (decl.value[index + 1] === " ") index++;
+                continue;
+            }
+            out += ch;
+        }
+        decl.value = out;
+    });
+}
 
 function splitTopLevelCommas(selector) {
     const out = [];
@@ -177,6 +210,7 @@ function slimCss(css) {
     root.walkDecls((decl) => {
         if (decl.prop.startsWith("--")) decl.value = minifyCustomPropertyValue(decl.value);
     });
+    compactDeclarationWhitespace(root);
 
     removeDuplicateDeclarations(root);
     removeShadowedDeclarations(root);

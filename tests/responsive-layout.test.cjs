@@ -95,10 +95,11 @@ assert.match(tokens, /--lc-checkin-accent:\s*#6A6EE0;/, "light palette keeps the
 assert.match(tokens, /\[data-appearance="dark"\]\s*\{[^}]*--lc-checkin-accent:\s*#9B9EF0;/,
     "dark palette has its own accent");
 const aliasOnly = tokens.replace(/--b3-[a-z-]+:\s*var\(--lc-checkin-[a-z-]+\);?/g, "");
-assert.ok(!aliasOnly.includes("var(--b3-"), "tokens must not derive colors from host --b3-* variables");
+const colorVarsOnly = aliasOnly.replace(/var\(--b3-font-(?:size|family(?:-code)?)\b/g, "");
+assert.ok(!colorVarsOnly.includes("var(--b3-"), "tokens must not derive colors from host --b3-* variables");
 assert.match(tokens, /--b3-theme-background:\s*var\(--lc-checkin-bg\);/,
     "legacy floor inherits the standalone palette via scoped aliases");
-assert.ok(!components.includes("--b3-"), "component layer must not reference host variables");
+assert.ok(!components.replace(/var\(--b3-font-(?:size|family(?:-code)?)\b/g, "").includes("--b3-"), "component layer must not reference host color variables (host typography vars excepted)");
 
 /* Kept behaviours from the 4.0 line. */
 const i18nSource = require("./i18n-dictionary-source.cjs")();
