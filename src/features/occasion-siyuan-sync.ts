@@ -24,6 +24,7 @@ import {
 import {t} from "../i18n";
 import { appendIalLine } from "../render/core/lv-ial";
 import type {KernelPost, KernelPostResult} from "./note-anchor";
+import { assertSafeSqlText, sanitizeImportedText } from "../import-sanitize";
 
 export const OCCASION_BOOK_DOC_ATTR = "custom-lv-occasion-book";
 export const OCCASION_TASK_ID_ATTR = "custom-lv-occasion-id";
@@ -73,7 +74,7 @@ export interface OccasionTaskSyncPayload {
 }
 
 function escapeSql(raw: string): string {
-    return raw.replace(/'/g, "''");
+    return assertSafeSqlText(raw, "occasion sql", 1024);
 }
 
 async function safePost(post: KernelPost, url: string, payload: unknown): Promise<KernelPostResult & {data?: unknown}> {
@@ -99,7 +100,7 @@ export function buildOccasionTaskSyncPayload(
     const marker = !item.enabled ? "-" : done ? "x" : " ";
     const category = resolveOccasionCategory(item);
     const icon = occasionCategoryIcon(category);
-    const safeName = item.name.replace(/[\r\n]+/g, " ").trim();
+    const safeName = sanitizeImportedText(item.name.replace(/[\r\n]+/g, " ").trim()) || item.name.replace(/[\r\n]+/g, " ").trim();
     const timePrefix = item.time ? `${item.time} ` : "";
     const contextSuffix = item.contextBlockId ? ` ((${item.contextBlockId} '📎笔记'))` : "";
     const markdown = `- [${marker}] ${icon} ${timePrefix}${safeName}${contextSuffix}`;
@@ -115,7 +116,7 @@ export function buildOccasionTaskSyncPayload(
         if (milestone) remarkParts.push(describeOccasionMilestone(item, milestone));
     }
     if (item.note) {
-        const cleanNote = item.note.replace(/[\r\n]+/g, " ").trim();
+        const cleanNote = sanitizeImportedText(item.note.replace(/[\r\n]+/g, " ").trim());
         if (cleanNote) remarkParts.push(cleanNote);
     }
 

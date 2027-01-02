@@ -14,8 +14,10 @@ const root = path.join(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lc-journal-"));
-fs.writeFileSync(path.join(dir, "journal-templates.js"), ts.transpileModule(read("src/features/journal-templates.ts"), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText);
-const journal = require(path.join(dir, "journal-templates.js"));
+fs.mkdirSync(path.join(dir, "features"), {recursive: true});
+fs.writeFileSync(path.join(dir, "import-sanitize.js"), ts.transpileModule(read("src/import-sanitize.ts"), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText);
+fs.writeFileSync(path.join(dir, "features", "journal-templates.js"), ts.transpileModule(read("src/features/journal-templates.ts"), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText);
+const journal = require(path.join(dir, "features", "journal-templates.js"));
 
 const i18nSource = require("./i18n-dictionary-source.cjs")();
 /* translate 桩：直接从 i18n 源里取 zh 文案——同时验证键真实存在。 */

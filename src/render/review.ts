@@ -985,7 +985,7 @@ export function renderReviewView(ctx: ReviewViewContext): string {
     const analysisFilterBar = `<div class="lc-checkin__analysis-filter-bar" role="search" aria-label="${t("review.analysisFilterBarAria")}">
         <label class="lc-checkin__analysis-filter-field"><span>${t("review.analysisFilterGroup")}</span><select data-action="analysis-filter-group">${groupOptions}</select></label>
         <label class="lc-checkin__analysis-filter-field"><span>${t("review.analysisFilterItem")}</span><select data-action="analysis-filter-item">${itemOptions}</select></label>
-        ${hasAnalysisFilter ? `<button type="button" class="lc-checkin__text-button" data-action="clear-analysis-filter">${t("review.analysisFilterReset")}</button><span class="lc-checkin__analysis-filter-badge">${t("review.analysisFilteredNote", {target: focusedLabel})}</span>` : ""}
+        ${hasAnalysisFilter ? `<button type="button" class="lc-checkin__text-button" data-action="clear-analysis-filter">${t("review.analysisFilterReset")}</button><span class="lc-checkin__analysis-filter-badge">${escapeHtml(t("review.analysisFilteredNote", {target: focusedLabel}))}</span>` : ""}
     </div>`;
 
     const summaryEndExclusive = (() => {

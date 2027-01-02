@@ -73,6 +73,7 @@ const reminders = require(path.join(path.dirname(output), "reminders.js"));
             readOccasionsRootContext: () => ({occasionSearchQuery: "", occasionStatusFilter: "all", occasionKindFilter: "all", occasionTimeFilter: "all", occasionTemplatesOpen: false, occasionTemplateCategory: "recommended", helpOpen: false, actionsHelpOpen: false, noteExpandedIds: new Set(), occurrenceMoves: {}, formSession: 0, submitting: false, deletingOccasionIds: new Set()}),
             writeOccasionsRootContext() {}, captureOccasionDraftFor() {}, nextOccasionFormSession: state => ++state.formSession, isCurrentOccasionFormSession: () => true,
         };
+        if (id === "../import-sanitize") return {IMPORT_SECURITY_LIMITS: {}, readImportedText: async (file) => file.text()};
         if (id === "../features/editor-draft") return editorDraftModule.exports;
         if (id === "../features/occasion-preview") return occasionPreviewModule.exports;
         if (["../i18n", "../model", "../shared", "../lunar", "siyuan", "../features/a11y-focus-announcer", "../date-keys", "./lv-notice-kit", "./notice"].includes(id)) return {showMessage: () => {}, applyOccasionValidationFeedback: () => null, daysBetweenHalfOpen: () => 0, lvNotify: {inline: () => {}, capsule: () => {}, card: () => {}}, lvTicker: {subscribe: () => () => {}, onDateCross: () => () => {}}, withDocLock: (_docId, task) => task()};
@@ -415,6 +416,7 @@ for (const key of ["occ.milestoneDays", "occ.milestoneMonthly", "occ.milestoneYe
                 readOccasionsRootContext: () => ({editingOccasionId: "occ-editing-1", occasionSearchQuery: "", occasionStatusFilter: "all", occasionKindFilter: "all", occasionTimeFilter: "all", occasionTemplatesOpen: false, occasionTemplateCategory: "recommended", helpOpen: false, actionsHelpOpen: false, noteExpandedIds: new Set(), occurrenceMoves: {}, formSession: 1, submitting: false, deletingOccasionIds: new Set()}),
                 writeOccasionsRootContext() {}, captureOccasionDraftFor() {}, nextOccasionFormSession: s => ++s.formSession, isCurrentOccasionFormSession: () => true,
             };
+            if (id === "../import-sanitize") return {IMPORT_SECURITY_LIMITS: {}, readImportedText: async (file) => file.text()};
             if (id === "../features/editor-draft") return editorDraftMod.exports;
             if (id === "../features/occasion-preview") return occPreviewMod.exports;
             if (id === "../i18n") return {t: (k) => k};

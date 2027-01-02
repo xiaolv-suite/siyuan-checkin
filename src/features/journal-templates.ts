@@ -9,6 +9,8 @@
    确定性轮换展示，缓解每日同题套路化；轮换只影响呈现（弹窗题干与写入文档的题干同行），
    不影响事件结构（note 摘要）与幂等标记；无池/单候选/非法日期一律回落基础题干。 */
 
+import {IMPORT_SECURITY_LIMITS, assertImportTextWithinLimits, assertSafeSqlText, sanitizeImportedText} from "../import-sanitize";
+
 export type JournalQuestionType = "text" | "textarea" | "slider";
 export type JournalLayout = "list" | "grid";
 export type JournalPeriod = "morning" | "evening" | "any";
@@ -249,7 +251,9 @@ export function normalizeCustomJournalTemplates(value: unknown): JournalTemplate
 /** 设置页自建模板文本解析：空行分块；块首行 `# 名称 | 图标`；其后每行 `问题 | 类型`（缺省 textarea）；
     问题行之后可跟 `> 候选提示词` 行，累积为该题的提示词池（≥2 条有效候选生效，不足整体回落该题主干）。 */
 export function parseCustomJournalTemplatesText(raw: string, existingIds: readonly string[] = []): {templates: JournalTemplateDef[]; invalidBlocks: number} {
-    const blocks = String(raw || "").split(/\n\s*\n/).map((block) => block.trim()).filter(Boolean);
+    const rawText = String(raw || "");
+    assertImportTextWithinLimits(rawText, "journal templates", {maxChars: IMPORT_SECURITY_LIMITS.maxTemplateChars});
+    const blocks = rawText.split(/\n\s*\n/).map((block) => block.trim()).filter(Boolean);
     const templates: JournalTemplateDef[] = [];
     let invalidBlocks = 0;
     if (blocks.length > JOURNAL_MAX_CUSTOM_TEMPLATES) return {templates: [], invalidBlocks: blocks.length - JOURNAL_MAX_CUSTOM_TEMPLATES};
@@ -328,12 +332,16 @@ export interface JournalEntryInput {
 export function buildJournalEntryMarkdown(entry: JournalEntryInput): string {
     const marker = journalMarker(entry.template.id, entry.localDate);
     if (!marker) return "";
-    const lines = [`**${entry.template.icon} ${entry.template.name} · ${entry.localDate}** · ${marker}`];
+    const safeName = sanitizeImportedText(entry.template.name) || entry.template.name;
+    const safeIcon = sanitizeImportedText(entry.template.icon) || "📝";
+    const safeDate = sanitizeImportedText(entry.localDate);
+    const lines = [`**${safeIcon} ${safeName} · ${safeDate}** · ${marker}`];
     entry.template.questions.forEach((question, index) => {
-        const answer = (entry.answers[index] || "").trim().replace(/\n+/g, " ");
+        const answer = sanitizeImportedText((entry.answers[index] || "").trim().replace(/\n+/g, " "));
         if (!answer) return;
         /* 题干与弹窗共用同一轮换取词：同日呈现一致，跨周自然轮换（仅呈现，标记不变）。 */
-        lines.push(`**${resolveJournalQuestionText(question, entry.localDate)}** ${answer}`);
+        const questionText = sanitizeImportedText(resolveJournalQuestionText(question, entry.localDate));
+        lines.push(`**${questionText}** ${answer}`);
     });
     if (lines.length === 1) lines.push("*（空）*");
     return `${lines.join("\n")}\n`;
@@ -341,9 +349,10 @@ export function buildJournalEntryMarkdown(entry: JournalEntryInput): string {
 
 /** 事件 note 截断摘要：`<模板名>：<第一份非空答案前 60 字>`；无答案仅模板名（隐私最小暴露面）。 */
 export function buildJournalEventNote(template: ResolvedJournalTemplate, answers: readonly string[]): string {
-    const first = answers.map((answer) => (answer || "").trim()).find(Boolean) || "";
+    const safeName = sanitizeImportedText(template.name);
+    const first = answers.map((answer) => sanitizeImportedText((answer || "").trim())).find(Boolean) || "";
     const clipped = first.length > ANSWER_NOTE_LIMIT ? `${first.slice(0, ANSWER_NOTE_LIMIT)}…` : first;
-    return clipped ? `${template.name}：${clipped}` : template.name;
+    return clipped ? `${safeName}：${clipped}` : safeName;
 }
 
 /** 查询语句：在目标文档内定位既有条目块（幂等/更新锚点）。
@@ -352,7 +361,8 @@ export function buildJournalEventNote(template: ResolvedJournalTemplate, answers
 export function buildJournalLookupQuery(docId: string, templateId: string, localDate: string): string {
     const marker = journalMarker(templateId, localDate);
     if (!docId || !marker) return "";
-    return `SELECT id, content FROM blocks WHERE root_id = '${docId.replace(/'/g, "''")}' AND content LIKE '%${marker}%' ORDER BY id DESC LIMIT 1`;
+    const safeDocId = assertSafeSqlText(docId, "docId", 256);
+    return `SELECT id, content FROM blocks WHERE root_id = '${safeDocId}' AND content LIKE '%${marker}%' ORDER BY id DESC LIMIT 1`;
 }
 
 /* —— 写入目标与持久化数据（独立 journal.json，不进 view-preferences 避免加载器级联） —— */
