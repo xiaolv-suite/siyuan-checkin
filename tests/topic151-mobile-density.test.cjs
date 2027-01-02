@@ -30,8 +30,13 @@ const at = polish.indexOf(marker);
 assert.ok(at > 0, "polish.scss must own topic#151 打卡 mobile density block");
 const block = polish.slice(at);
 assert.match(block, /@media \(max-width:\s*640px\)\s*\{/, "density block must be scoped to <=640px");
-for (const token of ["--lv-m-gutter: 12px;", "--lv-m-section: 8px;", "--lv-m-card-pad: 10px 12px;", "--lv-m-card-pad-sm: 8px 10px;", "--lv-m-inner: 6px;", "--lv-m-inline: 8px;", "--lv-m-hit: 44px;", "--lv-m-control: 44px;", "--lv-m-btn: 36px;", "--lv-m-chip: 34px;", "--lv-m-fs-meta: 12px;", "--lv-m-fs-body: 13px;", "--lv-m-fs-ctrl: 13px;", "--lv-m-fs-input: 16px;", "--lv-m-fs-title: 15px;", "--lv-m-fs-page: 18px;", "--lv-m-r-card: 12px;", "--lv-m-r-ctl: 10px;"]) {
+for (const token of ["--lv-m-gutter: 12px;", "--lv-m-section: 8px;", "--lv-m-card-pad: 10px 12px;", "--lv-m-card-pad-sm: 8px 10px;", "--lv-m-inner: 6px;", "--lv-m-inline: 8px;", "--lv-m-hit: 44px;", "--lv-m-control: 44px;", "--lv-m-btn: 36px;", "--lv-m-chip: 34px;", "--lv-m-lh-meta: 1.38;", "--lv-m-lh-body: 1.45;", "--lv-m-r-card: 12px;", "--lv-m-r-ctl: 10px;"]) {
     assert.ok(block.includes(token), `missing mobile token ${token}`);
+}
+/* T-P1-12 字号 token 跟随宿主缩放：16px 默认下与旧像素值逐项等值。 */
+for (const [token, ratio] of [["--lv-m-fs-meta", 0.75], ["--lv-m-fs-body", 0.8125], ["--lv-m-fs-ctrl", 0.8125], ["--lv-m-fs-input", 1], ["--lv-m-fs-title", 0.9375], ["--lv-m-fs-page", 1.125]]) {
+    const pattern = new RegExp(`${token}:\\s*calc\\(var\\(--lcf\\) \\* ${String(ratio).replace(".", "\\.")}\\);`);
+    assert.match(block, pattern, `missing scaled mobile font token ${token}`);
 }
 assert.ok(!block.includes(":root"), "mobile token scope must not write :root");
 const fontSizes = [...block.matchAll(/font-size:\s*([\d.]+)px/g)].map((m) => Number(m[1]));

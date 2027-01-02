@@ -20,7 +20,7 @@
     /* ---- settings typography（T-1617：设置页类型三档令牌，主题无关） ---- */
     --lc-checkin-settings-title-weight: 720;
     --lc-checkin-settings-strong-weight: 650;
-    --lc-checkin-settings-help-size: 12px;
+    --lc-checkin-settings-help-size: calc(var(--lcf) * 0.75);
     /* ---- brand & semantic ---- */
     --lc-checkin-accent: #6A6EE0; /* DL2 柔雾紫 */
     --lc-checkin-accent-strong: #585CC9;
@@ -119,8 +119,13 @@
     --lc-checkin-motion-subtle: 150ms cubic-bezier(0.16, 1, 0.3, 1);
     --lc-checkin-motion-card: 220ms cubic-bezier(0.16, 1, 0.3, 1);
 
+    /* ---- host font scale (T-P1-12): 16px default reproduces legacy px values exactly ---- */
+    --lcf: var(--b3-font-size, 16px);
+
     /* ---- typography metric ---- */
-    --lc-checkin-font-metric-size: 38px;
+    --lc-checkin-font-metric-size: calc(var(--lcf) * 2.375);
+
+    font-size: var(--lcf);
 
     /* ---- modern elevation & shadow ladder (v3) ---- */
     --lc-checkin-shadow-1: 0 1px 2px rgba(55, 58, 120, 0.06), 0 6px 18px rgba(55, 58, 120, 0.05);
@@ -206,7 +211,7 @@
 .lc-checkin__topnav,
 .lc-checkin__mobile-topbar,
 .lc-checkin__mobile-nav {
-    font-family: Inter, "PingFang SC", "Microsoft YaHei", ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--b3-font-family, Inter, "PingFang SC", "Microsoft YaHei", ui-sans-serif, -apple-system, "Segoe UI", sans-serif);
     color: var(--lc-checkin-text);
 }
 .lc-checkin :is(button, input, select, textarea),

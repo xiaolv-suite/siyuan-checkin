@@ -1,8 +1,8 @@
 /* Review is a reading surface. Keep nested information readable instead of
    inheriting the old 9–11px compact-card labels or the host's heading sizes. */
 .lc-checkin.lc-checkin--review {
-    --lc-review-body-size: 13px;
-    --lc-review-meta-size: 12px;
+    --lc-review-body-size: calc(var(--lcf) * 0.8125);
+    --lc-review-meta-size: calc(var(--lcf) * 0.75);
 
     .lc-checkin__eyebrow, .lc-checkin__calendar-weekdays span, .lc-agent-suggestion-changes code { font-size: 12px; }
     :is(.lc-checkin__reminder-action, .lc-checkin__review-tool-button, .lc-checkin__review-tools button, .lc-checkin__review-more > summary, .lc-checkin__review-subnav button) { min-height: 44px; font-size: 12px; }

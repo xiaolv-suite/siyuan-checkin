@@ -621,7 +621,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__field :is(input, select, textarea):disabled { opacity: 0.62; cursor: not-allowed; background-color: var(--lc-checkin-muted-surface); }
 
-.lc-checkin__kbd { min-height:20px; border-bottom-width:2px; font:12px ui-monospace,monospace; }
+.lc-checkin__kbd { min-height:20px; border-bottom-width:2px; font:12px var(--b3-font-family-code, ui-monospace, SFMono-Regular, Consolas, monospace); }
 
 .lc-checkin__progress[aria-hidden="true"], .lc-checkin__group-header [aria-expanded="false"] + * { visibility: hidden; }
 
@@ -1062,7 +1062,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__anchor-choice :is(strong, small) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.lc-checkin__anchor-choice small { color: var(--lc-checkin-muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+.lc-checkin__anchor-choice small { color: var(--lc-checkin-muted); font-family: var(--b3-font-family-code, ui-monospace, SFMono-Regular, Consolas, monospace); font-size: 12px; }
 
 .lc-checkin__anchor-create-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: end; }
 
@@ -2204,7 +2204,7 @@ textarea.lc-checkin__journal-answer, .lc-checkin__field textarea { resize: verti
 
 .lc-checkin__suggestion-workflow footer button[disabled] { cursor:wait; opacity:.6; }
 
-.lc-agent-compare-diff { margin:10px 0; padding:8px 10px; list-style:none; max-height:220px; overflow:auto; border:1px solid var(--lc-checkin-border); border-radius:8px; background:var(--lc-checkin-muted-surface); font:12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; white-space:pre-wrap; }
+.lc-agent-compare-diff { margin:10px 0; padding:8px 10px; list-style:none; max-height:220px; overflow:auto; border:1px solid var(--lc-checkin-border); border-radius:8px; background:var(--lc-checkin-muted-surface); font:12px/1.55 var(--b3-font-family-code, ui-monospace, SFMono-Regular, Consolas, monospace); white-space:pre-wrap; }
 
 .lc-agent-compare-diff li { padding:1px 4px; border-radius:3px; }
 

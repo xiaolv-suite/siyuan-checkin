@@ -2796,6 +2796,7 @@ $lc151-t: ".lc-mobile .lc-checkin.lc-checkin--today";
 $lc151-hi: ".lc-mobile.lc-mobile.lc-mobile.lc-mobile.lc-mobile .lc-checkin.lc-checkin--today";
 @media (max-width: 640px) {
     .lc-mobile {
+        --lcf: var(--b3-font-size, 16px);
         --lv-m-gutter: 12px;
         --lv-m-section: 8px;
         --lv-m-card-pad: 10px 12px;
@@ -2806,14 +2807,14 @@ $lc151-hi: ".lc-mobile.lc-mobile.lc-mobile.lc-mobile.lc-mobile .lc-checkin.lc-ch
         --lv-m-control: 44px;
         --lv-m-btn: 36px;
         --lv-m-chip: 34px;
-        --lv-m-fs-meta: 12px;
+        --lv-m-fs-meta: calc(var(--lcf) * 0.75);
         --lv-m-lh-meta: 1.38;
-        --lv-m-fs-body: 13px;
+        --lv-m-fs-body: calc(var(--lcf) * 0.8125);
         --lv-m-lh-body: 1.45;
-        --lv-m-fs-ctrl: 13px;
-        --lv-m-fs-input: 16px;
-        --lv-m-fs-title: 15px;
-        --lv-m-fs-page: 18px;
+        --lv-m-fs-ctrl: calc(var(--lcf) * 0.8125);
+        --lv-m-fs-input: calc(var(--lcf) * 1);
+        --lv-m-fs-title: calc(var(--lcf) * 0.9375);
+        --lv-m-fs-page: calc(var(--lcf) * 1.125);
         --lv-m-r-card: 12px;
         --lv-m-r-ctl: 10px;
     }
