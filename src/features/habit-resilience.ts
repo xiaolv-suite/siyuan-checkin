@@ -25,6 +25,9 @@ export interface HabitResilienceResult {
     hintKey: string;
     /** 昨日断卡是否处于韧性保护缓冲期（score >= 60 即心流未散） */
     inResilienceBuffer: boolean;
+    /** 趋势一句话归因 i18n 键（连续完成/免死金牌/漏打回撤等）。 */
+    attributionKey: string;
+    attributionParams?: Record<string, string | number>;
 }
 
 export {MONTHLY_STREAK_FREEZE_LIMIT};
@@ -105,7 +108,7 @@ export function computeHabitResilience(
 ): HabitResilienceResult {
     if (!store || !item) {
         const meta = getHabitResilienceMeta(0);
-        return {score: 0, grade: meta.grade, trend: "stable", labelKey: meta.labelKey, hintKey: meta.hintKey, inResilienceBuffer: false};
+        return {score: 0, grade: meta.grade, trend: "stable", labelKey: meta.labelKey, hintKey: meta.hintKey, inResilienceBuffer: false, attributionKey: "resilience.reason.unscheduled"};
     }
 
     const todayDate = new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate(), 12);
@@ -138,6 +141,26 @@ export function computeHabitResilience(
 
     const meta = getHabitResilienceMeta(currentScore);
     const inResilienceBuffer = currentScore >= 60;
+    /* 趋势一句话归因：只读最近 14 天 scoreDays（与 EMA 同一事实源）。 */
+    const recentScheduled = scoreDays.slice(-14).filter((day) => day.scheduled && !day.skipped);
+    const frozenDays = recentScheduled.filter((day) => day.frozen).length;
+    const repairDays = recentScheduled.filter((day) => !day.frozen && day.repair).length;
+    const completedDays = recentScheduled.filter((day) => !day.frozen && day.completion >= 0.999).length;
+    const missedDays = recentScheduled.filter((day) => !day.frozen && !day.repair && day.completion <= 0).length;
+    let completedStreak = 0;
+    for (let index = recentScheduled.length - 1; index >= 0; index -= 1) {
+        const day = recentScheduled[index];
+        if (day.frozen) continue;
+        if (day.completion >= 0.999) completedStreak += 1;
+        else break;
+    }
+    let attributionKey = "resilience.reason.stable";
+    let attributionParams: Record<string, string | number> | undefined;
+    if (frozenDays > 0) { attributionKey = "resilience.reason.freeze"; attributionParams = {n: frozenDays}; }
+    else if (repairDays > 0) { attributionKey = "resilience.reason.repair"; attributionParams = {n: repairDays}; }
+    else if (missedDays > 0) { attributionKey = "resilience.reason.misses"; attributionParams = {n: missedDays}; }
+    else if (completedStreak > 0) { attributionKey = "resilience.reason.streak"; attributionParams = {n: completedStreak}; }
+    else if (completedDays === 0 && recentScheduled.length === 0) { attributionKey = "resilience.reason.unscheduled"; }
 
     const result: HabitResilienceResult = {
         score: currentScore,
@@ -146,6 +169,8 @@ export function computeHabitResilience(
         labelKey: meta.labelKey,
         hintKey: meta.hintKey,
         inResilienceBuffer,
+        attributionKey,
+        ...(attributionParams ? {attributionParams} : {}),
     };
     if (storeMap.size < 500) storeMap.set(cacheKey, result);
     return result;

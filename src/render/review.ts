@@ -11,7 +11,21 @@ import {buildCustomSummaryContext, buildMultiYearCalendarAggregate, buildSummary
 import {buildReviewComparison, getPreviousReviewRange} from "../features/review-comparison";
 import {summarizeProjectDraft} from "../features/project-draft";
 import {renderReviewCompareSection, renderReviewCompareItems} from "./review-compare";
-import {buildQuantitativeHeatmap, buildYearHeatmap, renderBarChart, renderHabitStrengthBar, renderLineChart, renderQuantitativeHeatmap, renderWeeklyHeatmap, renderYearHeatmap, summarizeAnalyticsSnapshot, summarizeTrend, type AnalyticsSnapshot} from "../charts";
+import {buildQuantitativeHeatmap, buildYearHeatmap, renderBarChart, renderHabitStrengthBar, renderLineChart, renderQuantitativeHeatmap, renderWeeklyHeatmap, renderYearHeatmap, renderHeatmapDataTable, summarizeAnalyticsSnapshot, summarizeTrend, summarizeHeatmapMonths, type AnalyticsSnapshot, type HeatmapMonthSummary} from "../charts";
+
+/** 热力图键盘可达的月度汇总数据表（复用 charts 纯函数；原生 details/table）。 */
+function renderHeatmapA11yTable(year: number, rows: readonly HeatmapMonthSummary[], isValue: boolean): string {
+    return renderHeatmapDataTable(rows, {
+        title: t("review.heatmapTableTitle"),
+        caption: t("review.heatmapTableCaption", {year}),
+        monthHeader: t("review.heatmapTableMonth"),
+        activeHeader: t("review.heatmapTableActiveDays"),
+        recordsHeader: t(isValue ? "review.heatmapTableTotalValue" : "review.heatmapTableRecords"),
+        totalLabel: t("review.heatmapTableTotal"),
+        monthLabel: month => t("review.heatmapMonth", {n: month}),
+        formatRecords: isValue ? value => formatNumber(value) : undefined,
+    });
+}
 import {buildAchievements} from "../features/achievements";
 import {buildRecordTrust} from "../features/record-trust";
 import {buildRecordDetails} from "../features/record-details";
@@ -698,11 +712,11 @@ export function renderReviewView(ctx: ReviewViewContext): string {
                 weekdayLabel: offset => t(`date.wd${(offset + 1) % 7}`),
                 dayLabel: day => day.skip ? t("review.heatmapDaySkip", {date: day.date}) : `${t("review.quantHeatmapDay", {date: day.date, value: formatNumber(day.value), target: formatNumber(day.target), unit: unitLabel, pct: Math.round(day.ratio * 100)})}${day.note ? ` · ${day.note}` : ""}`,
             });
-            return `<section class="lc-checkin__year-heatmap"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button></div><div class="lc-checkin__yearheatmap-scroll"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">${escapeHtml(t("heat.mobileSwipeHint"))}</span></div>${quantSvg}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${escapeHtml(t("review.quantHeatmapTotal", {year: heatmapYear, completed: quant.completedDays, total: formatNumber(quant.totalValue), unit: unitLabel}))}</small></div></section>`;
+            return `<section class="lc-checkin__year-heatmap"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button></div><div class="lc-checkin__yearheatmap-scroll"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">${escapeHtml(t("heat.mobileSwipeHint"))}</span></div>${quantSvg}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${escapeHtml(t("review.quantHeatmapTotal", {year: heatmapYear, completed: quant.completedDays, total: formatNumber(quant.totalValue), unit: unitLabel}))}</small></div>${renderHeatmapA11yTable(heatmapYear, summarizeHeatmapMonths(quant.days, "value"), true)}</section>`;
         }
         const scoped = getScopedStore();
         const heatmap = getCachedYearHeatmap(scoped.scopeKey, scoped.store, heatmapYear);
-        return `<section class="lc-checkin__year-heatmap"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button></div><div class="lc-checkin__yearheatmap-scroll"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">${escapeHtml(t("heat.mobileSwipeHint"))}</span></div>${renderYearHeatmap(heatmap, {ariaLabel: t("review.heatmapAria", {year: heatmapYear, n: heatmap.total}), monthLabel: month => t("review.heatmapMonth", {n: month}), weekdayLabel: offset => t(`date.wd${(offset + 1) % 7}`), dayLabel: day => day.skip ? t("review.heatmapDaySkip", {date: day.date}) : t("review.heatmapDayRecords", {date: day.date, n: day.count})})}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${t("review.heatmapTotal", {year: heatmapYear, n: heatmap.total})}</small></div><details class="lc-checkin__heatmap-weekly"><summary>${t("review.heatmapWeeklyTitle")}</summary><div class="lc-checkin__yearheatmap-scroll">${renderWeeklyHeatmap(heatmap, {ariaLabel: t("review.heatmapWeeklyLabel"), weekLabel: week => t("review.heatmapWeekAria", {start: week.start, end: week.end, records: week.records, days: week.active})})}</div><small>${t("review.heatmapWeeklyHint")}</small></details></section>`;
+        return `<section class="lc-checkin__year-heatmap"><div class="lc-checkin__heatmap-nav" role="group"><button type="button" data-heatmap-year="-1" aria-label="${t("review.prevYear")}">‹</button><strong>${heatmapYear}</strong><button type="button" data-heatmap-year="1" aria-label="${t("review.nextYear")}"${ctx.heatmapYearOffset >= 0 ? " disabled" : ""}>›</button></div><div class="lc-checkin__yearheatmap-scroll"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">${escapeHtml(t("heat.mobileSwipeHint"))}</span></div>${renderYearHeatmap(heatmap, {ariaLabel: t("review.heatmapAria", {year: heatmapYear, n: heatmap.total}), monthLabel: month => t("review.heatmapMonth", {n: month}), weekdayLabel: offset => t(`date.wd${(offset + 1) % 7}`), dayLabel: day => day.skip ? t("review.heatmapDaySkip", {date: day.date}) : t("review.heatmapDayRecords", {date: day.date, n: day.count})})}</div><div class="lc-checkin__yearheatmap-meta"><small>${t("review.heatmapHint")}</small><span class="lc-checkin__yearheatmap-legend" aria-label="${t("review.heatmapLegend")}"><em>${t("review.heatmapLess")}</em>${[0,1,2,3,4].map(level => `<i class="is-level-${level}" aria-hidden="true"></i>`).join("")}<em>${t("review.heatmapMore")}</em><i class="is-skip"></i><em>${t("review.heatmapSkip")}</em></span><small>${t("review.heatmapTotal", {year: heatmapYear, n: heatmap.total})}</small></div><details class="lc-checkin__heatmap-weekly"><summary>${t("review.heatmapWeeklyTitle")}</summary><div class="lc-checkin__yearheatmap-scroll">${renderWeeklyHeatmap(heatmap, {ariaLabel: t("review.heatmapWeeklyLabel"), weekLabel: week => t("review.heatmapWeekAria", {start: week.start, end: week.end, records: week.records, days: week.active})})}</div><small>${t("review.heatmapWeeklyHint")}</small></details>${renderHeatmapA11yTable(heatmapYear, summarizeHeatmapMonths(heatmap.days, "count"), false)}</section>`;
     };
     const renderTrends = (): string => {
     /* T-1623：趋势标题/单位是持久化快照数据（写入时的语言），呈现层按系列键本地化；
@@ -1479,11 +1493,14 @@ export function renderReviewView(ctx: ReviewViewContext): string {
             ? `<button type="button" class="lc-checkin__heatmap-reset-btn" data-action="reset-heatmap-filters" title="${t("heat.resetFiltersTitle")}">${t("heat.resetFilters")}</button>`
             : "";
 
+        const heatmapA11yTable = granularity === "year"
+            ? renderHeatmapA11yTable(heatmapYear, summarizeHeatmapMonths(focusedItem && quant ? quant.days : heatmap.days, focusedItem && quant ? "value" : "count"), Boolean(focusedItem && quant))
+            : "";
         const mainVisualHtml = granularity === "month"
             ? renderMonthGrid()
             : granularity === "week"
             ? renderWeekGrid()
-            : `<div class="lc-checkin__yearheatmap-scroll" data-prevent-swipe="true"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">${escapeHtml(t("heat.mobileSwipeHint"))}</span></div>${heatmapVisualSvg}</div>`;
+            : `<div class="lc-checkin__yearheatmap-scroll" data-prevent-swipe="true"><div class="lc-checkin__yearheatmap-mobile-hint" aria-hidden="true"><span class="lc-checkin__hint-pill">${escapeHtml(t("heat.mobileSwipeHint"))}</span></div>${heatmapVisualSvg}</div>${heatmapA11yTable}`;
 
         return `<div class="lc-checkin__life-heatmap-container" data-analytics-as-of="${escapeHtml(ctx.analyticsSnapshot.asOf)}" data-heatmap-base-year="${baseYear}">
             <div class="lc-checkin__life-hero">

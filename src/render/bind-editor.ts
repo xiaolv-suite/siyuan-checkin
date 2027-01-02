@@ -10,7 +10,7 @@ import {CHECKIN_TEMPLATES, ICON_GROUPS, ICON_SEARCH_KEYWORDS, KIND_OPTIONS, TEMP
 import {buildTemplatePackApplicationPlan, buildTemplatePackPreview} from "../features/template-packs";
 import {KIND_LABELS, PRIORITY_LABELS, SCHEDULE_LABELS, TIME_SLOT_LABELS} from "../ui/labels";
 import {validateEditorInput} from "../editor-validation";
-import {applyEditorValidationFeedback} from "../features/a11y-focus-announcer";
+import {applyEditorValidationFeedback, markFormControlInvalid} from "../features/a11y-focus-announcer";
 import {normalizePriorityInput, normalizeTimeSlotInput} from "../shared";
 import {upsertUserTemplate, deleteUserTemplate} from "../features/templates";
 import {RECENT_TEMPLATES_LIMIT} from "../view-preferences";
@@ -30,7 +30,7 @@ import {describeEditorPreviewActions, describeEditorPreviewMeta} from "./editor"
 import {resetDirectionAfterContinue} from "./editor-continue";
 import {lvNotify} from "./lv-notice-kit";
 import {runExclusiveAction} from "./action-busy";
-import {buildSchedulePreview, type SchedulePreviewDraft} from "../features/schedule-preview";
+import {buildSchedulePreview, nextScheduledDates, type SchedulePreviewDraft} from "../features/schedule-preview";
 import {buildRuleChangeDiff, type RuleChangeSide} from "../features/rule-change-diff";
 import {defaultAiDraftLifecycle, buildMinimalAiDraftContext, buildProjectCreatePrompt, generateAiIntentEnvelope, generateLocalFallbackDraft, type OccasionDraft} from "../features/natural-language-draft";
 import type {CheckinItem, CheckinKind, CheckinSchedule, CheckinStore, ScheduleType, UserTemplate, EditorRootContext} from "../types";
@@ -528,6 +528,21 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
                 const quotaLines = preview.quotaWindows.map((window) => `<li>${escapeHtml(t("editor.scheduleQuotaWindow", {start: window.startDate, end: window.endDate, remaining: window.remaining, amount: window.amount}))}</li>`).join("");
                 const scheduledCount = preview.days.filter((day) => day.scheduled).length;
                 schedulePreviewHost.innerHTML = `<ol class="editor-schedule-days">${dayChips}</ol><p class="editor-schedule-summary">${escapeHtml(t("editor.schedulePreviewSummary", {n: scheduledCount, total: preview.days.length}))}</p>${quotaLines ? `<ul class="editor-schedule-quota">${quotaLines}</ul>` : ""}`;
+            }
+            const nextSummary = root.querySelector<HTMLElement>("[data-schedule-next]");
+            if (nextSummary) {
+                if (preview.invalidReasonKey) {
+                    nextSummary.className = "editor-schedule-invalid";
+                    nextSummary.textContent = t(preview.invalidReasonKey);
+                } else if (scheduleType === "quota" && preview.quotaWindows.length) {
+                    const quotaWindow = preview.quotaWindows[0];
+                    nextSummary.className = "editor-schedule-summary";
+                    nextSummary.textContent = t("editor.scheduleQuotaWindow", {start: quotaWindow.startDate, end: quotaWindow.endDate, remaining: quotaWindow.remaining, amount: quotaWindow.amount});
+                } else {
+                    const dates = nextScheduledDates(preview, 3).map((date) => date.slice(5).replace("-", "/"));
+                    nextSummary.className = dates.length ? "editor-schedule-summary" : "editor-schedule-invalid";
+                    nextSummary.textContent = dates.length ? t("editor.scheduleNext3", {dates: dates.join("、")}) : t(preview.invalidReasonKey || "editor.schedulePreviewInvalid");
+                }
             }
         }
     };
@@ -1426,6 +1441,60 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
         if (diff.removedDays.length) rows.push(`<div class="rule-change-row"><span>${escapeHtml(t("editor.ruleChangeRemovedDays", {n: diff.removedDays.length}))}</span><span>${escapeHtml(dates(diff.removedDays))}</span></div>`);
         container.innerHTML = `<strong>${escapeHtml(t("editor.ruleChangeTitle"))}</strong>${rows.join("")}<small>${escapeHtml(t("editor.ruleChangeNote"))}</small>`;
     };
+        const liveControlForField = (field: string): HTMLElement | null => {
+            if (field === "name") return root.querySelector<HTMLElement>("input[name='name']");
+            if (field === "target") return targetInput;
+            if (field === "unit") return unitInput;
+            if (field === "schedule") return scheduleSelect?.value === "quota" ? root.querySelector<HTMLElement>("input[name='quotaAmount']") : scheduleSelect;
+            return null;
+        };
+        const currentLiveValidation = () => {
+            const kind = getKind();
+            const scheduleType = (scheduleSelect?.value || "daily") as ScheduleType;
+            const weekdays = [...root.querySelectorAll<HTMLInputElement>("input[name='weekday']:checked")].map((input) => Number(input.value));
+            const quotaAmount = Number(root.querySelector<HTMLInputElement>("input[name='quotaAmount']")?.value);
+            return validateEditorInput({
+                name: root.querySelector<HTMLInputElement>("input[name='name']")?.value || "",
+                kind,
+                target: kind === "binary" ? 1 : Number(targetInput?.value),
+                unit: kind === "binary" ? "次" : (unitInput?.value || ""),
+                schedule: scheduleType,
+                weekdays,
+                quotaAmount,
+            });
+        };
+        const clearLiveFieldError = (field: string) => {
+            const control = liveControlForField(field);
+            if (!control) return;
+            control.removeAttribute("aria-invalid");
+            const describedBy = control.getAttribute("aria-describedby") || "";
+            const filtered = describedBy.split(/\s+/).filter((id) => !id.startsWith("error-")).join(" ").trim();
+            if (filtered) control.setAttribute("aria-describedby", filtered);
+            else control.removeAttribute("aria-describedby");
+            const wrapper = control.closest(".lc-checkin__field");
+            if (wrapper) {
+                wrapper.removeAttribute("aria-invalid");
+                wrapper.querySelector(".lc-checkin__field-error")?.remove();
+            }
+        };
+        const liveFieldForControl = (target: EventTarget | null): string | undefined => {
+            const name = (target as HTMLElement | null)?.getAttribute?.("name") || "";
+            if (name === "name" || name === "target" || name === "unit") return name;
+            if (name === "schedule" || name === "weekday" || name === "quotaAmount" || name === "quotaPeriod" || name === "intervalDays" || name === "anchorDate") return "schedule";
+            return undefined;
+        };
+        const validateLiveField = (field: string) => {
+            const validation = currentLiveValidation();
+            const message = validation.errors[field as keyof typeof validation.errors];
+            if (message) {
+                const control = liveControlForField(field);
+                if (!control) return;
+                clearLiveFieldError(field);
+                markFormControlInvalid(control, message);
+            } else {
+                clearLiveFieldError(field);
+            }
+        };
         const editorFormEl = root.querySelector<HTMLFormElement>("form");
         if (editorFormEl) {
             const clearInvalidOnInput = (ev: Event) => {
@@ -1445,6 +1514,24 @@ export function bindEditorHandlers(root: HTMLElement, host: BindEditorHost): voi
             };
             editorFormEl.addEventListener("input", clearInvalidOnInput);
             editorFormEl.addEventListener("change", clearInvalidOnInput);
+            /* 失焦 0ms 就地校验：仅同步计算并更新当前字段内联错误，不抢焦点、不弹窗、不落库。 */
+            editorFormEl.addEventListener("focusout", (event) => {
+                if (!isCurrentSession()) return;
+                const field = liveFieldForControl(event.target);
+                if (field) validateLiveField(field);
+            }, true);
+            editorFormEl.addEventListener("input", (event) => {
+                const field = liveFieldForControl(event.target);
+                if (!field) return;
+                const control = liveControlForField(field);
+                if (control?.getAttribute("aria-invalid") === "true") validateLiveField(field);
+            });
+            editorFormEl.addEventListener("change", (event) => {
+                const field = liveFieldForControl(event.target);
+                if (!field) return;
+                const control = liveControlForField(field);
+                if (control?.getAttribute("aria-invalid") === "true") validateLiveField(field);
+            });
         }
         root.querySelector<HTMLFormElement>("form")?.addEventListener("submit", async (event) => {
             event.preventDefault();

@@ -162,3 +162,10 @@ export function buildSchedulePreview(draft: SchedulePreviewDraft, startDate: str
     }
     return {days: previewDays, quotaWindows};
 }
+
+/** 接下来 count 个应做日（供编辑器实时摘要「接下来 3 次」消费；只读纯函数）。 */
+export function nextScheduledDates(preview: SchedulePreviewResult, count = 3): string[] {
+    const limit = Math.max(0, Math.floor(count) || 0);
+    if (!preview || !Array.isArray(preview.days) || preview.invalidReasonKey) return [];
+    return preview.days.filter((day) => day.scheduled).slice(0, limit).map((day) => day.date);
+}

@@ -485,6 +485,50 @@ export function renderYearHeatmap(heatmap: YearHeatmap, options: YearHeatmapRend
     return `<svg class="lc-yearheatmap" viewBox="0 0 ${width.toFixed(0)} ${height.toFixed(0)}" role="group" aria-label="${escapeChartText(ariaLabel)}">${monthLabels}${weekdayLabels}${cells}</svg>`;
 }
 
+export interface HeatmapMonthSummary {
+    month: number;
+    activeDays: number;
+    records: number;
+}
+
+/** 汇总 12 个月的活跃天数与记录数/累计值（供无障碍数据表；纯函数，确定性）。 */
+export function summarizeHeatmapMonths(
+    days: readonly {date: string; count?: number; value?: number; skip?: boolean}[],
+    mode: "count" | "value" = "count",
+): HeatmapMonthSummary[] {
+    const rows: HeatmapMonthSummary[] = Array.from({length: 12}, (_, index) => ({month: index + 1, activeDays: 0, records: 0}));
+    for (const day of days || []) {
+        if (!day || typeof day.date !== "string" || day.skip) continue;
+        const month = Number(day.date.slice(5, 7));
+        if (!Number.isInteger(month) || month < 1 || month > 12) continue;
+        const row = rows[month - 1];
+        const amount = mode === "value" ? (Number.isFinite(day.value) ? Number(day.value) : 0) : (Number.isFinite(day.count) ? Number(day.count) : 0);
+        if (amount > 0) row.activeDays += 1;
+        row.records += amount;
+    }
+    return rows;
+}
+
+export interface HeatmapDataTableOptions {
+    title: string;
+    caption: string;
+    monthHeader: string;
+    activeHeader: string;
+    recordsHeader: string;
+    totalLabel: string;
+    monthLabel: (month: number) => string;
+    formatRecords?: (value: number) => string;
+}
+
+/** 键盘可达的热力图月度汇总数据表（原生 details/table，零脚本）。 */
+export function renderHeatmapDataTable(rows: readonly HeatmapMonthSummary[], options: HeatmapDataTableOptions): string {
+    const fmt = options.formatRecords || ((value: number) => String(Math.round(value * 100) / 100));
+    const body = rows.map((row) => `<tr><th scope="row">${escapeChartText(options.monthLabel(row.month))}</th><td>${row.activeDays}</td><td>${escapeChartText(fmt(row.records))}</td></tr>`).join("");
+    const totalActive = rows.reduce((sum, row) => sum + row.activeDays, 0);
+    const totalRecords = rows.reduce((sum, row) => sum + row.records, 0);
+    return `<details class="lc-checkin__heatmap-weekly"><summary>${escapeChartText(options.title)}</summary><div class="lc-checkin__yearheatmap-scroll"><table><caption>${escapeChartText(options.caption)}</caption><thead><tr><th scope="col">${escapeChartText(options.monthHeader)}</th><th scope="col">${escapeChartText(options.activeHeader)}</th><th scope="col">${escapeChartText(options.recordsHeader)}</th></tr></thead><tbody>${body}</tbody><tfoot><tr><th scope="row">${escapeChartText(options.totalLabel)}</th><td>${totalActive}</td><td>${escapeChartText(fmt(totalRecords))}</td></tr></tfoot></table></div></details>`;
+}
+
 /**
  * Compact weekly variant for sparse histories. It keeps the year as 53 fixed
  * columns, so month and week position remain readable while empty days no
