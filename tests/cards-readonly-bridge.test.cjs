@@ -11,7 +11,7 @@ test("T-P2-01 checkin cards readonly bridge lazy chunk wiring", () => {
     assert.match(bridge, /getSessionResult/);
     assert.match(bridge, /subscribeCardsSessionEnded/);
     assert.match(bridge, /lv-cards:session-ended/);
-    assert.match(bridge, /export function go/);
+    assert.match(bridge, /export function m/);
     assert.match(index, /import\("\.\/render\/cards-bridge"\)/);
-    assert.match(index, /m\.go\(/);
+    assert.match(index, /m\.m\(/);
 });

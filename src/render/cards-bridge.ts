@@ -80,7 +80,7 @@ export async function getCardsSessionResultReadonly(sessionID: string): Promise<
 }
 
 let mountedCardsDisposer: (() => void) | undefined;
-export function go(render: () => void = () => {}): () => void {
+export function m(render: () => void = () => {}): () => void {
     mountedCardsDisposer?.();
     const off = subscribeCardsSessionEnded((detail) => {
         const sessionID = String(detail?.sessionID ?? "").trim();
