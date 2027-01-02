@@ -213,6 +213,15 @@ const deferred = () => {
     assert.equal(multiSessionPlan.planned.length, 2);
     assert.deepEqual(multiSessionPlan.planned.map(({unit}) => unit), ["次", "次"]);
 
+    /* T-P2-06：考试交卷按场次写不可变增量，exam:session:<itemId>:<sessionId> 同日多场独立、同场幂等。 */
+    const examSessionPlan = planBatchRecord(store, [
+        {itemId: "read", unit: "次", externalRef: "exam:session:study:r-1", value: 4, occurredAt: nowIso},
+        {itemId: "read", unit: "次", externalRef: "exam:session:study:r-2", value: 6, occurredAt: nowIso},
+        {itemId: "read", unit: "次", externalRef: "exam:session:study:r-1", value: 4, occurredAt: nowIso},
+    ], nowIso);
+    assert.deepEqual(examSessionPlan.results.map(({kind}) => kind), ["recorded", "recorded", "duplicate"]);
+    assert.equal(examSessionPlan.planned.length, 2, "two sessions remain two immutable deltas");
+
     /* 批内重复 externalRef 仍只规划一次，但规划结果必须保留首条索引，
        供宿主持久化成功后把同一 eventId 回填到后续 duplicate 回执。 */
     const repeatedFreshRef = planBatchRecord(store, [

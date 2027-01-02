@@ -51,6 +51,12 @@
       "localOnly": true
     },
     {
+      "name": "events.delete.externalRef",
+      "since": 5,
+      "effect": "write",
+      "localOnly": true
+    },
+    {
       "name": "occasions.read",
       "since": 4,
       "effect": "read",
@@ -269,6 +275,10 @@
     {
       "prefix": "yeguif:",
       "format": "yeguif:<blockId>:<localDate>"
+    },
+    {
+      "prefix": "exam:",
+      "format": "exam:<itemId>:<localDate> (daily) or exam:session:<itemId>:<sessionId> (per-session)"
     }
   ],
   "identityRulesDoc": "docs/identity-and-merge.md",
