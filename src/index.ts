@@ -9,6 +9,7 @@ import {installLvAiGateRuntime} from "./render/lv-ai-gate";
 import {installLvAiRouterRuntime} from "./render/lv-ai-router";
 import {lvMascot} from "./render/ui/mascots";
 import {watchSiYuanTheme} from "./render/lv-theme";
+import {aggregateTodayDiaryFootprint} from "./render/diary-footprint-service";
 import {setupLvUiRoot, lvxSkeleton} from "./render/lv-ui-lite";
 import {createPollerRegistry, LvPollerRegistry} from "./render/lv-ticker-kit";
 import {createFocusTrap} from "./render/lv-focus-trap";
@@ -4498,6 +4499,8 @@ private reviewCompatibilitySnapshot?: {
     onload() {
         /* T-W2-12：onload 即建同步安全落盘 hub 并订阅 eventBus sync-start/sync-end，避免首写前漏事件。 */
         this.ensureSyncSafeStorageHub();
+        // T-P1-10：启动后非阻塞把今日日记里的全生态 LifeLog 汇总进唯一折叠原生 Callout。
+        void aggregateTodayDiaryFootprint();
         syncPluginChunkPublicPath(this.name || "siyuan-checkin");
         try {
             this.bridgeCallerProof = bindTrustedBridgeCaller(this);
