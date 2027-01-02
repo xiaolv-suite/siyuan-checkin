@@ -8,7 +8,7 @@
 
 Record your actions once, then track, review, and correlate them with your notes—all with verifiable, local-first data.
 
-**Current version: v2027.1.0** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
+**Current version: v2027.1.1** ｜ [📖 Official Docs](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [简体中文](README.md) ｜ [Changelog](CHANGELOG.md)
 
 **MCP Integration**: [Xiaolv SiYuan Suite — Unified 7-Plugin MCP Spec & Integration Guide](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,17 +28,19 @@ Record your actions once, then track, review, and correlate them with your notes
 
 ---
 
-## 🚀 What's New in v2027.1.0 (SQL no-LIMIT Cleanup & First-Wave Primitives Integration)
+## 🚀 What's New in v2027.1.1 (Closeout: Shared Contract, Compat-Read Gate & Kit PR2 Projections)
 
-> This `v2027.1.0` unified release for Lv Check-in (PR #119–#121) syncs the 2027.1.0 shared base (hardened four primitives + B8 write-call `unknown` fail-closed); clears remaining SQL queries without LIMIT under the O6 gate now defaulting to strict; integrates the host read-only guard and bounded-log first wave; and syncs the `!important` baseline to 6,697/138. User Markdown and budget JSON are unchanged.
+> This `v2027.1.1` closeout release for Lv Check-in (PR #124–#128) integrates the T-W4-07 PR4 shared kernel endpoint contract and 4.0 field-level schema diff; adds the second-wave compat-read gate (store v2→v3 and dock-tomato diagnostics v1→v2 with real historical fixtures, fail-closed unknown/future versions and quarantine); syncs root kit #109 internal primitives projections and lock; and includes dependency upgrades plus the postcss test fix. User Markdown and budget JSON are unchanged.
 
-- **SQL no-LIMIT cleanup + O6 strict (PR #120)**: `occasion-siyuan-sync.ts` child query gets `LIMIT 1`, `index.ts` reconcile attribute query gets `LIMIT 256`; Check-in reports 0 O6 hits under default strict.
-- **Four primitives + first-wave integration (PR #120/#121)**: syncs `lv-host-readonly` / `lv-window-bus` / `lv-bounded-log` / `lv-boundary-schema` projections (`generated=54`); unifies `isHostReadOnly()` across WeRead secret, AI router/secret-host and document write entries; migrates AI draft history and audit storage onto `trimBoundedLogEntries`.
-- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release`, `pnpm test:ecosystem:reliability`, `check-redlines`, `bazaar-release-preflight`, `bazaar-check` and PR CI; release artifacts follow the actual `v2027.1.0` tag CI Release.
+- **T-W4-07 shared kernel contract (PR #125)**: 39-endpoint / 4-nonKernel shared contract seal + 4.0 field-level diff in `tests/kernel-endpoint-contract.test.cjs`.
+- **Second-wave compat-read gate (PR #127)**: `compat-read-boundary.ts` uses `lv-boundary-schema` (`compatVersions` + serial `migrate`); historical store v2 and diagnostics v1 remain readable/migratable, while unknown/future versions fail closed with quarantined raw copies and never overwrite the source.
+- **Kit PR2 projections (PR #128)**: `lv-notice-kit` host-readonly consolidation and three log rings moved to `trimBoundedLogEntries`; six projection/lock files synced (`generated=54`).
+- **Verification**: `pnpm check`, `pnpm build`, `pnpm check:bundle`, full `pnpm test`, `pnpm test:mobile`, `CI=true pnpm run check:release`, `pnpm test:ecosystem:reliability`, `check-redlines`, `bazaar-release-preflight`, `bazaar-check` and PR CI; release artifacts follow the actual `v2027.1.1` tag CI Release.
 
 <details>
 <summary>📜 Historical Release Notes Summary (click to expand / collapse)</summary>
 
+- **v2027.1.0**: SQL no-LIMIT cleanup + O6 strict, four-primitives hardening and first-wave integration (PR #119–#121).
 - **v2026.12.75**: B1 flush on unload, B4 WeRead secret shared lock, B5 batched `LIMIT 50` lookups (PR #116).
 - **v2026.12.74**: WP2 shared kit light muted contrast (`#26262eb0`) and `notice-kit` 12px font floor (PR #113).
 - **v2026.12.72**: i18n cleanup, shared primitives (IME/HTTP/IAL/sync-safe/read-only/3.8) and sharded reliability tests (PR #104–#110).
