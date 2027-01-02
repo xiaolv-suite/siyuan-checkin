@@ -5164,7 +5164,7 @@ private reviewCompatibilitySnapshot?: {
             },
         });
         this.bindTaskHorizonConsumer();
-        void import("./features/cardsReadonlyBridge").then((m) => m.mountCardsReadonlyBridge(() => this.scheduleRender()));
+        void import("./render/cards-bridge").then((m) => m.mountCards(() => this.scheduleRender())).catch(() => {});
         if (typeof performance !== "undefined" && typeof performance.mark === "function") {
             try {
                 performance.mark("siyuan-checkin-layoutready-end");
