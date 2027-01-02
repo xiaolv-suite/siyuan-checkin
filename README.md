@@ -8,7 +8,7 @@
 
 解决外部打卡软件锁死个人数据、笔记手写表格又无法自动统计连击与周期提醒的割裂痛点——在思源笔记内一键记录日常行动、管理农历/公历重要日期，所有数据 100% 保存在本地并可随时核对、复盘与导出。
 
-**当前版本：v2027.1.0** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
+**当前版本：v2027.1.1** ｜ [📖 官网文档](https://docs.68298100.xyz/20-打卡/20.1-打卡-介绍篇) ｜ [English Documentation](README_en.md) ｜ [更新日志](CHANGELOG.md)
 
 **MCP 接入**：[小驴生态 7 仓 MCP 统一规范与双语接入指南](https://github.com/xiaolv-suite/xiaolv-ecosystem-workspace/blob/master/docs/MCP-GUIDE.md)
 
@@ -28,17 +28,19 @@
 
 ---
 
-## 🚀 本次更新要点（v2027.1.0 · SQL 无 LIMIT 清零 + 四原语首批接入）
+## 🚀 本次更新要点（v2027.1.1 · 全线收尾：共享契约 + 兼容读门禁 + kit PR2 投影）
 
-> 本版为 `v2027.1.0` 统一发版之打卡仓（PR #119–#121）：同步根仓 2027.1.0 共享底座（四原语加固 + B8 写调用 `unknown` fail-closed）；剩余 SQL 无 LIMIT 查询清零并纳入 O6 默认 strict 门禁；首批接入宿主只读守卫与有界日志；同步 `!important` 基线 6,697/138。不改用户 Markdown 与预算 JSON。
+> 本版为 `v2027.1.1` 收尾发版之打卡仓（PR #124–#128）：接入 T-W4-07 PR4 共享内核端点契约与 4.0 schema 字段级 diff；四原语第二批兼容读门禁（主档 v2→v3 / 番茄诊断 v1→v2，真实历史快照 + 未知/未来版本 fail-closed 隔离）；同步根仓 #109 kit 内部四原语投影与 lock；依赖升级与 postcss 测试修复。不改用户 Markdown 与预算 JSON。
 
-- **SQL 无 LIMIT 清零 + O6 strict（PR #120）**：`occasion-siyuan-sync.ts` 子块查询 `LIMIT 1`、`index.ts` reconcile 属性查询 `LIMIT 256`；O6 门禁默认 strict 下打卡仓 0 命中。
-- **四原语加固 + 首批接入（PR #120/#121）**：`lv-host-readonly` / `lv-window-bus` / `lv-bounded-log` / `lv-boundary-schema` 投影同步（`generated=54`）；微信读书密钥、AI 路由/密钥宿主与文档写入口统一 `isHostReadOnly()`；AI 草稿历史与审计接入 `trimBoundedLogEntries`。
-- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；发行资产以 `v2027.1.0` tag CI Release 为准。
+- **T-W4-07 共享内核契约（PR #125）**：39 端点 / 4 nonKernel 共享契约封条 + 4.0 字段级 diff，新增 `tests/kernel-endpoint-contract.test.cjs`。
+- **四原语第二批兼容读门禁（PR #127）**：`compat-read-boundary.ts` 接入 `lv-boundary-schema`（`compatVersions` + 串行 `migrate`），历史 v2 主档与 v1 诊断档案可读可迁移；未知/未来版本 fail-closed 并隔离原文，不覆盖原文件。
+- **kit PR2 投影同步（PR #128）**：`lv-notice-kit` host-readonly 收口、三处日志环迁 `trimBoundedLogEntries`，6 个投影/lock 文件同步（`generated=54`）。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`check-redlines`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；发行资产以 `v2027.1.1` tag CI Release 为准。
 
 <details>
 <summary>📜 历史版本更新日志摘要（点击展开 / 收起）</summary>
 
+- **v2027.1.0**：SQL 无 LIMIT 清零 + O6 strict、四原语加固与首批接入（PR #119–#121）。
 - **v2026.12.75**：B1 卸载冲刷、B4 微信读书密钥共享锁、B5 分批 `LIMIT 50` 防截断（PR #116）。
 - **v2026.12.74**：WP2 共享 kit 浅色 muted 对比度加深（`#26262eb0`）与 `notice-kit` 7 处小字号统一 `12px`（PR #113）。
 - **v2026.12.72**：i18n 别名收尾、共享原语（IME/HTTP/IAL/sync-safe/只读/3.8）与测试分片（PR #104–#110）。

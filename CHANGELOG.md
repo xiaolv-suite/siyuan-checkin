@@ -4,6 +4,17 @@
 
 ---
 
+## [v2027.1.1] - 2027-01-02
+
+### 2027.1.1 · 全线收尾版：T-W4-07 共享契约 + 四原语第二批兼容读门禁 + kit PR2 投影（打卡）
+> 承接 `v2027.1.0`。本版为 `v2027.1.1` 收尾发版之打卡仓（PR #124–#128）：接入 T-W4-07 PR4 共享内核端点契约与 4.0 schema 字段级 diff；四原语第二批兼容读门禁（主档 `checkin-store` v2→v3、`checkin-focus-diagnostics` v1→v2，真实历史快照 + 未知/未来版本 fail-closed 并隔离原文）；同步根仓 #109 kit 内部四原语（notice-kit/ai-hub host-readonly 收口 + lv-kernel-mcp/lv-secret-host/ecosystem-bridge-kit 日志环迁 bounded-log）投影与 lock；依赖升级与 `postcss` 测试修复。不改用户 Markdown 与预算 JSON；`package.zip.sha256` 与发布说明待在 `v2027.1.1` tag CI Release 后回写实际资产。
+
+- **T-W4-07 PR4 共享内核端点契约（PR #125）**：新增 `tests/kernel-endpoint-contract.test.cjs` 与契约 fixture（共享 39 端点 / 4 nonKernel，`subsetSha256` 封条 + 4.0 schema 字段级 diff），保留既有契约测试。
+- **四原语第二批兼容读门禁（PR #127）**：新增 `src/storage/compat-read-boundary.ts` 并接入 `lv-boundary-schema`（`compatVersions` + 串行 `migrate`）：主档 `checkin-store` v2→v3（缺 `version`/v1 沿用 `normalizeStore` 容错入链），番茄完成诊断档案 `checkin-focus-diagnostics` v1→v2（复用 `normalizeCompletionIssueArchive`）；未知/未来版本 fail-closed 并隔离原文到 `checkin-store.quarantine.json` / `checkin-focus-diagnostics.quarantine.json`，未知诊断档案本会话不写回覆盖；新增 4 份真实历史快照 fixtures + `tests/checkin-schema-history-compat.test.cjs`。
+- **kit PR2 投影同步（PR #128）**：同步根仓 #109 的 6 个投影/lock 文件（`lv-notice-kit` 2 处 `isHostReadOnly` 收口，`lv-kernel-mcp` / `lv-secret-host` / `ecosystem-bridge-kit` 三处日志环迁 `trimBoundedLogEntries`，`tests/ecosystem-reliability/_helpers.cjs`、`.lv-kit.lock.json`；每仓 +28/-11）；根仓 `check-kit --lock` 8/8 全绿。
+- **依赖与测试修复（PR #124/#126）**：`@playwright/test`/`playwright` 1.66.0→1.66.1、`postcss` 8.5.28→8.5.35、`webpack` 5.113.0→5.114.2；`postcss` 测试改按声明依赖解析并补 devDependency；Dependabot PR #62 由等价 PR #126 接替并关闭。
+- **验证口径**：`pnpm check`、`pnpm build`、`pnpm check:bundle`、全量 `pnpm test`（250 个测试文件全部通过）、`pnpm test:mobile`、`CI=true pnpm run check:release`、`pnpm test:ecosystem:reliability`、`node scripts/check-redlines.mjs`、`bazaar-release-preflight`、`bazaar-check` 与 PR CI 复核；发行资产以 `v2027.1.1` tag CI Release 为准。
+
 ## [v2027.1.0] - 2027-01-01
 
 ### 2027.1.0 · SQL 无 LIMIT 清零 + O6 strict、四原语加固与首批接入（打卡）
