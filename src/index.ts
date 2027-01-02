@@ -71,6 +71,7 @@ import {buildWeeklyReportMarkdown, formatReportForDiaryZone} from "./features/re
 import {appendDiagnostic, CHECKIN_DIAGNOSTIC_INFO, normalizeDiagnostics, sanitizeDiagnosticDetail, serializeDiagnostics, summarizeDiagnosticsPreview, type CheckinDiagnostic, type CheckinDiagnosticCode} from "./features/diagnostics";
 import {buildReviewComparison, getPreviousReviewRange} from "./features/review-comparison";
 import {summarizeProjectDraft, type ProjectDraft} from "./features/project-draft";import {isEditorFormDirty} from "./features/editor-draft";
+import {getCardsSessionResultReadonly, queryCardsReadonly, subscribeCardsSessionEnded} from "./features/cardsReadonlyBridge";
 import {buildAnalyticsSnapshot, buildYearHeatmap, renderHabitStrengthBar, type AnalyticsSnapshot} from "./charts";
 import {buildHabitScoreSeries, collectHabitScoreDays, scheduleFrequency, summarizeHabitScoreSeries} from "./features/habit-score";
 import {selectInsightRecords, serializeInsightRecordsCsv} from "./features/insight-records";
@@ -4384,6 +4385,8 @@ private reviewCompatibilitySnapshot?: {
         this.readyResolver = resolve;
     });
     private taskHorizonUnsubscribe?: () => void;
+    private cardsSessionDisposer?: () => void;
+    private lastCardsSessionSummary?: Record<string, any>;
     private taskHorizonTodayTasks: TaskHorizonItem[] = [];
     private taskHorizonLastRefreshAt = 0;
     private occasionBookReconcileInFlight = false;
@@ -4556,6 +4559,7 @@ private reviewCompatibilitySnapshot?: {
         this.disposer.add(() => { this.disposeDockTomatoBridge?.(); this.disposeDockTomatoBridge = undefined; });
         this.disposer.add(() => { this.unregisterRaikiriModule?.(); this.unregisterRaikiriModule = undefined; });
         this.disposer.add(() => { this.taskHorizonUnsubscribe?.(); this.taskHorizonUnsubscribe = undefined; });
+        this.disposer.add(() => { this.cardsSessionDisposer?.(); this.cardsSessionDisposer = undefined; });
         this.disposer.add(() => { this.launchpadCleaner?.(); this.launchpadCleaner = undefined; });
         this.disposer.add(() => this.unbindSireaderListeners());
         this.disposer.add(() => this.stopSiplayerSampler());
@@ -5163,6 +5167,7 @@ private reviewCompatibilitySnapshot?: {
             },
         });
         this.bindTaskHorizonConsumer();
+        this.bindCardsReadonlyConsumer();
         if (typeof performance !== "undefined" && typeof performance.mark === "function") {
             try {
                 performance.mark("siyuan-checkin-layoutready-end");
@@ -6712,6 +6717,24 @@ private reviewCompatibilitySnapshot?: {
                 return {kind: "retry", reason: "storage-refresh-failed"} as DockTomatoCompletionWriteResult;
             }
             return result;
+        });
+    }
+
+    /** T-P2-01：只读消费小驴闪卡 session-ended/queryCards/getSessionResult，失败静默降级，不写闪卡/人脉。 */
+    private bindCardsReadonlyConsumer(): void {
+        this.cardsSessionDisposer = subscribeCardsSessionEnded((detail) => {
+            if (this.disposed || this.disposing) return;
+            this.lastCardsSessionSummary = detail;
+            const sessionID = String(detail?.sessionID ?? "").trim();
+            if (typeof detail?.reviewed !== "number" && sessionID) {
+                void getCardsSessionResultReadonly(sessionID).then((summary) => {
+                    if (!summary || this.disposed || this.disposing) return;
+                    this.lastCardsSessionSummary = { ...detail, ...summary };
+                    this.scheduleRender();
+                });
+            }
+            void queryCardsReadonly({ status: "new", pageSize: 1 });
+            this.scheduleRender();
         });
     }
 
